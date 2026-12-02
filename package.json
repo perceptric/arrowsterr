@@ -10,7 +10,10 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test tests/*.test.ts",
     "stripe:setup": "node scripts/stripe-setup.mjs",
-    "emails": "node scripts/email-previews.ts"
+    "emails": "node scripts/email-previews.ts",
+    "i18n:translate-diff": "node scripts/translate-i18n.mjs --diff",
+    "i18n:translate-full": "node scripts/translate-i18n.mjs --full",
+    "i18n:translate-new": "node scripts/translate-i18n.mjs --new-lang"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.131.0",

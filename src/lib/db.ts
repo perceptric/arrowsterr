@@ -150,6 +150,17 @@ export async function saveProfile(sb: SupabaseClient, userId: string, patch: Par
   check(await sb.from("profiles").upsert({ id: userId, ...patch, updated_at: new Date().toISOString() }));
 }
 
+/** The person's language from their profile. Null when not picked yet; undefined when the column is not there yet (supabase/107_profile_locale.sql). */
+export async function getUserLocale(sb: SupabaseClient, userId: string): Promise<string | null | undefined> {
+  const { data, error } = await sb.from("profiles").select("locale").eq("id", userId).maybeSingle();
+  if (error) return undefined;
+  return (data as { locale: string | null } | null)?.locale ?? null;
+}
+
+export async function saveUserLocale(sb: SupabaseClient, userId: string, locale: string) {
+  check(await sb.from("profiles").upsert({ id: userId, locale, updated_at: new Date().toISOString() }));
+}
+
 export async function acceptInvite(sb: SupabaseClient, token: string): Promise<string> {
   return check(await sb.rpc("accept_invite", { p_token: token })) as string;
 }

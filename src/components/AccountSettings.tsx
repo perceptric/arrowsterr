@@ -6,7 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Dropdown } from "./Pickers";
 import { ROLES } from "./Onboarding";
 import { avatarFromFile } from "./WorkspaceAvatar";
-import { getProfile, saveProfile, type UserProfile } from "@/lib/db";
+import { getProfile, saveProfile, saveUserLocale, type UserProfile } from "@/lib/db";
+import { LOCALES, getLocale, setLocale, translate, useLocale, useT, type Locale } from "@/lib/i18n";
 import { recordUndo } from "@/lib/undo";
 import { passwordProblem } from "@/lib/passwordCheck";
 import { BusyButton, ErrorNote } from "./ui";
@@ -54,6 +55,8 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
+  const t = useT();
+  const locale = useLocale();
 
   useEffect(() => {
     getProfile(sb, user.id).then(setProfile);
@@ -82,7 +85,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
         await saveProfile(sb, user.id, { avatar, full_name: fullName || null });
         setProfile((p) => ({ full_name: p?.full_name ?? null, avatar }));
       },
-      avatar ? "Photo saved." : "Photo removed.",
+      avatar ? t("profile.photoSaved") : t("profile.photoRemoved"),
     );
   }
 
@@ -91,7 +94,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
       <Status error={error} saved={saved} />
 
       <section className="flex flex-col gap-3">
-        <span className="aw-label mb-0!">Photo</span>
+        <span className="aw-label mb-0!">{t("profile.photo")}</span>
         <div className="flex items-center gap-4">
           <PersonAvatar src={profile?.avatar} name={fullName || email} size={56} />
           {profile === null ? (
@@ -99,7 +102,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
           ) : (
             <>
               <label className="aw-btn aw-btn--secondary aw-btn--sm cursor-pointer">
-                Upload photo
+                {t("profile.upload")}
                 <input
                   type="file"
                   accept="image/*"
@@ -119,7 +122,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
               </label>
               {profile?.avatar ? (
                 <button type="button" className="aw-text-link text-[13px]" disabled={busy} onClick={() => photo(null)}>
-                  Remove
+                  {t("profile.remove")}
                 </button>
               ) : null}
             </>
@@ -142,30 +145,30 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
             });
             if (err) throw err;
             if (profile !== null) await saveProfile(sb, user.id, { full_name: fullName || null });
-          }, "Profile saved.");
+          }, t("profile.saved"));
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="aw-label" htmlFor="pf-first">
-              First name
+              {t("profile.firstName")}
             </label>
             <input id="pf-first" className="aw-input" value={first} onChange={(e) => setFirst(e.target.value)} maxLength={60} autoComplete="given-name" />
           </div>
           <div>
             <label className="aw-label" htmlFor="pf-last">
-              Last name
+              {t("profile.lastName")}
             </label>
             <input id="pf-last" className="aw-input" value={last} onChange={(e) => setLast(e.target.value)} maxLength={60} autoComplete="family-name" />
           </div>
         </div>
         <div>
-          <span className="aw-label">Your role</span>
-          <Dropdown label="Your role" value={role} onChange={setRole} placeholder="Pick one" className="aw-dropdown--field w-full" options={ROLES.map((r) => ({ id: r, label: r }))} />
+          <span className="aw-label">{t("profile.role")}</span>
+          <Dropdown label={t("profile.role")} value={role} onChange={setRole} placeholder={t("profile.pickOne")} className="aw-dropdown--field w-full" options={ROLES.map((r) => ({ id: r, label: r }))} />
         </div>
         <div>
           <button type="submit" className="aw-btn aw-btn--primary" disabled={busy || !changed}>
-            Save profile
+            {t("profile.save")}
           </button>
         </div>
       </form>
@@ -177,19 +180,41 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
           run(async () => {
             const { error: err } = await sb.auth.updateUser({ email: email.trim() }, { emailRedirectTo: window.location.origin });
             if (err) throw err;
-          }, `We sent a link to ${email.trim()}. Open it to finish the change. Until then you still sign in with ${user.email}.`);
+          }, t("profile.emailSent", { email: email.trim(), old: user.email ?? "" }));
         }}
       >
         <label className="aw-label mb-0!" htmlFor="pf-email">
-          Email
+          {t("profile.email")}
         </label>
         <div className="flex gap-3">
           <input id="pf-email" type="email" className="aw-input" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
           <button type="submit" className="aw-btn aw-btn--secondary" disabled={busy || email.trim().toLowerCase() === (user.email ?? "").toLowerCase()}>
-            Change
+            {t("profile.change")}
           </button>
         </div>
       </form>
+
+      <section className="flex flex-col gap-2">
+        <span className="aw-label mb-0!">{t("language.title")}</span>
+        <Dropdown
+          label={t("language.title")}
+          value={locale}
+          className="aw-dropdown--field w-full sm:w-72"
+          options={LOCALES.map((l) => ({ id: l.id, label: l.name }))}
+          onChange={(l: Locale) => {
+            const before = getLocale();
+            setLocale(l);
+            run(
+              () => saveUserLocale(sb, user.id, l).catch((e) => {
+                setLocale(before);
+                throw e;
+              }),
+              translate(l, "language.saved"),
+            );
+          }}
+        />
+        <p className="aw-small">{t("language.hint")}</p>
+      </section>
     </div>
   );
 }

@@ -86,6 +86,8 @@ import { shopOn, type ShopMode } from "@/lib/shopDetect";
 import { CONTENT_ALIASES, CONTENT_SLUGS, type ContentPage } from "@/lib/contentRoutes";
 import { errorText } from "@/lib/errors";
 import { ErrorBoundary, ErrorNote } from "./ui";
+import { getLocale, isLocale, setLocale, useT, type MessageKey, type T } from "@/lib/i18n";
+import { getUserLocale, saveUserLocale } from "@/lib/db";
 
 export type { Brand } from "@/lib/db";
 type Page = "prompts" | "competitors" | "domains" | "urls" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "gap" | ContentPage | "summary" | ZippiePageId | SettingsTab;
@@ -310,6 +312,15 @@ export function App({ config, turnstileSiteKey = null, passkeys = false }: { con
 function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const userId = session.user.id;
   const email = session.user.email ?? "";
+  const t = useT();
+  // The language follows the person to every device. On first sign-in it is the one picked from the browser.
+  useEffect(() => {
+    getUserLocale(sb, userId).then((saved) => {
+      if (saved === undefined) return; // the profiles.locale column is not there yet
+      if (isLocale(saved)) setLocale(saved);
+      else saveUserLocale(sb, userId, getLocale()).catch(() => {});
+    });
+  }, [sb, userId]);
   const [workspaces, setWorkspaces] = useState<Workspace[] | null>(null);
   const [wsId, setWsId] = useState<string | null>(() => readLocal(`arrowsterr.ws.${userId}`));
   const [brands, setBrands] = useState<Brand[] | null>(null);
@@ -801,7 +812,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
       <div className="flex min-w-0 flex-1 flex-col md:pr-3 md:pb-3">
         {!isSettings(page) && !isZippie(page) ? (
           <TopBar
-            title={pageTitle(page)}
+            title={pageTitle(page, t)}
             visibility={VISIBILITY.includes(page)}
             brands={brands}
             active={active}
@@ -865,7 +876,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           />
         ) : (
           <div className="aw-page-head print:hidden">
-            <PageTitle {...pageTitle(page)} />
+            <PageTitle {...pageTitle(page, t)} />
           </div>
         )}
         <main className={`aw-page-body min-w-0 flex-1 ${isZippie(page) ? "zp-page-body" : "px-4 py-5 pb-44 sm:px-6"}`}>
@@ -1132,9 +1143,10 @@ const trackOf = (page: Page): Track | null =>
   ["prompts", "competitors", "domains", "urls", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "gap", "calendar", "writer", "library"].includes(page) ? "seo" : null;
 
 /** The big modules of the app. Each opens to its own pages. */
-const NAV: { group: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
+const NAV: { group: string; key: MessageKey; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
   {
     group: "Visibility",
+    key: "nav.group.visibility",
     icon: "radar",
     items: [
       { id: "traffic", label: "Analytics", icon: "trend" },
@@ -1146,6 +1158,7 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
   },
   {
     group: "Plan & Create",
+    key: "nav.group.create",
     icon: "pen",
     items: [
       { id: "keywords", label: "Research", icon: "search", also: ["domain", "gap"] },
@@ -1155,6 +1168,7 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
   },
   {
     group: "Publish",
+    key: "nav.group.publish",
     icon: "send",
     items: [
       { id: "library", label: "Drafts", icon: "book" },
@@ -1163,10 +1177,14 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
   },
   {
     group: "Reports",
+    key: "nav.summary",
     icon: "report",
     items: [{ id: "summary", label: "Reports", icon: "report" }],
   },
 ];
+/** A sidebar page's name in the language on screen. */
+const navLabel = (t: T, id: Page) => t(`nav.${id}` as MessageKey);
+
 /** Tasks left this month, with the reset date. Opens Plans & billing. */
 function TaskBar({ plan, onOpen }: { plan: PlanUsage; onOpen: () => void }) {
   const tasks = plan.allowances.find((a) => a.metric === "tasks");
@@ -1242,6 +1260,7 @@ function Sidebar({
   const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
   // On a phone the pages fold into a menu button, so the page comes first.
   const [menu, setMenu] = useState(false);
+  const t = useT();
   const groups = NAV.map((g) => ({ ...g, items: g.items.filter((i) => !hide.includes(i.id)) })).filter((g) => g.items.length);
   // From the rail: show the full sidebar, with that module's pages open.
   const expand = (group?: string) => {
@@ -1299,13 +1318,13 @@ function Sidebar({
         {groups.map((g) => {
           const on = g.items.some((item) => page === item.id || item.also?.includes(page));
           return (
-            <button key={g.group} type="button" onClick={() => expand(g.group)} aria-current={on ? "page" : undefined} className={`aw-rail__btn ${on ? "is-on" : ""}`} aria-label={g.group} data-tip={g.group}>
+            <button key={g.group} type="button" onClick={() => expand(g.group)} aria-current={on ? "page" : undefined} className={`aw-rail__btn ${on ? "is-on" : ""}`} aria-label={t(g.key)} data-tip={t(g.key)}>
               <NavIcon name={g.icon} />
             </button>
           );
         })}
         <span className="flex-1" />
-        <button type="button" onClick={() => { onPage("settings"); expand(); }} className={`aw-rail__btn ${isSettings(page) ? "is-on" : ""}`} aria-label="Settings" data-tip="Settings">
+        <button type="button" onClick={() => { onPage("settings"); expand(); }} className={`aw-rail__btn ${isSettings(page) ? "is-on" : ""}`} aria-label={t("settings.title")} data-tip={t("settings.title")}>
           <NavIcon name="gear" />
         </button>
       </nav>
@@ -1456,7 +1475,7 @@ function Sidebar({
                 className={`aw-nav-link ${top ? "aw-nav-link--top" : ""} ${on ? "is-on" : ""}`}
               >
                 <NavIcon name={item.icon} />
-                <span className="aw-nav-label min-w-0">{item.label}</span>
+                <span className="aw-nav-label min-w-0">{navLabel(t, item.id)}</span>
               </button>
             );
           };
@@ -1471,10 +1490,10 @@ function Sidebar({
                 onClick={() => setClosedGroups((x) => (x.has(g.group) ? new Set([...x].filter((n) => n !== g.group)) : new Set(x).add(g.group)))}
               >
                 <NavIcon name={g.icon} />
-                <span>{g.group}</span>
+                <span>{t(g.key)}</span>
                 {locked ? (
                   <span className="aw-chip h-4! px-1! text-[10px]!" title="On Pro">
-                    Pro
+                    {t("nav.pro")}
                   </span>
                 ) : null}
                 <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true" className={`aw-nav-group__caret ${collapsed ? "is-closed" : ""}`}>
@@ -1519,12 +1538,15 @@ function Sidebar({
 const TIMEFRAMES = [7, 30, 60, 90];
 
 /** Where a page sits in the sidebar, for the page header: "AI Visibility / Prompts". */
-function pageTitle(page: Page): { group: string; label: string } {
+function pageTitle(page: Page, t?: T): { group: string; label: string } {
   if (isZippie(page)) return { group: page === "zippie" ? "" : "Zippie", label: ZIPPIE_LABEL[page] };
-  if (isSettings(page)) return { group: "Settings", label: page === "settings" ? "Workspace" : (SETTINGS_TABS.find((t) => t.id === page)?.label ?? page) };
+  if (isSettings(page)) {
+    if (t) return { group: t("settings.title"), label: t(page === "settings" ? "settings.group.workspace" : (`settings.${page}` as MessageKey)) };
+    return { group: "Settings", label: page === "settings" ? "Workspace" : (SETTINGS_TABS.find((x) => x.id === page)?.label ?? page) };
+  }
   for (const g of NAV) {
     const item = g.items.find((i) => i.id === page || i.also?.includes(page));
-    if (item) return { group: g.group, label: item.label };
+    if (item) return t ? { group: t(g.key), label: navLabel(t, item.id) } : { group: g.group, label: item.label };
   }
   return { group: "", label: "" };
 }
@@ -1572,6 +1594,7 @@ function TopBar(p: {
   share?: React.ReactNode;
 }) {
   const brandMenu = useAnchoredPop();
+  const t = useT();
   const pill = "aw-ctl";
   return (
     <div className="aw-page-head sticky top-0 z-20 bg-paper print:hidden">
@@ -1645,9 +1668,9 @@ function TopBar(p: {
       </div>
       {!p.visibility ? null : (
         <>
-      <Dropdown label="Time period" value={p.days} onChange={p.onDays} className={pill} options={TIMEFRAMES.map((d) => ({ id: d, label: `Last ${d} days` }))} />
-      <Dropdown label="Topic" value={p.topic} onChange={p.onTopic} className={`${pill} max-w-56`} options={[{ id: "All", label: "All topics" }, ...p.topics.map((t) => ({ id: t, label: t }))]} />
-      <Dropdown label="Model" value={p.model} onChange={p.onModel} className={pill} options={[{ id: "All", label: "All models" }, ...p.models.map((m) => ({ id: m, label: m }))]} />
+      <Dropdown label="Time period" value={p.days} onChange={p.onDays} className={pill} options={TIMEFRAMES.map((d) => ({ id: d, label: t("topbar.lastDays", { days: d }) }))} />
+      <Dropdown label="Topic" value={p.topic} onChange={p.onTopic} className={`${pill} max-w-56`} options={[{ id: "All", label: t("topbar.allTopics") }, ...p.topics.map((x) => ({ id: x, label: x }))]} />
+      <Dropdown label="Model" value={p.model} onChange={p.onModel} className={pill} options={[{ id: "All", label: t("topbar.allModels") }, ...p.models.map((m) => ({ id: m, label: m }))]} />
         </>
       )}
       <div className="ml-auto flex items-center gap-3">
