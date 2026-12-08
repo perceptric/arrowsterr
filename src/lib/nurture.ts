@@ -52,7 +52,7 @@ function hourIn(tz: string | null | undefined) {
 const promptsOf = (b: BrandRow) => flatPrompts(topicsOf({ prompts: b.prompts ?? [], topics: b.topics ?? [] }));
 const topicNames = (b: BrandRow) => [...(b.topics ?? []).map((t) => t?.name).filter((t): t is string => Boolean(t)), ...listOf(b.profile?.products)];
 
-/** The plans compared in the trial-over email: what the trial had, what Free has, and Starter. */
+/** The plans compared in the trial-over email: what the trial had, Starter and Pro. */
 function planRows(cols: Plan[]) {
   const engines = (p: Plan) => (p.engines ? String(p.engines.length) : `All ${ENGINES.length}`);
   return [

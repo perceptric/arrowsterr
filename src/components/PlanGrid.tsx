@@ -66,17 +66,18 @@ export const TASK_USES: { text: string; tasks: number; seo?: boolean }[] = [
   { text: "A keyword lookup", tasks: TASK_COST.keyword },
   { text: "Bulk keywords (per 10)", tasks: 1, seo: true },
   { text: "A domain report", tasks: TASK_COST.domain },
-  { text: "A Zippie or MCP step", tasks: TASK_COST.mcp },
+  { text: "A Zippie message", tasks: TASK_COST.ai },
+  { text: "An MCP step", tasks: TASK_COST.mcp },
 ];
 /** Keywords a bulk lookup enriches for each task (TASK_COST.bulk: 1 task per 10 keywords). */
 export const BULK_PER_TASK = 10;
 /**
  * "About this many" for a number of tasks: articles, keyword lookups and keywords in bulk with SEO Research, else
- * competitor checks and Zippie steps. The first one is the headline.
+ * competitor checks and Zippie messages. The first one is the headline.
  */
 export function tasksGet(tasks: number, seo: boolean): string[] {
   if (seo) return [`${n(Math.floor(tasks / ARTICLE_TASKS))} articles`, `${n(Math.floor(tasks / TASK_COST.keyword))} keyword lookups`, `${n(tasks * BULK_PER_TASK)} keywords in bulk`];
-  return [`${n(Math.floor(tasks / TASK_COST.gap))} competitor checks`, `${n(Math.floor(tasks / TASK_COST.mcp))} Zippie steps`];
+  return [`${n(Math.floor(tasks / TASK_COST.gap))} competitor checks`, `${n(Math.floor(tasks / TASK_COST.ai))} Zippie messages`];
 }
 
 /** What Zippie's 60+ skills cover, for its (i) list. */
