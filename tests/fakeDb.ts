@@ -14,6 +14,8 @@ const UNIQUE: Record<string, string[][]> = {
   brands: [["workspace_id", "external_id"]],
   api_keys: [["hash"]],
   sites: [["workspace_id", "domain"]],
+  docs: [["workspace_id", "external_id"], ["calendar_item_id"]],
+  calendar_items: [["site_id", "keyword"]],
 };
 
 const pick = (row: Row, cols: string) => {

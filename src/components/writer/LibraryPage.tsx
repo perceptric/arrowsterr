@@ -35,6 +35,7 @@ import { AUTO_EVERY_MS, listComments, listVersions, saveVersion, whoAmI, type Do
 import { DocComments } from "./DocComments";
 import { DocHistory } from "./DocHistory";
 import { ContentGrid } from "./ContentGrid";
+import { AddContent } from "./AddContent";
 import { OutlineView } from "./OutlineView";
 import { BriefProgress, DraftProgress, libraryKey, RegenerateDialog, StateTag, useBrandSite, usePoll, useWide, type LibraryOpen } from "./parts";
 import { errorText } from "@/lib/errors";
@@ -120,14 +121,17 @@ export function LibraryPage({ view, auth, canEdit, onCalendar }: { view: View; a
           drawing="drafts"
           title="Write drafts that get cited"
           action={
-            onCalendar ? (
-              <button type="button" className="aw-btn aw-btn--primary" onClick={onCalendar}>
-                Open the Editorial Calendar
-              </button>
-            ) : undefined
+            <span className="flex flex-wrap items-center justify-center gap-2">
+              {onCalendar ? (
+                <button type="button" className="aw-btn aw-btn--primary" onClick={onCalendar}>
+                  Open the Editorial Calendar
+                </button>
+              ) : null}
+              <AddContent auth={auth} brandId={brand.id} canEdit={canEdit} onAdded={(id) => (id ? setOpen({ kind: "doc", id }) : void load())} />
+            </span>
           }
         >
-          Add keywords from the Editorial Calendar to write them here.
+          Add keywords from the Editorial Calendar to write them here, or add drafts you already have.
         </EmptyScreen>
       )}
     </div>

@@ -15,6 +15,13 @@ Send it in the `X-API-Key` header (or `Authorization: Bearer <key>`). Base URL: 
 | GET | `/prompts?brand_id=…` | Tracked prompts and topics. `rows` has one `{ topic, prompt }` per prompt, with loose prompts under "Other prompts". |
 | GET | `/topic-bank?brand_id=…` | Topic Bank keywords: volume, difficulty, intent, stage, CPC, theme, job. |
 | GET | `/calendar?brand_id=…` | Editorial Calendar items with status, due date, brief status and live URL. |
+| GET | `/drafts?brand_id=…&limit=50&since=…&source=…` | Drafts, newest change first: `id`, `title`, `keyword`, `status`, `words`, `brand_id`, `source`, `external_id`, `published_url`, `app_url`. `since` is an ISO time; `source` is `mcp`, `api`, `upload`, `gdoc`, `drive` or `url`. |
+| POST | `/drafts` | Add a draft: `{ "brand_id", "markdown" (or "html"), "title"?, "keyword"?, "external_id"?, "meta_title"?, "meta_description"?, "slug"? }`. With an `external_id` that's already there it updates that draft (200) instead of adding one (201). Needs SEO Research. |
+| GET | `/drafts/{id}?format=markdown` | One draft by its id or `external_id` (URL-encoded), with its text as `markdown`, `html` or `both`, and its meta. |
+| PATCH | `/drafts/{id}` | Replace what you send: `markdown` or `html`, `title`, `meta_title`, `meta_description`, `slug`. The old text stays in the draft's version history. |
+| GET | `/drafts/{id}/score` | A 0 to 100 score, words against the brief's target, the brief's sections and terms it covers or misses, house style problems and `fixes`. |
+| GET | `/drafts/{id}/brief` | The brief for the draft's Content Plan piece, as JSON and Markdown. `brief` is null before there is one. |
+| POST | `/drafts/{id}/publish` | Send the draft to the brand's connected site: `{ "live": true }` publishes it, the default sends it as a draft there. |
 | GET | `/webhooks` | Webhook subscriptions and the list of events. |
 | POST | `/webhooks` | Subscribe: `{ "url": "https://…", "event": "daily.result" }` (or `"*"` for all). Returns `{ id }`. |
 | DELETE | `/webhooks/{id}` | Stop a subscription. |
@@ -26,9 +33,15 @@ Example:
 curl https://app.arrowsterr.com/api/v1/brands -H "X-API-Key: aw_live_…"
 ```
 
+Push a draft from a script (see [drafts-api.md](drafts-api.md)):
+
+```bash
+curl https://app.arrowsterr.com/api/v1/drafts -H "X-API-Key: aw_live_…" -H "Content-Type: application/json" -d '{"brand_id":"…","external_id":"posts/best-crm.md","markdown":"# Best CRM for startups\n\n…"}'
+```
+
 ## Brand keys
 
-A brand key (`aw_brand_…`) is made through the partner API below. It works on the MCP server and on `/brands`, `/visibility`, `/visibility/models`, `/competitors`, `/prompts`, `/topic-bank` and `/calendar`, and sees only its one brand: any other brand id, name or domain is "not found", and `brand_id` can be left out. `/me`, `/webhooks` and `/samples` cover the whole workspace, so they answer 403 to a brand key.
+A brand key (`aw_brand_…`) is made through the partner API below. It works on the MCP server and on `/brands`, `/visibility`, `/visibility/models`, `/competitors`, `/prompts`, `/topic-bank` and `/calendar`, and sees only its one brand: any other brand id, name or domain is "not found", and `brand_id` can be left out. `/me`, `/drafts`, `/webhooks` and `/samples` cover the whole workspace, so they answer 403 to a brand key. On the MCP server, a brand key's draft tools reach only its own brand's drafts.
 
 On the MCP server a brand key can also call `domain_overview` for any website (like `katalon.com`): its Google traffic, ranked keywords, positions, last 12 months and best keywords. It reads public Google data only, uses the brand's country, and takes 10 tasks from the partner's workspace (counted in the brand's `usage`), or none when the site was looked up in the last 30 days.
 
@@ -78,6 +91,8 @@ Each webhook gets a JSON `POST` with `event` and the fields below. Answer `410 G
 | `visibility.alert` | Visibility moved by the workspace's alert size, or a competitor overtook the brand. Adds `reasons`. |
 | `brief.ready` | A content brief is ready: `keyword`, `item_id`, `url`. |
 | `post.published` | A draft was published live: `title`, `url`, `cms`. |
+| `draft.created` | A draft came in from outside the app (MCP, the API, a file, a Google Doc, a Drive folder or a page): `draft`, as `/drafts` lists it. |
+| `draft.updated` | A draft was updated from outside the app, including a Drive folder sync: `draft`. |
 | `shopping.alert` | AI Shopping found a wrong price, a price under your floor, a product out of stock, a new reseller or a drop in product share. Adds `reasons`. |
 
 Visibility is a percent from 0 to 100. Mentions is how many AI answers named the brand. Position is the brand's average spot in the list an answer names (1 is best). Sentiment is 0 to 100.

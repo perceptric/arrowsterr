@@ -64,6 +64,10 @@ const MCP_TOOLS = [
   ["keyword_research", "Google volume and difficulty (uses tasks)"],
   ["domain_overview", "Any site's Google traffic and best keywords (uses tasks)"],
   ["add_prompts / add_to_content_plan", "Track new prompts and plan new pieces"],
+  ["get_brand_voice / get_brief", "How the brand writes, and a piece's brief, to write from"],
+  ["create_draft / update_draft", "Push a draft you wrote into Drafts, and fix it"],
+  ["list_drafts / get_draft / score_draft", "Read drafts and score them against the house style and the brief"],
+  ["publish_draft", "Send a draft to the brand's website"],
 ];
 
 /** Copy a value, with a short "Copied" on the button. */
