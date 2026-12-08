@@ -17,10 +17,10 @@ The 13 tools below are matched to the SEO jobs each one handles, with the main f
 
 AI SEO tools: main points
 
-- **Entry prices run from under $10 to $299 a month.** Keyword.com starts at $9.80, Arrowsterr at $39 (plus a Free forever plan), Frase at $49, Semrush’s AI Visibility Toolkit at $99, Ahrefs Lite at $129 and Alli AI at $299.
+- **Entry prices run from under $10 to $299 a month.** Keyword.com starts at $9.80, Arrowsterr at $19 (one toolset), Frase at $49, Semrush’s AI Visibility Toolkit at $99, Ahrefs Lite at $129 and Alli AI at $299.
 - **Three tools cover all six SEO jobs in this guide.** Semrush, Ahrefs and Search Atlas each do keyword research, content, on page work, technical fixes, Google rank tracking and AI answer tracking, though Semrush and Ahrefs need an AI add-on or bundle for the last one.
 - **AI tracking often costs extra.** Ahrefs’ Brand Radar starts at $199 a month for each AI index, or $699 for all of them, with no Ahrefs plan needed. Semrush’s AI Visibility Toolkit is $99 a month, and Semrush One bundles it with the SEO Toolkit from $199.
-- **AI coverage on entry plans varies.** Surfer’s Standard plan tracks ChatGPT only, and Frase’s $49 Starter covers ChatGPT and Google AI. Arrowsterr’s $39 plan and Nightwatch’s €99 plan each track 6 AIs.
+- **AI coverage on entry plans varies.** Surfer’s Standard plan tracks ChatGPT only, and Frase’s $49 Starter covers ChatGPT and Google AI. Arrowsterr’s $19 plan and Nightwatch’s €99 plan each track 6 AIs.
 - **Alli AI is the one tool here with no AI answer tracking.** It focuses on on page and technical changes for Google.
 
 **The best AI SEO tools, by job:**
@@ -101,7 +101,7 @@ These are the main points to compare before you buy.
 
 - **The jobs you do most:** A content team that publishes weekly needs strong briefs and a writer. An agency running many client sites needs rank tracking, audits and white label reports, so start from the tasks your team does each week.
 - **Google, AI answers or both:** If AI answers matter to your buyers, check that the plan you can afford tracks them. On Surfer, Search Atlas and Ahrefs, AI tracking sits on a higher plan or an add-on.
-- **The AIs on the entry plan:** ChatGPT has the most users. Google AI Overviews and AI Mode matter if Google sends you traffic. Rank Math’s Starter AI plan tracks one of ChatGPT or Gemini, and Arrowsterr’s $39 plan tracks six.
+- **The AIs on the entry plan:** ChatGPT has the most users. Google AI Overviews and AI Mode matter if Google sends you traffic. Rank Math’s Starter AI plan tracks one of ChatGPT or Gemini, and Arrowsterr’s $19 plan tracks six.
 - **Reports or fixes:** An audit that lists 300 issues still leaves the work to you. Tools that apply fixes save time, so look for an approval step and a way to undo changes.
 - **Billing terms:** Surfer, Writesonic and Rank Math list yearly prices first, and Rank Math’s first year price renews higher. Check the price for the billing term you plan to use.
 - **Seats and add-ons:** Semrush charges $99 a month for each extra user on the AI Visibility Toolkit, and SE Ranking’s Core plan includes one seat, so count the people who need a login before you pick a plan.
@@ -122,7 +122,7 @@ Free plan
 
 | Tool                                                                                                          | Starts at                                   | Covers                                       | Best for                                                                     |
 |---------------------------------------------------------------------------------------------------------------|---------------------------------------------|----------------------------------------------|------------------------------------------------------------------------------|
-| ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)**Arrowsterr** | Free, then $39/mo                          | Google and AI answers (6 AIs)                | Teams that want AI tracking plus research, content and fixes in one platform |
+| ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)**Arrowsterr** | $19/mo (one toolset), $29 with both       | Google and AI answers (6 AIs)                | Teams that want AI tracking plus research, content and fixes in one platform |
 | ![](https://www.google.com/s2/favicons?domain=semrush.com&sz=64)**Semrush**                                   | $99/mo (AI toolkit), $139/mo (SEO)        | Google and AI answers (4 AIs)                | Teams that want the widest SEO toolkit                                       |
 | ![](https://www.google.com/s2/favicons?domain=ahrefs.com&sz=64)**Ahrefs**                                     | $129/mo                                    | Google, plus AI answers via Brand Radar      | SEO teams that live in backlink and keyword data                             |
 | ![](https://www.google.com/s2/favicons?domain=seranking.com&sz=64)**SE Ranking**                              | $129/mo                                    | Google and AI answers (5 AIs)                | SEO teams that want AI tracking inside a suite                               |
@@ -142,7 +142,7 @@ The 13 best AI SEO tools compared.
 
 ![](https://www.google.com/s2/favicons?domain=keyword.com&sz=64)Keyword.com**$9.80/mo**
 
-![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)Arrowsterr**$39/mo**
+![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)Arrowsterr**$19/mo**
 
 ![](https://www.google.com/s2/favicons?domain=surferseo.com&sz=64)Surfer**$49/mo**
 
@@ -164,7 +164,7 @@ The 13 best AI SEO tools compared.
 
 ![](https://www.google.com/s2/favicons?domain=alliai.com&sz=64)Alli AI**$299/mo**
 
-Lowest list price for a paid plan. Surfer, Writesonic and Rank Math AI are shown at their monthly rate billed yearly, since that is the price their pages list. Rank Math prices in euros before VAT, and €5.99 is the first year rate. Nightwatch prices in euros. Semrush’s $99 is the AI Visibility Toolkit, and its SEO plan starts at $139. Arrowsterr, Ahrefs and Rank Math also have free plans.
+Lowest list price for a paid plan. Surfer, Writesonic and Rank Math AI are shown at their monthly rate billed yearly, since that is the price their pages list. Rank Math prices in euros before VAT, and €5.99 is the first year rate. Nightwatch prices in euros. Semrush’s $99 is the AI Visibility Toolkit, and its SEO plan starts at $139. Arrowsterr’s $19 is for one toolset, or $29 with both. Ahrefs and Rank Math also have free plans.
 
 Starting price per month
 
@@ -283,36 +283,35 @@ What to look for
 
 #### Key features
 
-- **Organic Research:** [Keyword research](https://arrowsterr.com/platform/organic-search/) shows volume, difficulty, intent, CPC and a trend over 12 months, and Competitive Analysis and keyword gap list the terms rivals rank for and you don’t.
+- **SEO Research:** [Keyword research](https://arrowsterr.com/platform/organic-search/) shows volume, difficulty, intent, CPC and a trend over 12 months, and Competitive Analysis and keyword gap list the terms rivals rank for and you don’t.
 - **Topic Bank and briefs:** An AI agent lists the keywords most likely to bring revenue, with buying intent first. Content Briefs are built from Google’s top 10, and the Editorial Calendar plans the work.
-- **Agentic Writer:** On Pro and up, it drafts pages in your brand voice and publishes to WordPress, Webflow, Shopify, HubSpot or Ghost.
+- **Agentic Writer:** On every plan with SEO Research, it drafts pages in your brand voice and publishes to WordPress, Webflow, Shopify, HubSpot or Ghost.
 - **Zippie, the AI agent:** It audits your site for missing meta descriptions, missing alt text and robots.txt rules that block AI crawlers, then applies fixes to WordPress or Ghost after you approve.
 - **AI Visibility:** From your URL it suggests 5 topics with 5 prompts each, then tracks ChatGPT, Gemini, Google AI Overviews and AI Mode daily and Claude and Perplexity weekly. You see visibility, position, sentiment, share of voice and each AI’s full answer, and Sources groups the pages AI cites by type, such as Reddit or review sites.
 - **Traffic and MCP:** One line of code shows exact visits from ChatGPT, Perplexity, Gemini and other AI assistants, with a 0 to 100 buyer score per visitor, and the [MCP server](https://arrowsterr.com/mcp/) lets you ask Claude or ChatGPT about your numbers.
 
 #### Pros
 
-- **Six AIs from $39:** The $39 plan tracks 6 AIs with no model add-ons.
-- **Free forever plan:** You can start without a credit card and keep a Free forever plan.
+- **Six AIs from $19:** The $19 plan tracks 25 prompts on 6 AIs with no model add-ons.
+- **Writer on Starter:** The Agentic Writer comes with every plan that has SEO Research, Starter included.
 - **Google and AI work together:** It covers research, briefs, drafts and site fixes as well as AI tracking.
 - **You stay in control:** Zippie waits for your approval before it changes anything, and every change can be undone.
 
 #### Cons
 
 - **No Google rank tracker:** You need to pair it with Search Console or a tracker like Nightwatch.
-- **One toolset on Starter:** Starter opens one toolset, and the Agentic Writer needs Pro ($179/month).
 - **Weekly checks on two AIs:** Claude and Perplexity are checked weekly.
+- **Paid after the trial:** After the 7 day trial, you need a paid plan.
 - **Site fixes on two platforms:** Zippie applies fixes to WordPress and Ghost only.
 
 #### Price and plans
 
-You can use Arrowsterr free forever with no credit card, and a free 7 day trial opens both toolsets. Paid plans are as follows.
+Every plan starts with a 7-day free trial, no credit card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price. Plans are as follows.
 
-- Free: $0 forever for 10 prompts checked weekly on ChatGPT and AI Overviews, plus 200 research tasks a month.
-- Starter: $39 per month ($33 billed yearly) for one toolset, either AI Visibility (50 prompts checked daily) or Organic Research (3,000 research tasks a month), with 3 brands and 2 seats.
-- Pro: $179 per month ($152 yearly) for both toolsets, 150 prompts daily, 8,000 tasks, 10 brands, 5 seats and the Agentic Writer.
-- Agency: $499 per month ($424 yearly) for 400 prompts, 20,000 tasks, unlimited brands, 15 seats and white label reports.
-- Enterprise: from $1,500 per month for 1,000 prompts and SSO.
+- Starter: $29 per month ($25 billed yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89 per month ($76 billed yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249 per month ($212 billed yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
+- Enterprise: from $1,500 per month for 1,500+ prompts and SSO.
 
 [Try Arrowsterr free](https://app.arrowsterr.com/) to find your Google and AI gaps in one place.
 
@@ -862,7 +861,7 @@ Export draft
 The steps are:
 
 - **Spot the gap:** AI Visibility lists the prompts where competitors get named and you don’t.
-- **Turn it into keywords:** Organic Research shows volume, difficulty and intent for each idea.
+- **Turn it into keywords:** SEO Research shows volume, difficulty and intent for each idea.
 - **Choose what to write:** The Topic Bank puts keywords with buying intent at the top.
 - **Brief and draft:** A brief built from Google’s top 10 feeds the Agentic Writer, which drafts in your brand voice.
 - **Publish and fix:** Send the page to your CMS, and let Zippie fix site issues once you approve.
@@ -894,7 +893,7 @@ Google rankings and AI mentions don’t always move together. Track your main ke
 
 ### What is the best AI SEO tool?
 
-It depends on the jobs you need covered. Semrush, Ahrefs and Search Atlas cover all six jobs in this guide with higher plans or add-ons. Arrowsterr covers five, including AI answer tracking on 6 AIs from $39 a month, and pairs well with a rank tracker. Surfer, Frase and Clearscope focus on content.
+It depends on the jobs you need covered. Semrush, Ahrefs and Search Atlas cover all six jobs in this guide with higher plans or add-ons. Arrowsterr covers five, including AI answer tracking on 6 AIs from $19 a month, and pairs well with a rank tracker. Surfer, Frase and Clearscope focus on content.
 
 ### Can AI SEO tools track ChatGPT and Google AI Overviews?
 
@@ -910,7 +909,7 @@ AI drafts can rank when an editor adds real facts, examples and a clear point of
 
 ### Is there a free AI SEO tool?
 
-Yes, there are several. Arrowsterr has a Free forever plan with 10 prompts checked weekly and 200 research tasks a month. Ahrefs Free and the Rank Math plugin are free too. Arrowsterr also has [free SEO tools](https://arrowsterr.com/free-tools/).
+Yes, there are several. Ahrefs Free and the Rank Math plugin are free. Arrowsterr has [free SEO tools](https://arrowsterr.com/free-tools/), and its paid plans start with a 7-day free trial, no card.
 
 ## Summary: best AI SEO tools
 
@@ -918,4 +917,4 @@ Search work is now measured in two places, Google rankings and AI answers. Most 
 
 List the SEO jobs your team does every week, then pick the tool that covers the most of them on a plan you can afford. Semrush and Ahrefs have the biggest data sets. Surfer, Frase and Clearscope are built for writers, and Nightwatch and Keyword.com fit teams that mainly track rankings.
 
-Arrowsterr suits teams that want AI tracking, research, content and site fixes in one place, with an agent that does part of the work. You can start on the [Free forever plan](https://arrowsterr.com/pricing/), with no credit card, and move up when you need more prompts or the Agentic Writer.
+Arrowsterr suits teams that want AI tracking, research, content and site fixes in one place, with an agent that does part of the work. You can start with a [7-day free trial](https://arrowsterr.com/pricing/), with no credit card. Plans run from $19 a month (one toolset) or $29 with both, and you can move up when you need more prompts or tasks.

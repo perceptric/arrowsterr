@@ -78,7 +78,7 @@ const FAQ: { q: string; a: string }[] = [
   { q: "Do my brands share prompts?", a: "Yes. Your prompts are one pool for the whole workspace. Split them between your brands any way you like." },
   {
     q: "What is a task?",
-    a: `Every action you run uses a few tasks: a Zippie or MCP step is ${TASK_COST.mcp}, a keyword lookup ${TASK_COST.keyword}, a domain report ${TASK_COST.domain}, a competitive analysis ${TASK_COST.gap} and a content brief ${TASK_COST.brief}. Tracking your prompts never uses tasks.`,
+    a: `Every action you run uses a few tasks: a Zippie message is ${TASK_COST.ai}, an MCP step ${TASK_COST.mcp}, a keyword lookup ${TASK_COST.keyword}, a domain report ${TASK_COST.domain}, a competitive analysis ${TASK_COST.gap} and a content brief ${TASK_COST.brief}. Tracking your prompts never uses tasks.`,
   },
   {
     q: "How many articles can I write?",

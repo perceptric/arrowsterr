@@ -42,7 +42,7 @@ Most SaaS teams are short on content time. A tool that turns gaps into briefs an
 
 | Tool | Starts at | AIs tracked | Best for |
 |---|---|---|---|
-| Arrowsterr | Free, Starter $39/mo | 6 | SaaS teams that want tracking, keyword research and content in one tool |
+| Arrowsterr | $19/mo (one toolset), $29 with both | 6 | SaaS teams that want tracking, keyword research and content in one tool |
 | Peec AI | $95/mo | 3 you pick | Product marketing teams that want clean daily tracking |
 | Profound | Custom | Up to 9 | Late stage SaaS with an enterprise budget |
 | Scrunch | $250/mo yearly | 4, up to 9 on Enterprise | Teams that want page audits for AI crawlers |
@@ -74,7 +74,6 @@ Most SaaS teams are short on content time. A tool that turns gaps into briefs an
 - Built for SaaS sources: The Sources page shows how much G2 and Capterra shape your answers.
 - Proof of pipeline: AI visits tie to leads, so you can show the work pays off.
 - Wide AI coverage: 6 AIs, with ChatGPT, Gemini, Google AI Overviews and AI Mode checked daily.
-- Free plan: 10 prompts weekly on ChatGPT and Google AI Overviews, free forever.
 
 **Cons**
 
@@ -82,11 +81,11 @@ Most SaaS teams are short on content time. A tool that turns gaps into briefs an
 
 **Price and plans**
 
-Arrowsterr has a free plan, plus a free trial for 7 days with no card. Paid plans are as follows.
+Every plan starts with a 7-day free trial, no card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price. Plans are as follows.
 
-- Starter: $39 per month ($33 yearly). Pick AI Visibility or Organic Research. AI Visibility covers 50 prompts.
-- Pro: $179 per month ($152 yearly). Both toolsets, 150 prompts and the Agentic Writer.
-- Agency: $499 per month.
+- Starter: $29 per month ($25 yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89 per month ($76 yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249 per month ($212 yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
 - Enterprise: from $1,500 per month.
 
 ### 2. Peec AI
@@ -368,8 +367,8 @@ If visibility rises and signups stay flat, check your landing pages. The AI may 
 
 ## How to choose an AI search visibility tool for SaaS
 
-- Seed or Series A with a small team: start with Arrowsterr's free plan or Starter, or Otterly Lite. Track 15 to 50 prompts.
-- Series B with a content team: Arrowsterr Pro has both toolsets and the Agentic Writer. Peec AI fits if you only want tracking.
+- Seed or Series A with a small team: start with Arrowsterr Starter or Otterly Lite. Track 15 to 50 prompts.
+- Series B with a content team: Arrowsterr Pro gives 75 prompts and 4,000 tasks (about 20 articles) a month for $89. Peec AI fits if you only want tracking.
 - Already on Semrush: the AI Visibility Toolkit is easy to add for a few prompts. Price it against a full tool once you pass 50 prompts.
 - Late stage with a security review: Profound and Scrunch Enterprise have SSO and wide engine coverage.
 

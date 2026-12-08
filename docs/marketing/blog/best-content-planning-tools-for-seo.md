@@ -17,7 +17,7 @@ The 14 tools below cover both kinds. Each review says which kind it is and lists
 
 Content planning tools for SEO: main points
 
-- SEO planning tools start at $29 to $129 a month. Ahrefs Starter is $29, Arrowsterr $39 (plus a Free forever plan), Frase $49, Keyword Insights $58, the Semrush Content Toolkit $60, and Clearscope and SE Ranking $129.
+- SEO planning tools start at $19 to $129 a month. Arrowsterr is $19 (one toolset), Ahrefs Starter $29, Frase $49, Keyword Insights $58, the Semrush Content Toolkit $60, and Clearscope and SE Ranking $129.
 - Calendar and workflow tools often start free. Google Sheets is free, Notion and Asana have free plans, and Notion Plus is $10 per seat a month billed yearly.
 - Clustering often sits on a higher plan. Surfer’s Topical Map comes with Pro ($182 a month billed yearly), and Ahrefs’ Parent Topic clustering needs Standard ($249 a month).
 - Brief limits vary widely. MarketMuse Optimize includes 5 briefs a month, Clearscope Essentials includes 20 Topic Explorations, and each Arrowsterr brief uses 100 tasks from the plan.
@@ -120,7 +120,7 @@ AI writer
 
 | Tool                                                                                                          | Kind                  | Starts at                          | Best for                                                                   |
 |---------------------------------------------------------------------------------------------------------------|-----------------------|------------------------------------|----------------------------------------------------------------------------|
-| ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)**Arrowsterr** | Both                  | Free, then $39/mo                 | Teams that plan by revenue and take each topic through to a published page |
+| ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)**Arrowsterr** | Both                  | $19/mo (one toolset)               | Teams that plan by revenue and take each topic through to a published page |
 | ![](https://www.google.com/s2/favicons?domain=marketmuse.com&sz=64)**MarketMuse**                             | SEO planning          | Free                               | Large sites that need topic authority and content inventories              |
 | ![](https://www.google.com/s2/favicons?domain=clearscope.io&sz=64)**Clearscope**                              | SEO planning          | $129/mo                           | Content teams that want topic exploration and draft grading                |
 | ![](https://www.google.com/s2/favicons?domain=surferseo.com&sz=64)**Surfer**                                  | SEO planning          | $49/mo billed yearly              | Writers who want topical maps tied to an editor                            |
@@ -141,11 +141,11 @@ Content planning tools for SEO compared.
 
 ![](https://www.google.com/s2/favicons?domain=asana.com&sz=64)Asana**$13.49/user**
 
+![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)Arrowsterr**$19/mo**
+
 ![](https://www.google.com/s2/favicons?domain=ahrefs.com&sz=64)Ahrefs**$29/mo**
 
 ![](https://www.google.com/s2/favicons?domain=coschedule.com&sz=64)CoSchedule**$29/mo**
-
-![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)Arrowsterr**$39/mo**
 
 ![](https://www.google.com/s2/favicons?domain=frase.io&sz=64)Frase**$49/mo**
 
@@ -161,7 +161,7 @@ Content planning tools for SEO compared.
 
 ![](https://www.google.com/s2/favicons?domain=seranking.com&sz=64)SE Ranking**$129/mo**
 
-Lowest list price for a paid plan, billed monthly where the company publishes a monthly price. Surfer, CoSchedule and Notion are shown at their yearly rate, the only one their pages list. Notion and Asana price per seat, and StoryChief prices in euros. Arrowsterr, MarketMuse, CoSchedule, Notion, Asana and Google Sheets also have free plans. MarketMuse doesn’t list paid prices on its pricing page, so it isn’t shown.
+Lowest list price for a paid plan, billed monthly where the company publishes a monthly price. Surfer, CoSchedule and Notion are shown at their yearly rate, the only one their pages list. Notion and Asana price per seat, and StoryChief prices in euros. Arrowsterr’s $19 is for one toolset. MarketMuse, CoSchedule, Notion, Asana and Google Sheets also have free plans. MarketMuse doesn’t list paid prices on its pricing page, so it isn’t shown.
 
 Starting price per month for a paid plan
 
@@ -281,34 +281,32 @@ What to look for
 #### Key features
 
 - **Revenue-driven Topic Bank:** An AI agent lists the keywords most likely to bring revenue and puts buying intent first, so the plan starts with pages that can sell.
-- **Organic Research:** Keyword research shows volume, difficulty, intent, CPC and a trend over 12 months, and Competitive Analysis and keyword gap find the keywords competitors rank for and you don’t.
+- **SEO Research:** Keyword research shows volume, difficulty, intent, CPC and a trend over 12 months, and Competitive Analysis and keyword gap find the keywords competitors rank for and you don’t.
 - **Content Briefs:** Each brief is built from Google’s top 10 results for the target keyword.
 - **Editorial Calendar:** Topics move from the Topic Bank onto dated slots in the same workspace.
-- **Agentic Writer and publishing:** On Pro and up, the writer turns a brief into a draft in your brand voice, and pages publish to 5 CMSs: WordPress, Webflow, Shopify, HubSpot or Ghost.
-- **Content Performance Report:** On Pro, it shows how published pages perform, and the AI Visibility toolset shows whether AI answers start to name you.
+- **Agentic Writer and publishing:** On every plan with SEO Research, the writer turns a brief into a draft in your brand voice, and pages publish to 5 CMSs: WordPress, Webflow, Shopify, HubSpot or Ghost.
+- **Content Performance Report:** It shows how published pages perform, and the AI Visibility toolset shows whether AI answers start to name you.
 
 #### Pros
 
 - It covers research, priorities, briefs, the calendar, drafts and publishing in one place.
 - The plan puts the pages most likely to bring revenue first.
-- There’s a Free forever plan, and the 7 day trial needs no credit card.
+- Starter with SEO Research is $19 a month, and the 7 day trial needs no credit card.
 
 #### Cons
 
-- The Agentic Writer and Content Performance Report need Pro ($179/month).
-- Each brief uses 100 tasks from the plan.
-- Starter opens one toolset at a time, so AI tracking and content planning together need Pro.
+- Each brief uses 100 tasks from the plan, and each article uses 200.
+- You need a paid plan once the 7 day trial ends.
 
 #### Price and plans
 
-You can start on the Free forever plan with no credit card, or try both toolsets for 7 days. Paid plans start at $39/mo ($33/mo billed yearly) and are as follows.
+Every plan starts with a 7-day free trial, no credit card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price. Plans start at $19/mo with one toolset or $29/mo with both, and are as follows.
 
-- Free: $0 forever, with 200 research tasks a month and 10 prompts checked weekly on ChatGPT and Google AI Overviews.
-- Starter: $39/month ($33 billed yearly) for one toolset, with Organic Research giving 3,000 tasks, Topic Bank, briefs, Editorial Calendar, 3 brands and 2 seats.
-- Pro: $179/month ($152 yearly) for both toolsets, 8,000 tasks, 10 brands, 5 seats, the Agentic Writer and the Content Performance Report.
-- Agency: $499/month ($424 yearly) for 20,000 tasks, unlimited brands and 15 seats.
+- Starter: $29/month ($25 billed yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89/month ($76 billed yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249/month ($212 billed yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
 - Enterprise: from $1,500/month.
-- Task packs: start at $15 for 1,000 tasks.
+- Task packs: one-time packs that never expire, from $12 for 1,000 tasks.
 
 [Try Arrowsterr free](https://app.arrowsterr.com/) to plan your content by revenue and take each topic to a published page.
 
@@ -845,11 +843,11 @@ Export draft
 
 In Arrowsterr, the work runs in this order:
 
-1.  Organic Research shows volume, difficulty, intent and CPC, and Competitive Analysis finds the keywords rivals rank for and you don’t.
+1.  SEO Research shows volume, difficulty, intent and CPC, and Competitive Analysis finds the keywords rivals rank for and you don’t.
 2.  The Topic Bank’s AI agent ranks the topics and puts the keywords most likely to bring revenue first.
 3.  A brief built from Google’s top 10 sets the headings and questions to answer for each page.
 4.  You move each topic onto the Editorial Calendar.
-5.  On Pro, the Agentic Writer drafts the page in your brand voice, and it publishes to WordPress, Webflow, Shopify, HubSpot or Ghost.
+5.  The Agentic Writer drafts the page in your brand voice, and it publishes to WordPress, Webflow, Shopify, HubSpot or Ghost.
 6.  The Content Performance Report shows which pages bring traffic.
 
 The tips below work with any tool.
@@ -898,10 +896,10 @@ Most teams plan 1 quarter ahead and set firm dates for the next 4 to 6 weeks. Th
 
 ### Can one tool handle the whole plan from keyword to published page?
 
-Yes. Arrowsterr covers keyword research, a Topic Bank ranked by revenue, briefs, an Editorial Calendar, the Agentic Writer on Pro and publishing to 5 CMSs. Frase also pairs clusters and briefs with a calendar.
+Yes. Arrowsterr covers keyword research, a Topic Bank ranked by revenue, briefs, an Editorial Calendar, the Agentic Writer and publishing to 5 CMSs. Frase also pairs clusters and briefs with a calendar.
 
 ## Summary: best content planning tools for SEO
 
 SEO teams already on Semrush, Ahrefs or SE Ranking can plan inside the suite they use and add a calendar in Notion, Asana or Google Sheets. Teams that want clusters, briefs and a calendar in one tool can look at Frase, or at Arrowsterr if they also want topics ranked by revenue, an AI writer and publishing in the same place.
 
-To try it on your own site, [start on Arrowsterr’s free forever plan](https://arrowsterr.com/pricing/), or try both toolsets for 7 days. No credit card is needed.
+To try it on your own site, [start Arrowsterr’s 7-day free trial](https://arrowsterr.com/pricing/). No credit card is needed.

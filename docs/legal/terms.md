@@ -14,7 +14,7 @@ You must give a real email address and keep your sign-in safe. You are responsib
 
 ## 3. Free trial
 
-New accounts get one 14-day free trial of the Scale plan. No card is needed. When the trial ends, your workspace becomes read-only until you pick a plan. Your data stays safe. One trial per person.
+New accounts get one 7-day free trial. No card is needed. When the trial ends, your workspace becomes read-only until you pick a plan. Your data stays safe. One trial per person.
 
 ## 4. Plans, billing and renewal
 
@@ -29,7 +29,7 @@ New accounts get one 14-day free trial of the Scale plan. No card is needed. Whe
 
 ## 5. Allowances and fair use
 
-Each plan includes allowances, like prompts tracked, content briefs and content plans per month, and research lookups per day. Monthly allowances reset on your billing date, and daily ones at midnight UTC. AI features are subject to fair use. We may limit use that is far beyond normal for your plan or that harms the service for others.
+Each plan includes allowances, like prompts checked daily, tasks each month, brands and seats. Monthly allowances reset on your billing date, and daily ones at midnight UTC. AI features are subject to fair use. We may limit use that is far beyond normal for your plan or that harms the service for others.
 
 ## 6. Your content
 

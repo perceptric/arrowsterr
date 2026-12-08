@@ -55,7 +55,7 @@ If 3 AIs fit your buyers and you already have content tools, Peec AI is a good c
 
 | Tool | Starts at | AIs tracked | Best for |
 |---|---|---|---|
-| Arrowsterr | Free, then $39/mo | 6: ChatGPT, Gemini, AI Overviews, AI Mode, Claude, Perplexity | Tracking plus research and content in one tool |
+| Arrowsterr | $19/mo (one toolset) | 6: ChatGPT, Gemini, AI Overviews, AI Mode, Claude, Perplexity | Tracking plus research and content in one tool |
 | Otterly.ai | $29/mo | 4 base, 7 with paid extras | Low cost to start |
 | Profound | Free trial, then custom | Up to 9 on Enterprise | Large brands with enterprise needs |
 | Rankscale | About $20/mo | Many engines, credit based | Paying per check |
@@ -77,7 +77,7 @@ Arrowsterr comes first because we build it. Prices are from October 2026, and ev
 
 **Key features**
 
-- 6 AIs on every paid plan: ChatGPT, Gemini, AI Overviews and AI Mode run daily, and Claude and Perplexity run weekly.
+- 6 AIs on every plan: ChatGPT, Gemini, AI Overviews and AI Mode run daily, and Claude and Perplexity run weekly.
 - Sources page: Splits the pages AI cites into your pages, other sites and review sites.
 - Competitive Analysis: Compares your keywords with a rival's, using rivals pulled from your AI answers.
 - Content Plan: Turns gaps into a list of pages to write.
@@ -85,10 +85,9 @@ Arrowsterr comes first because we build it. Prices are from October 2026, and ev
 
 **Pros**
 
-- Claude without Enterprise: Claude is on every paid plan, from $39 per month.
-- 6 AIs on Pro: 150 prompts on 6 AIs for $179 per month.
+- Claude without Enterprise: Claude is on every plan, from $19 per month.
+- 6 AIs on Pro: 75 prompts on 6 AIs for $89 per month.
 - Tracking and fixing in one app: Research, planning and writing sit next to your AI data.
-- Free plan: 10 prompts checked weekly on ChatGPT and Google AI Overviews, free forever.
 
 **Cons**
 
@@ -96,12 +95,11 @@ Arrowsterr comes first because we build it. Prices are from October 2026, and ev
 
 **Price and plans**
 
-You can try both toolsets free for 7 days, with no card. There is also a free forever plan.
+Every plan starts with a 7-day free trial, no card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price.
 
-- Free: 10 prompts checked weekly on ChatGPT and Google AI Overviews.
-- Starter: $39 per month ($33 per month yearly). Pick AI Visibility (50 prompts) or Organic Research.
-- Pro: $179 per month ($152 per month yearly). Both toolsets, 150 prompts, 10 brands and the Agentic Writer.
-- Agency: $499 per month. 400 prompts, unlimited brands and white label reports.
+- Starter: $29 per month ($25 per month yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89 per month ($76 per month yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249 per month ($212 per month yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
 - Enterprise: from $1,500 per month.
 
 ### 2. Otterly.ai
@@ -353,11 +351,11 @@ Brand Radar is sold on top of an Ahrefs plan.
 
 ### Is there a free Peec AI alternative?
 
-Yes. Arrowsterr has a free plan with 10 prompts checked weekly on ChatGPT and Google AI Overviews. AthenaHQ has a free tier with 300 credits.
+AthenaHQ has a free tier with 300 credits. Arrowsterr starts every plan with a 7-day free trial, no card. After that, Starter is $19/mo with AI Visibility only.
 
 ### Which Peec AI alternative tracks Claude without Enterprise pricing?
 
-Arrowsterr tracks Claude on every paid plan, from $39/mo. Otterly.ai sells Claude as an extra, from $29/mo on Lite.
+Arrowsterr tracks Claude on every plan, from $19/mo. Otterly.ai sells Claude as an extra, from $29/mo on Lite.
 
 ### Is Peec AI cheaper than Profound?
 

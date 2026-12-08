@@ -60,7 +60,7 @@ We make Arrowsterr, and it sits at #1 below. Weigh that as you read. Every price
 
 | Tool | Starts at | AIs tracked | Best for |
 |---|---|---|---|
-| Arrowsterr | Free; paid from $39/mo | 6, with ChatGPT daily | Rank tracking plus the fixes |
+| Arrowsterr | $19/mo (one toolset) | 6, with ChatGPT daily | Rank tracking plus the fixes |
 | Otterly.ai | $29/mo | 4 base, more as paid extras | A low cost first tracker |
 | Peec AI | $95/mo | 3 you pick | Daily tracking with clean reports |
 | Keyword.com | $39/mo for AI Visibility | Several | Teams that also track Google ranks |
@@ -90,9 +90,9 @@ We make Arrowsterr, and it sits at #1 below. Weigh that as you read. Every price
 
 - Rank and fix in one place: Find a prompt where ChatGPT skips you, then plan and write the page that fixes it.
 - Both numbers: Visibility and average position for every prompt.
-- Wide coverage: 6 AIs on standard plans, with ChatGPT checked daily.
+- Wide coverage: 6 AIs on every plan, with ChatGPT checked daily.
 - Clear link to results: Traffic shows which ChatGPT visits reach your site.
-- Free to start: A free forever plan and a 7 day trial with no card.
+- Easy to test: Every plan starts with a 7 day free trial, no card.
 
 **Cons**
 
@@ -100,12 +100,11 @@ We make Arrowsterr, and it sits at #1 below. Weigh that as you read. Every price
 
 **Price and plans**
 
-Arrowsterr has a free forever plan and a free trial for 7 days, with no card. Paid plans cost less on yearly billing.
+Every plan starts with a 7-day free trial, no card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price. Plans cost less on yearly billing.
 
-- Free forever: 10 prompts weekly on ChatGPT and Google AI Overviews.
-- Starter: $39 per month ($33 yearly) with 50 prompts on the AI Visibility toolset.
-- Pro: $179 per month ($152 yearly) with 150 prompts, keyword research and the Agentic Writer.
-- Agency: $499 per month ($424 yearly) with 400 prompts and white label reports.
+- Starter: $29 per month ($25 yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89 per month ($76 yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249 per month ($212 yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
 - Enterprise: from $1,500 per month.
 
 ### 2. Otterly.ai
@@ -362,7 +361,7 @@ Sign out, then ask it the questions your buyers ask, several times each. For a r
 
 ### How much does a ChatGPT rank tracker cost?
 
-From free to thousands a month. Arrowsterr has a free plan with 10 weekly prompts. Paid trackers start around $29/mo to $95/mo for 15 to 50 prompts.
+From under $20 to thousands a month. Arrowsterr starts at $19/mo for 25 prompts on 6 AIs, with AI Visibility only. Other trackers start around $29/mo to $95/mo for 15 to 50 prompts.
 
 ### Does ChatGPT use Google rankings?
 
