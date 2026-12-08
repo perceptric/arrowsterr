@@ -11,19 +11,19 @@ source: imported from the live post on arrowsterr.com
 
 Many startups run SEO with a small team. That team still needs to know which searches its buyers type and which pages turn visits into signups. Free tools from Google and Bing cover most of the work, and one paid plan adds the keyword data.
 
-Of the 13 tools below, 11 have a free plan or a free version you can keep using. Each review lists the free limits, the lowest paid plan, the main features, pros and cons.
+Of the 13 tools below, 10 have a free plan or a free version you can keep using. Each review lists the free limits, the lowest paid plan, the main features, pros and cons.
 
 SEO tools for startups: main points
 
 - Google Search Console, Google Analytics 4, Bing Webmaster Tools, Ahrefs’ free plan for verified sites and Screaming Frog (up to 500 URLs a crawl) are free, and so are the core Rank Math and Yoast plugins.
-- Keyword data is the first thing to pay for. Keywords Everywhere starts at $84 a year, Ahrefs Starter and Ubersuggest at $29 a month, and Arrowsterr Starter at $39 a month with 3,000 research tasks.
-- Free plans have set limits. Semrush’s free account allows 10 requests a day in its main tools, Ubersuggest gives 3 searches a day with an account, and Arrowsterr Free includes 200 research tasks a month.
-- Full suites start above $100 a month. SE Ranking Core is $129, Semrush’s SEO plan is $139 and Arrowsterr Pro, which includes an AI writer, is $179.
-- AI search is part of SEO now. Arrowsterr’s free plan checks 10 prompts weekly on ChatGPT and Google AI Overviews, and Bing Webmaster Tools shows Copilot citations for free.
+- Keyword data is the first thing to pay for. Keywords Everywhere starts at $84 a year, Arrowsterr Starter at $19 a month with SEO Research only (1,200 tasks), and Ahrefs Starter and Ubersuggest at $29 a month.
+- Free plans have set limits. Semrush’s free account allows 10 requests a day in its main tools, and Ubersuggest gives 3 searches a day with an account.
+- Full suites start above $100 a month. SE Ranking Core is $129 and Semrush’s SEO plan is $139.
+- AI search is part of SEO now. Bing Webmaster Tools shows Copilot citations for free, and Arrowsterr tracks 25 prompts on 6 AIs from $19 a month.
 
 **The best SEO tools for startups, by job:**
 
-- **Arrowsterr** for keyword research, content and AI search tracking in one platform, with a free forever plan
+- **Arrowsterr** for keyword research, content and AI search tracking in one platform, with a 7 day free trial
 - **Google Search Console** for free data on the Google searches that already find you
 - **Google Analytics 4** for free data on which visits turn into signups
 - **Bing Webmaster Tools** for free Bing indexing data and Copilot citations
@@ -79,9 +79,9 @@ We compared each tool on the same points, using its free plan or trial, docs and
 - Start with the free Google and Bing tools. Search Console is the only tool that shows your real Google clicks and impressions, so set it up first and use it every week.
 - Pay for keyword data first. Most free plans cap keyword lookups at a few a day. A paid plan such as Ahrefs Starter, Ubersuggest, Keywords Everywhere or Arrowsterr Starter raises that limit.
 - Check how the plan bills. Keywords Everywhere, Rank Math PRO, Yoast SEO Premium and Screaming Frog bill only yearly. Ahrefs Starter bills only monthly. A yearly plan is harder to cancel early.
-- Count the limits that matter to you. Ahrefs Starter has 200 credits a month and tracks 50 keywords. Arrowsterr Starter has 3,000 research tasks, and a keyword lookup uses 10. Decide how many lookups you need in a month before you compare plans.
-- Look for help with the writing. Keyword data tells you what to write, and the pages still need someone to write them. Arrowsterr Pro and Surfer help with drafts, and the WordPress plugins help with titles and on page checks.
-- Track AI search early. A baseline taken now lets you see later whether ChatGPT and Google’s AI answers start to name you. Arrowsterr’s free plan and Bing Webmaster Tools both cover this at no cost.
+- Count the limits that matter to you. Ahrefs Starter has 200 credits a month and tracks 50 keywords. Arrowsterr Starter has 1,200 tasks a month, and a keyword lookup uses 10. Decide how many lookups you need in a month before you compare plans.
+- Look for help with the writing. Keyword data tells you what to write, and the pages still need someone to write them. Arrowsterr and Surfer help with drafts, and the WordPress plugins help with titles and on page checks.
+- Track AI search early. A baseline taken now lets you see later whether ChatGPT and Google’s AI answers start to name you. Bing Webmaster Tools covers part of this at no cost, and Arrowsterr tracks 6 AIs from $19 a month.
 
 ## The 13 best SEO tools for startups compared
 
@@ -99,7 +99,7 @@ WordPress plugin
 
 | Tool                                                                                                          | Free plan                            | Lowest paid plan          | Best for                                                                   |
 |---------------------------------------------------------------------------------------------------------------|--------------------------------------|---------------------------|----------------------------------------------------------------------------|
-| ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)**Arrowsterr** | 200 research tasks and 10 AI prompts | $39/mo                   | Teams that want keyword research, content and AI tracking in one platform  |
+| ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)**Arrowsterr** | 7 day trial, no card                 | $19/mo (one toolset)     | Teams that want keyword research, content and AI tracking in one platform  |
 | ![](https://www.google.com/s2/favicons?domain=search.google.com&sz=64)**Google Search Console**               | Free                                 | None                      | Teams that want the Google searches that already find them                 |
 | ![](https://www.google.com/s2/favicons?domain=analytics.google.com&sz=64)**Google Analytics 4**               | Free                                 | Analytics 360 (paid tier) | Teams that want to see which visits turn into signups                      |
 | ![](https://www.google.com/s2/favicons?domain=bing.com&sz=64)**Bing Webmaster Tools**                         | Free                                 | None                      | Teams that want Bing indexing and Copilot citations                        |
@@ -119,7 +119,7 @@ The 13 best SEO tools for startups compared.
 
 ### ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)1. Arrowsterr
 
-[Arrowsterr](https://arrowsterr.com/) is an agentic SEO and GEO platform for startups that want keyword research, content and AI tracking in one place. It also finds and fixes site issues, and its AI agent, Zippie, applies those fixes after you approve them. Its [startup plans](https://arrowsterr.com/solutions/startups/) begin with a free forever plan that needs no credit card.
+[Arrowsterr](https://arrowsterr.com/) is an agentic SEO and GEO platform for startups that want keyword research, content and AI tracking in one place. It also finds and fixes site issues, and its AI agent, Zippie, applies those fixes after you approve them. Its [startup plans](https://arrowsterr.com/solutions/startups/) start at $19 a month, with a 7 day free trial that needs no credit card.
 
 [Try Arrowsterr free](https://app.arrowsterr.com/) to research keywords and track AI answers in one place.
 
@@ -230,36 +230,35 @@ What to look for
 
 #### Key features
 
-- **Organic Research:** Keyword research shows volume, difficulty, intent, CPC and a trend over 12 months, and Competitive Analysis lists the keywords your competitors rank for and you don’t.
+- **SEO Research:** Keyword research shows volume, difficulty, intent, CPC and a trend over 12 months, and Competitive Analysis lists the keywords your competitors rank for and you don’t.
 - **Topic Bank and Editorial Calendar:** An AI agent lists the keywords most likely to bring revenue, with buying intent first, so you can plan them on a calendar.
-- **Briefs and Agentic Writer:** Briefs are built from Google’s top 10. On Pro, the Agentic Writer drafts the page in your brand voice and publishes it to WordPress, Webflow, Shopify, HubSpot or Ghost.
+- **Briefs and Agentic Writer:** Briefs are built from Google’s top 10. On every plan with SEO Research, the Agentic Writer drafts the page in your brand voice and publishes it to WordPress, Webflow, Shopify, HubSpot or Ghost.
 - **Zippie, the AI agent:** Zippie audits your site for issues like missing meta descriptions, missing alt text and robots.txt rules that block AI crawlers, then fixes them on WordPress or Ghost once you approve.
-- **AI Visibility:** From your URL it suggests 5 topics with 5 prompts each, then tracks how often ChatGPT, Gemini, Google AI Overviews and AI Mode name you, plus Claude and Perplexity weekly on paid plans.
+- **AI Visibility:** From your URL it suggests 5 topics with 5 prompts each, then tracks how often ChatGPT, Gemini, Google AI Overviews and AI Mode name you, plus Claude and Perplexity weekly.
 - **AI traffic and MCP:** One line of code shows exact visits from ChatGPT, Perplexity, Gemini and other AI assistants, and the [Arrowsterr MCP server](https://arrowsterr.com/mcp/) lets you ask Claude or ChatGPT about your numbers.
 
 #### Pros
 
-- **Free forever plan:** You get keyword research and AI tracking for free, and you can try both toolsets for 7 days with no card.
+- **Low entry price:** Starter is $19 a month with one toolset or $29 with both, and you can try it for 7 days with no card.
 - **One login:** Keyword research, briefs and AI search data sit in the same tool.
 - **Safe site fixes:** Zippie only changes your site after you approve, and you can undo every change.
 
 #### Cons
 
-- **One toolset on Starter:** Starter opens one toolset at a time, so research and AI tracking together need Pro at $179 a month.
-- **Writer on Pro only:** The Agentic Writer starts on the Pro plan.
-- **Free allowance:** The free plan includes 200 research tasks a month, and a keyword lookup uses 10.
+- **Paid after the trial:** After the 7 day trial, you need a paid plan.
+- **Task allowance:** Starter includes 1,200 tasks a month, and a keyword lookup uses 10.
 - **Fixes on two platforms:** Zippie applies fixes on WordPress and Ghost only.
 
 #### Price and plans
 
-You can use Arrowsterr free forever with no credit card. Paid plans are as follows.
+Every plan starts with a 7-day free trial, no credit card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price. Plans are as follows.
 
-- Free: $0 forever for 200 research tasks a month and 10 prompts checked weekly on ChatGPT and Google AI Overviews.
-- Starter: $39 per month ($33 per month billed yearly) for one toolset, 3 brands and 2 seats. The toolset is Organic Research with 3,000 tasks a month, or AI Visibility with 50 prompts checked daily.
-- Pro: $179 per month ($152 billed yearly) for both toolsets, 8,000 tasks, 150 prompts, the Agentic Writer, 10 brands and 5 seats.
-- Agency: $499 per month ($424 billed yearly) for 20,000 tasks, 400 prompts, unlimited brands, 15 seats and white label reports.
+- Starter: $29 per month ($25 billed yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89 per month ($76 billed yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249 per month ($212 billed yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
+- Enterprise: from $1,500 per month.
 
-A keyword lookup uses 10 tasks and a content brief uses 100. Task packs start at $15 for 1,000.
+A keyword lookup uses 10 tasks, a content brief uses 100 and an article uses 200. One-time task packs start at $12 for 1,000 and never expire.
 
 [Try Arrowsterr free](https://app.arrowsterr.com/) to research keywords and track AI answers in one place.
 
@@ -785,11 +784,11 @@ Google Search Console, Google Analytics 4 and a free site crawler such as Scream
 
 ### Can a startup do SEO for free?
 
-Yes, for the basics. The free tools in this guide cover indexing, site audits, on page setup and analytics. Free keyword research is limited, though: Semrush allows 10 requests a day, Ubersuggest 3 searches a day and Arrowsterr Free 200 research tasks a month.
+Yes, for the basics. The free tools in this guide cover indexing, site audits, on page setup and analytics. Free keyword research is limited, though: Semrush allows 10 requests a day and Ubersuggest 3 searches a day.
 
 ### How much should a startup spend on SEO tools?
 
-Most startups can begin with the free tools and one paid plan for keyword data. Keywords Everywhere costs $84 a year, Ahrefs Starter and Ubersuggest cost $29 a month and Arrowsterr Starter costs $39 a month. For full suites, SE Ranking Core is $129 a month, Semrush’s SEO plan is $139 and Arrowsterr Pro is $179.
+Most startups can begin with the free tools and one paid plan for keyword data. Keywords Everywhere costs $84 a year, Arrowsterr Starter costs $19 a month with one toolset, and Ahrefs Starter and Ubersuggest cost $29 a month. For full suites, SE Ranking Core is $129 a month and Semrush’s SEO plan is $139.
 
 ### Is Ahrefs or Semrush better for a startup?
 
@@ -797,14 +796,14 @@ For a first paid plan, Ahrefs is easier to start with, thanks to its free plan f
 
 ### Do startups need to track AI search?
 
-It helps, since buyers now ask ChatGPT and Google’s AI for product advice. A free option is enough to start: Arrowsterr’s free plan checks 10 prompts weekly, and Bing Webmaster Tools shows Copilot citations. You can also run a [free AI Snapshot](https://arrowsterr.com/snapshot/) to see what AI says about your brand today.
+It helps, since buyers now ask ChatGPT and Google’s AI for product advice. A low cost start is enough: Bing Webmaster Tools shows Copilot citations for free, and Arrowsterr tracks 25 prompts on 6 AIs from $19 a month. You can also run a [free AI Snapshot](https://arrowsterr.com/snapshot/) to see what AI says about your brand today.
 
 ## Summary: best SEO tools for startups
 
 A startup can cover the basics of SEO with free tools. Set up Search Console, Bing Webmaster Tools and GA4, crawl your site, fix what you find and write the pages your buyers search for.
 
-When you are ready to pay, start with keyword data. Keywords Everywhere, Ahrefs Starter, Ubersuggest and Arrowsterr Starter all cost under $50 a month. Move to a full suite such as SE Ranking, Semrush or Arrowsterr Pro when SEO becomes a main source of signups.
+When you are ready to pay, start with keyword data. Keywords Everywhere, Ahrefs Starter, Ubersuggest and Arrowsterr Starter all cost under $50 a month. Move to a full suite such as SE Ranking or Semrush, or to Arrowsterr Pro, when SEO becomes a main source of signups.
 
 Arrowsterr suits teams that want keyword research, content and AI search data in one place. SE Ranking and Ahrefs suit teams that mainly need rank tracking or backlink data.
 
-To try it without a card, [start on Arrowsterr’s free forever plan](https://arrowsterr.com/pricing/). It includes 200 research tasks a month and 10 AI prompts checked every week.
+To try it without a card, [start Arrowsterr’s 7-day free trial](https://arrowsterr.com/pricing/). Plans start at $19 a month with one toolset, or $29 with both.

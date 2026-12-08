@@ -42,7 +42,7 @@ Clients ask about ChatGPT first. Google AI Overviews and AI Mode come next, then
 
 | Tool | Starts at | AIs tracked | Best for |
 |---|---|---|---|
-| Arrowsterr | Free, Agency $499/mo | 6 | Agencies that want tracking, SEO research, content and white label reports in one plan |
+| Arrowsterr | $19/mo (one toolset), Agency $249/mo | 6 | Agencies that want tracking, SEO research, content and white label reports in one plan |
 | Profound | $399/mo per client workspace | Up to 9 on Enterprise | Agencies with large enterprise clients |
 | Peec AI | $95/mo | 3 you pick | Teams that want clean tracking on a few AIs |
 | Otterly.ai | $29/mo | 4, more as paid extras | Small agencies starting with a few clients |
@@ -67,16 +67,15 @@ Arrowsterr is our product, and it's first on this list. We checked every price i
 - White label reports: On Agency, every page downloads as a PDF in your own Brand Kit, with Arrowsterr's name kept off the report.
 - Scheduled reports: Email PDFs to each client weekly or monthly. Agency has unlimited schedules.
 - Share links: Links for the Prompts and Competitors pages can carry a password and an expiry date, and you can revoke a link at any time.
-- AI tracking and Organic Research: One plan covers both toolsets.
+- AI Visibility and SEO Research: One plan covers both toolsets.
 - Agentic Writer: Turns content plan rows into drafts for each client.
 
 **Pros**
 
 - Reporting and content on one bill: You can sell the content work that follows the report without a second tool.
-- Many brands: Unlimited brands and 15 seats on Agency.
+- Many brands: 25 brands and 15 seats on Agency.
 - Scheduled reports: PDFs go to clients on a set schedule.
 - Wide AI coverage: 6 AIs, with ChatGPT, Gemini, AI Overviews and AI Mode checked daily.
-- Free plan: 10 prompts checked weekly on ChatGPT and Google AI Overviews, free forever.
 
 **Cons**
 
@@ -84,11 +83,11 @@ Arrowsterr is our product, and it's first on this list. We checked every price i
 
 **Price and plans**
 
-Arrowsterr has a free plan, plus a free trial of both toolsets for 7 days with no card. Paid plans are as follows.
+Every plan starts with a 7-day free trial, no card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price. Plans are as follows.
 
-- Starter: $39 per month ($33 yearly), one toolset, 50 prompts, 3 brands.
-- Pro: $179 per month ($152 yearly), 150 prompts, 10 brands, 5 seats.
-- Agency: $499 per month ($424 yearly), 400 prompts, unlimited brands, 15 seats, white label reports.
+- Starter: $29 per month ($25 yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89 per month ($76 yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249 per month ($212 yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
 - Enterprise: from $1,500 per month.
 
 ### 2. Profound
@@ -399,6 +398,6 @@ Tracking shows a baseline in the first month. Changes from new content and revie
 
 ## Summary: best AI visibility tools for agencies
 
-Arrowsterr's Agency plan includes 400 prompts, unlimited brands and white label reports for $499/mo.
+Arrowsterr's Agency plan includes 200 prompts, 25 brands, 15 seats and white label reports for $249/mo.
 
 Set up your first client on the free trial (7 days, no card), then move to Agency at arrowsterr.com/pricing/.

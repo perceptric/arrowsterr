@@ -15,8 +15,8 @@ A few prompts typed into ChatGPT give a first look. Answers change from day to d
 
 AI visibility tools: main points
 
-- Plans range from free to custom enterprise deals. Otterly.ai starts at $29 a month, Arrowsterr at $39, Peec AI at $95 and SE Ranking at $129. Profound sells custom Enterprise plans after a free trial.
-- Otterly.ai’s $29 plan tracks 15 prompts on 4 AIs. Arrowsterr’s $39 plan tracks 50 prompts on 6 AIs, and Peec AI’s $95 plan tracks 50 prompts on 3 models you pick.
+- Plans range from free to custom enterprise deals. Arrowsterr starts at $19 a month (one toolset), Otterly.ai at $29, Peec AI at $95 and SE Ranking at $129. Profound sells custom Enterprise plans after a free trial.
+- Arrowsterr’s $19 plan tracks 25 prompts on 6 AIs. Otterly.ai’s $29 plan tracks 15 prompts on 4 AIs, and Peec AI’s $95 plan tracks 50 prompts on 3 models you pick.
 - Gemini, Google AI Mode and Claude cost extra on some tools.
 - Tools with content plans and writing help your team act on the data.
 
@@ -96,7 +96,7 @@ SEO tools too
 
 | Tool                                                                                                          | Starts at             | AIs tracked                               | Best for                                                          |
 |---------------------------------------------------------------------------------------------------------------|-----------------------|-------------------------------------------|-------------------------------------------------------------------|
-| ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)**Arrowsterr** | Free, then $39/mo    | 6 AIs                                     | Teams who want to track AI answers and fix the gaps in one place  |
+| ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)**Arrowsterr** | $19/mo (one toolset) | 6 AIs                                     | Teams who want to track AI answers and fix the gaps in one place  |
 | ![](https://www.google.com/s2/favicons?domain=seranking.com&sz=64)**SE Ranking**                              | $129/mo              | 5 AIs                                     | SEO teams who want AI tracking inside a full SEO suite            |
 | ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/logos/peec-ai.png)**Peec AI**                  | $95/mo               | 3 models                                  | Teams who want clean reporting, unlimited seats and Looker Studio |
 | ![](https://www.google.com/s2/favicons?domain=tryprofound.com&sz=64)**Profound**                              | Custom (free trial)   | 3 AIs on the trial, up to 9 on Enterprise | Enterprise brands that want prompt volume and AI crawler data     |
@@ -115,9 +115,9 @@ Best AI visibility tools compared.
 
 ![](https://www.google.com/s2/favicons?domain=rankscale.ai&sz=64)Rankscale**$17/mo**
 
-![](https://www.google.com/s2/favicons?domain=otterly.ai&sz=64)Otterly.ai**$29/mo**
+![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)Arrowsterr**$19/mo**
 
-![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)Arrowsterr**$39/mo**
+![](https://www.google.com/s2/favicons?domain=otterly.ai&sz=64)Otterly.ai**$29/mo**
 
 ![](https://www.google.com/s2/favicons?domain=rankprompt.com&sz=64)Rank Prompt**$49/mo**
 
@@ -131,7 +131,7 @@ Best AI visibility tools compared.
 
 ![](https://www.google.com/s2/favicons?domain=athenahq.ai&sz=64)AthenaHQ**$295/mo**
 
-Lowest monthly list price for a paid plan with AI tracking. Rankscale Essentials is billed yearly, and Ahrefs Brand Radar is priced per AI index. Arrowsterr and AthenaHQ also have free plans, and Keyword.com's AI plan uses credits. Nightwatch prices in euros.
+Lowest monthly list price for a paid plan with AI tracking. Rankscale Essentials is billed yearly, and Ahrefs Brand Radar is priced per AI index. Arrowsterr's price is for one toolset. AthenaHQ also has a free plan, and Keyword.com's AI plan uses credits. Nightwatch prices in euros.
 
 Starting price per month
 
@@ -160,26 +160,25 @@ When you add your website, [Arrowsterr](https://arrowsterr.com/) researches your
 
 #### Pros
 
-- The $39 entry plan tracks 50 prompts on 6 AIs.
+- The $19 entry plan tracks 25 prompts on 6 AIs.
 - It researches your brand and suggests prompts, so you don’t start from a blank list.
 - It covers the whole process, from tracking to a published page.
 - The 7 day trial opens both toolsets and needs no credit card.
-- The Free forever plan checks 10 prompts weekly on ChatGPT and Google AI Overviews at no cost.
 
 #### Cons
 
 - Claude and Perplexity are checked weekly, while the other four AIs are checked daily.
-- Starter covers one toolset, and both toolsets need Pro.
+- You need a paid plan once the 7 day trial ends.
+- It has no backlink tools.
 
 #### Price and plans
 
-You can try Arrowsterr free for 7 days with no credit card, or start on the Free forever plan. Paid plans are as follows.
+Every plan starts with a 7-day free trial, no credit card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price. Plans are as follows.
 
-- Free: $0 forever, with 10 prompts checked weekly on ChatGPT and Google AI Overviews.
-- Starter: $39 per month ($33 billed yearly) for one toolset and 50 prompts.
-- Pro: $179 per month ($152 billed yearly) for both toolsets and 150 prompts.
-- Agency: $499 per month ($424 billed yearly) for 400 prompts with white label reports.
-- Enterprise: from $1,500 per month for 1,000 prompts and SSO.
+- Starter: $29 per month ($25 billed yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89 per month ($76 billed yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249 per month ($212 billed yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
+- Enterprise: from $1,500 per month for 1,500+ prompts and SSO.
 
 [Try Arrowsterr free](https://app.arrowsterr.com/) to see which AI answers name your brand.
 

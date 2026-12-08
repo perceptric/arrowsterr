@@ -30,7 +30,7 @@ One of the 6 is Arrowsterr, which we make. We checked every price in October 202
 
 | Tool | Starts at | AIs tracked | Best for |
 |---|---|---|---|
-| Arrowsterr | Free, Starter $39/mo | 6 | Teams that want AI tracking and SEO research in one plan |
+| Arrowsterr | $19/mo (one toolset), $29 with both | 6 | Teams that want AI tracking and SEO research in one plan |
 | SE Ranking | $129/mo | 5 | Teams that want a full SEO suite with AI tracking built in |
 | Ahrefs Brand Radar | $199/mo per AI index, plus Ahrefs | Up to all indexes | Teams already paying for Ahrefs |
 | Peec AI | $95/mo | 3 you pick | Teams that only want AI tracking |
@@ -57,10 +57,10 @@ One of the 6 is Arrowsterr, which we make. We checked every price in October 202
 **Pros**
 
 - No per domain or per user fees: Brands and seats come with the plan, up to the plan's limits.
-- Pro plan: 10 brands, 150 prompts and 5 seats for $179 per month.
+- Pro plan: 5 brands, 75 prompts and 5 seats for $89 per month.
 - AI and SEO in one plan: Tracking and keyword research sit in the same account.
 - Content from your data: The content plan and writer turn AI gaps into published pages.
-- Free plan: 10 prompts weekly and 200 research tasks, free forever.
+- Low entry price: Starter is $19 per month with one toolset, or $29 with both.
 
 **Cons**
 
@@ -68,11 +68,11 @@ One of the 6 is Arrowsterr, which we make. We checked every price in October 202
 
 **Price and plans**
 
-Arrowsterr has a free plan, and you can try both toolsets free for 7 days with no card. The paid plans:
+Every plan starts with a 7-day free trial, no card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price.
 
-- Starter: $39 per month ($33 yearly). Pick AI Visibility (50 prompts, 3 brands) or Organic Research (3,000 tasks).
-- Pro: $179 per month ($152 yearly). Both toolsets, 150 prompts, 10 brands, 5 seats.
-- Agency: $499 per month, 400 prompts, unlimited brands.
+- Starter: $29 per month ($25 per month yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89 per month ($76 per month yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249 per month ($212 per month yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
 - Enterprise: from $1,500 per month.
 
 ### 2. SE Ranking
@@ -275,7 +275,7 @@ The toolkit is sold on its own. Keyword research, audits and position tracking n
 
 ### What is the cheapest Semrush AI Toolkit alternative?
 
-Arrowsterr's free plan tracks 10 prompts weekly on ChatGPT and Google AI Overviews. Otterly.ai Lite costs $29/mo for 15 prompts. Arrowsterr Starter costs $39/mo for 50 prompts on 6 AIs.
+Arrowsterr Starter with AI Visibility only costs $19/mo for 25 prompts on 6 AIs. Otterly.ai Lite costs $29/mo for 15 prompts.
 
 ### Can one tool replace Semrush for SEO and AI?
 
@@ -293,4 +293,4 @@ Close, but rarely exact. Each tool runs its own checks, and AI answers change fr
 
 The Semrush AI Visibility Toolkit fits one person tracking 1 domain with fewer than 25 prompts. Teams with more brands, prompts or users pay extra for each.
 
-Arrowsterr Pro includes 10 brands, 150 prompts, 5 seats and keyword research for $179/mo. [Start the free trial](https://arrowsterr.com/pricing/) (7 days, no card), or run a free AI Snapshot at arrowsterr.com first.
+Arrowsterr Pro includes 5 brands, 75 prompts, 5 seats and keyword research for $89/mo. [Start the free trial](https://arrowsterr.com/pricing/) (7 days, no card), or run a free AI Snapshot at arrowsterr.com first.

@@ -17,7 +17,7 @@ The 15 tools below include 13 paid platforms and 2 free tools from Google and Mi
 
 AEO tools: main points
 
-- **Entry prices run from $9.80 to $295 a month.** Keyword.com starts at $9.80, Otterly.ai at $29 and Arrowsterr at $39 (plus a Free forever plan). Scrunch starts at $250, and AthenaHQ and Goodie at $295. Profound sells custom Enterprise plans after a free trial.
+- **Entry prices run from $9.80 to $295 a month.** Keyword.com starts at $9.80, Arrowsterr at $19 (one toolset) and Otterly.ai at $29. Scrunch starts at $250, and AthenaHQ and Goodie at $295. Profound sells custom Enterprise plans after a free trial.
 - **The big SEO suites now do AEO too.** Semrush’s AI Visibility Toolkit starts at $99 a month, and Ahrefs sells Brand Radar from $199 a month per AI index, with no Ahrefs plan needed.
 - **Google and Bing now share some AI data for free.** Search Console has a Generative AI performance report for AI Overviews and AI Mode impressions, and Bing Webmaster Tools shows how often Copilot cites your pages.
 - **Tracking is one of five AEO jobs.** The others are finding cited sources, writing answer-ready pages, opening your site to AI crawlers and measuring AI visits. Arrowsterr covers all five in one platform.
@@ -99,7 +99,7 @@ AI answers change between runs, and two tools can show different results on the 
 ## How to choose an AEO tool for your team
 
 - **Start with the AIs your buyers use:** ChatGPT has the largest audience. Google AI Overviews and AI Mode matter if Google sends you traffic. Check the entry plan, since Scrunch Core leaves out Gemini and Writesonic’s plans below Enterprise cover three AIs.
-- **Check the prompt limit:** Plans set how many prompts you can track. Semrush’s AI Visibility Toolkit includes 25, and Arrowsterr Starter includes 50.
+- **Check the prompt limit:** Plans set how many prompts you can track. Semrush’s AI Visibility Toolkit includes 25 for $99, and Arrowsterr Starter includes 25 from $19.
 - **Check how credits work:** AthenaHQ, Rankscale, Keyword.com and Ahrefs custom prompts charge by the answer, and premium models use more. Claude uses 5 credits an answer on AthenaHQ and 8 checks on Ahrefs.
 - **Look for source data:** A visibility score shows where you stand, and a list of cited pages shows where to act, such as a review site to get listed on or a Reddit thread to join.
 - **Check the work after tracking:** AEO results come from new and better pages and from a site AI crawlers can read. A tool that covers those steps saves moving data between products.
@@ -119,7 +119,7 @@ Site or crawler checks
 
 | Tool                                                                                                          | Starts at             | AIs tracked                                | Best for                                                                        |
 |---------------------------------------------------------------------------------------------------------------|-----------------------|--------------------------------------------|---------------------------------------------------------------------------------|
-| ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)**Arrowsterr** | Free, then $39/mo    | 6 AIs                                      | Teams that want the full AEO loop: tracking, content, site fixes and AI traffic |
+| ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)**Arrowsterr** | $19/mo (one toolset) | 6 AIs                                      | Teams that want the full AEO loop: tracking, content, site fixes and AI traffic |
 | ![](https://www.google.com/s2/favicons?domain=tryprofound.com&sz=64)**Profound**                              | Custom (free trial)   | 3 AIs on the trial, up to 9                | Enterprise brands that want prompt volume and AI crawler data                   |
 | ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/logos/peec-ai.png)**Peec AI**                  | $95/mo               | 3 models                                   | Teams that want clean reports and unlimited seats                               |
 | ![](https://www.google.com/s2/favicons?domain=athenahq.ai&sz=64)**AthenaHQ**                                  | Free, then $295/mo   | 11 AIs                                     | Teams testing many AI models on a free tier                                     |
@@ -139,9 +139,9 @@ The 15 best AEO tools compared.
 
 ![](https://www.google.com/s2/favicons?domain=keyword.com&sz=64)Keyword.com**$9.80/mo**
 
-![](https://www.google.com/s2/favicons?domain=otterly.ai&sz=64)Otterly.ai**$29/mo**
+![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)Arrowsterr**$19/mo**
 
-![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)Arrowsterr**$39/mo**
+![](https://www.google.com/s2/favicons?domain=otterly.ai&sz=64)Otterly.ai**$29/mo**
 
 ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/logos/peec-ai.png)Peec AI**$95/mo**
 
@@ -161,7 +161,7 @@ The 15 best AEO tools compared.
 
 ![](https://www.google.com/s2/favicons?domain=higoodie.com&sz=64)Goodie**$295/mo**
 
-Lowest list price for a paid plan with AI tracking. Semrush’s $99 is the AI Visibility Toolkit for one domain. Ahrefs’ $129 is the Lite plan, which includes 150 custom prompt checks a month. Brand Radar on its own starts at $199. Arrowsterr and AthenaHQ also have free tiers. Keyword.com and Rankscale sell credits. Profound sells Enterprise only, at a custom price, so it isn't shown.
+Lowest list price for a paid plan with AI tracking. Semrush’s $99 is the AI Visibility Toolkit for one domain. Ahrefs’ $129 is the Lite plan, which includes 150 custom prompt checks a month. Brand Radar on its own starts at $199. Arrowsterr’s $19 is for one toolset. AthenaHQ also has a free tier. Keyword.com and Rankscale sell credits. Profound sells Enterprise only, at a custom price, so it isn't shown.
 
 Starting price per month for paid AI tracking
 
@@ -283,32 +283,31 @@ What to look for
 - **AI Visibility:** From your URL it suggests 5 topics with 5 prompts each and the competitors to watch, then tracks visibility, position, sentiment and share of voice with each AI’s full answer. ChatGPT, Gemini, Google AI Overviews and AI Mode run daily, and Claude and Perplexity run weekly.
 - **Sources:** Groups the pages AI cites by type, such as Reddit, review sites and editorial, so you can see where to get mentioned.
 - **Social listening:** A Social tab finds posts about you and your top competitors on Reddit, X, LinkedIn, YouTube and other sites once a day. It flags “Threads AI cites,” the posts whose page is also a source in your AI answers, and drafts a reply in your brand voice for you to post yourself.
-- **Agentic Content:** The Topic Bank lists the keywords most likely to bring revenue, briefs come from Google’s top 10, and the Agentic Writer (Pro) drafts pages in your brand voice and publishes to WordPress, Webflow, Shopify, HubSpot or Ghost.
+- **Agentic Content:** The Topic Bank lists the keywords most likely to bring revenue, briefs come from Google’s top 10, and the Agentic Writer drafts pages in your brand voice and publishes to WordPress, Webflow, Shopify, HubSpot or Ghost.
 - **Zippie, the AI agent:** Audits your site for issues like missing meta descriptions, missing alt text and robots.txt rules that block AI crawlers, then applies fixes to WordPress or Ghost after you approve, and every change can be undone.
 - **Traffic and MCP:** One line of code shows exact visits from ChatGPT, Perplexity, Gemini and other AI assistants, with each visitor’s journey and a 0 to 100 buyer score. The [MCP server](https://arrowsterr.com/mcp/) lets you ask Claude or ChatGPT about your numbers.
 
 #### Pros
 
 - **Full AEO loop:** It’s the only tool here that covers all five AEO jobs in one login.
-- **6 AIs on Starter:** The $39 plan tracks 6 AIs with no model add-ons.
-- **Free forever plan:** You can check 10 prompts weekly on ChatGPT and Google AI Overviews with no credit card.
+- **6 AIs on Starter:** The $19 plan tracks 25 prompts on 6 AIs with no model add-ons.
+- **Content on every plan:** Plans with SEO Research include the Agentic Writer, Starter included.
 - **Full trial:** A free 7 day trial opens both toolsets, with no credit card.
 
 #### Cons
 
 - **Weekly checks on two AIs:** Claude and Perplexity run weekly by default, and Copilot isn’t tracked.
-- **One toolset on Starter:** Starter opens one toolset (AI Visibility or Organic Research), so content and tracking together need Pro at $179 a month.
+- **Paid after the trial:** After the 7 day trial, you need a paid plan to keep tracking.
 - **Daily social listening:** Social listening finds posts through search once a day and has no alerts yet.
 
 #### Price and plans
 
-You can use Arrowsterr free forever. Plans are as follows.
+Every plan starts with a 7-day free trial, no credit card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price. Plans are as follows.
 
-- Free: $0 forever for 10 prompts checked weekly on ChatGPT and Google AI Overviews, plus 200 research tasks a month.
-- Starter: $39 per month ($33 billed yearly) for one toolset (50 prompts checked daily or 3,000 research tasks), 3 brands and 2 seats.
-- Pro: $179 per month ($152 billed yearly) for both toolsets, 150 prompts, 8,000 tasks, 10 brands, 5 seats and the Agentic Writer.
-- Agency: $499 per month ($424 billed yearly) for 400 prompts, unlimited brands, 15 seats and white label reports.
-- Enterprise: from $1,500 per month for 1,000 prompts, unlimited seats and SSO.
+- Starter: $29 per month ($25 billed yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89 per month ($76 billed yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249 per month ($212 billed yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
+- Enterprise: from $1,500 per month for 1,500+ prompts, unlimited seats and SSO.
 
 [Try Arrowsterr free](https://app.arrowsterr.com/) to track your brand on 6 AIs.
 
@@ -814,11 +813,11 @@ Bing Webmaster Tools is free.
 
 ![](https://www.google.com/s2/favicons?domain=higoodie.com&sz=64)Goodie ($295)**110**
 
-![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)Arrowsterr ($39)**50**
-
 ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/logos/peec-ai.png)Peec AI ($95)**50**
 
 ![](https://www.google.com/s2/favicons?domain=writesonic.com&sz=64)Writesonic ($99)**50**
+
+![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)Arrowsterr ($19)**25**
 
 ![](https://www.google.com/s2/favicons?domain=semrush.com&sz=64)Semrush ($99)**25**
 
@@ -936,7 +935,7 @@ Google says neither is required to appear in AI Overviews or AI Mode, and that G
 
 ### Can you do AEO for free?
 
-You can start free. Search Console shows AI Overviews and AI Mode impressions, Bing Webmaster Tools shows Copilot citations, and Arrowsterr’s Free plan and AthenaHQ’s free tier track a small set of prompts. For daily tracking across several AIs, you’ll need a paid plan.
+You can start free. Search Console shows AI Overviews and AI Mode impressions, Bing Webmaster Tools shows Copilot citations, and AthenaHQ’s free tier tracks a small set of prompts. For daily tracking across several AIs, you’ll need a paid plan.
 
 ### How long does AEO take to work?
 

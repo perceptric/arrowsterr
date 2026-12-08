@@ -46,7 +46,7 @@ Look for a tool that turns gaps into a content plan, then into briefs and drafts
 
 | Tool | Starts at | AIs tracked | Best for |
 |---|---|---|---|
-| Arrowsterr | Free, then $39/mo | 6: ChatGPT, Gemini, AI Overviews, AI Mode, Claude, Perplexity | Tracking, research, content plan and writing in one tool |
+| Arrowsterr | $19/mo (one toolset) | 6: ChatGPT, Gemini, AI Overviews, AI Mode, Claude, Perplexity | Tracking, research, content plan and writing in one tool |
 | AthenaHQ | Free, then $295/mo | Many models, credit based | Action items and content ideas |
 | Peec AI | $95/mo | 3 you pick | Daily tracking with gap analysis |
 | Profound | Free trial, then custom | Up to 9 on Enterprise | Enterprise teams with AI agents |
@@ -70,15 +70,14 @@ Look for a tool that turns gaps into a content plan, then into briefs and drafts
 - Keyword Research: Shows volume, difficulty, intent, questions, clusters and the Google top 10 with AI Overview sources.
 - Competitive Analysis: Finds the keyword gap between you and a rival, with rivals pulled from your AI answers.
 - Content Plan and Topic Bank: Rank ideas and place them on an Editorial Calendar, while Content Intelligence shows which pages to update next.
-- Agentic Writer: Writes briefs and drafts from the plan and publishes them to WordPress and other CMSs (Pro and up).
+- Agentic Writer: Writes briefs and drafts from the plan and publishes them to WordPress and other CMSs (every plan with SEO Research).
 
 **Pros**
 
-- Claude at no extra cost: Claude, Gemini and AI Mode come with every paid plan.
-- Starter plan: 50 prompts on 6 AIs for $39 per month.
+- Claude at no extra cost: Claude, Gemini and AI Mode come with every plan.
+- Starter plan: 25 prompts on 6 AIs for $19 per month (AI Visibility only).
 - Gap to page in one tool: Tracking, research, the plan and the writer live in the same account.
 - Site fixes: Zippie, an agent, audits your site and makes fixes.
-- Free plan: 10 prompts checked weekly on ChatGPT and Google AI Overviews, free forever.
 
 **Cons**
 
@@ -86,12 +85,12 @@ Look for a tool that turns gaps into a content plan, then into briefs and drafts
 
 **Price and plans**
 
-You can try both toolsets free for 7 days, with no card. There is also a free forever plan.
+Every plan starts with a 7-day free trial, no card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price.
 
-- Free: 10 prompts checked weekly on ChatGPT and Google AI Overviews.
-- Starter: $39 per month ($33 per month yearly). Pick AI Visibility (50 prompts) or Organic Research (3,000 tasks and a Content Plan).
-- Pro: $179 per month ($152 per month yearly). Both toolsets, 150 prompts, 8,000 tasks and the Agentic Writer.
-- Agency: $499 per month. 400 prompts, unlimited brands and white label reports.
+- Starter: $29 per month ($25 per month yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89 per month ($76 per month yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249 per month ($212 per month yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
+- Enterprise: from $1,500 per month.
 
 ### 2. AthenaHQ
 ⭐⭐⭐⭐⭐
@@ -343,11 +342,11 @@ Yes. Lite starts at $29/mo, and its reports are simple to read.
 
 ### Which Otterly.ai alternative includes Claude without an add-on?
 
-Arrowsterr includes Claude on every paid plan, from $39/mo. Claude runs weekly, and the other 4 AIs run daily.
+Arrowsterr includes Claude on every plan, from $19/mo. Claude runs weekly, and the other 4 AIs run daily.
 
 ### Can one tool track AI answers and write content?
 
-Yes. Arrowsterr Pro tracks 6 AIs and includes a Content Plan with the Agentic Writer, which publishes to WordPress and other CMSs.
+Yes. Arrowsterr Starter with both toolsets ($29/mo) tracks 6 AIs and includes a Content Plan with the Agentic Writer, which publishes to WordPress and other CMSs.
 
 ### How much does Otterly.ai cost?
 
