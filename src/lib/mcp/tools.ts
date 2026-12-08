@@ -15,6 +15,7 @@ import { MARKETS, marketOf, type Keyword } from "../research";
 import { brandRows, promptsInUse, type KeyScope } from "../keyScope";
 import { isPartnerBrand } from "../partnerBrand";
 import { cleanDomain, keywordLimit, lookupDomain, MAX_KEYWORDS } from "./domain";
+import { draftTools } from "./draftTools";
 import { planError, PlanError, ToolError, textResult, type Schema, type ToolResult } from "./protocol";
 
 /** Who is calling: the workspace the API key belongs to, and for a brand key (aw_brand_…) its one brand. */
@@ -679,6 +680,7 @@ export const TOOLS: Tool[] = [
       );
     },
   },
+  ...draftTools(pickBrand),
 ];
 
 async function siteOf(ctx: Ctx, brand: Brand) {
@@ -715,5 +717,16 @@ export const PROMPTS = [
     ],
     text: (a: Record<string, string>) =>
       `Do a deep dive on ${a.competitor} against ${a.brand || "my brand"} in AI answers. Use get_competitors (overall and per topic), get_prompts, and get_prompt_answers on prompts where ${a.competitor} beats us. Explain what AI says about them, which sites it cites for them, and a plan to win those prompts.`,
+  },
+  {
+    name: "write_draft_in_my_voice",
+    title: "Write a draft in my voice",
+    description: "Write an article for a Content Plan piece in the brand's voice, push it to Drafts, score it and fix it.",
+    arguments: [
+      { name: "keyword", description: "The piece's keyword", required: true },
+      { name: "brand", description: "Brand name or domain", required: false },
+    ],
+    text: (a: Record<string, string>) =>
+      `Write an article on "${a.keyword}" for ${a.brand || "my brand"}. First call get_brand_voice and get_brief (keyword "${a.keyword}"). Follow the brief's outline, word target and terms, and every house rule. Write the whole draft in Markdown with one # H1, then call create_draft with keyword "${a.keyword}". Call score_draft, fix what it lists with update_draft, and stop when the score is 85 or more. Show me the score and the draft's link. Don't publish it.`,
   },
 ];

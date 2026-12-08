@@ -5,6 +5,8 @@ export const EVENTS = {
   "visibility.alert": "When a brand's AI visibility moves by your alert size, or a competitor overtakes it.",
   "brief.ready": "When a content brief is ready.",
   "post.published": "When a draft is published live to a CMS.",
+  "draft.created": "When a draft is added from outside the app: your own AI through MCP, the API, a file, a Google Doc, a Drive folder or a live page.",
+  "draft.updated": "When a draft is updated from outside the app, including a Drive folder sync.",
   "shopping.alert": "When AI Shopping finds your store at the wrong price, a price under your floor, an out-of-stock product, a new reseller, or a real drop in product share.",
 } as const;
 export type EventName = keyof typeof EVENTS;
@@ -14,6 +16,8 @@ export const SAMPLES: Record<EventName, Record<string, unknown>> = {
   "visibility.alert": { event: "visibility.alert", brand: { id: "b_123", name: "Acme", domain: "acme.com" }, day: "2026-10-10", visibility: 34, previous: 41, change: -7, reasons: ["AI visibility fell 7 points", "Competitor A overtook you"] },
   "brief.ready": { event: "brief.ready", brand: { id: "b_123", name: "Acme", domain: "acme.com" }, keyword: "best crm for startups", item_id: "c_123", url: "https://app.arrowsterr.com/editorial-calendar" },
   "post.published": { event: "post.published", title: "Best CRM for startups", url: "https://acme.com/blog/best-crm-for-startups", cms: "wordpress" },
+  "draft.created": { event: "draft.created", draft: { id: "d_123", title: "Best CRM for startups", keyword: "best crm for startups", status: "Draft", words: 1840, brand_id: "b_123", source: "mcp", external_id: "notes/best-crm.md", source_url: null, published_url: null, updated_at: "2026-10-10T09:00:00.000Z", app_url: "https://app.arrowsterr.com/drafts?doc=d_123&brand=b_123" } },
+  "draft.updated": { event: "draft.updated", draft: { id: "d_123", title: "Best CRM for startups", keyword: "best crm for startups", status: "Draft", words: 2105, brand_id: "b_123", source: "drive", external_id: "drive:1AbC", source_url: "https://docs.google.com/document/d/1AbC/edit", published_url: null, updated_at: "2026-10-11T09:00:00.000Z", app_url: "https://app.arrowsterr.com/drafts?doc=d_123&brand=b_123" } },
   "shopping.alert": { event: "shopping.alert", brand: { id: "b_123", name: "Acme", domain: "acme.com" }, day: "2026-10-10", reasons: ["Glide 3 shows $129 from your store on ChatGPT, not your catalog price"] },
 };
 

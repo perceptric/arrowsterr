@@ -26,6 +26,7 @@ import { wpPublishJob } from "../wpSyncServer";
 import { queueReportSends } from "../scheduleServer";
 import { runAutopilots } from "../zippieWriter";
 import { queueAnalyticsSyncs } from "../seoAnalyticsServer";
+import { queueDraftSyncs } from "../draftImport";
 import { runMigrations } from "../migrationsServer";
 import { applySet, preparePlay, undoSet } from "../plays";
 import { checkDue, promptAllowance } from "../plans";
@@ -59,6 +60,8 @@ export async function schedule(db: SupabaseClient, job: Job) {
   await queueShopRuns(db).catch((e) => console.error("AI Shopping runs failed:", e instanceof Error ? e.message : e));
   // Search Console and GA4 for the Analytics page, once a day per connected brand (seoAnalyticsServer.ts).
   await queueAnalyticsSyncs(db).catch((e) => console.error("Analytics sync failed:", e instanceof Error ? e.message : e));
+  // Google Drive folders synced into Drafts (draftImport.ts), each about once a day.
+  await queueDraftSyncs(db).catch((e) => console.error("Drafts folder sync failed:", e instanceof Error ? e.message : e));
   // The Writer's Autopilot (zippieWriter.ts): brands whose daily writing is due start their best Calendar pieces.
   await runAutopilots(db).catch((e) => console.error("Writer Autopilot failed:", e instanceof Error ? e.message : e));
   const engines = availableEngines();
@@ -425,3 +428,4 @@ export { shopDetectJob as shop_detect, shopCatalogSyncJob as shop_catalog_sync }
 export { shopMatchJob as shop_match, shopLookupJob as shop_lookup } from "../shopMatchServer";
 export { shopRunsPostJob as shop_runs_post, shopRunsCollectJob as shop_runs_collect } from "../shopRunsServer";
 export { analyticsSyncJob as analytics_sync } from "../seoAnalyticsServer";
+export { draftSyncJob as draft_sync } from "../draftImport";

@@ -17,6 +17,7 @@ import { libraryGroup, writeState, type WriteState } from "@/lib/writeFlow";
 import { ErrorNote, Seg, Thinking } from "../ui";
 import { usePoll, type LibraryOpen } from "./parts";
 import { ConnectWizard } from "../ConnectWizard";
+import { AddContent } from "./AddContent";
 import { GenerateDialog } from "./GenerateDialog";
 import { SectionPanel } from "./SectionPanel";
 import { useWriteActions, WriteButton } from "./WriteButton";
@@ -309,6 +310,7 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
             ]}
           />
         </span>
+        <AddContent auth={auth} brandId={brandId} canEdit={canEdit} onAdded={(id) => (id ? onOpen({ kind: "doc", id }) : void load())} />
         {canEdit && picked.length ? (
           <>
             <span className="text-[13px] font-medium text-ink">{picked.length} selected</span>
