@@ -7,15 +7,18 @@ import { sendNudges } from "@/lib/nudges";
 import { sendWeekly } from "@/lib/notify";
 import { adminClient } from "@/lib/serverAuth";
 import { reportSend } from "@/lib/scheduleServer";
-import { apply, article_research, brief, check, clean_brands, link_check, perception, perception_probe, plan, play, rollup, schedule, writer_brief, writer_draft, wp_publish, cms_publish, shop_detect, shop_catalog_sync, shop_match, shop_lookup, shop_runs_post, shop_runs_collect, rank_check, rank_collect } from "@/lib/worker/handlers";
+import { apply, article_research, brief, check, clean_brands, link_check, perception, perception_probe, plan, play, rollup, schedule, writer_brief, writer_draft, wp_publish, cms_publish, shop_detect, shop_catalog_sync, shop_match, shop_lookup, shop_runs_post, shop_runs_collect, analytics_sync } from "@/lib/worker/handlers";
+import { errorResponse } from "@/lib/errorsServer";
+import { rawText } from "@/lib/errors";
+import { NOT_READY } from "@/lib/errors";
 
 // One worker tick. scripts/worker.mjs calls this over and over.
 // Each tick queues the scheduler for this 10-minute window, then claims a batch of jobs and runs them a few at a time.
 
 export const maxDuration = 300;
 
-const HANDLERS: Record<WebJobKind, (db: SupabaseClient, job: Job) => Promise<void>> = { schedule, check, brief, plan, rollup, play, apply, report_send: reportSend, article_research, writer_brief, writer_draft, wp_publish, cms_publish, clean_brands, perception, perception_probe, link_check, shop_detect, shop_catalog_sync, shop_match, shop_lookup, shop_runs_post, shop_runs_collect, rank_check, rank_collect };
-const ACTION: Record<WebJobKind, string> = { schedule: "daily check", check: "daily check", brief: "content brief", plan: "content plan", rollup: "daily numbers", play: "ask arrowsterr", apply: "ask arrowsterr apply", report_send: "scheduled report", article_research: "article research", writer_brief: "writer brief", writer_draft: "writer draft", wp_publish: "publish to wordpress", cms_publish: "scheduled publish", clean_brands: "brand check", perception: "perception", perception_probe: "perception questions", link_check: "link check", shop_detect: "ai shopping check", shop_catalog_sync: "catalog sync", shop_match: "product matching", shop_lookup: "google product lookup", shop_runs_post: "shopping runs", shop_runs_collect: "shopping answers", rank_check: "rank tracking", rank_collect: "rank tracking" };
+const HANDLERS: Record<WebJobKind, (db: SupabaseClient, job: Job) => Promise<void>> = { schedule, check, brief, plan, rollup, play, apply, report_send: reportSend, article_research, writer_brief, writer_draft, wp_publish, cms_publish, clean_brands, perception, perception_probe, link_check, shop_detect, shop_catalog_sync, shop_match, shop_lookup, shop_runs_post, shop_runs_collect, analytics_sync };
+const ACTION: Record<WebJobKind, string> = { schedule: "daily check", check: "daily check", brief: "content brief", plan: "content plan", rollup: "daily numbers", play: "ask arrowsterr", apply: "ask arrowsterr apply", report_send: "scheduled report", article_research: "article research", writer_brief: "writer brief", writer_draft: "writer draft", wp_publish: "publish to wordpress", cms_publish: "scheduled publish", clean_brands: "brand check", perception: "perception", perception_probe: "perception questions", link_check: "link check", shop_detect: "ai shopping check", shop_catalog_sync: "catalog sync", shop_match: "product matching", shop_lookup: "google product lookup", shop_runs_post: "shopping runs", shop_runs_collect: "shopping answers", analytics_sync: "analytics sync" };
 const WORKER = `web-${randomUUID().slice(0, 8)}`;
 const KINDS = Object.keys(HANDLERS) as WebJobKind[];
 const CONCURRENCY = Math.max(1, Number(process.env.WORKER_CONCURRENCY) || 8);
@@ -31,7 +34,7 @@ export async function POST(request: Request) {
   if (!allowed(request)) return Response.json({ error: "Wrong or missing CRON_SECRET." }, { status: 401 });
   const db = adminClient();
   if (!db) return Response.json({ error: "Add SUPABASE_SECRET_KEY to the server's settings." }, { status: 500 });
-  if (!(await queueReady())) return Response.json({ error: "Run supabase/016_queue.sql in Supabase." }, { status: 500 });
+  if (!(await queueReady())) return Response.json({ error: NOT_READY }, { status: 500 });
 
   const url = new URL(request.url);
   const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit")) || 20));
@@ -56,13 +59,13 @@ export async function POST(request: Request) {
         done[job.kind] = (done[job.kind] ?? 0) + 1;
       } catch (e) {
         failed++;
-        const message = e instanceof Error ? e.message : String(e);
+        const message = rawText(e); // kept raw on the job for the logs; the Jobs screen shows friendly words
         console.error(`Job ${job.id} (${job.kind}) failed:`, message);
         await retry(job.id, message, Math.min(3600, 30 * 2 ** job.attempts)).catch(() => {});
       }
     });
     return Response.json({ claimed: jobs.length, done, failed, idle: !jobs.length });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    return errorResponse(e, "api/worker");
   }
 }

@@ -38,7 +38,7 @@ import {
   type Workspace,
 } from "@/lib/db";
 import { PLANS, promptAllowance, reportLimits, type PlanId, type Track } from "@/lib/plans";
-import { Glimpse } from "./Glimpse";
+import { addPlanFor, Glimpse } from "./Glimpse";
 import { splitPeriods, type Filter } from "@/lib/metrics";
 import type { View } from "@/lib/view";
 import { runAll, type RunAuth } from "@/lib/runner";
@@ -53,7 +53,6 @@ import { MembersPage } from "./MembersPage";
 import { NavIcon } from "./NavIcon";
 import { isBrandTab, SettingsPage, SETTINGS_TABS, type SettingsTab } from "./SettingsPage";
 import { BrandSettings } from "./BrandSettings";
-import { TrafficProjects } from "./TrafficProjects";
 import { CmsSettings } from "./CmsSettings";
 import { NotificationSettings, ProfileSettings, SecuritySettings } from "./AccountSettings";
 import { AccessSettings, AiSettingsPage, RetentionSettings, TimezoneSetting } from "./WorkspaceSettings";
@@ -70,13 +69,13 @@ import { PromptsPage } from "./PromptsPage";
 import { ResearchPage, type Tool } from "./research/ResearchPage";
 import type { SeoStart } from "./research/DomainResearch";
 import { SourcesPage } from "./SourcesPage";
-import { TrafficPage } from "./TrafficPage";
+import { AnalyticsPage } from "./AnalyticsPage";
 import { ReportsPage } from "./reports/ReportsPage";
 import { VisitorsPage } from "./VisitorsPage";
 import { ZippieDock, ZippieHome, ZippiePanel } from "./zippie/Chat";
 import { WriterPage } from "./zippie/WriterPage";
-import { KnowledgePage } from "./zippie/KnowledgePage";
-import { SkillsPage, TREE_W } from "./zippie/SkillsPage";
+import { KnowledgePage, TREE_W } from "./zippie/KnowledgePage";
+import { SkillsPage } from "./zippie/SkillsPage";
 import { useZippie, ZippieProvider } from "./zippie/ZippieContext";
 import { AutopilotTag, StateDot } from "./zippie/WritingChats";
 import { I, Icon } from "./zippie/Cards";
@@ -85,9 +84,11 @@ import { LibraryPage } from "./writer/LibraryPage";
 import { ShoppingPage } from "./ShoppingPage";
 import { shopOn, type ShopMode } from "@/lib/shopDetect";
 import { CONTENT_ALIASES, CONTENT_SLUGS, type ContentPage } from "@/lib/contentRoutes";
+import { errorText } from "@/lib/errors";
+import { ErrorBoundary, ErrorNote } from "./ui";
 
 export type { Brand } from "@/lib/db";
-type Page = "prompts" | "competitors" | "domains" | "urls" | "shopping" | "rank" | "traffic" | "visitors" | "keywords" | "domain" | "gap" | ContentPage | "summary" | ZippiePageId | SettingsTab;
+type Page = "prompts" | "competitors" | "domains" | "urls" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "gap" | ContentPage | "summary" | ZippiePageId | SettingsTab;
 type ZippiePageId = "zippie" | "skills" | "knowledge";
 /** Zippie's own pages, in the sidebar's Zippie tab (docs/zippie-skills-plan.md). */
 const ZIPPIE_PAGES: Page[] = ["zippie", "skills", "knowledge"];
@@ -107,7 +108,6 @@ const SLUGS: Record<Page, string> = {
   domains: "/sources",
   urls: "/sources/urls",
   shopping: "/ai-shopping",
-  rank: "/traffic",
   traffic: "/analytics",
   visitors: "/visitors",
   keywords: "/research/keywords",
@@ -142,6 +142,7 @@ const SLUGS: Record<Page, string> = {
 /** Older addresses still open the right page. */
 const ALIASES: Record<string, Page> = {
   "/ask": "zippie",
+  "/traffic": "traffic",
   "/agent": "zippie",
   "/overview": "prompts",
   "/domains": "domains",
@@ -316,7 +317,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const [adding, setAdding] = useState(() => window.location.pathname.replace(/\/+$/, "") === ONBOARDING);
   const [promptRoom, setPromptRoom] = useState<number | undefined>(undefined); // prompts the plan still has room for, while adding a brand
   // The Website pages are gone: old links land on Prompts.
-  const allowed = useCallback((p: Page): Page => (p === "traffic" || p === "visitors" ? "prompts" : p), []);
+  const allowed = useCallback((p: Page): Page => (p === "visitors" ? "prompts" : p), []);
   const [page, setPage] = useState<Page>(() => allowed(pageFromPath(window.location.pathname)));
   // Hide the sidebar for more room. Remembered on this device. ⌘B / Ctrl+B toggles it outside text fields.
   const [navHidden, setNavHidden] = useState(() => readLocal(NAV_HIDDEN) === "1");
@@ -414,7 +415,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           setWsId(joined);
           setNotice("You joined the workspace.");
         } catch (e) {
-          setError(e instanceof Error ? e.message : String(e));
+          setError(errorText(e));
         }
       }
       let list = await listWorkspaces(sb, userId);
@@ -433,7 +434,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
       }
       setWorkspaces(list);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
       setWorkspaces([]);
     }
   }, [sb, userId, email]);
@@ -500,7 +501,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
         const linked = new URLSearchParams(window.location.search).get("brand");
         setActiveId((id) => [linked, pending, id, saved].find((x) => x && list.some((b) => b.id === x)) ?? list[0]?.id ?? null);
       })
-      .catch((e) => live && setError(e instanceof Error ? e.message : String(e)));
+      .catch((e) => live && setError(errorText(e)));
     return () => {
       live = false;
     };
@@ -555,7 +556,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
     loaded.current[active.id] = want;
     listRuns(sb, active.id, want)
       .then((list) => setRuns((r) => ({ ...r, [active.id]: list })))
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      .catch((e) => setError(errorText(e)));
   }, [sb, active, runs, days, plan]);
 
   // Free checks only the AIs its plan names (ChatGPT and AI Overviews).
@@ -575,7 +576,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
     try {
       runId = await startSavedRun(sb, ws.id, brand.id, userId, { at: new Date().toISOString(), engines: usable, chats: [] });
     } catch (e) {
-      setError(`Could not save this run: ${e instanceof Error ? e.message : String(e)}`);
+      setError(`Could not save this run: ${errorText(e)}`);
     }
     const finished = await runAll({ ...brand, prompts: brand.prompts.slice(0, room) }, usable, { workspaceId: ws.id, token }, (run, done, total) => {
       setRuns((r) => ({ ...r, [brand.id]: [...past, { ...run, id: runId ?? "live" }] }));
@@ -589,7 +590,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
         await saveRunChats(sb, runId, finished.chats);
         await saveAnswers(sb, answerRows(finished.chats, { workspace_id: ws.id, brand_id: brand.id, run_id: runId, at: finished.at }));
       } catch (e) {
-        setError(`Could not save this run: ${e instanceof Error ? e.message : String(e)}`);
+        setError(`Could not save this run: ${errorText(e)}`);
       }
     }
     const { limited, ...done } = finished;
@@ -630,7 +631,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
     } catch (e) {
       // Put the brand back the way it was, like when a limit blocks the change.
       if (before) setBrands((list) => list?.map((b) => (b.id === brand.id ? before : b)) ?? null);
-      setError(`Could not save: ${e instanceof Error ? e.message : String(e)}`);
+      setError(`Could not save: ${errorText(e)}`);
     }
   }
 
@@ -641,7 +642,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
       setBrands(next);
       setActiveId(next[0]?.id ?? null);
     } catch (e) {
-      setError(`Could not remove: ${e instanceof Error ? e.message : String(e)}`);
+      setError(`Could not remove: ${errorText(e)}`);
     }
   }
 
@@ -670,7 +671,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
       setRuns({});
       setBrands(await listBrands(sb, ws.id));
     } catch (e) {
-      setError(`Import failed: ${e instanceof Error ? e.message : String(e)}`);
+      setError(`Import failed: ${errorText(e)}`);
     }
   }
   const legacyCount = (() => {
@@ -684,7 +685,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   if (!workspaces || !ws || brands === null) {
     return (
       <main className="flex min-h-screen items-center justify-center p-6">
-        {error ? <p className="aw-error max-w-lg">{error}</p> : <p className="aw-small">Loading your workspace...</p>}
+        {error ? <ErrorNote error={error} className="max-w-lg" /> : <p className="aw-small">Loading your workspace...</p>}
       </main>
     );
   }
@@ -729,7 +730,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
         onDone={onboard}
         onExit={() => {
           setAdding(false);
-          // Starter on Organic Research lands on Opportunities; everyone else on their prompts.
+          // A plan with SEO Research only lands on the Calendar; everyone else on their prompts.
           go(plan && !plan.open.visibility ? "calendar" : "prompts");
         }}
         engines={engines ?? []}
@@ -760,7 +761,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const view: View | null = active
     ? { brand: active, current, previous, filter, topics: topicList, engines: model === "All" ? modelList : [model], days }
     : null;
-  const zippieWhere = { brand: active?.name ?? null, page: pageTitle(page).label };
+  // The Skills page is a catalog, so chats started there carry no page.
+  const zippieWhere = { brand: active?.name ?? null, page: page === "skills" ? "" : pageTitle(page).label };
 
   return (
     <ZippieProvider key={ws.id} auth={auth} canEdit={canEdit} where={zippieWhere} onZippiePage={page === "zippie" || page === "writer"}>
@@ -855,6 +857,9 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                   whiteLabel={plan?.limits.reports === "whitelabel"}
                   onBrandKit={() => go("brandkit")}
                 />
+              ) : page === "traffic" ? (
+                // Analytics puts its Export menu here (analytics/Report.tsx, HeadTools).
+                <span id="aw-head-tools" className="flex items-center gap-3" />
               ) : undefined
             }
           />
@@ -864,9 +869,10 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           </div>
         )}
         <main className={`aw-page-body min-w-0 flex-1 ${isZippie(page) ? "zp-page-body" : "px-4 py-5 pb-44 sm:px-6"}`}>
+          <ErrorBoundary key={page}>
           {limitHit || (plan && plan.status === "read_only" && page !== "billing") ? (
             <div className="aw-callout aw-callout--warn mb-5 flex flex-wrap items-center justify-between gap-3">
-              <span>{limitHit?.error || (plan?.plan === "trial" ? "Your free trial has ended. Your data is safe." : "This workspace is read-only. Your data is safe.")}</span>
+              <span>{limitHit?.error ? errorText(limitHit.error) : (plan?.plan === "trial" ? "Your free trial has ended. Pick a plan to keep going. Your data is safe." : "This workspace is read-only. Pick a plan to keep going. Your data is safe.")}</span>
               <span className="flex items-center gap-3">
                 {limitHit?.packs ? (
                   <button
@@ -895,7 +901,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                           loadPlan();
                         }
                       } catch (e) {
-                        setError(e instanceof Error ? e.message : String(e));
+                        setError(errorText(e));
                       } finally {
                         setBoosting(false);
                       }
@@ -912,7 +918,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                       go("billing");
                     }}
                   >
-                    See plans
+                    {limitHit ? "See plans" : "Pick a plan"}
                   </button>
                 )}
                 {limitHit ? (
@@ -931,14 +937,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               </button>
             </div>
           ) : null}
-          {error ? (
-            <div className="aw-error mb-5 flex items-center justify-between gap-4">
-              {error}
-              <button type="button" className="aw-text-link" onClick={() => setError("")}>
-                Close
-              </button>
-            </div>
-          ) : null}
+          <ErrorNote error={error} onClose={() => setError("")} className="mb-5" />
           {page === "zippie" ? (
             <ZippieHome />
           ) : page === "skills" ? (
@@ -1009,26 +1008,26 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           ) : plan && trackOf(page) && !plan.open[trackOf(page)!] ? (
             <Glimpse
               track={trackOf(page)!}
+              plan={plan.plan}
+              interval={plan.interval ?? "month"}
               admin={atLeast(ws.role, "admin")}
               busy={boosting}
               onBoost={async () => {
                 setBoosting(true);
                 try {
-                  const done = await choosePlan(auth, "scale", plan.interval ?? "month");
+                  const done = await choosePlan(auth, addPlanFor(plan.plan), plan.interval ?? "month", { mix: "both" });
                   if (done) {
                     setNotice(done);
                     loadPlan();
                   }
                 } catch (e) {
-                  setError(e instanceof Error ? e.message : String(e));
+                  setError(errorText(e));
                 } finally {
                   setBoosting(false);
                 }
               }}
               onPlans={() => go("billing")}
             />
-          ) : page === "rank" ? (
-            <TrafficProjects key={ws.id} auth={auth} canEdit={canEdit} brandId={view.brand.id} brandDomain={view.brand.domain} />
           ) : (page as string) === "publishing" ? (
             <div className="flex flex-col gap-6">
               <h1 className="aw-h2 mb-0!">Integrations</h1>
@@ -1076,7 +1075,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           ) : page === "shopping" ? (
             <ShoppingPage key={view.brand.id} auth={auth} brand={{ id: view.brand.id, name: view.brand.name, domain: view.brand.domain }} canEdit={canEdit} onPublishing={() => go("publishing")} />
           ) : page === "traffic" ? (
-            <TrafficPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} />
+            <AnalyticsPage key={view.brand.id} view={view} auth={auth} sb={sb} canEdit={canEdit} />
           ) : page === "domains" || page === "urls" ? (
             <SourcesPage
               key={view.brand.id}
@@ -1106,10 +1105,17 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               }}
             />
           )}
+          </ErrorBoundary>
         </main>
-        {page !== "zippie" && page !== "writer" ? <ZippieDock offset={page === "skills" || page === "knowledge" ? TREE_W : 0} /> : null}
+        {page !== "zippie" && page !== "writer" ? (
+          <ErrorBoundary>
+            <ZippieDock offset={page === "knowledge" ? TREE_W : 0} />
+          </ErrorBoundary>
+        ) : null}
       </div>
-      <ZippiePanel onOpenFull={() => go("zippie")} />
+      <ErrorBoundary>
+        <ZippiePanel onOpenFull={() => go("zippie")} />
+      </ErrorBoundary>
     </div>
     </ZippieProvider>
   );
@@ -1131,7 +1137,7 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
     group: "Visibility",
     icon: "radar",
     items: [
-      { id: "rank", label: "Traffic", icon: "pulse" },
+      { id: "traffic", label: "Analytics", icon: "trend" },
       { id: "prompts", label: "Prompts", icon: "prompts" },
       { id: "competitors", label: "Competitors", icon: "competitors" },
       { id: "domains", label: "Sources", icon: "sources", also: ["urls"] },

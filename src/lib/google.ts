@@ -1,11 +1,14 @@
 import "server-only";
+import type { GscQueryBody } from "./googleReports";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-// Google sign-in for Google Analytics 4: the sign-in link, token storage and the GA4 APIs.
+// Google sign-in for Google Analytics 4 and Search Console: the sign-in link, token storage, and both read-only APIs.
 // Needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Tokens are encrypted with GOOGLE_TOKEN_KEY,
 // or a key made from SUPABASE_SECRET_KEY when that is not set.
 
-const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/analytics.readonly"];
+/** Search Console, read-only. One sign-in asks for it together with GA4 (Analytics page, seoAnalyticsServer.ts). */
+export const GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly";
+const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/analytics.readonly", GSC_SCOPE];
 /** Google Merchant Center, read through the Merchant API, for AI Shopping's catalog (docs/ai-shopping-plan.md, section 3). */
 export const MERCHANT_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/content"];
 
@@ -72,7 +75,7 @@ async function token(params: Record<string, string>) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`Google sign-in failed: ${data.error_description || data.error || res.status}`);
-  return data as { access_token: string; refresh_token?: string; id_token?: string; expires_in: number };
+  return data as { access_token: string; refresh_token?: string; id_token?: string; expires_in: number; scope?: string };
 }
 
 /** Trade the code from Google's sign-in for tokens, and read the account's email. */
@@ -84,7 +87,7 @@ export async function exchange(code: string, origin: string) {
   } catch {
     // No email in the token. The connection still works.
   }
-  return { refresh: t.refresh_token ?? null, email };
+  return { refresh: t.refresh_token ?? null, email, scopes: t.scope ?? "" };
 }
 
 // Access tokens last an hour. Keep them in memory and refresh a minute early.
@@ -142,8 +145,26 @@ export async function runReports(accessTok: string, property: string, requests: 
   return out;
 }
 
-/** People on the site right now. */
-export async function activeNow(accessTok: string, property: string) {
-  const data = await api<{ rows?: ReportRow[] }>(`https://analyticsdata.googleapis.com/v1beta/properties/${property}:runRealtimeReport`, accessTok, { metrics: [{ name: "activeUsers" }] });
-  return Number(data.rows?.[0]?.metricValues?.[0]?.value ?? 0);
+export type Realtime = { now: number; pages: { name: string; users: number }[]; countries: { name: string; users: number }[] };
+
+/** Active users in the last 30 minutes: the total, the top pages (by page title) and the top countries. */
+export async function activeNow(accessTok: string, property: string): Promise<Realtime> {
+  const url = `https://analyticsdata.googleapis.com/v1beta/properties/${property}:runRealtimeReport`;
+  const metrics = [{ name: "activeUsers" }];
+  const by = (name: string, limit: number) =>
+    api<{ rows?: ReportRow[] }>(url, accessTok, { dimensions: [{ name }], metrics, limit, orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }] }).then((d) =>
+      (d.rows ?? []).map((r) => ({ name: r.dimensionValues?.[0]?.value || "(not set)", users: Number(r.metricValues?.[0]?.value ?? 0) })),
+    );
+  const [total, pages, countries] = await Promise.all([api<{ rows?: ReportRow[] }>(url, accessTok, { metrics }), by("unifiedScreenName", 6), by("country", 4)]);
+  return { now: Number(total.rows?.[0]?.metricValues?.[0]?.value ?? 0), pages, countries };
+}
+
+/** Every Search Console property the signed-in account can read, in the shape searchEngines.ts reads. */
+export async function listGscSites(accessTok: string): Promise<unknown> {
+  return api("https://www.googleapis.com/webmasters/v3/sites", accessTok, undefined, "Search Console");
+}
+
+/** One Search Analytics query for a property (web unless `type` says otherwise). Rows come back in the shape gscRows() reads. */
+export async function gscQuery(accessTok: string, site: string, body: Omit<GscQueryBody, "type"> & { type?: GscQueryBody["type"] }) {
+  return api<unknown>(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(site)}/searchAnalytics/query`, accessTok, { type: "web", ...body }, "Search Console");
 }

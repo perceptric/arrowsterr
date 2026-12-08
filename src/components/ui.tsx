@@ -1,7 +1,8 @@
 "use client";
 
 // Small pieces every page shares.
-import { useEffect, useState } from "react";
+import { Component, useEffect, useMemo, useRef, useState } from "react";
+import { errorText, splitRef } from "@/lib/errors";
 import { BrandLogo } from "./BrandLogo";
 
 export const favicon = (domain: string) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
@@ -24,7 +25,9 @@ export function Card({ title, action, children, className = "" }: { title?: Reac
           {action}
         </div>
       ) : null}
-      <div className="min-h-0 flex-1">{children}</div>
+      <div className="min-h-0 flex-1">
+        <ErrorBoundary className="m-4">{children}</ErrorBoundary>
+      </div>
     </section>
   );
 }
@@ -93,7 +96,8 @@ export function StatStrip({ stats, spark, extra }: { stats: StripStat[]; spark?:
   );
 }
 
-export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: React.ReactNode }[]; onChange: (v: T) => void; label: string }) {
+/** Pick one of a few options. `extra` sits at the end of the group, like a "More" button that opens a menu. */
+export function Seg<T extends string>({ value, options, onChange, label, extra }: { value: T; options: { id: T; label: React.ReactNode }[]; onChange: (v: T) => void; label: string; extra?: React.ReactNode }) {
   return (
     <div role="tablist" aria-label={label} className="aw-seg inline-flex max-w-full flex-wrap">
       {options.map((o) => (
@@ -107,6 +111,7 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
           {o.label}
         </button>
       ))}
+      {extra}
     </div>
   );
 }
@@ -202,7 +207,7 @@ export function Tip({ text }: { text: string }) {
       </span>
       <span
         role="tooltip"
-        className="aw-tip pointer-events-none absolute top-full left-1/2 z-40 mt-1.5 w-56 -translate-x-1/2 whitespace-normal text-left opacity-0 transition-opacity group-hover/tip:opacity-100"
+        className="aw-tip pointer-events-none absolute top-full left-1/2 z-40 mt-1.5 hidden w-56 -translate-x-1/2 whitespace-normal text-left group-hover/tip:block"
       >
         {text}
       </span>
@@ -210,8 +215,11 @@ export function Tip({ text }: { text: string }) {
   );
 }
 
-/** A full height panel that slides in from the right, like the prompt deep dive. Escape or a click outside closes it. */
-export function SidePanel({ title, kicker, onClose, children, narrow = false }: { title: React.ReactNode; kicker?: React.ReactNode; onClose: () => void; children: React.ReactNode; narrow?: boolean }) {
+/**
+ * A full height panel that slides in from the right, like the prompt deep dive. Escape or a click outside closes it.
+ * `footer` stays pinned to the bottom: put the panel's actions there.
+ */
+export function SidePanel({ title, kicker, onClose, children, footer, narrow = false }: { title: React.ReactNode; kicker?: React.ReactNode; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; narrow?: boolean }) {
   useEffect(() => {
     const keys = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", keys);
@@ -227,7 +235,7 @@ export function SidePanel({ title, kicker, onClose, children, narrow = false }: 
       <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} className={`tw-side-panel ${narrow ? "tw-side-panel--narrow" : ""}`}>
         <div className="tw-side-panel__bar">
           <div className="tw-side-panel__title">
-            {kicker ? <span className="aw-micro">{kicker}</span> : null}
+            {kicker ? <span className="tw-side-panel__kicker">{kicker}</span> : null}
             <h2>{title}</h2>
           </div>
           <button type="button" aria-label="Close" title="Close (Esc)" onClick={onClose} className="aw-iconbtn shrink-0">
@@ -237,7 +245,203 @@ export function SidePanel({ title, kicker, onClose, children, narrow = false }: 
           </button>
         </div>
         <div className="tw-side-panel__body">{children}</div>
+        {footer ? <div className="tw-side-panel__foot">{footer}</div> : null}
       </div>
+    </div>
+  );
+}
+
+// ─────────────── feedback ───────────────
+
+type ToastNote = { id: number; text: string; tone: "ok" | "error" };
+const toastListeners = new Set<(t: ToastNote) => void>();
+let toastSeq = 0;
+
+/** Show a short note at the bottom right for 5 seconds: "ok" for something done, "error" for something that failed. */
+export function toast(text: string, tone: ToastNote["tone"] = "ok") {
+  const note = { id: ++toastSeq, text, tone };
+  toastListeners.forEach((l) => l(note));
+}
+
+/** Where toasts show. Mounted once, in the root layout. A newer toast takes the older one's place; hover pauses it. */
+export function Toasts() {
+  const [note, setNote] = useState<ToastNote | null>(null);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    const show = (t: ToastNote) => setNote(t);
+    toastListeners.add(show);
+    return () => {
+      toastListeners.delete(show);
+    };
+  }, []);
+  useEffect(() => {
+    if (!note || paused) return;
+    const t = window.setTimeout(() => setNote(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [note, paused]);
+  if (!note) return null;
+  return (
+    <div
+      key={note.id}
+      className={`aw-undo print:hidden ${note.tone === "error" ? "aw-undo--error" : ""}`}
+      role={note.tone === "error" ? "alert" : "status"}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      <span className="aw-undo__mark" aria-hidden="true">
+        {note.tone === "error" ? "!" : "✓"}
+      </span>
+      <span className="min-w-0 flex-1">{note.text}</span>
+      <button type="button" aria-label="Close" onClick={() => setNote(null)}>
+        Close
+      </button>
+    </div>
+  );
+}
+
+/**
+ * A button for work that takes a moment. While it runs: a spinner, aria-busy, and no second click. Then the done
+ * label for 2 seconds (or for good with `stay`). If the work throws, or resolves to { error }, the error shows as a toast.
+ * The work may resolve to a string to use as the done label. Pass done={null} when the work shows its own result.
+ */
+export function BusyButton({
+  onClick,
+  children,
+  done = "Done ✓",
+  stay = false,
+  className = "aw-btn aw-btn--secondary",
+  disabled,
+  title,
+  label,
+}: {
+  onClick: () => Promise<unknown> | unknown;
+  children: React.ReactNode;
+  done?: React.ReactNode;
+  stay?: boolean;
+  className?: string;
+  disabled?: boolean;
+  title?: string;
+  label?: string;
+}) {
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [doneText, setDoneText] = useState<React.ReactNode>(null);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (state !== "done" || stay) return;
+    const t = window.setTimeout(() => setState("idle"), 2000);
+    return () => window.clearTimeout(t);
+  }, [state, stay]);
+  async function run() {
+    if (state === "busy") return;
+    setState("busy");
+    try {
+      const r = await onClick();
+      if (r && typeof r === "object" && "error" in r && typeof (r as { error: unknown }).error === "string") throw r;
+      if (!live.current) return;
+      // done={null}: the work shows its own result (a notice, a new row), so the button only goes back.
+      if (typeof r !== "string" && done === null) return setState("idle");
+      setDoneText(typeof r === "string" ? r : null);
+      setState("done");
+    } catch (e) {
+      if (live.current) setState("idle");
+      toast(errorText(e), "error");
+    }
+  }
+  return (
+    <button
+      type="button"
+      className={`${className} ${state === "done" ? "is-done" : ""}`}
+      aria-busy={state === "busy" || undefined}
+      aria-label={state === "done" ? undefined : label}
+      disabled={disabled || state === "busy" || (stay && state === "done")}
+      title={title}
+      onClick={run}
+    >
+      {state === "busy" ? <span className="aw-spin" aria-hidden="true" /> : null}
+      {state === "done" ? (doneText ?? done) : children}
+    </button>
+  );
+}
+
+/**
+ * The error box (aw-error, docs/brand.md › Errors): plain words from errorText, the ref with Copy when there is one,
+ * Try again when the work can run again, and Close when it can be dismissed. Pass anything: a message, an Error, a
+ * failed reply or a saved error.
+ */
+export function ErrorNote({ error, onRetry, onClose, className = "" }: { error: unknown; onRetry?: () => void; onClose?: () => void; className?: string }) {
+  const [copied, setCopied] = useState(false);
+  // An error nobody planned for gets a new ref each time it's read, so read it once per error: the ref stays put.
+  const { words, ref } = useMemo(() => splitRef(error ? errorText(error) : ""), [error]);
+  if (!error) return null;
+  return (
+    <div className={`aw-error ${className}`} role="alert">
+      <span className="aw-error__icon" aria-hidden="true">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
+          <path d="M12 7v6M12 17h.01" />
+        </svg>
+      </span>
+      <span className="aw-error__body">
+        {words}
+        {ref ? (
+          <button
+            type="button"
+            className="aw-error__ref"
+            title="Copy the ref to send to support"
+            onClick={() => {
+              void navigator.clipboard?.writeText(`Ref ${ref}`).catch(() => {});
+              setCopied(true);
+            }}
+          >
+            {copied ? "Copied ✓" : `Ref ${ref}`}
+          </button>
+        ) : null}
+      </span>
+      {onRetry ? (
+        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm aw-error__act" onClick={onRetry}>
+          Try again
+        </button>
+      ) : null}
+      {onClose ? (
+        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm aw-error__act" onClick={onClose}>
+          Close
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Keeps one broken panel or card from blanking the page: it shows the error box with Try again in its place. */
+export class ErrorBoundary extends Component<{ children: React.ReactNode; className?: string }, { error: unknown }> {
+  state = { error: null as unknown };
+  static getDerivedStateFromError(error: unknown) {
+    return { error: error ?? new Error("crash") };
+  }
+  componentDidCatch(error: unknown) {
+    console.error("A panel crashed:", error);
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return <ErrorNote error={new Error("This part of the page didn't load.")} onRetry={() => this.setState({ error: null })} className={this.props.className} />;
+  }
+}
+
+/** A list that is loading: grey bars in the shape of its rows, as docs/brand.md says. Never the word "Loading". */
+export function SkeletonRows({ rows = 5, cols = 3 }: { rows?: number; cols?: number }) {
+  return (
+    <div className="aw-skel" aria-hidden="true">
+      {Array.from({ length: rows }, (_, r) => (
+        <div key={r} className="aw-skel__row">
+          {Array.from({ length: cols }, (_, c) => (
+            <i key={c} style={{ width: c === 0 ? `${48 + ((r * 37) % 32)}%` : `${40 + (((r + c) * 13) % 40)}px` }} />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -294,6 +498,29 @@ export function Glyph({ name, bare }: { name: GlyphName; bare?: boolean }) {
     </svg>
   );
   return bare ? svg : <span className="aw-ico">{svg}</span>;
+}
+
+// ─────────────── chevrons and arrows ───────────────
+
+const CHEV = { down: "m6 9 6 6 6-6", up: "m6 15 6-6 6 6", right: "m9 6 6 6-6 6", left: "m15 6-6 6 6 6" } as const;
+const ARROW = { right: "M5 12h14M13 6l6 6-6 6", up: "M12 19V5M6 11l6-6 6 6", down: "M12 5v14M6 13l6 6 6-6" } as const;
+
+/** The one chevron for menus, pickers and rows that open: a thin line, never a solid triangle. */
+export function Chevron({ dir = "down", size = 14, className = "aw-chev" }: { dir?: keyof typeof CHEV; size?: number; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d={CHEV[dir]} />
+    </svg>
+  );
+}
+
+/** A thin arrow inside text, like a position moving from #4 to #11. */
+export function Arrow({ dir = "right", size = 12 }: { dir?: keyof typeof ARROW; size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="aw-arrow">
+      <path d={ARROW[dir]} />
+    </svg>
+  );
 }
 
 // ─────────────── button icons ───────────────

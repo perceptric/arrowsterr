@@ -438,7 +438,8 @@ Never more than two devices at once. Never a gradient on a button, a heading or 
 - An icon in a button sits 8px from its label. Icon-only buttons are 36px square with a tooltip.
 - **Check:** a 20px circle in `--success` at 10% with a 12px check in `--success` means "included".
 - **Not included:** an em dash in `--muted` at 70%.
-- **Arrow:** a right arrow (→ or a 16px arrow icon) ends every link that moves forward; a down arrow means "jump to this section".
+- **Arrow:** a right arrow (→ or a 16px arrow icon) ends every link that moves forward; a down arrow means "jump to this section". Inside text, like a position moving from #4 to #11, use the thin `Arrow` from `src/components/ui.tsx`.
+- **Chevron:** menus, pickers and rows that open use the one thin `Chevron` from `src/components/ui.tsx` (down, up, right or left). Never a solid triangle glyph; `tests/noSolidArrows.test.ts` holds this.
 - **Plus/minus:** FAQ rows open with a plus that turns 45° into an ×.
 
 ### Logos of AI platforms and other tools
@@ -492,6 +493,8 @@ Each component lists its anatomy, sizes, states and rules. Class names are the v
 - Focus: `outline: 2px solid var(--signal); outline-offset: 2px`.
 - Disabled: 50% opacity, no hover.
 - Loading: the label stays, a 14px spinner replaces the icon.
+- Pressed: 1px down; primary turns `--signal-strong`, secondary and ghost a shade darker than hover.
+- Done: the label turns to what happened ("Added ✓") in `--success` for 2 seconds, or stays when the action can't repeat. `BusyButton` in `ui.tsx` does loading, done and errors.
 - One primary button per view. Secondary actions are secondary or ghost.
 - Full-width buttons only inside cards and on phones.
 - A primary button may end with a right arrow icon when it moves forward ("Choose a plan →").
@@ -581,6 +584,7 @@ A `--soft` panel, `--aw-r-md`, 16px padding, title 13px 600, then `<dl>` rows: 3
 - A term with a definition has a dashed underline (`decoration-dashed`, 30% muted) and a tooltip.
 - **Highlighted column** (your plan, your brand): every cell gets `--signal-tint`; the header gets a 2px `--signal` bar across its top.
 - Check circle for included, an em dash for not included, "Custom" in text.
+- **Report tables** (Analytics, `ReportTable` in `src/components/analytics/Report.tsx`) work like GA4's: a search box on the first column ("Search landing pages"), "+ Add filter" on any column (text columns: contains, is; number columns: is greater than, is less than, with shares typed as percents), filter chips with ×, and the row count on the right ("1 of 4 rows"). A second line under a name, in 12px `--faint`, gives context ("Cited in 4 tracked prompts", "was #18"). Button columns (Refresh, Prompts) are secondary buttons with no sort.
 
 ### Tooltip and popover
 
@@ -607,6 +611,12 @@ A `--soft` panel, `--aw-r-md`, 16px padding, title 13px 600, then `<dl>` rows: 3
 - Title h3, body 14px `--ink-2`, buttons right-aligned: secondary then primary (danger for deletes).
 - Backdrop `rgb(14 16 21 / 0.4)`.
 
+### Side panel
+
+- Slides in from the right: `--card`, `--aw-r-xl`, 720px (narrow) or 960px wide, full width on phones.
+- Bar: kicker 13px 500 `--muted`, title h3 (18px 600, −0.02em). 24px padding on the left, 16px top and bottom.
+- Body 24px padding. Actions go in the footer, pinned to the bottom, 24px padding, with a 1px `--border` line above.
+
 ### Toast
 
 - Bottom right, 360px max, `--card`, `--aw-r-md`, `shadow-lg`, 14px text, optional action link in `--signal`. 5s, pausable on hover.
@@ -627,9 +637,23 @@ A `--soft` panel, `--aw-r-md`, 16px padding, title 13px 600, then `<dl>` rows: 3
 ### Empty state and first screen
 
 - Every empty screen, a tool's first screen included, is one picture, a title of six words or fewer, one 13.5px `--muted` line of 90 characters or fewer, and one main button (`EmptyScreen` in `src/components/Drawing.tsx`). Search tools keep their search bar above it and three Try chips under it. No lead paragraphs, feature cards, sample tables or bullet lists.
-- The picture is one object of solid isometric blocks on a pale plate, in the style of the arrowsterr.com city: 30° angle, three tones per block, no outlines, Signal Blue with gold as the small extra color (`src/lib/isoArt.ts`, 21 pictures). The blocks drop in, then the object floats; reduced motion keeps it still.
+- The picture is one object of solid isometric blocks on a pale plate, in the style of the arrowsterr.com city: 30° angle, three tones per block, no outlines, Signal Blue with gold as the small extra color (`src/lib/isoArt.ts`, 25 pictures). The blocks drop in, then the object floats; reduced motion keeps it still.
 - Inside a panel or a list, an empty state is the 120px picture and one line (`EmptyNote`).
 - `tests/emptyScreens.test.ts` holds these rules. The plan behind them is `docs/empty-screens-plan.md`.
+
+### Errors
+
+- An error is one or two short sentences: what happened, then what to do. "The connection dropped. Check your internet and try again." "Your Google connection expired. Connect Google again in Settings → Integrations." Never JSON, a stack trace, a status code, a request id, SQL, or the name of a service we run on. Name Google, Stripe or a CMS only when the person has to act there.
+- Every error goes through `friendly()` in `src/lib/errors.ts`. Screens use `errorText(e)` or the `ErrorNote` box; API routes answer with `errorResponse(e, where)` or `report(e, where)` from `src/lib/errorsServer.ts`, which log the raw error on one JSON line.
+- The box is `ErrorNote` (`aw-error`): calm, never red. A white card with the rest shadow and `--aw-r-md`, a small amber "!" in a `--warning-soft` circle, `--ink-2` words, and the ref on its own line in `--faint`. When the work can run again it has a small secondary Try again button on the right. Red stays for warnings before deleting something. An error nobody planned for says "Something went wrong. Try again." with a short ref ("Ref 7KQ2M") the person can copy and send us; the same ref is in the server log.
+- A crash in one panel shows the box in its place (`ErrorBoundary`), so the rest of the page keeps working. A crash of the whole page shows the error page with Reload and the ref.
+- Zippie never pastes error text either: a failed tool comes back to it in plain words, and it says what didn't work.
+- `tests/noRawErrors.test.ts` fails the build when a screen or a route shows raw error text.
+
+### Skill cards
+
+- The Skills page shows each skill as a card (`zp-skill`): the skill's picture on a `--signal-soft` to `--soft` plate, a Quick or Deep tag (Deep has a Signal Blue dot), the name, its one opening line and what it hands back. Clicking the card opens the skill. Use shows on hover and puts the skill in the chat box.
+- The pictures are the same isometric art (`Drawing` with `crop`), one per skill, set in `ART` in `src/components/zippie/SkillsPage.tsx`. Three cards sit larger at the top of All. Group tabs filter the page; Workspace and Personal are the last two tabs.
 
 ### Illustration cards (mock UI)
 
@@ -659,6 +683,8 @@ One card, `--aw-r-xl`, 3 columns split by 1px dividers. Each column: a 240px ill
 ### Dashboard screen (app)
 
 Page title, then a row of equal tiles, then the main card (often list plus chart or map), then a row of equal cards whose bottoms align. Detail panels open from the right or as a floating card that closes with ×.
+
+**Analytics › Google Analytics** uses GA4's own terms. By the title, a green pill shows "N active users · last 30 min" and opens Realtime (active users by page, then by country). When the period has no key events, a calm callout over the tiles says "No key events set up" with Dismiss and Set up. Tiles: Users, Sessions, Engagement rate, Avg. engagement time, Returning users, Key events. Tables: Traffic sources (with New users and Returning users, and Group by: New / returning), AI referrals, Landing pages, Declining pages, Published content, Pages, Key events, Countries, Devices.
 
 ---
 

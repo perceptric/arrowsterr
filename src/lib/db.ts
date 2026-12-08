@@ -6,7 +6,7 @@ import type { Chat, Run } from "./chats";
 import { cleanSources } from "./sources";
 import { cleanMentions } from "./brandNames";
 import type { AgentResult, PlanBrief } from "./research";
-import { access, cycleEnd, effectivePlan, limitsFor, METRICS, nextPlan, periodOf as periodFor, type Extras, type Metric, type PlanId, type Track } from "./plans";
+import { access, cycleEnd, effectivePlan, limitsFor, METRICS, nextPlan, periodOf as periodFor, type Extras, type Metric, type PlanId, type Track, PROMPT_STEP } from "./plans";
 import type { Brief, Serp } from "./briefTypes";
 import type { BrandGuideline } from "./writerTypes";
 
@@ -304,7 +304,8 @@ export async function getUsage(sb: SupabaseClient, workspaceId: string): Promise
 /** The workspace's plan and how much of each allowance it used. Null before 015_billing.sql. */
 export async function getPlanUsage(sb: SupabaseClient, workspaceId: string) {
   const { data, error } = await sb.from("workspaces").select("*").eq("id", workspaceId).maybeSingle();
-  if (error || !data?.plan) return null;
+  if (error) throw error;
+  if (!data?.plan) return null;
   const w = data as {
     plan: PlanId;
     plan_status: string;
@@ -333,6 +334,12 @@ export async function getPlanUsage(sb: SupabaseClient, workspaceId: string) {
     credits: Number(w.task_credits ?? 0),
     track: (w.extras?.track ?? null) as Track | null,
     trackAt: (w.extras?.trackAt ?? null) as string | null,
+    taskSteps: Math.max(0, Math.floor(Number(w.extras?.tasks ?? 0))),
+    // Pricing v8 prompt steps; an older price's extra prompts were set by hand and are no steps.
+    promptSteps: w.extras?.limitsFrom ? 0 : Math.max(0, Math.floor(Number(w.extras?.prompts ?? 0) / PROMPT_STEP.prompts)),
+    v5: w.extras?.limitsFrom === "v5",
+    // On an older price (v5 to v7): any pick on a card moves the workspace to today's prices.
+    older: Boolean(w.extras?.limitsFrom),
     open: access(now.plan, w.extras?.track),
     name: limits.name,
     status: now.status,
@@ -535,7 +542,7 @@ export async function getDocMeta(sb: SupabaseClient, id: string): Promise<DocPub
 
 export async function saveDocMeta(sb: SupabaseClient, id: string, meta: DocPublishMeta) {
   const { error } = await sb.from("docs").update({ meta }).eq("id", id);
-  if (error) throw new Error(/meta/.test(error.message) ? "Run supabase/021_doc_meta.sql in Supabase to save publishing details." : error.message);
+  if (error) throw new Error(error.message);
 }
 
 export async function deleteDoc(sb: SupabaseClient, id: string) {

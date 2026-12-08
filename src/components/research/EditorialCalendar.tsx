@@ -14,7 +14,7 @@ import { usePoll } from "../writer/parts";
 import { useWriteActions, WriteButton } from "../writer/WriteButton";
 import { Sheet, type Col, type Edit } from "../Sheet";
 import { Confirm } from "../reports/Dialog";
-import { SidePanel, Thinking } from "../ui";
+import { BusyButton, Chevron, ErrorNote, SidePanel, Thinking } from "../ui";
 import { CalendarGrid, TopicSidebar } from "./CalendarGrid";
 import { KeywordDeepDive } from "./KeywordDeepDive";
 import { DayPanel } from "./DayPanel";
@@ -363,7 +363,7 @@ export function EditorialCalendar({
       cell: (i) => (
         <span className="aw-cellpick">
           <span className={`aw-status ${STATUS_PICK.find((s) => s.label === statusLabel(i))?.tone ?? "aw-status--pending"}`}>{statusLabel(i)}</span>
-          {canEdit ? <span className="aw-cellpick__caret">▾</span> : null}
+          {canEdit ? <Chevron size={12} className="aw-cellpick__caret" /> : null}
         </span>
       ),
       edit: ed<Edit<CalendarItem>>({
@@ -387,7 +387,7 @@ export function EditorialCalendar({
       cell: (i) => (
         <span className="aw-cellpick">
           {i.due_date ? parse(i.due_date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : <span className="text-muted">No date</span>}
-          {canEdit ? <span className="aw-cellpick__caret">▾</span> : null}
+          {canEdit ? <Chevron size={12} className="aw-cellpick__caret" /> : null}
         </span>
       ),
       edit: ed<Edit<CalendarItem>>({ kind: "date", value: (i) => i.due_date ?? "", save: (i, v) => patch(i.id, { due_date: v }) }),
@@ -403,11 +403,11 @@ export function EditorialCalendar({
           <span className="aw-cellpick">
             <span className="aw-avatar-xs">{i.owner.slice(0, 1)}</span>
             <span className="truncate">{i.owner.split("@")[0]}</span>
-            {canEdit ? <span className="aw-cellpick__caret">▾</span> : null}
+            {canEdit ? <Chevron size={12} className="aw-cellpick__caret" /> : null}
           </span>
         ) : (
           <span className="aw-cellpick text-muted">
-            Unassigned{canEdit ? <span className="aw-cellpick__caret">▾</span> : null}
+            Unassigned{canEdit ? <Chevron size={12} className="aw-cellpick__caret" /> : null}
           </span>
         ),
       edit: ed<Edit<CalendarItem>>({ kind: "select", options: owners, value: (i) => i.owner ?? "", save: (i, v) => patch(i.id, { owner: v }) }),
@@ -532,7 +532,7 @@ export function EditorialCalendar({
   if (!built)
     return (
       <div className="flex flex-col gap-5">
-        {error ? <p className="aw-error">{error}</p> : null}
+        {error ? <ErrorNote error={error} /> : null}
         {head}
         {progress}
         <EmptyScreen
@@ -596,17 +596,17 @@ export function EditorialCalendar({
   }
   return (
     <div className="flex flex-col gap-5">
-      {error ? <p className="aw-error">{error}</p> : null}
-      {actions.error ? <p className="aw-error">{actions.error}</p> : null}
+      {error ? <ErrorNote error={error} /> : null}
+      {actions.error ? <ErrorNote error={actions.error} /> : null}
       {head}
       {progress}
       {!items.length && lastDone && !running ? (
         <section className="aw-frame flex flex-col items-center gap-3 px-6 py-12 text-center">
           <span className="aw-h4">Your Content Plan is empty</span>
           {canEdit ? (
-            <button type="button" className="aw-btn aw-btn--accent" onClick={restore}>
+            <BusyButton className="aw-btn aw-btn--accent" onClick={restore} done={null}>
               Restore the AI&apos;s plan
-            </button>
+            </BusyButton>
           ) : null}
         </section>
       ) : null}

@@ -36,7 +36,7 @@ For each tool we noted which of the 4 jobs it handles and how many AIs come in t
 
 | Tool | Starts at | AIs tracked | Best for |
 |---|---|---|---|
-| Arrowsterr | Free; paid from $39/mo | 6 | All 4 GEO jobs in one place |
+| Arrowsterr | $19/mo (one toolset) | 6 | All 4 GEO jobs in one place |
 | Peec AI | $95/mo | 3 you pick | Daily tracking with action ideas |
 | Otterly.ai | $29/mo | 4 base, more as paid extras | Low cost tracking plus a site audit |
 | Profound | Free trial; Enterprise custom | Up to 9 | Enterprise GEO programs |
@@ -49,7 +49,7 @@ For each tool we noted which of the 4 jobs it handles and how many AIs come in t
 
 ## All in one GEO platform
 
-This group has one entry, and it's ours. We make Arrowsterr, so read this section with that in mind, and use the free plan or trial to check our claims.
+This group has one entry, and it's ours. We make Arrowsterr, so read this section with that in mind, and use the free trial to check our claims.
 
 ### Arrowsterr
 ⭐⭐⭐⭐⭐
@@ -69,10 +69,10 @@ This group has one entry, and it's ours. We make Arrowsterr, so read this sectio
 **Pros**
 
 - All 4 GEO jobs in one place: Tracking, site checks, content and outreach targets live in one account, so you don't need to mix 2 or 3 tools.
-- 6 AIs on standard plans: ChatGPT, Gemini, AI Overviews, AI Mode, Claude and Perplexity come in the price.
+- 6 AIs on every plan: ChatGPT, Gemini, AI Overviews, AI Mode, Claude and Perplexity come in the price.
 - From data to a published page: A gap in the tracking turns into a planned page, a draft and a post on your site.
 - Clear outreach targets: The Sources page lists the outside sites AI already cites, which is often the fastest way into an answer.
-- Free plan and trial: A free forever plan and a 7 day trial with no card let you check our claims first.
+- Free trial: A 7 day trial with no card lets you check our claims first.
 
 **Cons**
 
@@ -80,12 +80,11 @@ This group has one entry, and it's ours. We make Arrowsterr, so read this sectio
 
 **Price and plans**
 
-Arrowsterr has a free forever plan and a free trial for 7 days, with no card. Paid plans are billed monthly, with a lower price on yearly billing.
+Every plan starts with a 7-day free trial, no card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price. Plans are billed monthly, with a lower price on yearly billing.
 
-- Free forever: 10 prompts weekly on ChatGPT and Google AI Overviews, plus 200 research tasks.
-- Starter: $39 per month ($33 yearly). Pick AI Visibility (50 prompts) or Organic Research (3,000 tasks and a Content Plan).
-- Pro: $179 per month ($152 yearly). Both toolsets, 150 prompts and the Agentic Writer.
-- Agency: $499 per month ($424 yearly). 400 prompts, unlimited brands and white label reports.
+- Starter: $29 per month ($25 yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89 per month ($76 yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249 per month ($212 yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
 - Enterprise: from $1,500 per month.
 
 ## GEO tracking tools
@@ -394,7 +393,7 @@ ChatGPT, then Google AI Overviews and AI Mode. Together they reach most buyers. 
 
 ### Can I do GEO for free?
 
-You can start. Free crawler checks, an llms.txt file, schema markup and Arrowsterr's free plan with 10 weekly prompts cover the basics. Paid tools add more prompts on more AIs, checked daily.
+You can start. Free crawler checks, an llms.txt file and schema markup cover the basics. Paid tools add prompt tracking on more AIs, checked daily. Arrowsterr starts at $19/mo for 25 prompts on 6 AIs.
 
 ## Monthly GEO workflow
 

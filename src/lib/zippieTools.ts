@@ -11,6 +11,8 @@ import { filesProblems, MAIN } from "./skills/format";
 import { WRITER_TOOLS } from "./zippieWriter";
 import type { WriterCard } from "./contentPicks";
 import { brandOf } from "./zippieBrand";
+import { analyticsOverview, articleResults, googleFor, pagesIn } from "./seoAnalyticsServer";
+import { addDays, OPP_LABEL } from "./seoAnalytics";
 import { pageFacts, robotsReport, siteIssues, speedReport, urlKey, type CrawledPage, type PageFacts } from "./zippieCrawl";
 
 /** What a tool needs from the chat it runs in. Same shape as AskCtx in ask.ts. */
@@ -162,35 +164,54 @@ const BASE_TOOLS: ZippieTool[] = [
     },
   },
   {
-    name: "get_rankings",
-    label: "Reading rankings",
-    description: "The Traffic rank tracker's keywords for a brand: each keyword's latest Google position, the page that ranks, the change over 7 and 30 days, and every URL that ranked in the last 30 days (two URLs means two pages compete).",
-    input_schema: { type: "object", properties: { brand: { type: "string" }, keyword: { type: "string", description: "Only keywords containing this." } } },
+    name: "get_site_analytics",
+    label: "Reading Search Console and GA4",
+    description:
+      "A brand's own Google numbers from the daily Analytics sync: Search Console clicks, impressions and average position, GA4 sessions, key events and visits from AI, each against the period before; the top search queries (with a Low CTR, Page 2 or Winning tag); the pages that gained or lost the most clicks; today's Opportunities; recent_articles: each published article or refresh with its clicks, position, sessions, key events and AI visits since it went live against the same number of days before; and refresh_candidates: pages worth refreshing with refresh_page. Use it for \"why did traffic drop?\", \"which pages are slipping?\", \"what should I fix first?\" or \"how did my last posts do?\". Free: uses no tasks.",
+    input_schema: { type: "object", properties: { brand: { type: "string" }, days: { type: "number", enum: [7, 28, 90], description: "The period, compared with the one before. Default 28." } } },
     async run(ctx, args) {
-      const brand = await brandOf(ctx, args.brand);
-      const { data: projects } = await ctx.db.from("rank_projects").select("id, name, target").eq("workspace_id", ctx.ws).or(`brand_id.eq.${brand.id},target.ilike.*${brand.domain.replace(/[%,*()]/g, "")}*`);
-      if (!projects?.length) return { brand: brand.name, keywords: [], note: "No rank tracking for this brand yet. It starts on the Traffic page." };
-      let kq = ctx.db.from("rank_keywords").select("id, keyword, volume, project_id").in("project_id", projects.map((p) => p.id)).limit(500);
-      const want = str(args.keyword, 100);
-      if (want) kq = kq.ilike("keyword", `%${want.replace(/[%,]/g, "")}%`);
-      const { data: kws } = await kq;
-      if (!kws?.length) return { brand: brand.name, keywords: [] };
-      const since = new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 10);
-      const { data: checks } = await ctx.db.from("rank_checks").select("keyword_id, day, position, url").in("keyword_id", kws.map((k) => k.id)).gte("day", since).not("checked_at", "is", null).order("day", { ascending: false }).limit(20_000);
-      const by = new Map<string, { day: string; position: number | null; url: string | null }[]>();
-      for (const c of checks ?? []) by.set(c.keyword_id, [...(by.get(c.keyword_id) ?? []), c]);
-      const at = (rows: { day: string; position: number | null }[], daysAgo: number) => {
-        const day = new Date(Date.now() - daysAgo * 864e5).toISOString().slice(0, 10);
-        return rows.find((r) => r.day <= day)?.position ?? null;
+      const b = await brandOf(ctx, args.brand);
+      const g = await googleFor(ctx.db, b.id);
+      if (!g?.conn) return { brand: b.name, connected: false, note: "Google isn't connected for this brand. Connect it on the Analytics page (Visibility › Analytics)." };
+      if (!g.brand.gsc_property && !g.brand.ga4_property) return { brand: b.name, connected: true, note: "Signed in to Google, but no Search Console or GA4 property is picked yet. Pick them on the Analytics page." };
+      const days = [7, 28, 90].includes(Number(args.days)) ? Number(args.days) : 28;
+      const o = await analyticsOverview(ctx.db, b.id, days, g.state);
+      const [prev, articles] = await Promise.all([pagesIn(ctx.db, b.id, addDays(o.from, -days), addDays(o.from, -1), 500), articleResults(ctx.db, b.id, g.state, { limit: 10 })]);
+      const before = new Map(prev.map((p) => [p.page, p]));
+      const moves = o.pages
+        .map((p) => ({ page: p.page, clicks: p.clicks, clicks_before: before.get(p.page)?.clicks ?? 0, position: p.position, position_before: before.get(p.page)?.position ?? null, sessions: p.sessions, conversions: p.conversions }))
+        .concat(prev.filter((p) => !o.pages.some((x) => x.page === p.page)).map((p) => ({ page: p.page, clicks: 0, clicks_before: p.clicks, position: null, position_before: p.position, sessions: 0, conversions: 0 })))
+        .map((p) => ({ ...p, change: p.clicks - p.clicks_before }));
+      const change = (pair: [number | null, number | null]) => ({ now: pair[0], before: pair[1] });
+      return {
+        brand: b.name,
+        search_console: g.brand.gsc_property,
+        ga4: g.brand.ga4_property_name ?? g.brand.ga4_property,
+        period: { from: o.from, to: o.to, compared_with_the_same_length_before: true },
+        last_sync: g.state?.synced_at ?? null,
+        totals: { clicks: change(o.kpis.clicks), impressions: change(o.kpis.impressions), avg_position: change(o.kpis.position), sessions: change(o.kpis.sessions), key_events: change(o.kpis.conversions), visits_from_ai: change(o.kpis.ai) },
+        visits_from_ai: o.ai,
+        top_queries: o.queries.slice(0, 25).map((q) => ({ query: q.query, clicks: q.clicks, impressions: q.impressions, ctr: Math.round(q.ctr * 1000) / 10, position: Math.round(q.position * 10) / 10, tag: q.chance })),
+        pages_losing_clicks: [...moves].sort((a, b) => a.change - b.change).filter((p) => p.change < 0).slice(0, 10),
+        pages_gaining_clicks: [...moves].sort((a, b) => b.change - a.change).filter((p) => p.change > 0).slice(0, 10),
+        opportunities: o.opportunities.map((x) => ({ type: OPP_LABEL[x.kind], title: x.title, page: x.page, query: x.query, extra_clicks_a_month: x.gain_clicks, signups_a_month: x.gain_signups, why: x.why })),
+        recent_articles: articles.map((a) => ({
+          keyword: a.keyword,
+          url: a.url,
+          went_live: a.event === "refreshed" ? `refreshed ${a.at.slice(0, 10)}` : `published ${a.at.slice(0, 10)}`,
+          days_since: a.days,
+          compared_with: a.result ? `the ${a.days} days before against the ${a.days} since` : "no data since it went live yet",
+          clicks: a.result?.clicks ?? null,
+          avg_position: a.result?.position ?? null,
+          sessions: a.result?.sessions ?? null,
+          key_events: a.result?.conversions ?? null,
+          visits_from_ai: a.result?.ai_sessions ?? null,
+        })),
+        refresh_candidates: [
+          ...o.opportunities.filter((x) => (x.kind === "losing" || x.kind === "page2" || x.kind === "cannibal") && x.page).map((x) => ({ page: x.page, why: `${OPP_LABEL[x.kind]}: ${x.why}` })),
+          ...articles.filter((a) => (a.result?.clicks.change ?? 0) <= -0.25 && a.full).map((a) => ({ page: a.page, why: `Clicks ${Math.round((a.result!.clicks.change ?? 0) * 100)}% since it went live.` })),
+        ].slice(0, 10),
       };
-      const out = kws.map((k) => {
-        const rows = by.get(k.id) ?? [];
-        const now = rows[0]?.position ?? null;
-        const w = at(rows, 7);
-        const m = at(rows, 30);
-        return { keyword: k.keyword, volume: k.volume, position: now, url: rows[0]?.url ?? null, change_7d: now && w ? w - now : null, change_30d: now && m ? m - now : null, urls_seen: [...new Set(rows.map((r) => r.url).filter(Boolean))] };
-      });
-      return { brand: brand.name, keywords: out.sort((a, b) => (a.position ?? 999) - (b.position ?? 999)).slice(0, 200) };
     },
   },
   {

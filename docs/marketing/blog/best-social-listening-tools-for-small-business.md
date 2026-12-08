@@ -17,7 +17,7 @@ For a small team, price often guides the choice. Some tools cost less than $40 a
 
 Social listening tools for small business: main points
 
-- Entry prices run from free to $499 a month. F5Bot and Google Alerts are free, Syften starts at $29.95, Arrowsterr at $39, Awario at €49 (€29 billed yearly) and Brand24 at $249 ($199 billed yearly).
+- Entry prices run from free to $499 a month. F5Bot and Google Alerts are free, Arrowsterr starts at $19, Syften at $29.95, Awario at €49 (€29 billed yearly) and Brand24 at $249 ($199 billed yearly).
 - Mention limits vary widely. Brand24’s Individual plan collects 2,000 mentions a month on 3 keywords. Awario’s Starter collects up to 30,000, and Octolens Pro and YouScan’s Starter 3 both cap at 15,000.
 - Several larger tools don’t publish a listening price. Sprout Social, Agorapulse, Brandwatch and Meltwater sell listening through sales, so you only get a number after a call.
 - Reddit now shapes AI answers. A Peec AI study of about 30 million sources found Reddit was cited more than any other domain across ChatGPT, Google AI Mode, Gemini, Perplexity and AI Overviews.
@@ -130,7 +130,7 @@ Publishing tools too
 
 | Tool                                                                                                          | Starts at                       | Entry plan limit                       | Best for                                                                |
 |---------------------------------------------------------------------------------------------------------------|---------------------------------|----------------------------------------|-------------------------------------------------------------------------|
-| ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)**Arrowsterr** | $39/mo, includes AI Visibility | Your brand plus 3 competitors          | Small teams that want listening tied to AI search                       |
+| ![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)**Arrowsterr** | $19/mo, includes AI Visibility | Your brand and the competitors AI names| Small teams that want listening tied to AI search                       |
 | ![](https://www.google.com/s2/favicons?domain=brand24.com&sz=64)**Brand24**                                   | $249/mo ($199 yearly)         | 2,000 mentions, 3 keywords             | Teams that want wide source coverage, including podcasts and reviews    |
 | ![](https://www.google.com/s2/favicons?domain=awario.com&sz=64)**Awario**                                     | €49/mo (€29 yearly)             | 30,000 mentions, 3 alerts              | Teams that want high mention limits on a self serve plan                |
 | ![](https://www.google.com/s2/favicons?domain=syften.com&sz=64)**Syften**                                     | $29.95/mo                      | 3 community filters, 100 results a day | Small teams that want alerts from Reddit and niche communities at a low price |
@@ -149,9 +149,9 @@ The 14 best social listening tools for small business compared.
 
 ![](https://www.google.com/s2/favicons?domain=f5bot.com&sz=64)F5Bot Silver**$9.99/mo**
 
-![](https://www.google.com/s2/favicons?domain=syften.com&sz=64)Syften**$29.95/mo**
+![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)Arrowsterr**$19/mo**
 
-![](https://arrowsterr.com/wp-content/themes/arrowsterr/assets/brand/arrowsterr-mark-color.svg)Arrowsterr**$39/mo**
+![](https://www.google.com/s2/favicons?domain=syften.com&sz=64)Syften**$29.95/mo**
 
 ![](https://www.google.com/s2/favicons?domain=awario.com&sz=64)Awario**€49/mo**
 
@@ -285,7 +285,7 @@ What to look for
 #### Key features
 
 - **Threads AI cites:** Flags mentions whose page is also a source in your AI answers, so you know which Reddit threads and posts shape what ChatGPT and Google’s AI say.
-- **Competitors AI names:** Tracks your brand and posts about the competitors AI names most often (3 on Starter, 5 on Pro, 10 on Agency), checked daily, with share of voice across all names.
+- **Competitors AI names:** Tracks your brand and posts about the competitors AI names most often, checked daily, with share of voice across all names.
 - **Sources and AI relevance check:** Searches Reddit, X, LinkedIn, YouTube, Quora, Medium, Product Hunt, TikTok, news and Hacker News, and an AI reads each result and drops anything that isn’t about the company.
 - **Sentiment and post type:** Each post gets a sentiment score from 0 to 100 and a type, such as question, complaint, praise, comparison or news.
 - **Draft reply:** Writes a reply in your brand voice for you to post yourself, so nothing goes out automatically.
@@ -294,7 +294,7 @@ What to look for
 #### Pros
 
 - **Threads that feed AI:** Shows which social threads also feed AI answers.
-- **Listening and AI tracking together:** You get both in one plan for $39 a month.
+- **Listening and AI tracking together:** You get both in one plan from $19 a month.
 - **Startup communities:** Covers Product Hunt, Hacker News and Quora, where many startups get discussed.
 
 #### Cons
@@ -302,17 +302,16 @@ What to look for
 - **Daily checks:** It checks once a day through search.
 - **Alerts:** Alerts aren’t available yet, so you check the Social tab yourself.
 - **Source coverage:** Reddit and X results come through search, and Instagram and review sites aren’t covered.
-- **Listening on paid plans:** Social listening starts on Starter.
+- **Paid after the trial:** After the 7 day trial, you need a paid plan.
 
 #### Price and plans
 
-You can try Arrowsterr free for 7 days with both toolsets, and you don’t need a credit card. Plans are as follows.
+Every plan starts with a 7-day free trial, no credit card. Plans open both toolsets, AI Visibility and SEO Research. Untick one for the lower price. Social listening comes with AI Visibility. Plans are as follows.
 
-- Free: $0 forever for 10 prompts checked weekly on ChatGPT and AI Overviews, plus 200 research tasks a month (no social listening).
-- Starter: $39 per month ($33 billed yearly) with the AI Visibility toolset, 50 prompts checked daily, social listening on 3 competitors, 3 brands and 2 seats.
-- Pro: $179 per month ($152 yearly) for both toolsets, 150 prompts, 5 competitors in social listening, 10 brands and 5 seats.
-- Agency: $499 per month ($424 yearly) for 400 prompts, 10 competitors in social listening and 15 seats.
-- Enterprise: from $1,500 per month, with 25 competitors in social listening.
+- Starter: $29 per month ($25 billed yearly) with both toolsets, or $19 with one. 25 prompts checked daily, 1,200 tasks (about 6 articles), 2 brands and 2 seats.
+- Pro: $89 per month ($76 billed yearly), or $59 with one toolset. 75 prompts, 4,000 tasks, 5 brands, 5 seats, plus Slack, Zapier and the API.
+- Agency: $249 per month ($212 billed yearly), or $159 / $169 with one toolset. 200 prompts, 12,000 tasks, 25 brands, 15 seats and white label reports.
+- Enterprise: from $1,500 per month.
 
 [Try Arrowsterr free](https://app.arrowsterr.com/) to see which social threads shape AI answers about you.
 
@@ -868,8 +867,8 @@ The steps are:
 - **Find the gap:** AI Visibility shows the prompts where rivals get named and you don’t.
 - **Find the threads:** The Social tab flags the posts about you and your competitors that AI also cites as sources.
 - **Reply where it counts:** Draft reply writes an answer in your brand voice, and you post it yourself under your own name.
-- **Find the keywords:** Organic Research turns the same gap into keywords, with volume and difficulty for each.
-- **Write and publish:** A brief built from Google’s top 10 goes to the Agentic Writer on Pro, and the page publishes to WordPress, Webflow, Shopify, HubSpot or Ghost.
+- **Find the keywords:** SEO Research turns the same gap into keywords, with volume and difficulty for each.
+- **Write and publish:** A brief built from Google’s top 10 goes to the Agentic Writer, and the page publishes to WordPress, Webflow, Shopify, HubSpot or Ghost.
 - **Track the change:** Watch your visibility trend and your visits from ChatGPT, Perplexity, Gemini and other AI assistants.
 
 The social listening tips below work with any tool.
@@ -920,6 +919,6 @@ Mention’s support center says it stopped selling Mention as a standalone produ
 
 Start with the sites your customers use. If that’s Reddit and Hacker News, F5Bot or Syften costs little or nothing. If it’s Instagram, TikTok and review sites, Brand24 or YouScan cover more. If you already schedule in Agorapulse, Hootsuite or Sprout Social, ask about their listening before you add another tool.
 
-If buyers in your market ask ChatGPT and Google’s AI for advice, Arrowsterr also shows which threads AI cites and which competitors AI names. It’s included with the AI Visibility toolset from $39 a month, and the [free trial of 7 days](https://arrowsterr.com/pricing/) needs no card.
+If buyers in your market ask ChatGPT and Google’s AI for advice, Arrowsterr also shows which threads AI cites and which competitors AI names. It’s included with the AI Visibility toolset from $19 a month, and the [free trial of 7 days](https://arrowsterr.com/pricing/) needs no card.
 
 To see what AI says about your brand today, [run a free AI Snapshot](https://arrowsterr.com/snapshot/), which takes about a minute.

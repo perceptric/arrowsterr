@@ -15,7 +15,6 @@ import { cardNamesBrand } from "../shopDetect";
 import { queueShopWork } from "../shopServer";
 import { queueMatching, saveCards } from "../shopMatchServer";
 import { queueShopRuns } from "../shopRunsServer";
-import { queueRankChecks } from "../rankTrackServer";
 import { afterDaily, dispatch } from "../integrations";
 import { emailJob } from "../notify";
 import { briefEmail, planEmail } from "../emails";
@@ -26,6 +25,8 @@ import { writerBriefJob, writerDraftJob } from "../writerServer";
 import { wpPublishJob } from "../wpSyncServer";
 import { queueReportSends } from "../scheduleServer";
 import { runAutopilots } from "../zippieWriter";
+import { queueAnalyticsSyncs } from "../seoAnalyticsServer";
+import { runMigrations } from "../migrationsServer";
 import { applySet, preparePlay, undoSet } from "../plays";
 import { checkDue, promptAllowance } from "../plans";
 import type { PlanBrief } from "../research";
@@ -49,12 +50,15 @@ export const slotOf = (brandId: string) => seed(brandId) % WINDOW_MIN;
 
 // ─────────────── schedule: start today's runs that are due ───────────────
 export async function schedule(db: SupabaseClient, job: Job) {
+  // New database files first (migrationsServer.ts), so the work below sees the newest tables.
+  await runMigrations().catch((e) => console.error("Migration failed:", e instanceof Error ? e.message : e));
   // Scheduled reports due this tick (docs/reports.md, section 32.4). A failure here never holds up the daily checks.
   await queueReportSends(db).catch((e) => console.error("Report schedules failed:", e instanceof Error ? e.message : e));
   await queueShopWork(db).catch((e) => console.error("AI Shopping jobs failed:", e instanceof Error ? e.message : e));
   await queueMatching(db).catch((e) => console.error("AI Shopping matching failed:", e instanceof Error ? e.message : e));
   await queueShopRuns(db).catch((e) => console.error("AI Shopping runs failed:", e instanceof Error ? e.message : e));
-  await queueRankChecks(db).catch((e) => console.error("Rank checks failed:", e instanceof Error ? e.message : e));
+  // Search Console and GA4 for the Analytics page, once a day per connected brand (seoAnalyticsServer.ts).
+  await queueAnalyticsSyncs(db).catch((e) => console.error("Analytics sync failed:", e instanceof Error ? e.message : e));
   // The Writer's Autopilot (zippieWriter.ts): brands whose daily writing is due start their best Calendar pieces.
   await runAutopilots(db).catch((e) => console.error("Writer Autopilot failed:", e instanceof Error ? e.message : e));
   const engines = availableEngines();
@@ -420,4 +424,4 @@ export async function clean_brands(db: SupabaseClient, job: Job) {
 export { shopDetectJob as shop_detect, shopCatalogSyncJob as shop_catalog_sync } from "../shopServer";
 export { shopMatchJob as shop_match, shopLookupJob as shop_lookup } from "../shopMatchServer";
 export { shopRunsPostJob as shop_runs_post, shopRunsCollectJob as shop_runs_collect } from "../shopRunsServer";
-export { rankCheckJob as rank_check, rankCollectJob as rank_collect } from "../rankTrackServer";
+export { analyticsSyncJob as analytics_sync } from "../seoAnalyticsServer";

@@ -20,6 +20,7 @@ import {
   type UrlRow,
 } from "@/lib/metrics";
 import { treemap } from "@/lib/treemap";
+import { pagePath } from "@/lib/seoAnalytics";
 import type { RunAuth } from "@/lib/runner";
 import { isAnswered, type Run } from "@/lib/chats";
 import type { View } from "@/lib/view";
@@ -30,7 +31,7 @@ import { Markdown } from "./Markdown";
 import { PresencePanel } from "./PresencePanel";
 import { cleanAnswer } from "@/lib/answerText";
 import { homeOf, hostOf, isGenericTitle, nameFromTitle, siteName } from "@/lib/linkTitles";
-import { favicon, pct, Seg, SidePanel, sortRows, SortTh, Tip, TIPS, useSort } from "./ui";
+import { Chevron, favicon, pct, Seg, SidePanel, SkeletonRows, sortRows, SortTh, Tip, TIPS, useSort } from "./ui";
 
 export const TYPE_COLORS: Record<SourceType, string> = {
   You: "#0943B0",
@@ -135,7 +136,7 @@ export function SourcesPage({ sb, view, auth, reader, onSeo }: { sb: SupabaseCli
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [deep, setDeep] = useState<UrlRow | null>(null);
   const [full, setFull] = useState(false);
-  // Visits from AI to each of your pages, from Google Analytics or the tracking script. Shared with the Traffic page.
+  // Visits from AI to each of your pages, from Google Analytics or the tracking script.
   const [traffic, setTraffic] = useStash<Record<number, AiPages>>(`traffic:${brand.id}:data`, {});
   const aiPages = traffic[days] ?? null;
   const [fetched, setFetched] = useStash<Record<string, string>>("link-titles", {});
@@ -255,7 +256,7 @@ export function SourcesPage({ sb, view, auth, reader, onSeo }: { sb: SupabaseCli
                             Analyze SEO
                           </button>
                           <span className="text-muted" aria-hidden="true">
-                            {isOpen ? "▴" : "▾"}
+                            <Chevron dir={isOpen ? "up" : "down"} />
                           </span>
                         </td>
                       </tr>
@@ -572,6 +573,11 @@ function LinkPanel({
         </a>
         <TypeTag type={u.type} />
         <span className="ml-auto flex flex-wrap gap-2">
+          {u.type === "You" ? (
+            <a className="aw-btn aw-btn--secondary aw-btn--sm" href={`/analytics?page=${encodeURIComponent(pagePath(u.url))}`}>
+              Clicks and AI visits in Analytics
+            </a>
+          ) : null}
           <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => onSeo(u.url, "url")}>
             Analyze SEO performance
           </button>
@@ -617,7 +623,7 @@ function LinkPanel({
                     <span className="flex flex-col gap-0.5">
                       <span className="flex items-start gap-2 text-[14px] text-ink">
                         <span aria-hidden="true" className="text-muted">
-                          {shown === p.prompt ? "▾" : "▸"}
+                          <Chevron dir={shown === p.prompt ? "down" : "right"} />
                         </span>
                         {p.prompt}
                       </span>
@@ -647,7 +653,7 @@ function LinkPanel({
                               <span className="aw-small">Full answer · {day(a.at)}</span>
                             </div>
                             <div className="max-h-[480px] overflow-y-auto px-5 py-4">
-                              {texts === null ? <span className="aw-small">Loading...</span> : a.text ? <Markdown text={cleanAnswer(a.text, a.engine)} /> : <span className="aw-small">No full answer saved for this check.</span>}
+                              {texts === null ? <SkeletonRows rows={4} cols={1} /> : a.text ? <Markdown text={cleanAnswer(a.text, a.engine)} /> : <span className="aw-small">No full answer saved for this check.</span>}
                             </div>
                           </div>
                         ))}

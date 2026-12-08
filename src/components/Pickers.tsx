@@ -5,13 +5,20 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { BrandLogo } from "./BrandLogo";
+import { Chevron } from "./ui";
 
 export type Option = {
   id: string;
   label: string;
   /** Other words that mean this option when pasted. */ aliases?: string[];
   /** A status class for the chip. */ tone?: string;
+  /** A small logo shown before the label, like a site's favicon. */ icon?: string;
+  /** A second, smaller line under the label, like a GA4 property's account. */ sub?: string;
 };
+
+/** The small logo before an option's label, like a site's favicon. */
+const OptIcon = ({ src }: { src: string }) => <BrandLogo src={src} name="" size={16} />;
 
 const portalRoot = () => (typeof document === "undefined" ? null : ((document.querySelector(".aw") as HTMLElement | null) ?? document.body));
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -117,7 +124,7 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
     }
   };
   return (
-    <Pop anchor={anchor} onClose={onClose} label={label} width={Math.max(200, anchor.width)}>
+    <Pop anchor={anchor} onClose={onClose} label={label} width={Math.min(440, Math.max(anchor.width, options.some((o) => o.sub || o.icon) ? 300 : 200))}>
       {options.length > 7 ? (
         <input
           autoFocus
@@ -145,8 +152,18 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
         {list.map((o, k) => (
           <li key={o.id || "none"} role="option" aria-selected={o.id === value}>
             <button type="button" className={`aw-pop__opt ${k === i ? "is-hot" : ""}`} onMouseEnter={() => setI(k)} onClick={() => onPick(o.id)}>
-              {o.tone ? <span className={`aw-status ${o.tone}`}>{o.label}</span> : <span>{o.label}</span>}
-              {o.id === value ? <span className="aw-pop__check">✓</span> : null}
+              {o.tone ? (
+                <span className={`aw-status ${o.tone}`}>{o.label}</span>
+              ) : (
+                <span className="flex min-w-0 items-center gap-2 py-1.5">
+                  {o.icon ? <OptIcon src={o.icon} /> : null}
+                  <span className="flex min-w-0 flex-col">
+                    <span className="break-words">{o.label}</span>
+                    {o.sub ? <span className="break-words text-[12px] leading-4 text-muted">{o.sub}</span> : null}
+                  </span>
+                </span>
+              )}
+              {o.id === value ? <span className="aw-pop__check shrink-0">✓</span> : null}
             </button>
           </li>
         ))}
@@ -217,12 +234,6 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
     </Pop>
   );
 }
-
-const Chevron = () => (
-  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="aw-dropdown__chev">
-    <path d="m6 9 6 6 6-6" />
-  </svg>
-);
 
 /** A field-like button that opens a pop-up below it, and closes it again on a second click. */
 function PickerButton({
@@ -295,7 +306,7 @@ export function Dropdown<V extends string | number>({
   placeholder = "Choose",
 }: {
   value: V;
-  options: { id: V; label: string; tone?: string }[];
+  options: { id: V; label: string; tone?: string; icon?: string; sub?: string }[];
   onChange: (v: V) => void;
   label: string;
   className?: string;
@@ -308,13 +319,13 @@ export function Dropdown<V extends string | number>({
       label={label}
       className={className}
       disabled={disabled}
-      title={current?.label}
+      title={current ? [current.label, current.sub].filter(Boolean).join(" · ") : undefined}
       popup="listbox"
       pop={(anchor, close) => (
         <SelectPop
           anchor={anchor}
           label={label}
-          options={options.map((o) => ({ id: String(o.id), label: o.label, tone: o.tone }))}
+          options={options.map((o) => ({ id: String(o.id), label: o.label, tone: o.tone, icon: o.icon, sub: o.sub }))}
           value={String(value)}
           onPick={(id) => {
             const o = options.find((x) => String(x.id) === id);
@@ -325,8 +336,9 @@ export function Dropdown<V extends string | number>({
         />
       )}
     >
-      <span className={`truncate ${current ? "" : "text-muted"}`}>{current?.label ?? placeholder}</span>
-      <Chevron />
+      {current?.icon ? <OptIcon src={current.icon} /> : null}
+      <span className={`truncate ${current ? "" : "text-muted"} ${current?.icon ? "flex-1" : ""}`}>{current?.label ?? placeholder}</span>
+      <Chevron className="aw-dropdown__chev" />
     </PickerButton>
   );
 }

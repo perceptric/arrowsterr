@@ -11,6 +11,8 @@ import { ConnectWizard } from "../ConnectWizard";
 import { Markdown } from "../Markdown";
 import { Zippie } from "../Zippie";
 import { OutlineEditCard, PicksCard, PieceCard, ReviseCard } from "./WriterCards";
+import { errorText, httpError } from "@/lib/errors";
+import { ErrorNote } from "../ui";
 
 // Zippie's replies and the cards inside them: a change set to review, a Connect card, and a skill or Knowledge page to
 // save. Shared by the chat bar's panel and the Zippie page.
@@ -63,15 +65,13 @@ export function useApi(auth: RunAuth) {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.token()}` },
         body: JSON.stringify({ ...body, workspaceId: auth.workspaceId }),
       });
-      const out = await res.json().catch(() => ({ error: `The server returned ${res.status}.` }));
-      if (!res.ok) throw new Error(out.error ?? `The server returned ${res.status}.`);
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw httpError(res.status, out);
       return out as T;
     },
     [auth],
   );
 }
-
-export const msgOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // ─────────────── Icons ───────────────
 
@@ -160,7 +160,7 @@ export function Reply({ m, api, auth, canEdit, onSend }: { m: Msg; api: ReturnTy
             c.card.view === "picks" ? (
               <PicksCard key={c.id} picks={c.card.picks} canEdit={canEdit} onSend={onSend} />
             ) : c.card.view === "revise" ? (
-              <ReviseCard key={c.id} docId={c.card.doc_id} title={c.card.title} edits={c.card.edits} canEdit={canEdit} />
+              <ReviseCard key={c.id} docId={c.card.doc_id} title={c.card.title} edits={c.card.edits} canEdit={canEdit} refresh={c.card.refresh} auth={auth} />
             ) : c.card.view === "outline_edit" ? (
               <OutlineEditCard key={c.id} briefId={c.card.brief_id} before={c.card.before} sections={c.card.sections} why={c.card.why} auth={auth} canEdit={canEdit} />
             ) : (
@@ -228,15 +228,15 @@ function SetupCard({ id, auth, canEdit, onSend }: { id: string; auth: RunAuth; c
       <div className="zp-setup-card">
         <Zippie size={34} mood="happy" />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[14px] font-medium text-ink">Set up website tracking</span>
-          <span className="text-[13px] text-muted">Add the tracking script or connect Google Analytics.</span>
+          <span className="text-[14px] font-medium text-ink">Connect your Google data</span>
+          <span className="text-[13px] text-muted">Connect Google Analytics and Search Console.</span>
         </span>
         <button
           type="button"
           className="aw-btn aw-btn--primary aw-btn--sm"
-          onClick={() => goTo("/traffic")}
+          onClick={() => goTo("/analytics")}
         >
-          Open Traffic
+          Open Analytics
         </button>
       </div>
     );
@@ -274,7 +274,8 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
   const [set, setSet] = useState<SetRow | null>(null);
   const [changes, setChanges] = useState<Change[]>([]);
   const [all, setAll] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // Which action is running: "approve-all", "apply", "undo", or a change's id. Empty when none.
+  const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const load = useCallback(async () => {
     try {
@@ -282,7 +283,7 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
       setSet(r.set);
       setChanges(r.changes);
     } catch (e) {
-      setError(msgOf(e));
+      setError(errorText(e));
     }
   }, [api, id]);
   useEffect(() => {
@@ -295,20 +296,20 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
     const t = setInterval(load, 3000);
     return () => clearInterval(t);
   }, [set?.status, load]);
-  const act = async (body: Record<string, unknown>, ask?: string) => {
+  const act = async (key: string, body: Record<string, unknown>, ask?: string) => {
     if (ask && !(await askConfirm({ title: ask, action: "Continue", danger: false }))) return;
-    setBusy(true);
+    setBusy(key);
     setError("");
     try {
       await api("/api/ask/changes", { ...body, setId: id });
       await load();
     } catch (e) {
-      setError(msgOf(e));
+      setError(errorText(e));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   };
-  if (!set) return <div className="zp-card text-[13px] text-muted">{error || "Loading changes..."}</div>;
+  if (!set) return <div className="zp-card text-[13px] text-muted">{error || "Getting the changes..."}</div>;
   const working = set.status === "preparing" || set.status === "applying";
   const open = changes.filter((c) => ["proposed", "rejected", "failed"].includes(c.status));
   const approved = changes.filter((c) => c.status === "approved");
@@ -331,17 +332,20 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
         {canEdit && !working ? (
           <div className="flex flex-wrap gap-2">
             {open.length ? (
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy} onClick={() => act({ action: "review", approve: open.map((c) => c.id) })}>
+              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy)} aria-busy={busy === "approve-all" || undefined} onClick={() => act("approve-all", { action: "review", approve: open.map((c) => c.id) })}>
+                {busy === "approve-all" ? <span className="aw-spin" aria-hidden="true" /> : null}
                 Approve all ({open.length})
               </button>
             ) : null}
             {approved.length ? (
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={busy} onClick={() => act({ action: "apply" }, `Make ${approved.length} change${approved.length === 1 ? "" : "s"} live on ${set.cms_connections?.name ?? "your site"}? You can undo them.`)}>
+              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={Boolean(busy)} aria-busy={busy === "apply" || undefined} onClick={() => act("apply", { action: "apply" }, `Make ${approved.length} change${approved.length === 1 ? "" : "s"} live on ${set.cms_connections?.name ?? "your site"}? You can undo them.`)}>
+                {busy === "apply" ? <span className="aw-spin" aria-hidden="true" /> : null}
                 Apply {approved.length} to the site
               </button>
             ) : null}
             {live.length ? (
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy} onClick={() => act({ action: "undo" }, `Put ${live.length} page${live.length === 1 ? "" : "s"} back the way they were?`)}>
+              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy)} aria-busy={busy === "undo" || undefined} onClick={() => act("undo", { action: "undo" }, `Put ${live.length} page${live.length === 1 ? "" : "s"} back the way they were?`)}>
+                {busy === "undo" ? <span className="aw-spin" aria-hidden="true" /> : null}
                 Undo
               </button>
             ) : null}
@@ -349,7 +353,7 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
         ) : null}
       </div>
       {working ? <span className="aw-agent-working text-[13px]">{set.step || "Working"}...</span> : null}
-      {error ? <p className="aw-error">{error}</p> : null}
+      {error ? <ErrorNote error={error} /> : null}
       {shown.length ? (
         <div className="flex flex-col divide-y divide-rule-faint">
           {shown.map((c) => (
@@ -368,12 +372,12 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
                 {canEdit && !working && !["applied", "undone"].includes(c.status) ? (
                   <span className="flex shrink-0 gap-2">
                     {c.status !== "approved" ? (
-                      <button type="button" className="aw-text-link text-[13px]" disabled={busy} onClick={() => act({ action: "review", approve: [c.id] })}>
-                        Approve
+                      <button type="button" className="aw-text-link text-[13px]" disabled={Boolean(busy)} aria-busy={busy === String(c.id) || undefined} onClick={() => act(String(c.id), { action: "review", approve: [c.id] })}>
+                        {busy === String(c.id) ? "Saving..." : "Approve"}
                       </button>
                     ) : null}
                     {c.status !== "rejected" ? (
-                      <button type="button" className="aw-text-link text-[13px] text-muted!" disabled={busy} onClick={() => act({ action: "review", reject: [c.id] })}>
+                      <button type="button" className="aw-text-link text-[13px] text-muted!" disabled={Boolean(busy)} onClick={() => act(String(c.id), { action: "review", reject: [c.id] })}>
                         Skip
                       </button>
                     ) : null}
@@ -381,7 +385,7 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
                 ) : null}
               </div>
               <Diff c={c} />
-              {c.error ? <p className="text-[12px] text-neg">{c.error}</p> : null}
+              {c.error ? <p className="text-[12px] text-neg">{errorText(c.error)}</p> : null}
             </div>
           ))}
         </div>
@@ -486,7 +490,7 @@ function ProposalCard({ proposal, api, canEdit }: { proposal: Proposal; api: Ret
       setState("saved");
       window.dispatchEvent(new Event("zippie:library"));
     } catch (e) {
-      setError(msgOf(e));
+      setError(errorText(e));
       setState("");
     }
   };
@@ -505,7 +509,7 @@ function ProposalCard({ proposal, api, canEdit }: { proposal: Proposal; api: Ret
       </div>
       {isSkill && head?.head.description ? <p className="text-[12.5px] text-body wrap-break-word">{head.head.description}</p> : null}
       {open ? <pre className="zp-pcard__pre">{isSkill ? proposal.files[MAIN] : proposal.body}</pre> : null}
-      {error ? <p className="aw-error">{error}</p> : null}
+      {error ? <ErrorNote error={error} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         {state === "saved" ? (
           <span className="aw-status aw-status--ranked">Saved</span>
