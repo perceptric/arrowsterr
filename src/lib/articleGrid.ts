@@ -1,6 +1,6 @@
 // The Library grid (docs/content-grid.md): one row per article. Metadata columns (Status, Meta title, Meta
-// description, Slug), then Content columns in pairs: H1 and Section 1, H2 and Section 2, up to H20 and Section 20,
-// and more when someone adds them. A heading column holds the title, its section column the text under it.
+// description, Slug), then Content columns in pairs: H1 and Section 1, H2 and Section 2, as many as the longest
+// article needs plus one spare, and more when someone adds them. A heading column holds the title, its section column the text under it.
 // H1 is the article's title and Section 1 its intro; each H2 in the doc is the next heading, with its section.
 // The brief makes the doc's skeleton (its headings, empty sections); writers fill each section in the side panel.
 // Pure, shared by the browser and the tests.
@@ -191,10 +191,29 @@ export function contentPairs(doc: { title: string; content: unknown } | null, pl
   return [];
 }
 
-export const BASE_PAIRS = 20;
+export const BASE_PAIRS = 4;
 
-/** How many pairs the grid shows: 20, plus any someone added, and never fewer than the longest article needs. */
-export const pairCount = (longest: number, added: number) => Math.max(BASE_PAIRS + Math.max(0, added), longest);
+/**
+ * How many pairs the grid shows: what the longest article needs and one empty pair to write into, at least 4 (H1 and
+ * three sections), plus any someone added with +. No wall of empty columns.
+ */
+export const pairCount = (longest: number, added: number) => Math.max(BASE_PAIRS, longest + 1) + Math.max(0, added);
+
+/**
+ * The words in an article: every heading, paragraph, list item, table cell and quote, with the editor's notes left out.
+ * The editor's top bar, the Review panel, the grid and imports all count with this one, so they always agree.
+ */
+export function docWords(content: unknown): number {
+  const parts: string[] = [];
+  const walk = (n: PmNode) => {
+    if (n.type === "note") return;
+    if (n.type === "text") parts.push(n.text ?? "");
+    else (n.content ?? []).forEach(walk);
+    if (n.type !== "text") parts.push(" ");
+  };
+  if (content && typeof content === "object") walk(content as PmNode);
+  return parts.join("").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+}
 
 // ─────────────── output ───────────────
 /** The doc as plain text: headings and paragraphs on their own lines, list items with a dash. */

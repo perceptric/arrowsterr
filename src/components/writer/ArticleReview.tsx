@@ -5,6 +5,7 @@ import type { Editor } from "@tiptap/react";
 import { useEffect, useState } from "react";
 import { listRuns, type SavedRun } from "@/lib/db";
 import type { PmNode } from "@/lib/docHtml";
+import { docWords } from "@/lib/articleGrid";
 import { citations, coverage, promptsFor } from "@/lib/promptCoverage";
 import { ErrorNote, Seg } from "../ui";
 import { errorText } from "@/lib/errors";
@@ -72,7 +73,7 @@ function outlineOf(doc: PmNode): Head[] {
 
 function checksOf(doc: PmNode, title: string, input: ReviewInput): Check[] {
   const all = textOf(doc);
-  const words = wordCount(all);
+  const words = docWords(doc);
   const g = grade(doc);
   const kw = input.keyword?.trim().toLowerCase() ?? "";
   const opening = all.split(/\s+/).slice(0, 100).join(" ").toLowerCase();

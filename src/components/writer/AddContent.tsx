@@ -18,6 +18,7 @@ type Sync = { added: number; updated: number; skipped: number; error?: string };
 
 const PATH = "/api/drafts/import";
 const ACCEPT = ".docx,.md,.markdown,.html,.htm,.txt";
+const AI_PROMPT = 'Write a draft on "best crm for startups" in our brand voice and push it to Arrowsterr.';
 const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "Not yet");
 const syncLine = (s: Sync) => `${s.added} added, ${s.updated} updated${s.skipped ? `, ${s.skipped} unchanged or edited in Drafts` : ""}.`;
 
@@ -50,6 +51,8 @@ function AddPanel({ auth, brandId, onClose, onAdded }: { auth: RunAuth; brandId:
   const [link, setLink] = useState("");
   const [folders, setFolders] = useState<Folder[] | null>(null);
   const [drive, setDrive] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [copied, setCopied] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
   const loadFolders = useCallback(async () => {
@@ -84,9 +87,30 @@ function AddPanel({ auth, brandId, onClose, onAdded }: { auth: RunAuth; brandId:
     onClose();
     onAdded(r.draft.id);
   }
-  async function upload(f: File) {
-    if (f.size > 8 * 1024 * 1024) return setError("Files can be up to 8 MB.");
-    await run({ action: "file", name: f.name, data: await base64(f) });
+  /** One file opens its draft. Several are imported one after another, and the grid shows them all. */
+  async function upload(files: File[]) {
+    const ok = files.filter((f) => ACCEPT.split(",").some((x) => f.name.toLowerCase().endsWith(x)));
+    if (!ok.length) return setError("Drop a Word file (.docx), Markdown, HTML or plain text.");
+    const big = ok.find((f) => f.size > 8 * 1024 * 1024);
+    if (big) return setError(`${big.name} is over 8 MB. Files can be up to 8 MB.`);
+    if (ok.length === 1) return run({ action: "file", name: ok[0].name, data: await base64(ok[0]) });
+    setBusy(true);
+    setError("");
+    const failed: string[] = [];
+    let added = 0;
+    for (const f of ok) {
+      try {
+        await post<Saved>(auth, PATH, { action: "file", name: f.name, data: await base64(f), brandId });
+        added++;
+      } catch (e) {
+        failed.push(`${f.name}: ${errorText(e)}`);
+      }
+    }
+    setBusy(false);
+    if (added) toast(`Imported ${added} of ${ok.length} files.`);
+    if (failed.length) return setError(failed.join(" "));
+    onClose();
+    onAdded(null);
   }
   async function folderCall(body: Record<string, unknown>) {
     setBusy(true);
@@ -135,19 +159,37 @@ function AddPanel({ auth, brandId, onClose, onAdded }: { auth: RunAuth; brandId:
 
         {mode === "file" ? (
           <div className="flex flex-col gap-3">
-            <p className="text-[13px] text-muted">A Word file, Markdown, HTML or plain text. Headings, lists, tables, links and images come through. Upload the same file again to update its draft.</p>
-            <button type="button" className="aw-btn aw-btn--primary self-start" disabled={busy} onClick={() => file.current?.click()}>
-              {busy ? "Importing..." : "Choose a file"}
-            </button>
+            <div
+              className={`flex flex-col items-center gap-3 rounded-aw-lg border border-dashed px-6 py-10 text-center ${dragging ? "border-brand bg-brand-bg" : "border-rule"}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                if (!busy) void upload([...e.dataTransfer.files]);
+              }}
+            >
+              <UploadIcon />
+              <p className="text-[14px] text-ink">{busy ? "Importing..." : "Drop files here"}</p>
+              <p className="text-[13px] text-muted">Word (.docx), Markdown, HTML or text, up to 8 MB each</p>
+              <button type="button" className="aw-btn aw-btn--primary" disabled={busy} onClick={() => file.current?.click()}>
+                Choose files
+              </button>
+            </div>
+            <p className="text-[13px] text-muted">Headings, lists, tables, links and images come through. Upload a file with the same name again to update its draft.</p>
             <input
               ref={file}
               type="file"
               accept={ACCEPT}
+              multiple
               className="hidden"
               onChange={(e) => {
-                const f = e.target.files?.[0];
+                const files = [...(e.target.files ?? [])];
                 e.target.value = "";
-                if (f) void upload(f);
+                if (files.length) void upload(files);
               }}
             />
           </div>
@@ -217,7 +259,21 @@ function AddPanel({ auth, brandId, onClose, onAdded }: { auth: RunAuth; brandId:
         {mode === "ai" ? (
           <div className="flex flex-col gap-3 text-[13px] text-muted">
             <p>Write in Claude, ChatGPT or any AI app that takes MCP servers, and push the draft here. Add the Arrowsterr MCP server from Settings → Integrations, then ask:</p>
-            <p className="rounded-aw-sm border border-rule bg-surface-2 px-3 py-2 text-ink">Write a draft on &quot;best crm for startups&quot; in our brand voice and push it to Arrowsterr.</p>
+            <div className="flex items-start gap-2 rounded-aw-sm border border-rule bg-surface-2 px-3 py-2">
+              <p className="flex-1 text-ink">{AI_PROMPT}</p>
+              <button
+                type="button"
+                className="aw-text-link shrink-0 text-[12px]"
+                onClick={() =>
+                  void navigator.clipboard.writeText(AI_PROMPT).then(() => {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  })
+                }
+              >
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
             <p>Your AI reads the brand voice and the piece&apos;s brief, writes the draft, pushes it with create_draft, scores it with score_draft and fixes what it finds. Each tool call uses 1 task. Scripts can do the same with the REST API at /api/v1/drafts.</p>
             <button type="button" className="aw-btn aw-btn--primary self-start" onClick={() => goTo("/settings/integrations")}>
               Set up MCP

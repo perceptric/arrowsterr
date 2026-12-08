@@ -24,10 +24,10 @@ import { importPatch } from "./writerImport";
 import type { WriterBrief } from "./writerBrief";
 import { personaText } from "./writerPersona";
 import { autoPublish } from "./writerPublish";
+import { SOURCE_LABEL, type DraftSource } from "./draftSource";
 
-/** Where a draft came from. */
-export type DraftSource = "mcp" | "api" | "upload" | "gdoc" | "drive" | "url";
-export const SOURCE_LABEL: Record<DraftSource, string> = { mcp: "your AI (MCP)", api: "the API", upload: "an uploaded file", gdoc: "Google Docs", drive: "Google Drive", url: "a live page" };
+/** Where a draft came from (draftSource.ts). */
+export { SOURCE_LABEL, type DraftSource };
 
 /** Who is asking: the workspace, and for a brand key its one brand. db reads with the server's access. */
 export type DraftScope = { db: SupabaseClient; ws: string; brandId?: string | null };

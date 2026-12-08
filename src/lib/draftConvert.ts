@@ -9,7 +9,7 @@
 
 import { unzipSync } from "fflate";
 import { DOMParser, parseHTML } from "linkedom";
-import { docToText } from "./articleGrid.ts";
+import { docWords } from "./articleGrid.ts";
 import type { PmNode } from "./docHtml.ts";
 
 type Mark = { type: string; attrs?: Record<string, unknown> };
@@ -25,7 +25,7 @@ const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "IFRAME", "FORM
 const INLINE = new Set(["A", "B", "STRONG", "I", "EM", "U", "S", "STRIKE", "DEL", "CODE", "SPAN", "BR", "SUB", "SUP", "MARK", "SMALL", "ABBR", "CITE", "Q", "TIME", "LABEL", "FONT", "IMG"]);
 const LINK = { target: "_blank", rel: "noopener noreferrer nofollow" };
 
-export const countWords = (content: PmNode) => docToText(content).split(/\s+/).filter(Boolean).length;
+export const countWords = (content: PmNode) => docWords(content);
 const empty = (): PmNode => ({ type: "doc", content: [{ type: "paragraph" }] });
 
 /** A safe link: http, https or mailto. Google's redirect wrapper gives back the real address. */

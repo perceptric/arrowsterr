@@ -16,7 +16,7 @@ import { BLOCK_INFO, BLOCK_KINDS, readBlock, type BlockKind, type BlockSpec } fr
 import { BlockDialog, useBlockKit } from "./BlockDialog";
 import { CommentHighlight } from "./commentHighlight";
 import { SLASH, SlashMenu, slashKeysExtension } from "./SlashMenu";
-import { draftText } from "../research/Writer";
+import { docWords } from "@/lib/articleGrid";
 import { Embed, Note } from "../research/writerNodes";
 import { NOT_READY } from "@/lib/errors";
 
@@ -30,7 +30,14 @@ const PLAIN_SLASH = [
 ];
 /** Ask the open article's editor to add a block, from outside it (the command menu). */
 export const NEW_BLOCK_EVENT = "aw-block-new";
-const countWords = (ed: Editor) => draftText(ed).split(/\s+/).filter(Boolean).length;
+/** The words in the open article, counted like everywhere else (docWords). */
+export const countWords = (ed: Editor) => docWords(ed.getJSON());
+
+/** The article's opening H1, when it has one: that heading is the title, so no second title box shows above it. */
+const leadH1 = (content: unknown): string | null => {
+  const first = (content as { content?: { type?: string; attrs?: { level?: number }; content?: { text?: string }[] }[] } | null)?.content?.[0];
+  return first?.type === "heading" && first.attrs?.level === 1 ? (first.content ?? []).map((t) => t.text ?? "").join("").trim() : null;
+};
 
 export type SaveState = "saved" | "saving" | "error";
 
@@ -56,6 +63,7 @@ export function PlainEditor({
   onComment?: (quote: string) => void;
 }) {
   const [title, setTitle] = useState(doc.title);
+  const [hasH1, setHasH1] = useState(() => leadH1(doc.content) !== null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const titleRef = useRef(title);
   const canvas = useRef<HTMLDivElement | null>(null);
@@ -123,7 +131,15 @@ export function PlainEditor({
         return true;
       },
     },
-    onUpdate: ({ editor: ed }) => save(ed),
+    onUpdate: ({ editor: ed }) => {
+      const h1 = leadH1(ed.getJSON());
+      setHasH1(h1 !== null);
+      if (h1) {
+        titleRef.current = h1;
+        setTitle(h1);
+      }
+      save(ed);
+    },
   });
 
   useEffect(() => {
@@ -255,6 +271,7 @@ export function PlainEditor({
         }}
       />
       <div ref={canvas} className="aw-editor aw-editor--draft relative min-h-[75vh] px-6 py-10 sm:px-14 [&_img]:h-auto [&_img]:max-w-full">
+        {hasH1 ? null : (
         <input
           value={title}
           disabled={!canEdit}
@@ -267,6 +284,7 @@ export function PlainEditor({
           aria-label="Article title"
           className="mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 font-mono text-[12px] tracking-[0.08em] text-muted uppercase outline-none placeholder:text-faint"
         />
+        )}
         <EditorContent editor={editor} />
         {editor && canEdit ? <SlashMenu editor={editor} canvas={canvas} keysRef={slashKeys} onPick={slash} items={PLAIN_SLASH} /> : null}
         {block ? <BlockDialog kind={block.kind} initial={block.initial} kit={kit} onDone={placeBlock} onClose={() => setBlock(null)} /> : null}
