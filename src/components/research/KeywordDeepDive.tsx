@@ -277,7 +277,7 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
 
       {more ? (
         <section className="aw-frame aw-props bg-white px-3! py-1.5!" aria-label="More details">
-          {row("Theme", <input value={theme} disabled={!canEdit} onChange={(e) => setTheme(e.target.value)} onBlur={() => theme !== (item.theme ?? "") && onPatch({ theme: theme.trim() || null })} className={box} />, true)}
+          {row("Theme", <input aria-label="Theme" value={theme} disabled={!canEdit} onChange={(e) => setTheme(e.target.value)} onBlur={() => theme !== (item.theme ?? "") && onPatch({ theme: theme.trim() || null })} className={box} />, true)}
           {row(
             "Related keywords",
             <input
@@ -334,6 +334,7 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
           {row(
             "Live URL",
             <input
+              aria-label="Live URL"
               value={url}
               disabled={!canEdit}
               onChange={(e) => setUrl(e.target.value)}
@@ -342,7 +343,7 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
               className={box}
             />,
           )}
-          {row("Keyword", <input value={keyword} disabled={!canEdit} onChange={(e) => setKeyword(e.target.value)} onBlur={() => keyword.trim() && keyword !== item.keyword && onPatch({ keyword: keyword.trim() })} className={box} />)}
+          {row("Keyword", <input aria-label="Keyword" value={keyword} disabled={!canEdit} onChange={(e) => setKeyword(e.target.value)} onBlur={() => keyword.trim() && keyword !== item.keyword && onPatch({ keyword: keyword.trim() })} className={box} />)}
           {row("Cost per click", text(fmtCpc(item.cpc), item.cpc === null || item.cpc === undefined))}
           {row("Current ranking", text(item.current_rank ? `#${item.current_rank}` : "Not ranking yet", !item.current_rank))}
           {row("SERP features", text(features === null ? "–" : features ? String(features) : "None found", !features))}

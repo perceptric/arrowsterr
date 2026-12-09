@@ -67,6 +67,8 @@ test("the Content status picker reads and changes the same way in the deep dive 
   assert.equal(statusChoice({ status: "planned", due_date: null }), "idea");
   assert.equal(statusChoice({ status: "planned", due_date: "2026-11-02" }), "planned");
   assert.equal(statusChoice({ status: "writing", due_date: null }), "writing");
+  assert.equal(statusChoice({ status: "brief", due_date: "2026-11-02" }), "planned");
+  assert.equal(statusChoice({ status: "brief", due_date: null }), "idea");
   assert.deepEqual(statusPatch("idea", "2026-11-02", "2026-10-26"), { status: "planned", due_date: null });
   assert.deepEqual(statusPatch("planned", null, "2026-10-26"), { status: "planned", due_date: "2026-10-26" });
   assert.deepEqual(statusPatch("planned", "2026-11-02", "2026-10-26"), { status: "planned" });

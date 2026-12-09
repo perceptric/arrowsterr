@@ -379,7 +379,7 @@ function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: Wr
       {editing ? (
         <div className="flex flex-col gap-5 border-t border-rule-faint px-6 py-5">
           <Field label="Title (H1)" id="ol-h1" count={v.h1.length} lo={30} hi={60}>
-            <input id="ol-h1" value={v.h1} disabled={disabled} onChange={(e) => setV({ ...v, h1: e.target.value })} onBlur={() => done("h1", "h1", brief.h1)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="aw-input" />
+            <input id="ol-h1" aria-label="Title (H1)" value={v.h1} disabled={disabled} onChange={(e) => setV({ ...v, h1: e.target.value })} onBlur={() => done("h1", "h1", brief.h1)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} className="aw-input" />
           </Field>
           <Field label="URL" id="ol-slug">
             <span className="flex min-w-0 items-stretch">
@@ -397,7 +397,7 @@ function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: Wr
             </span>
           </Field>
           <Field label="Meta description" id="ol-meta" count={v.meta.length} lo={120} hi={155}>
-            <textarea id="ol-meta" value={v.meta} rows={2} disabled={disabled} onChange={(e) => setV({ ...v, meta: e.target.value.replace(/\n/g, " ") })} onBlur={() => done("meta", "metaDescription", brief.metaDescription)} className="aw-input min-h-20 py-2" />
+            <textarea id="ol-meta" aria-label="Meta description" value={v.meta} rows={2} disabled={disabled} onChange={(e) => setV({ ...v, meta: e.target.value.replace(/\n/g, " ") })} onBlur={() => done("meta", "metaDescription", brief.metaDescription)} className="aw-input min-h-20 py-2" />
           </Field>
         </div>
       ) : null}
@@ -612,13 +612,13 @@ function VisualCard({ visual: v, fixed, onVisual }: { visual: VisualChip; fixed:
         {editing ? (
           <div className="flex flex-col gap-3">
             <Field label={image ? "Description" : "Title"} id={ids.a}>
-              <input id={ids.a} value={a} onChange={(e) => setA(e.target.value)} onKeyDown={(e) => e.key === "Enter" && done()} className="aw-input" autoFocus />
+              <input id={ids.a} aria-label={image ? "Description" : "Title"} value={a} onChange={(e) => setA(e.target.value)} onKeyDown={(e) => e.key === "Enter" && done()} className="aw-input" autoFocus />
             </Field>
             <Field label={image ? "Alt text" : "Purpose"} id={ids.z}>
               {image ? (
-                <input id={ids.z} value={z} onChange={(e) => setZ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && done()} className="aw-input" />
+                <input id={ids.z} aria-label="Alt text" value={z} onChange={(e) => setZ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && done()} className="aw-input" />
               ) : (
-                <textarea id={ids.z} value={z} rows={2} onChange={(e) => setZ(e.target.value.replace(/\n/g, " "))} className="aw-input min-h-16 py-2" />
+                <textarea id={ids.z} aria-label="Purpose" value={z} rows={2} onChange={(e) => setZ(e.target.value.replace(/\n/g, " "))} className="aw-input min-h-16 py-2" />
               )}
             </Field>
           </div>

@@ -196,7 +196,6 @@ export function Composer({
           <button type="button" className="zp-icon-btn" aria-label="Skills" title="Skills (/)" onMouseDown={(e) => e.preventDefault()} onClick={() => setMenu(menu ? null : { q: "", i: 0 })}>
             <Icon d={I.box} size={16} />
           </button>
-          <span className="zp-cbox__hint">/ for skills</span>
           <span className="flex-1" />
           {busy ? (
             <button type="button" className="zp-send" onClick={onStop} aria-label="Stop" title="Stop">

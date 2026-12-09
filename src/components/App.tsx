@@ -96,6 +96,8 @@ const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
 const RESEARCH: Page[] = ["keywords", "domain", "gap", "calendar"];
 const VISIBILITY: Page[] = ["prompts", "competitors"];
 /** Pages with their own PDF (docs/reports.md, section 32.3). */
+/** Pages where a PDF of the screen means nothing: the writer's chat and the Drafts grid. */
+const NO_PDF: Page[] = ["writer", "library"];
 const PDF_OF: Partial<Record<Page, PdfPage>> = { prompts: "prompts", competitors: "competitors", keywords: "keywords", domain: "domain", gap: "gap" };
 /** Pages with Share, a frozen link anyone can open (docs/reports.md, section 32.7). */
 const SHARE_OF: Partial<Record<Page, "prompts" | "competitors">> = { prompts: "prompts", competitors: "competitors" };
@@ -859,7 +861,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               ) : page === "traffic" ? (
                 // Analytics puts its Export menu here (analytics/Report.tsx, HeadTools).
                 <span id="aw-head-tools" className="flex items-center gap-3" />
-              ) : undefined
+              ) : NO_PDF.includes(page) ? null : undefined
             }
           />
         ) : (
@@ -1552,7 +1554,7 @@ function TopBar(p: {
   running: boolean;
   progress: { done: number; total: number };
   hasRuns: boolean;
-  /** The page's own Download PDF. Pages without one yet print the screen. */
+  /** The page's own Download PDF. Pages without one yet print the screen; null shows none. */
   download?: React.ReactNode;
   /** Share on Prompts and Competitors, next to Download PDF. */
   share?: React.ReactNode;
@@ -1638,10 +1640,12 @@ function TopBar(p: {
       )}
       <div className="ml-auto flex items-center gap-3">
         {p.share}
-        {p.download ?? (
+        {p.download === undefined ? (
           <button type="button" className="aw-ctl" onClick={() => window.print()} title="Download this page as a PDF">
             Download PDF
           </button>
+        ) : (
+          p.download
         )}
         {!p.visibility ? null : p.running ? (
           <span className="flex items-center gap-3">

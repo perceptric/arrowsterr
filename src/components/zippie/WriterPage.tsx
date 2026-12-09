@@ -7,12 +7,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { AUTOPILOT_OFF, cleanAutopilot, hourLabel, localClock, type Autopilot } from "@/lib/contentPicks";
-import { getWorkspaceSettings, saveSite, type Brand, type Site } from "@/lib/db";
+import { getWorkspaceSettings, listCalendar, saveSite, type Brand, type CalendarItem, type Site } from "@/lib/db";
 import { putStash } from "@/lib/stash";
 import { Dropdown } from "../Pickers";
 import { Modal } from "../reports/Dialog";
+import { statusLabel, STATUS_PICK } from "../research/shared";
+import { statusChoice } from "@/lib/library";
 import { useBrandSite } from "../writer/parts";
-import { I, Icon } from "./Cards";
+import { goTo, I, Icon } from "./Cards";
 import { ZippieHome, type Suggestion } from "./Chat";
 import { RecentWriting } from "./WritingChats";
 import { useZippie } from "./ZippieContext";
@@ -37,23 +39,38 @@ export function WriterPage({ sb, brand, canEdit, userId, workspaceId }: { sb: Su
       .then((s) => setTz(s?.timezone ?? null))
       .catch(() => {});
   }, [sb, workspaceId]);
+  const [items, setItems] = useState<CalendarItem[]>([]);
+  useEffect(() => {
+    if (!site) return;
+    let live = true;
+    listCalendar(sb, site.id)
+      .then((rows) => live && setItems(rows))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [sb, site]);
   const auto = cleanAutopilot(site?.profile.autopilot);
   const status = auto.on ? `${cadenceLabel(auto)}, ${hourLabel(auto.hour)}` : "Off";
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center justify-end gap-2">
-        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={!site} onClick={() => setEditing(true)}>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="aw-h2 mb-0!">Writer</h1>
+        <span className="flex items-center gap-2">
+          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={!site} onClick={() => setEditing(true)}>
           <span className={`inline-block h-2 w-2 rounded-full ${auto.on ? "bg-pos" : "bg-faint"}`} aria-hidden="true" />
           Autopilot · {status}
-        </button>
-        {z.messages.length ? (
-          <button type="button" className="zp-icon-btn" onClick={z.newChat} aria-label="New chat" title="New chat">
-            <Icon d={I.plus} />
           </button>
-        ) : null}
-      </div>
+          {z.messages.length ? (
+            <button type="button" className="zp-icon-btn" onClick={z.newChat} aria-label="New chat" title="New chat">
+              <Icon d={I.plus} />
+            </button>
+          ) : null}
+        </span>
+      </header>
       <ZippieHome
+        titled
         hello="What should Zippie write?"
         intro="Zippie picks from your Calendar, researches the topic, outlines it from what people search and writes the draft."
         start={START}
@@ -65,12 +82,55 @@ export function WriterPage({ sb, brand, canEdit, userId, workspaceId }: { sb: Su
                 Autopilot writes {auto.count === 1 ? "1 article" : `${auto.count} articles`} {auto.cadence === "weekdays" ? "every weekday" : "every day"} at {hourLabel(auto.hour)}.
               </p>
             ) : null}
+            <NextUp items={items} />
             <RecentWriting />
           </>
         }
       />
       {editing && site ? <AutopilotDialog site={site} brand={brand} tz={tz} userId={userId} canEdit={canEdit} sb={sb} onClose={() => setEditing(false)} /> : null}
     </div>
+  );
+}
+
+const dueLabel = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+/** The next few Calendar pieces that are not live yet, soonest first. A piece in Drafts opens there; any other starts a writing chat. */
+function NextUp({ items }: { items: CalendarItem[] }) {
+  const z = useZippie();
+  const next = items
+    .filter((i) => i.status !== "published")
+    .sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999") || a.created_at.localeCompare(b.created_at))
+    .slice(0, 5);
+  if (!next.length) return null;
+  return (
+    <section aria-label="Next up" className="mt-6 flex w-full max-w-2xl flex-col gap-2.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[15px] font-semibold text-ink">Next up</h2>
+        <button type="button" className="aw-text-link text-[13px]" onClick={() => goTo(`/calendar${window.location.search}`)}>
+          Open Calendar
+        </button>
+      </div>
+      <ul className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-white">
+        {next.map((i) => {
+          const inDrafts = i.status === "writing" || i.status === "review";
+          const pick = STATUS_PICK.find((s) => s.id === statusChoice(i));
+          return (
+            <li key={i.id} className="not-first:border-t not-first:border-rule-faint">
+              <button
+                type="button"
+                className="flex w-full items-center gap-3.5 px-4 py-3 text-left hover:bg-surface-2"
+                title={inDrafts ? "Open in Drafts" : "Write with Zippie"}
+                onClick={() => (inDrafts ? goTo(`/drafts?item=${i.id}`) : z.send(`Write "${i.keyword}"`, "system:write-article"))}
+              >
+                <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{i.keyword}</span>
+                <span className="aw-num flex-none text-[13px] text-muted">{i.due_date ? dueLabel(i.due_date) : "No date"}</span>
+                <span className={`aw-status flex-none ${pick?.tone ?? ""}`}>{statusLabel(i)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

@@ -693,12 +693,17 @@ function ArticleView({
           {state.note || (state.s === "error" ? "Not saved" : state.s === "saving" ? "Saving" : "Saved")}
         </span>
         {extra}
-        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" aria-pressed={showReview && panelTab === "review"} onClick={() => (showReview && panelTab === "review" ? setReviewOpen(false) : openPanel("review"))}>
-          Review
-        </button>
-        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" aria-pressed={showReview && panelTab === "comments"} onClick={() => (showReview && panelTab === "comments" ? setReviewOpen(false) : openPanel("comments"))}>
-          Comments{openCount ? <span className="aw-num ml-1.5 text-muted">{openCount}</span> : null}
-        </button>
+        {showReview ? null : (
+          <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => openPanel(panelTab)} title="Open review, comments and history">
+            Review
+            {openCount ? (
+              <span className="aw-num ml-1.5 text-muted">
+                {openCount}
+                <span className="sr-only"> open comments</span>
+              </span>
+            ) : null}
+          </button>
+        )}
         <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" aria-haspopup="menu" disabled={!editor} onClick={(e) => setExportAt(e.currentTarget.getBoundingClientRect())}>
           Export
         </button>

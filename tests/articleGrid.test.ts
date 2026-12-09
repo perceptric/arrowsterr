@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { brandMissing, briefSkeleton, contentPairs, docToText, docWords, FAQ_H2, letter, notesFor, pairCount, partNodes, partOfPair, planOf, plannedModule, replacePart, splitDoc, summarize, type BriefPlan } from "../src/lib/articleGrid.ts";
+import { brandMissing, briefSkeleton, contentPairs, docToText, docWords, FAQ_H2, notesFor, pairCount, partNodes, partOfPair, planOf, plannedModule, replacePart, splitDoc, summarize, type BriefPlan } from "../src/lib/articleGrid.ts";
 import type { PmNode } from "../src/lib/docHtml.ts";
 
 const t = (text: string): PmNode => ({ type: "text", text });
@@ -106,10 +106,6 @@ test("plain text has every heading, paragraph, list item and table row, and no H
   const table: PmNode = { type: "table", content: [{ type: "tableRow", content: [{ type: "tableHeader", content: [p("Plan")] }, { type: "tableHeader", content: [p("Price")] }] }, { type: "tableRow", content: [{ type: "tableCell", content: [p("Pro")] }, { type: "tableCell", content: [p("$99")] }] }] };
   const text = docToText(doc(h(2, "Verdict"), list, table, img, embed, { type: "orderedList", content: [{ type: "listItem", content: [p("First")] }] }));
   assert.equal(text, "Verdict\n\n- One\n\n- Two\n\nPlan | Price\n\nPro | $99\n\n[Image: Chart]\n\n1. First");
-});
-
-test("columns are lettered like a sheet", () => {
-  assert.deepEqual([0, 1, 25, 26, 27, 51, 52, 701, 702].map(letter), ["A", "B", "Z", "AA", "AB", "AZ", "BA", "ZZ", "AAA"]);
 });
 
 test("the grid reads the brief's titles, meta, intro notes, outline with sources by number, and FAQs", () => {

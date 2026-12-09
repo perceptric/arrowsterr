@@ -393,7 +393,7 @@ body { background: var(--v10-canvas); }
 .aw .zp-cbox--slim .zp-cbox__chips { flex: none; flex-wrap: nowrap; padding: 0 0 0 6px; }
 .aw .zp-cbox--slim .zp-cbox__input { flex: 1; min-width: 0; min-height: 40px; padding: 10px 8px; }
 .aw .zp-cbox--slim .zp-cbox__bar { flex: none; padding: 0; }
-.aw .zp-cbox--slim .zp-cbox__bar > .flex-1, .aw .zp-cbox--slim .zp-cbox__hint { display: none; }
+.aw .zp-cbox--slim .zp-cbox__bar > .flex-1 { display: none; }
 @media (max-width: 640px) {
   .aw .zp-cbox--slim .zp-cbox__chips { display: none; }
 }
@@ -404,7 +404,6 @@ body { background: var(--v10-canvas); }
 }
 .aw .zp-cbox--big .zp-cbox__input { min-height: 64px; font-size: 15px; }
 .aw .zp-cbox__bar { display: flex; align-items: center; gap: 4px; padding: 4px 8px 8px; }
-.aw .zp-cbox__hint { font-size: 12px; color: var(--v10-faint); }
 .aw .zp-cbox .zp-send { width: 32px; height: 32px; }
 .aw .zp-chip {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 24px; padding: 2px 3px 2px 8px; border-radius: var(--aw-r-sm); font-size: 12px; background: var(--v10-soft); color: var(--v10-ink-2);
@@ -978,7 +977,6 @@ body { background: var(--v10-canvas); }
 
 /* ── aw-dgrid ── */
 .aw table.aw-dgrid.aw-dgrid th { background: var(--v10-card); }
-.aw table.aw-dgrid.aw-dgrid tr.aw-grid-letters > th { background: var(--v10-soft); }
 .aw table.aw-dgrid.aw-dgrid td { background: var(--v10-card); }
 .aw table.aw-dgrid.aw-dgrid tbody tr:hover > td { background: var(--v10-soft); }
 .aw table.aw-dgrid.aw-dgrid .aw-dgrid__key { box-shadow: inset -1px 0 0 var(--v10-border-strong); }
@@ -1145,11 +1143,8 @@ body { background: var(--v10-canvas); }
 .aw .aw-card .aw-frame, .aw .aw-frame .aw-frame, .aw .aw-module .aw-frame { box-shadow: none; background: var(--v10-soft); border-radius: var(--aw-r-md); }
 .aw .aw-frame__head h2, .aw .aw-frame__head h3 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; color: var(--v10-ink); }
 
-/* ── aw-grid-letters ── */
-.aw table tr.aw-grid-letters > th {
-  height: 24px; padding-top: 0; padding-bottom: 0; line-height: 24px; font-family: var(--aw-font); font-size: 10.5px; font-weight: 400; color: var(--v10-faint);
-}
-.aw table tr.aw-grid-letters + tr > th { font-size: 12.5px; font-weight: 500; color: var(--v10-muted); }
+/* ── aw-dgrid head ── */
+.aw table.aw-dgrid thead th { font-size: 12.5px; font-weight: 500; color: var(--v10-muted); }
 
 /* ── aw-guide ── */
 .aw .aw-guide {

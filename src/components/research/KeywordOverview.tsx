@@ -348,19 +348,6 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
   const s = report?.serp;
   const trendChange = o && o.trend.length > 1 && o.trend[0].volume ? Math.round(((o.trend[o.trend.length - 1].volume - o.trend[0].volume) / o.trend[0].volume) * 100) : null;
 
-  const modeBar = (
-    <div className="flex">
-      <Seg
-        label="Mode"
-        value={mode}
-        onChange={switchMode}
-        options={[
-          { id: "single", label: "Keyword overview" },
-          { id: "bulk", label: "Bulk analysis" },
-        ]}
-      />
-    </div>
-  );
   /** The full list, like Semrush's Keyword Magic Tool: match types, questions, word filters and word groups. */
   const magic = (r: KeywordReport, a: { questions: boolean; match?: MatchType; list: KwList }) => {
     const match = a.match ?? "phrase";
@@ -449,24 +436,21 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
 
   if (mode === "bulk")
     return (
-      <div className="flex flex-col gap-5">
-        {modeBar}
-        <BulkKeywords
-          sb={sb}
-          auth={auth}
-          site={site}
-          canEdit={canEdit}
-          onResearch={(keyword) => {
-            setMode("single");
-            analyze(keyword);
-          }}
-        />
-      </div>
+      <BulkKeywords
+        sb={sb}
+        auth={auth}
+        site={site}
+        canEdit={canEdit}
+        onSingle={() => switchMode("single")}
+        onResearch={(keyword) => {
+          setMode("single");
+          analyze(keyword);
+        }}
+      />
     );
 
   return (
     <div className="flex flex-col gap-5">
-      {modeBar}
       <form
         ref={top}
         className="aw-frame flex flex-wrap scroll-mt-6 items-center gap-3 p-3"
@@ -485,6 +469,9 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
         <Dropdown label="Country" value={country} onChange={setCountry} className={BAR_FIELD} options={Object.keys(MARKETS).map((c) => ({ id: c, label: `${flag(c)} ${c}` }))} />
         <button type="submit" className={BAR_BUTTON} disabled={!canEdit || Boolean(busy) || waiting.length > 0 || !query.trim()}>
           Analyze
+        </button>
+        <button type="button" className="aw-text-link text-[13px]" onClick={() => switchMode("bulk")}>
+          Paste a list
         </button>
       </form>
 

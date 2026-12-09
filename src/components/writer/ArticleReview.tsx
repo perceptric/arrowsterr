@@ -117,13 +117,14 @@ function checksOf(doc: PmNode, title: string, input: ReviewInput): Check[] {
   return out;
 }
 
+// The three marks fill the same 12px box with the same stroke, so a list of checks scans at a glance.
 const icon = (d: string) => (
-  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={d} />
   </svg>
 );
-const MARK = { ok: icon("M20 6 9 17l-5-5"), warn: icon("M12 8v5M12 17h.01"), info: icon("M12 11v5M12 8h.01") };
-const TONE = { ok: "bg-pos-bg text-pos", warn: "bg-warn-bg text-warn", info: "bg-[var(--bg-secondary)] text-muted" };
+const MARK = { ok: icon("M20 6 9 17l-5-5"), warn: icon("M12 4v10M12 20h.01"), info: icon("M12 10v10M12 4h.01") };
+const TONE = { ok: "bg-pos-bg text-pos", warn: "bg-warn-bg text-warn", info: "bg-brand-bg text-brand" };
 
 /** Reads the live editor and follows its changes a moment after typing stops. */
 function useDoc(editor: Editor | null) {

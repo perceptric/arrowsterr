@@ -242,10 +242,3 @@ export function docToText(content: unknown): string {
   nodesOf(content).forEach((n) => block(n));
   return lines.join("\n\n");
 }
-
-/** A column's letter, like a sheet: 0 is A, 25 is Z, 26 is AA. */
-export function letter(i: number): string {
-  let s = "";
-  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
-  return s;
-}
