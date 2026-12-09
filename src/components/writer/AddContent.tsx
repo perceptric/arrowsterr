@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ago } from "@/lib/docCollab";
 import { errorText } from "@/lib/errors";
 import type { RunAuth } from "@/lib/runner";
+import { currentSupabase } from "@/lib/supa";
 import { post } from "../research/shared";
 import { goTo } from "../zippie/Cards";
 import { ErrorNote, Seg, SidePanel, toast, UploadIcon } from "../ui";
+import { SourceTag } from "./parts";
 
 // Add content to Drafts (docs/drafts-api.md, Import): a file, a Google Doc, a Google Drive folder that syncs every
 // day, a live page, or a draft pushed from the person's own AI through the MCP server. Each becomes a draft tied to a
@@ -15,6 +18,7 @@ type Mode = "file" | "gdoc" | "drive" | "url" | "ai";
 type Saved = { draft: { id: string; title: string; words: number }; created: boolean; skipped?: string };
 type Folder = { id: string; folder_id: string; name: string; last_run_at: string | null; last_error: string | null; imported: number };
 type Sync = { added: number; updated: number; skipped: number; error?: string };
+type Recent = { id: string; title: string; source: string; updated_at: string };
 
 const PATH = "/api/drafts/import";
 const ACCEPT = ".docx,.md,.markdown,.html,.htm,.txt";
@@ -31,7 +35,36 @@ function base64(file: File): Promise<string> {
   });
 }
 
-export function AddContent({ auth, brandId, canEdit, onAdded }: { auth: RunAuth; brandId: string; canEdit: boolean; onAdded: (docId: string | null) => void }) {
+/**
+ * The last drafts that came from outside Drafts, newest first. siteId saves a lookup when the caller knows it.
+ * They are a shortcut, so a failed read gives none and the section stays hidden.
+ */
+async function recentImports(brandId: string, siteId?: string): Promise<Recent[]> {
+  const sb = currentSupabase();
+  let site = siteId;
+  if (!site) {
+    const found = await sb.from("sites").select("id").eq("brand_id", brandId).limit(1);
+    site = (found.data as { id: string }[] | null)?.[0]?.id;
+  }
+  if (!site) return [];
+  const r = await sb.from("docs").select("id, title, source, updated_at").eq("site_id", site).not("source", "is", null).order("updated_at", { ascending: false }).limit(5);
+  return (r.data ?? []) as Recent[];
+}
+
+export function AddContent({
+  auth,
+  brandId,
+  siteId,
+  canEdit,
+  onAdded,
+}: {
+  auth: RunAuth;
+  brandId: string;
+  siteId?: string;
+  canEdit: boolean;
+  /** Opens the draft when given an id, otherwise reloads the list. */
+  onAdded: (docId: string | null) => void;
+}) {
   const [open, setOpen] = useState(false);
   if (!canEdit) return null;
   return (
@@ -39,12 +72,12 @@ export function AddContent({ auth, brandId, canEdit, onAdded }: { auth: RunAuth;
       <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setOpen(true)}>
         <UploadIcon /> Add content
       </button>
-      {open ? <AddPanel auth={auth} brandId={brandId} onClose={() => setOpen(false)} onAdded={onAdded} /> : null}
+      {open ? <AddPanel auth={auth} brandId={brandId} siteId={siteId} onClose={() => setOpen(false)} onAdded={onAdded} /> : null}
     </>
   );
 }
 
-function AddPanel({ auth, brandId, onClose, onAdded }: { auth: RunAuth; brandId: string; onClose: () => void; onAdded: (docId: string | null) => void }) {
+function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; brandId: string; siteId?: string; onClose: () => void; onAdded: (docId: string | null) => void }) {
   const [mode, setMode] = useState<Mode>("file");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -53,7 +86,14 @@ function AddPanel({ auth, brandId, onClose, onAdded }: { auth: RunAuth; brandId:
   const [drive, setDrive] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [recent, setRecent] = useState<Recent[]>([]);
   const file = useRef<HTMLInputElement>(null);
+
+  // Recent imports fill the space under the tabs.
+  const loadRecent = useCallback(() => {
+    recentImports(brandId, siteId).then(setRecent, () => setRecent([]));
+  }, [brandId, siteId]);
+  useEffect(loadRecent, [loadRecent]);
 
   const loadFolders = useCallback(async () => {
     try {
@@ -108,7 +148,10 @@ function AddPanel({ auth, brandId, onClose, onAdded }: { auth: RunAuth; brandId:
     }
     setBusy(false);
     if (added) toast(`Imported ${added} of ${ok.length} files.`);
-    if (failed.length) return setError(failed.join(" "));
+    if (failed.length) {
+      if (added) loadRecent();
+      return setError(failed.join(" "));
+    }
     onClose();
     onAdded(null);
   }
@@ -121,6 +164,7 @@ function AddPanel({ auth, brandId, onClose, onAdded }: { auth: RunAuth; brandId:
       if (r.sync?.error) setError(r.sync.error);
       setLink("");
       await loadFolders();
+      loadRecent();
       onAdded(null);
     } catch (e) {
       setError(errorText(e));
@@ -183,6 +227,7 @@ function AddPanel({ auth, brandId, onClose, onAdded }: { auth: RunAuth; brandId:
             <input
               ref={file}
               type="file"
+              aria-label="Files"
               accept={ACCEPT}
               multiple
               className="hidden"
@@ -281,6 +326,32 @@ function AddPanel({ auth, brandId, onClose, onAdded }: { auth: RunAuth; brandId:
           </div>
         ) : null}
       </div>
+
+      {recent.length ? (
+        <section className="flex flex-col gap-2" aria-labelledby="recent-imports">
+          <h3 id="recent-imports" className="aw-h4">
+            Recent imports
+          </h3>
+          <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-aw-lg border border-rule">
+            {recent.map((d) => (
+              <li key={d.id}>
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-2"
+                  onClick={() => {
+                    onClose();
+                    onAdded(d.id);
+                  }}
+                >
+                  <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{d.title || "Untitled"}</span>
+                  <SourceTag source={d.source} />
+                  <span className="shrink-0 text-[12px] text-muted">{ago(d.updated_at)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </SidePanel>
   );
 }

@@ -115,7 +115,7 @@ function Downloads({ sb, auth, brands, canEdit }: { sb: SupabaseClient; auth: Ru
     <>
       {error ? <ErrorNote error={error} /> : null}
       {!files.length ? (
-        <EmptyScreen drawing="reports" title="Your reports land here" fill={false}>
+        <EmptyScreen drawing="reports" title="PDF downloads" fill={false}>
           Download a PDF from any page and it shows up here.
         </EmptyScreen>
       ) : (

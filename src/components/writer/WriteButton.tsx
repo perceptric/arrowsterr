@@ -32,8 +32,9 @@ export function WriteButton({ state, busy, canEdit, onAct, onOpen }: { state: Wr
     e.stopPropagation();
     fn();
   };
-  const main = (label: string, primary = true, title?: string) => (
-    <button type="button" className={`aw-btn ${primary ? "aw-btn--primary" : "aw-btn--secondary"} aw-btn--sm whitespace-nowrap`} disabled={busy} title={title} onClick={stop(onAct)}>
+  // Row buttons are outlined: a screen with many rows keeps its one primary button for the page's own action.
+  const main = (label: string, title?: string) => (
+    <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm whitespace-nowrap" disabled={busy} title={title} onClick={stop(onAct)}>
       {busy ? "Starting..." : label}
     </button>
   );
@@ -46,9 +47,13 @@ export function WriteButton({ state, busy, canEdit, onAct, onOpen }: { state: Wr
   return (
     <span className="flex items-center gap-1">
       {s.kind === "busy" ? (
-        <span className="tw-tag tw-tag--orange whitespace-nowrap">{s.label}</span>
+        // The cell names the next step; while the writer works there's none, so it shows progress and the step on hover.
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] text-muted" title={s.label} role="status">
+          <span className="aw-spin" aria-hidden="true" />
+          Working...
+        </span>
       ) : s.kind === "view" ? (
-        main("View post", false)
+        main("View post")
       ) : !canEdit ? (
         <span className="text-muted">–</span>
       ) : s.kind === "outline" || s.kind === "draft" ? (
@@ -58,7 +63,7 @@ export function WriteButton({ state, busy, canEdit, onAct, onOpen }: { state: Wr
       ) : s.kind === "publish" ? (
         main("Publish content")
       ) : (
-        main("Try again", true, s.error)
+        main("Try again", s.error)
       )}
       {s.kind === "publish" || (s.kind === "view" && s.docId) ? open("Open draft") : null}
     </span>
@@ -180,7 +185,7 @@ export function useWriteActions({
   /** The open button: a written piece opens to its one page in Drafts; a live post's doc opens on its own. */
   function open(_p: Piece, s: WriteState) {
     const brand = brandId ? `&brand=${encodeURIComponent(brandId)}` : "";
-    if (s.kind === "publish") window.open(`/drafts?piece=${encodeURIComponent(s.briefId)}${brand}`, "_blank", "noopener");
+    if (s.kind === "publish") window.open(s.briefId ? `/drafts?piece=${encodeURIComponent(s.briefId)}${brand}` : `/drafts?doc=${encodeURIComponent(s.docId)}${brand}`, "_blank", "noopener");
     else if (s.kind === "view" && s.docId) window.open(`/drafts?doc=${encodeURIComponent(s.docId)}${brand}`, "_blank", "noopener");
   }
 

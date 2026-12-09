@@ -3,7 +3,7 @@
 import { track } from "@/lib/analytics";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { contentPairs, docToText, letter, notesFor, pairCount, partNodes, partOfPair, replacePart, type CellSummary, type Pair } from "@/lib/articleGrid";
+import { contentPairs, docToText, notesFor, pairCount, partNodes, partOfPair, replacePart, type CellSummary, type Pair } from "@/lib/articleGrid";
 import type { PmNode } from "@/lib/docHtml";
 import { updateCalendarItem, type Site } from "@/lib/db";
 import { listGrid, saveGridDoc, saveGridMeta, startDoc, type GridRow } from "@/lib/gridData";
@@ -23,7 +23,7 @@ import { SectionPanel } from "./SectionPanel";
 import { useWriteActions, WriteButton } from "./WriteButton";
 import { errorText } from "@/lib/errors";
 
-// The Library as a grid (docs/content-grid.md): one row per article, columns lettered like a sheet.
+// The Library as a grid (docs/content-grid.md): one row per article.
 // Metadata: Status (the same Content status as the Keyword Deep Dive), Meta title, Meta description, Slug.
 // Write (docs/agentic-writing.md): the same button as the Editorial Calendar, after the keyword. A filter at the top
 // shows all pieces, outlines, drafts or published posts.
@@ -37,7 +37,7 @@ const STEP: Record<string, string> = { research: "Researching", writing: "Outlin
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 type Filter = "all" | "outlines" | "drafts" | "published";
-const stateOf = (r: GridRow): WriteState => writeState({ item: { status: r.topic.status, url: r.topic.url }, brief: r.topic.brief, draft: r.topic.draft });
+const stateOf = (r: GridRow): WriteState => writeState({ item: { status: r.topic.status, url: r.topic.url }, brief: r.topic.brief, draft: r.topic.draft, docId: r.doc?.id ?? null });
 
 const making = (r: GridRow) => r.topic.brief?.status === "generating" || r.topic.draft?.status === "generating";
 
@@ -59,6 +59,7 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [edit, setEdit] = useState<{ itemId: string; key: "metaTitle" | "description" | "slug"; anchor: DOMRect } | null>(null);
   const [statusPick, setStatusPick] = useState<{ itemId: string; anchor: DOMRect } | null>(null);
+  const [menu, setMenu] = useState<{ itemId: string; anchor: DOMRect } | null>(null);
   const [panel, setPanel] = useState<{ itemId: string; pair: number } | null>(null);
   const [starting, setStarting] = useState("");
   const [gen, setGen] = useState<{ itemId: string; only: number | null; reopen: boolean } | null>(null);
@@ -210,7 +211,6 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
 
   if (!rows) return <Thinking text="Opening Drafts..." />;
 
-  // Letters: A Keyword, B to E Metadata, then the content pairs.
   const metaCols = [
     { key: "status", name: "Status", width: W.status },
     { key: "metaTitle", name: "Meta title", width: W.title },
@@ -251,6 +251,12 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
           ) : (
             face
           )}
+          {job && job.label !== "Failed" && job.label !== st.label ? (
+            <span className="flex items-center gap-1 text-[12px] text-muted" role="status">
+              <span className="aw-spin" aria-hidden="true" />
+              {job.label}
+            </span>
+          ) : null}
           {job?.label === "Failed" ? (
             <span className={`tw-tag ${job.tone}`} title={job.error ? errorText(job.error) : undefined}>
               Failed
@@ -305,12 +311,12 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
             options={[
               { id: "all", label: "All" },
               { id: "outlines", label: "In progress" },
-              { id: "drafts", label: "Drafts" },
+              { id: "drafts", label: "Ready" },
               { id: "published", label: "Published" },
             ]}
           />
         </span>
-        <AddContent auth={auth} brandId={brandId} canEdit={canEdit} onAdded={(id) => (id ? onOpen({ kind: "doc", id }) : void load())} />
+        <AddContent auth={auth} brandId={brandId} siteId={site.id} canEdit={canEdit} onAdded={(id) => (id ? onOpen({ kind: "doc", id }) : void load())} />
         {canEdit && picked.length ? (
           <>
             <span className="text-[13px] font-medium text-ink">{picked.length} selected</span>
@@ -323,7 +329,40 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
       {error ? <ErrorNote error={error} /> : null}
       {actions.error ? <ErrorNote error={actions.error} /> : null}
 
-      <div className="aw-frame overflow-auto" style={{ maxHeight: "calc(100vh - 200px)" }}>
+      {/* Phones get one card per piece: the grid is too wide for a small screen. */}
+      <ul className="flex flex-col gap-2 md:hidden">
+        {list.map((r) => (
+          <li key={r.topic.id} className="flex flex-col gap-2 rounded-aw-lg border border-rule bg-white p-3">
+            <div className="flex items-start gap-2">
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                {r.doc ? (
+                  <button type="button" className="w-full text-left text-[14px] font-medium text-ink wrap-break-word" onClick={() => fullView(r)}>
+                    {r.topic.keyword}
+                  </button>
+                ) : (
+                  <span className="w-full text-[14px] font-medium text-ink wrap-break-word">{r.topic.keyword}</span>
+                )}
+                <SourceTag source={r.doc?.source} url={r.doc?.source_url} />
+              </div>
+              {canEdit && (r.plan || r.doc) ? (
+                <button type="button" className="aw-iconbtn shrink-0" title="More" aria-label={`More for ${r.topic.keyword}`} aria-haspopup="menu" onClick={(e) => setMenu({ itemId: r.topic.id, anchor: e.currentTarget.getBoundingClientRect() })}>
+                  <svg className="aw-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="5" cy="12" r="1" />
+                    <circle cx="12" cy="12" r="1" />
+                    <circle cx="19" cy="12" r="1" />
+                  </svg>
+                </button>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {metaCell(r, "status")}
+              <WriteButton state={stateOf(r)} busy={actions.busy.has(r.topic.id)} canEdit={canEdit} onAct={() => void actions.act(r.topic, stateOf(r))} onOpen={() => actions.open(r.topic, stateOf(r))} />
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="aw-frame hidden overflow-auto md:block" style={{ maxHeight: "calc(100vh - 200px)" }}>
         <table className="aw-dgrid border-separate border-spacing-0 text-[13px]" style={{ tableLayout: "fixed", width }}>
           <colgroup>
             <col style={{ width: W.check }} />
@@ -338,32 +377,20 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
             <col style={{ width: W.add }} />
           </colgroup>
           <thead>
-            <tr className="aw-grid-letters">
-              <th className={`${head} top-0 left-0 z-30`} />
-              <th className={`${head} aw-dgrid__key top-0 z-30 text-center`} style={{ left: W.check }}>
-                A
-              </th>
-              {["Write", ...metaCols.map((c) => c.key), ...contentCols.map((c) => c.key)].map((k, i) => (
-                <th key={k} className={`${head} top-0 text-center`}>
-                  {letter(i + 1)}
-                </th>
-              ))}
-              <th className={`${head} top-0`} />
-            </tr>
             <tr>
-              <th className={`${head} top-6 left-0 z-30 h-9 px-2`}>
+              <th className={`${head} top-0 left-0 z-30 h-9 px-2`}>
                 <input type="checkbox" aria-label="Select all" checked={allOn} onChange={() => setSelected(allOn ? new Set() : new Set(list.map((r) => r.topic.id)))} />
               </th>
-              <th className={`${head} aw-dgrid__key top-6 z-30 h-9`} style={{ left: W.check }}>
+              <th className={`${head} aw-dgrid__key top-0 z-30 h-9`} style={{ left: W.check }}>
                 Keyword
               </th>
-              <th className={`${head} top-6 h-9`}>Write</th>
+              <th className={`${head} top-0 h-9`}>Write</th>
               {[...metaCols, ...contentCols].map((c) => (
-                <th key={c.key} className={`${head} top-6 h-9`}>
+                <th key={c.key} className={`${head} top-0 h-9`}>
                   {c.name}
                 </th>
               ))}
-              <th className={`${head} top-6 h-9 px-1`}>
+              <th className={`${head} top-0 h-9 px-1`}>
                 {canEdit ? (
                   <button type="button" className="aw-iconbtn" title="Add a heading and section" aria-label="Add a heading and section" onClick={addPair}>
                     <svg className="aw-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -394,32 +421,43 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
                   />
                 </td>
                 <td className={`${cell} aw-dgrid__key sticky z-10`} style={{ left: W.check }}>
-                  <div className="flex flex-col items-start gap-1">
-                    <span className="w-full font-medium text-ink wrap-break-word">{r.topic.keyword}</span>
-                    <SourceTag source={r.doc?.source} url={r.doc?.source_url} />
-                    <span className="flex items-center gap-3">
+                  <div className="flex items-start gap-1">
+                    <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
                       {r.doc ? (
-                        <button type="button" className="aw-text-link text-[12px]" onClick={() => fullView(r)}>
-                          Full view
+                        <button type="button" className="w-full text-left font-medium text-ink wrap-break-word hover:text-brand hover:underline" title="Open the full draft" onClick={() => fullView(r)}>
+                          {r.topic.keyword}
                         </button>
-                      ) : null}
-                      {canEdit && r.plan ? (
-                        <button type="button" className="aw-text-link text-[12px]" onClick={() => setGen({ itemId: r.topic.id, only: null, reopen: false })}>
-                          Generate
-                        </button>
-                      ) : null}
-                      {canEdit && r.doc ? (
-                        synced[r.topic.id]?.s === "done" && synced[r.topic.id].url ? (
+                      ) : (
+                        <span className="w-full font-medium text-ink wrap-break-word">{r.topic.keyword}</span>
+                      )}
+                      <SourceTag source={r.doc?.source} url={r.doc?.source_url} />
+                      {synced[r.topic.id]?.s === "syncing" ? <span className="text-[12px] text-muted">Syncing...</span> : null}
+                      {synced[r.topic.id]?.s === "done" ? (
+                        synced[r.topic.id].url ? (
                           <a href={synced[r.topic.id].url!} target="_blank" rel="noopener noreferrer" className="aw-text-link text-[12px]">
                             Synced ↗
                           </a>
                         ) : (
-                          <button type="button" className="aw-text-link text-[12px]" disabled={synced[r.topic.id]?.s === "syncing"} onClick={() => void syncRow(r)}>
-                            {synced[r.topic.id]?.s === "syncing" ? "Syncing..." : synced[r.topic.id]?.s === "done" ? "Synced" : "Sync"}
-                          </button>
+                          <span className="text-[12px] text-muted">Synced</span>
                         )
                       ) : null}
-                    </span>
+                    </div>
+                    {canEdit && (r.plan || r.doc) ? (
+                      <button
+                        type="button"
+                        className="aw-iconbtn shrink-0"
+                        title="More"
+                        aria-label={`More for ${r.topic.keyword}`}
+                        aria-haspopup="menu"
+                        onClick={(e) => setMenu({ itemId: r.topic.id, anchor: e.currentTarget.getBoundingClientRect() })}
+                      >
+                        <svg className="aw-icon" viewBox="0 0 24 24" aria-hidden="true">
+                          <circle cx="5" cy="12" r="1" />
+                          <circle cx="12" cy="12" r="1" />
+                          <circle cx="19" cy="12" r="1" />
+                        </svg>
+                      </button>
+                    ) : null}
                   </div>
                 </td>
                 <td className={cell}>
@@ -471,6 +509,17 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
           onClose={() => setStatusPick(null)}
         />
       ) : null}
+      {menu ? (
+        <RowMenu
+          anchor={menu.anchor}
+          row={rows.find((r) => r.topic.id === menu.itemId) ?? null}
+          syncing={synced[menu.itemId]?.s === "syncing"}
+          onFull={(r) => fullView(r)}
+          onGenerate={(r) => setGen({ itemId: r.topic.id, only: null, reopen: false })}
+          onSync={(r) => void syncRow(r)}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
       {panel && panelRow?.doc ? (
         <SectionPanel
           key={`${panel.itemId}:${panel.pair}`}
@@ -478,7 +527,7 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
           workspaceId={auth.workspaceId}
           docId={panelRow.doc.id}
           part={partOfPair(panel.pair)}
-          label={`${letter(7 + panel.pair * 2)}, Section ${panel.pair + 1}${panelPair?.heading ? `, ${panelPair.heading}` : ""}`}
+          label={`Section ${panel.pair + 1}${panelPair?.heading ? `, ${panelPair.heading}` : ""}`}
           nodes={partNodes(panelRow.doc.content, partOfPair(panel.pair))}
           notes={notesFor(panelRow.plan, partOfPair(panel.pair), panelPair?.heading ?? "")}
           canEdit={canEdit}
@@ -535,7 +584,7 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
 function Section({ body, onOpen }: { body: CellSummary; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} className="flex h-full w-full flex-col items-start gap-1 text-left">
-      <span className="w-full text-muted wrap-break-word">{body.preview || "–"}</span>
+      <span className="line-clamp-2 w-full text-muted wrap-break-word">{body.preview || "–"}</span>
       <span className="mt-auto flex flex-wrap items-center gap-1">
         {body.has.map((h) => (
           <span key={h} className="tw-tag">
@@ -545,6 +594,34 @@ function Section({ body, onOpen }: { body: CellSummary; onOpen: () => void }) {
         <span className="aw-num text-[11px] text-faint">{body.words} words</span>
       </span>
     </button>
+  );
+}
+
+/** A row's other actions: Full view, Generate and Sync to CMS. */
+function RowMenu({ anchor, row, syncing, onFull, onGenerate, onSync, onClose }: { anchor: DOMRect; row: GridRow | null; syncing: boolean; onFull: (r: GridRow) => void; onGenerate: (r: GridRow) => void; onSync: (r: GridRow) => void; onClose: () => void }) {
+  if (!row) return null;
+  const item = (label: string, run: () => void, disabled = false) => (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={disabled}
+      className="flex h-8 w-full items-center rounded-aw px-2 text-left text-[13px] text-body hover:bg-surface-2 disabled:opacity-50"
+      onClick={() => {
+        run();
+        onClose();
+      }}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <Pop anchor={anchor} onClose={onClose} width={200} label={`Actions for ${row.topic.keyword}`}>
+      <div className="px-1" role="menu">
+        {row.doc ? item("Full view", () => onFull(row)) : null}
+        {row.plan ? item("Generate", () => onGenerate(row)) : null}
+        {row.doc ? item(syncing ? "Syncing..." : "Sync to CMS", () => onSync(row), syncing) : null}
+      </div>
+    </Pop>
   );
 }
 

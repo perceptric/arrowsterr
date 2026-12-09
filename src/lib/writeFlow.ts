@@ -11,7 +11,7 @@ export type WriteState =
   | { kind: "busy"; label: string }
   | { kind: "draft"; briefId: string }
   | { kind: "review"; briefId: string }
-  | { kind: "publish"; docId: string; draftId: string; briefId: string }
+  | { kind: "publish"; docId: string; draftId: string | null; briefId: string | null }
   | { kind: "view"; url: string; docId: string | null }
   | { kind: "retry"; target: "outline" | "draft"; error: string; briefId: string | null };
 
@@ -26,7 +26,7 @@ export const stepLabel = (kind: "brief" | "draft", step: string) => (kind === "b
  * Then the outline: being written, failed, or done with no draft. That last one is an older outline, or one whose
  * draft didn't start (the month was full): it offers Write draft, with the reason when there is one.
  */
-export function writeState({ item, brief, draft }: { item: { status: string; url: string | null }; brief: Brief | null; draft: Draft | null }): WriteState {
+export function writeState({ item, brief, draft, docId }: { item: { status: string; url: string | null }; brief: Brief | null; draft: Draft | null; docId?: string | null }): WriteState {
   if (item.status === "published" && item.url) return { kind: "view", url: item.url, docId: draft?.doc_id ?? null };
   if (draft) {
     if (draft.status === "generating") return { kind: "busy", label: stepLabel("draft", draft.step) };
@@ -41,6 +41,8 @@ export function writeState({ item, brief, draft }: { item: { status: string; url
     // was approved without a draft (the month was full) offers Write draft again.
     return brief.status === "ready" ? { kind: "review", briefId: brief.id } : { kind: "draft", briefId: brief.id };
   }
+  // A piece with a doc and nothing from the writer came from outside (an upload, a Google Doc, your AI): it's ready to publish.
+  if (docId) return { kind: "publish", docId, draftId: null, briefId: null };
   return { kind: "outline" };
 }
 

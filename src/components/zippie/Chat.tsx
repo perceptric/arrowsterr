@@ -20,7 +20,6 @@ const SUGGEST: Record<string, string[]> = {
   Traffic: ["Why did my rankings drop?", "Run a site health check"],
   Prompts: ["How visible are we in AI this month?", "Suggest new prompts to track"],
   Competitors: ["Why does AI pick my top competitor?", "Run a competitor teardown"],
-  Sources: ["Which sources should we pitch?", "Draft replies for the threads AI cites"],
   Integrations: ["Fix missing meta descriptions on my site", "Add alt text to my images"],
   Skills: ["Create a skill from how we write", "Which skills fix technical SEO?"],
   Knowledge: ["Build our writer persona", "Add our pricing page to Knowledge"],
@@ -188,7 +187,7 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
           <Thread compact content={content} />
         ) : (
           <div className="zp-panel__empty">
-            <h3 className="text-[15px] font-semibold text-ink">{z.where.page ? `Ask about ${z.where.page}` : "What can Zippie do?"}</h3>
+            <h3 className="text-[15px] font-semibold text-ink">Suggestions</h3>
             <div className="zp-sugg zp-sugg--left">
               {(SUGGEST[z.where.page] ?? START).map((s) => (
                 <button key={s} type="button" onClick={() => z.send(s)}>
@@ -225,7 +224,8 @@ export function ZippieHome({
   intro = "Zippie reads your Arrowsterr data, checks your site and drafts, and prepares fixes for your CMS. You approve every change.",
   start = START,
   footer,
-}: { hello?: string; intro?: string; start?: Suggestion[]; footer?: React.ReactNode } = {}) {
+  titled = false,
+}: { hello?: string; intro?: string; start?: Suggestion[]; footer?: React.ReactNode; /** The page has its own H1, so the greeting is an H2. */ titled?: boolean } = {}) {
   const z = useZippie();
   // The page itself scrolls here (no box): the thread sticks to the bottom of the window.
   const page = useRef<HTMLElement | null>(null);
@@ -236,7 +236,7 @@ export function ZippieHome({
     return (
       <div className="zp-home">
         <Zippie size={84} mood="happy" />
-        <h1 className="zp-hello">{hello}</h1>
+        {titled ? <h2 className="zp-hello">{hello}</h2> : <h1 className="zp-hello">{hello}</h1>}
         <p className="max-w-md text-center text-[14px] text-muted">{intro}</p>
         <div className="w-full max-w-2xl">
           <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k) => z.send(t, k)} big autoFocus />

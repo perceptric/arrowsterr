@@ -155,8 +155,8 @@ export function Quadrant({
         </span>
       </div>
       <div className="flex justify-between gap-3 pl-[76px]">
-        <span className={quadLabel}>Rising Stars</span>
-        <span className={quadLabel}>Niche Kings</span>
+        <span className={quadLabel}>Rising stars</span>
+        <span className={quadLabel}>Niche kings</span>
       </div>
     </div>
   );
@@ -432,7 +432,7 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
       ) : null}
 
       {topics.length ? (
-        <Card title="Topic Leaders">
+        <Card title="Topic leaders">
           <div className="overflow-x-auto">
             <table className="aw-table">
               <thead>
@@ -503,7 +503,7 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
               { id: "position" as const, lab: "Position", tip: TIPS.position, f: (s: BrandStat) => pos(s.position), d: (s: BrandStat) => (hadBefore && was(s.name) ? <Delta now={s.position} before={was(s.name)!.position} lowerIsBetter /> : null) },
               {
                 id: "rank" as const,
-                lab: "Rank by visibility",
+                lab: "Visibility rank",
                 tip: "Place among all brands named in this period, by visibility.",
                 f: (s: BrandStat) => {
                   const r = rankFor(s.name);
@@ -565,7 +565,7 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule px-6 py-4">
-            <span className="aw-label">Visibility, side by side</span>
+            <span className="aw-label">Visibility comparison</span>
             <Seg
               label="Compare by"
               value={split}

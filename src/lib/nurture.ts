@@ -57,11 +57,11 @@ function planRows(cols: Plan[]) {
   const engines = (p: Plan) => (p.engines ? String(p.engines.length) : `All ${ENGINES.length}`);
   return [
     { label: "AIs checked", values: cols.map(engines) },
-    { label: "How often", values: cols.map((p) => (p.checkEvery === 1 ? "Daily" : p.checkEvery === 7 ? "Weekly" : `Every ${p.checkEvery} days`)) },
+    { label: "Frequency", values: cols.map((p) => (p.checkEvery === 1 ? "Daily" : p.checkEvery === 7 ? "Weekly" : `Every ${p.checkEvery} days`)) },
     { label: "Prompts", values: cols.map((p) => String(p.prompts)) },
     { label: "Competitors", values: cols.map((p) => String(p.competitors)) },
     { label: "Days of history", values: cols.map((p) => String(p.historyDays)) },
-    { label: "Content Plans a month", values: cols.map((p) => (p.plansPerMonth ? String(p.plansPerMonth) : "None")) },
+    { label: "Monthly Content Plans", values: cols.map((p) => (p.plansPerMonth ? String(p.plansPerMonth) : "None")) },
   ];
 }
 
@@ -98,11 +98,11 @@ async function build(db: SupabaseClient, step: NurtureStep, w: Ws, ctx: { plan: 
   switch (step) {
     case "welcome": {
       const steps = [
-        { title: "Make your workspace", done: true },
-        { title: "Add your brand", done: ctx.brands.length > 0 },
-        { title: "See your first answers", done: ctx.hasAnswers },
-        { title: "Track 10 or more prompts", done: ctx.prompts >= 10 },
-        { title: "Make a Content Plan", done: ctx.contentPlans > 0 },
+        { title: "Workspace", done: true },
+        { title: "Brand", done: ctx.brands.length > 0 },
+        { title: "First answers", done: ctx.hasAnswers },
+        { title: "10 prompts", done: ctx.prompts >= 10 },
+        { title: "Content Plan", done: ctx.contentPlans > 0 },
       ];
       return (f) => welcomeEmail({ brand: brand?.name ?? null, steps, trialEnds: onTrial, url: brand ? `${app}/prompts?brand=${brand.id}` : `${app}/onboarding`, sign }, f);
     }

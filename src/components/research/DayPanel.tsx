@@ -38,7 +38,7 @@ export function DayPanel({
   return (
     <div className="max-w-2xl">
       <section className="flex flex-col gap-3 p-1">
-        <h3 className="aw-h4">Content for this day</h3>
+        <h3 className="aw-h4">Content</h3>
         <ul className="flex flex-col gap-2">
           {items.map((i) => (
             <li key={i.id} className="aw-frame flex items-center gap-2 border-l-4! pr-3" style={{ borderLeftColor: i.stage ? STAGE_COLORS[i.stage] : "var(--aw-faint)" }}>

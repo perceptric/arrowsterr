@@ -11,17 +11,17 @@ import { errorText } from "@/lib/errors";
 import { ErrorNote } from "../ui";
 
 const STEPS = [
-  "Reading the sitemap",
-  "Checking what the site already ranks for",
-  "Finding competitors and their keywords",
-  "Writing pipeline generation keywords",
-  "Writing solution awareness keywords",
-  "Writing brand awareness keywords",
-  "Checking existing articles",
-  "Reading Google results",
-  "Reading AI answers",
-  "Grouping keywords into pages",
-  "Finding clusters",
+  "Sitemap",
+  "Current rankings",
+  "Competitor keywords",
+  "Pipeline generation keywords",
+  "Solution awareness keywords",
+  "Brand awareness keywords",
+  "Existing articles",
+  "Google results",
+  "AI answers",
+  "Page groups",
+  "Clusters",
 ];
 const stepIndex = (step: string) => {
   const fixed = ["Reading the sitemap", "Checking what the site", "Finding competitors"].findIndex((x) => step.startsWith(x));

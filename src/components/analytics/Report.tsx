@@ -284,7 +284,7 @@ export function LineChart({ keys, lines, pins, axis }: { keys: string[]; lines: 
       {pins.length ? (
         <span className="aw-rep-chart__legend">
           <i />
-          You published or refreshed
+          Posts and refreshes
         </span>
       ) : null}
     </div>

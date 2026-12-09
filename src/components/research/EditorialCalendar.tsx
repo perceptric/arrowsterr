@@ -297,7 +297,9 @@ export function EditorialCalendar({
     cell: writeCell,
   };
   const owners = [{ id: "", label: "Unassigned" }, ...members.map((m) => ({ id: m, label: m }))];
-  const cols: Col<CalendarItem>[] = [
+  const statusTag = (i: CalendarItem) => <span className={`aw-status ${STATUS_PICK.find((s) => s.label === statusLabel(i))?.tone ?? "aw-status--pending"}`}>{statusLabel(i)}</span>;
+  const dueText = (i: CalendarItem) => (i.due_date ? parse(i.due_date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : <span className="text-muted">No date</span>);
+  const allCols: Col<CalendarItem>[] = [
     { id: "keyword", label: "Keyword", type: "text", value: (i) => i.keyword, width: 240, edit: ed(text("keyword")) },
     writeCol,
     {
@@ -362,7 +364,7 @@ export function EditorialCalendar({
       width: 140,
       cell: (i) => (
         <span className="aw-cellpick">
-          <span className={`aw-status ${STATUS_PICK.find((s) => s.label === statusLabel(i))?.tone ?? "aw-status--pending"}`}>{statusLabel(i)}</span>
+          {statusTag(i)}
           {canEdit ? <Chevron size={12} className="aw-cellpick__caret" /> : null}
         </span>
       ),
@@ -386,7 +388,7 @@ export function EditorialCalendar({
       width: 140,
       cell: (i) => (
         <span className="aw-cellpick">
-          {i.due_date ? parse(i.due_date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : <span className="text-muted">No date</span>}
+          {dueText(i)}
           {canEdit ? <Chevron size={12} className="aw-cellpick__caret" /> : null}
         </span>
       ),
@@ -426,10 +428,10 @@ export function EditorialCalendar({
       }),
     },
     { id: "notes", label: "Notes", type: "text", value: (i) => i.notes, width: 180, edit: ed(text("notes")) },
-    { id: "rank", label: "Now ranks", type: "number", value: (i) => i.current_rank, cell: (i) => (i.current_rank ? `#${i.current_rank}` : <span className="text-muted">–</span>) },
+    { id: "rank", label: "Current rank", type: "number", value: (i) => i.current_rank, cell: (i) => (i.current_rank ? `#${i.current_rank}` : <span className="text-muted">–</span>) },
     {
       id: "why",
-      label: "Why",
+      label: "Reason",
       type: "text",
       value: (i) => i.reason ?? null,
       width: 280,
@@ -443,7 +445,7 @@ export function EditorialCalendar({
           <span className="text-muted">–</span>
         ),
     },
-    { id: "also", label: "Also covers", type: "text", value: (i) => i.secondary.join(", "), width: 200, cell: (i) => <span className="block max-w-72 truncate" title={i.secondary.join("\n")}>{i.secondary.join(" · ") || "–"}</span> },
+    { id: "also", label: "Secondary keywords", type: "text", value: (i) => i.secondary.join(", "), width: 200, cell: (i) => <span className="block max-w-72 truncate" title={i.secondary.join("\n")}>{i.secondary.join(" · ") || "–"}</span> },
     { id: "source", label: "Source", type: "list", value: (i) => i.source },
     ...custom.map(
       (c): Col<CalendarItem> => ({
@@ -460,6 +462,11 @@ export function EditorialCalendar({
       }),
     ),
   ];
+  // A column with no value in any row is left out, so the ones that matter fit. The main columns, the ones you
+  // can edit and the ones you added always stay.
+  const MAIN = new Set(["keyword", "write", "status", "due"]);
+  const blank = (v: unknown) => v === null || v === undefined || v === "";
+  const cols = items.length ? allCols.filter((c) => MAIN.has(c.id) || c.edit || c.onRemove || items.some((i) => !blank(c.value(i)))) : allCols;
 
   async function saveColumns(next: SheetColumn[]) {
     const s2 = { ...site, profile: { ...site.profile, columns: next } };
@@ -514,7 +521,13 @@ export function EditorialCalendar({
             <>
               <Dropdown label="Posts per week" value={perWeek} onChange={setPerWeek} className={FIELD} options={[1, 2, 3, 4, 5].map((n) => ({ id: n, label: `${n} per week` }))} />
               <DateField label="Start on" value={start} onChange={(v) => v && setStart(v)} className={FIELD} clearable={false} />
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={autoSchedule} disabled={!undated.length}>
+              <button
+                type="button"
+                className="aw-btn aw-btn--primary aw-btn--sm"
+                onClick={undated.length ? autoSchedule : undefined}
+                aria-disabled={!undated.length}
+                title={undated.length ? undefined : "Every item has a date."}
+              >
                 Auto-schedule
               </button>
             </>
@@ -537,7 +550,7 @@ export function EditorialCalendar({
         {progress}
         <EmptyScreen
           drawing="calendar"
-          title="Plan 12 weeks of content"
+          title="Editorial calendar"
           action={
             canEdit && !running ? (
               <>
@@ -553,7 +566,7 @@ export function EditorialCalendar({
             ) : undefined
           }
         >
-          {running ? "Your plan is being built. It lands here when it is done." : canEdit ? "Arrowsterr picks the keywords that bring buyers and gives each a date." : "Ask an editor to build the Content Plan."}
+          {running ? "Your plan is being built. It lands here when it is done." : canEdit ? "Arrowsterr plans 12 weeks of content. It picks the keywords that bring buyers and gives each a date." : "Ask an editor to build the Content Plan."}
         </EmptyScreen>
         {toast}
       </div>
@@ -602,7 +615,7 @@ export function EditorialCalendar({
       {progress}
       {!items.length && lastDone && !running ? (
         <section className="aw-frame flex flex-col items-center gap-3 px-6 py-12 text-center">
-          <span className="aw-h4">Your Content Plan is empty</span>
+          <span className="aw-h4">Empty Content Plan</span>
           {canEdit ? (
             <BusyButton className="aw-btn aw-btn--accent" onClick={restore} done={null}>
               Restore the AI&apos;s plan
@@ -612,38 +625,60 @@ export function EditorialCalendar({
       ) : null}
 
       {view === "list" ? (
-        <section className="aw-frame flex min-w-0 flex-col">
-          {picked.size && canEdit ? (
-            <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint bg-brand-pale px-5 py-2.5">
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => void actions.actMany(pickedPieces())}>
-                Write drafts
-              </button>
-              <Dropdown<CalendarStatus | ""> label="Set status" value="" placeholder="Set status" onChange={(st) => st && [...picked].forEach((id) => patch(id, { status: st }))} className={FIELD} options={STATUSES.map((s) => ({ id: s.id, label: s.label }))} />
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => remove([...picked])}>
-                Delete
-              </button>
-              <button type="button" className="aw-text-link ml-auto text-[13px]" onClick={() => setPicked(new Set())}>
-                Clear
-              </button>
-            </div>
-          ) : null}
-          <Sheet
-            id={`plan:${site.id}`}
-            label="Editorial Calendar"
-            height="calc(100vh - 210px)"
-            tools={false}
-            counts={false}
-            rows={ordered}
-            cols={cols}
-            rowKey={(i) => i.id}
-            sort={{ key: "stage", desc: false }}
-            onDeleteRows={canEdit ? remove : undefined}
-            onAppend={canEdit ? appendRows : undefined}
-            selected={canEdit ? picked : undefined}
-            onSelect={canEdit ? setPicked : undefined}
-            onOpen={(i) => setPanel({ day: null, piece: i.id })}
-          />
-        </section>
+        <>
+          {/* On a phone each row is a card: the keyword opens it, then its status, date and Write button. */}
+          <ul className="flex flex-col gap-2 md:hidden" aria-label="Editorial Calendar">
+            {ordered.map((i) => (
+              <li key={i.id} className="aw-frame flex min-w-0 flex-col">
+                <button type="button" onClick={() => setPanel({ day: null, piece: i.id })} className="flex min-w-0 items-center gap-3 px-4 pt-3 pb-2 text-left">
+                  <span className="min-w-0 flex-1 text-[15px] font-medium text-ink">{i.keyword}</span>
+                  <span className="text-muted" aria-hidden="true">
+                    ›
+                  </span>
+                </button>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
+                  <span className="flex flex-wrap items-center gap-2 text-[13px] text-body">
+                    {statusTag(i)}
+                    <span>{dueText(i)}</span>
+                  </span>
+                  {writeCell(i)}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <section className="aw-frame hidden min-w-0 flex-col md:flex">
+            {picked.size && canEdit ? (
+              <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint bg-brand-pale px-5 py-2.5">
+                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => void actions.actMany(pickedPieces())}>
+                  Write drafts
+                </button>
+                <Dropdown<CalendarStatus | ""> label="Set status" value="" placeholder="Set status" onChange={(st) => st && [...picked].forEach((id) => patch(id, { status: st }))} className={FIELD} options={STATUSES.map((s) => ({ id: s.id, label: s.label }))} />
+                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => remove([...picked])}>
+                  Delete
+                </button>
+                <button type="button" className="aw-text-link ml-auto text-[13px]" onClick={() => setPicked(new Set())}>
+                  Clear
+                </button>
+              </div>
+            ) : null}
+            <Sheet
+              id={`plan:${site.id}`}
+              label="Editorial Calendar"
+              height="calc(100vh - 210px)"
+              tools={false}
+              counts={false}
+              rows={ordered}
+              cols={cols}
+              rowKey={(i) => i.id}
+              sort={{ key: "stage", desc: false }}
+              onDeleteRows={canEdit ? remove : undefined}
+              onAppend={canEdit ? appendRows : undefined}
+              selected={canEdit ? picked : undefined}
+              onSelect={canEdit ? setPicked : undefined}
+              onOpen={(i) => setPanel({ day: null, piece: i.id })}
+            />
+          </section>
+        </>
       ) : (
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <CalendarGrid key={view} items={items} mode={view} canEdit={canEdit} onMove={move} onDay={(day) => setPanel({ day, piece: null })} onOpen={openPiece} />

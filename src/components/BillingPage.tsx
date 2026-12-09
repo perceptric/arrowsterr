@@ -212,7 +212,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
           ))}
         </div>
         <details className="aw-frame px-5 py-3 text-[14px]">
-          <summary className="cursor-pointer font-medium text-ink">What does a task cost?</summary>
+          <summary className="cursor-pointer font-medium text-ink">Task costs</summary>
           <ul className="mt-3 grid gap-1.5 text-body sm:grid-cols-2">
             {[
               ["Keyword lookup", TASK_COST.keyword],

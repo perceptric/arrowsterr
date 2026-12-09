@@ -106,10 +106,10 @@ export function alertEmail(a: AlertData, footer: Footer): Email {
     },
   ];
   if (moved.length) {
-    blocks.push({ t: "label", text: "Where it moved" }, { t: "rows", items: moved.slice(0, 5).map((e) => ({ title: e.engine, meta: `${pct(e.was)} to ${pct(e.now)}`, tag: ptsTag(e.now - e.was) })) });
+    blocks.push({ t: "label", text: "Changes by AI" }, { t: "rows", items: moved.slice(0, 5).map((e) => ({ title: e.engine, meta: `${pct(e.was)} to ${pct(e.now)}`, tag: ptsTag(e.now - e.was) })) });
   }
   if (a.lost?.length) {
-    blocks.push({ t: "label", text: "Prompts you lost" }, { t: "rows", items: a.lost.slice(0, 3).map((m) => ({ title: m.prompt, meta: `${list(m.engines)} stopped naming you` })) });
+    blocks.push({ t: "label", text: "Lost prompts" }, { t: "rows", items: a.lost.slice(0, 3).map((m) => ({ title: m.prompt, meta: `${list(m.engines)} stopped naming you` })) });
   }
   return renderEmail({ subject: title, preview, eyebrow: `Visibility alert, ${day(a.day)}`, title, blocks, button: { label: "See what changed", url: a.url }, footer });
 }
@@ -138,7 +138,7 @@ export function briefEmail(b: BriefData, footer: Footer): Email {
       preview: `${b.tasks ? `${plural(b.tasks, "task")} ${b.tasks === 1 ? "is" : "are"} back in your plan. ` : ""}Try again in a few minutes.`,
       eyebrow: "Content brief",
       title: `Your brief for ${kw} didn't finish`,
-      blocks: [{ t: "callout", text: plainError(b.error) }, ...(b.tasks ? [{ t: "rows" as const, items: [{ title: "Tasks returned", meta: "Back in this month's plan", tag: { text: plural(b.tasks, "task"), tone: "good" as const } }] }] : [])],
+      blocks: [{ t: "callout", text: plainError(b.error) }, ...(b.tasks ? [{ t: "rows" as const, items: [{ title: "Returned tasks", meta: "Back in this month's plan", tag: { text: plural(b.tasks, "task"), tone: "good" as const } }] }] : [])],
       button: { label: "Try again", url: b.url },
       footer,
     });
@@ -184,7 +184,7 @@ export function planEmail(p: PlanData, footer: Footer): Email {
       preview: "Your plan credit came back. Try again in a few minutes.",
       eyebrow: "Content Plan",
       title: `Your Content Plan for ${p.site} didn't finish`,
-      blocks: [{ t: "callout", text: plainError(p.error) }, { t: "rows", items: [{ title: "Plan credit returned", meta: "You can start again right away", tag: { text: "1 plan", tone: "good" } }] }],
+      blocks: [{ t: "callout", text: plainError(p.error) }, { t: "rows", items: [{ title: "Returned plan credit", meta: "You can start again right away", tag: { text: "1 plan", tone: "good" } }] }],
       button: { label: "Try again", url: p.url },
       footer,
     });
@@ -310,7 +310,7 @@ export function welcomeEmail(w: WelcomeData, footer: Footer): Email {
     preview: w.brand ? "First numbers from every AI within a day." : "Add your website to see how often AI names you.",
     title: w.brand ? `${w.brand}'s first AI answers land within a day` : "Let's see what AI says about you",
     sub: { text: w.trialEnds ? `Free trial until ${day(w.trialEnds)}. No card needed.` : "Here's your first week." },
-    hero: { kicker: "Welcome to Arrowsterr", visual: { k: "progress", done, total: w.steps.length, label: `${done} of ${w.steps.length} done` } },
+    hero: { kicker: "Welcome", visual: { k: "progress", done, total: w.steps.length, label: `${done} of ${w.steps.length} done` } },
     blocks: [{ t: "steps", items: w.steps.map((x) => ({ title: x.title, done: x.done })) }],
     button: { label: w.brand ? "Open Arrowsterr →" : "Add your brand →", url: w.url },
     after: signOff(w.sign),
@@ -329,9 +329,9 @@ export function noBrandEmail(n: { url: string; sign?: Sign | null }, footer: Foo
       {
         t: "steps",
         items: [
-          { title: "Paste your website", done: false },
-          { title: "Keep the prompts and competitors we suggest", done: false },
-          { title: "Get answers from every AI within a day", done: false },
+          { title: "Website", done: false },
+          { title: "Prompts and competitors", done: false },
+          { title: "First AI answers", done: false },
         ],
       },
     ],
@@ -355,11 +355,11 @@ export function firstLookEmail(f: FirstLookData, footer: Footer): Email {
   const behind = Boolean(leader && leader.visibility > f.visibility);
   const blocks: Block[] = [];
   if (f.top.length) {
-    blocks.push({ t: "label", text: "Who AI names most" });
+    blocks.push({ t: "label", text: "Top brands" });
     blocks.push({ t: "bars", items: [...f.top.slice(0, 3).map((t) => ({ name: t.name, value: t.visibility, muted: true })), { name: f.brand, value: f.visibility, you: true }].sort((a, b) => b.value - a.value) });
   }
   if (f.example) {
-    blocks.push({ t: "label", text: f.example.youNamed ? "A real answer" : "A real answer that skipped you" });
+    blocks.push({ t: "label", text: f.example.youNamed ? "Sample answer" : "Missed answer" });
     blocks.push({
       t: "answer",
       engine: f.example.engine,
@@ -374,7 +374,7 @@ export function firstLookEmail(f: FirstLookData, footer: Footer): Email {
     title: behind ? "Here's who AI recommends instead of you" : `AI names ${f.brand} more than anyone so far`,
     sub: { text: `From your first ${num(f.answers)} AI answers.` },
     hero: {
-      kicker: "Your first look",
+      kicker: "First look",
       visual: leader ? { k: "duel", you: { name: f.brand, value: pct(f.visibility) }, them: { name: leader.name, value: pct(leader.visibility) } } : { k: "big", value: pct(f.visibility), label: "of AI answers name you" },
     },
     blocks,
@@ -392,7 +392,7 @@ export function promptsEmail(p: PromptsData, footer: Footer): Email {
     title: "Add the questions your buyers ask AI",
     sub: { text: "More prompts, truer score." },
     hero: { kicker: "Prompts", visual: { k: "big", value: `${num(p.count)}/${num(p.limit)}`, label: "prompts tracked" } },
-    blocks: p.ideas.length ? [{ t: "label", text: "Try these" }, { t: "rows", items: p.ideas.map((x) => ({ title: x.prompt, tag: STAGE_TAG[x.stage] ?? { text: x.stage, tone: "neutral" as const } })) }] : [],
+    blocks: p.ideas.length ? [{ t: "label", text: "Prompt ideas" }, { t: "rows", items: p.ideas.map((x) => ({ title: x.prompt, tag: STAGE_TAG[x.stage] ?? { text: x.stage, tone: "neutral" as const } })) }] : [],
     button: { label: "Add prompts →", url: p.url },
     footer,
   });
@@ -409,9 +409,9 @@ export function contentPlanEmail(c: { brand: string; site: string; trialEnds?: D
       {
         t: "rows",
         items: [
-          { title: "Pages to write", tag: STAGE_TAG.bofu },
-          { title: "Pages to update", tag: { text: "Update", tone: "spark" } },
-          { title: "A brief for each one", tag: { text: "Ready", tone: "good" } },
+          { title: "New pages", tag: STAGE_TAG.bofu },
+          { title: "Page updates", tag: { text: "Update", tone: "spark" } },
+          { title: "Briefs", tag: { text: "Ready", tone: "good" } },
         ],
       },
     ],
@@ -428,7 +428,7 @@ export function trialOverEmail(t: TrialOverData, footer: Footer): Email {
     preview: `${t.workspace} is read-only until you pick a plan. Nothing was deleted.`,
     title: "Your trial ended. Your data is safe.",
     sub: { text: `${t.workspace} is read-only until you pick a plan. Nothing was deleted.` },
-    hero: { kicker: "Trial over", visual: { k: "big", value: "100%", label: "of your brands, prompts and history kept" } },
+    hero: { kicker: "Trial end", visual: { k: "big", value: "100%", label: "of your brands, prompts and history kept" } },
     blocks: [{ t: "compare", cols: t.cols, rows: t.rows, pick: t.pick }],
     button: { label: `Get ${t.cols[t.pick]}, $${num(t.price)} a month →`, url: t.url },
     footer,
@@ -451,7 +451,7 @@ export function upgradeEmail(u: UpgradeData, footer: Footer): Email {
       {
         t: "rows",
         items: [
-          { title: "Checks every day", tag: { text: "Daily", tone: "good" } },
+          { title: "Daily checks", tag: { text: "Daily", tone: "good" } },
           { title: `${num(u.plan.prompts)} prompts, ${num(u.plan.competitors)} competitors`, tag: { text: `Free: ${num(u.promptLimit)}`, tone: "neutral" } },
         ],
       },
@@ -467,7 +467,7 @@ export function helpEmail(h: { brand?: string | null; url: string; sign?: Sign |
     preview: "Reply with your website. We'll set it up for you.",
     title: "Want us to set it up for you?",
     sub: { text: "Just reply to this email." },
-    hero: { kicker: "We can help", ...(h.sign ? { visual: { k: "avatar" as const, initials: initials(h.sign.name), name: h.sign.name, ...(h.sign.role ? { role: h.sign.role } : {}) } } : {}) },
+    hero: { kicker: "Setup help", ...(h.sign ? { visual: { k: "avatar" as const, initials: initials(h.sign.name), name: h.sign.name, ...(h.sign.role ? { role: h.sign.role } : {}) } } : {}) },
     blocks: [{ t: "p", text: `Tell us ${h.brand ? `what ${h.brand} sells` : "your website"} and who buys it. We'll pick your prompts and competitors and send back what we find.` }],
     button: { label: "Open Arrowsterr →", url: h.url },
     footer,
@@ -485,7 +485,7 @@ export function winBackEmail(w: WinBackData, footer: Footer): Email {
     subject: moved ? `${w.brand}'s AI visibility ${change > 0 ? "rose" : "fell"} ${Math.abs(change)} points while you were away` : `${w.brand} is in ${pct(w.now)} of AI answers this week`,
     preview: `From ${pct(w.before)} the week of ${day(w.since)} to ${pct(w.now)} now.`,
     title: moved ? `Your AI visibility ${change > 0 ? "rose" : "fell"} while you were away` : "Here's where you stand in AI answers",
-    hero: { kicker: "While you were away", visual: { k: "change", from: { label: `Week of ${day(w.since)}`, value: pct(w.before) }, to: { label: "This week", value: pct(w.now) }, tag: ptsTag(change) } },
+    hero: { kicker: "Recap", visual: { k: "change", from: { label: `Week of ${day(w.since)}`, value: pct(w.before) }, to: { label: "This week", value: pct(w.now) }, tag: ptsTag(change) } },
     blocks,
     button: { label: "See what changed →", url: w.url },
     footer,

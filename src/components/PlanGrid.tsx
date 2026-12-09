@@ -41,7 +41,6 @@ const history = (d: number) => (d >= 365 ? `${Math.round(d / 365)} ${d >= 730 ? 
 export const FEATURE_TIPS = {
   prompts: ["AI visibility tracking", "Track the questions your buyers ask ChatGPT, Claude, Gemini, Perplexity, Google AI Overviews and AI Mode. Every day we ask each AI, save the full answer and show if your brand is named, where it ranks and how AI describes you. Share of voice, mention rate and visibility score for GEO, AEO and LLM SEO, with no spreadsheets."],
   comp: ["Competitor tracking in AI search", "See who AI recommends instead of you. Share of voice, mention rate and position for every competitor, on every prompt and every AI. Spot the brands winning AI answers before your buyers do."],
-  sources: ["AI citations and sources", "Every page AI reads before it answers: review sites, Reddit threads, listicles, docs and news. See which domains get cited most, which ones name your competitors and where to get mentioned next. Your AI citation and PR outreach list."],
   hist: ["Visibility history", "Every AI answer saved day by day. Watch your AI visibility trend over time and prove what moved after you published or got mentioned."],
   kw: ["Keyword Research", "Search our database of 8.4 billion keywords across 94 countries. Get search volume, keyword difficulty, CPC, search intent and the 12-month trend, plus thousands of related keywords, questions and long-tail ideas. Find the low-competition, high-intent keywords your buyers type into Google."],
   domain: ["Domain Research", "Look up any website: organic traffic, ranking keywords, top pages, positions 1 to 100 and 12 months of history. Reverse-engineer a competitor's SEO strategy, find their best pages and see their traffic by country."],
@@ -370,7 +369,6 @@ function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; in
             <Section>AI Visibility</Section>
             <Row icon={<Icon name="radar" />} text={`${n(prompts)} prompts checked daily`} logos={<LogoRow logos={AIS.slice(0, 5)} more={1} />} tip="prompts" />
             <Row icon={<Icon name="swap" />} text="Competitors per brand" end={n(p.competitors)} tip="comp" />
-            <Row icon={<Icon name="quote" />} text="Sources AI cites" tip="sources" />
             <Row icon={<Icon name="clock" />} text="History" end={history(p.historyDays)} tip="hist" />
           </>
         ) : null}
@@ -385,7 +383,7 @@ function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; in
             <Row icon={<Icon name="upload" />} text="Publish to your CMS" logos={<LogoRow logos={CMS} more={CMS_MORE} />} on={p.writer === "full"} tip="cms" />
           </>
         ) : null}
-        <Section>Connect</Section>
+        <Section>Integrations & reports</Section>
         <Row icon={<Logo l={LOGOS.gsc} />} text="Google Search Console" tip="gsc" />
         <Row icon={<Logo l={LOGOS.ga4} />} text="Google Analytics 4" tip="ga" />
         <Row icon={<Icon name="code" />} text="MCP for your AI" logos={<LogoRow logos={MCP_APPS} more={2} />} on={p.mcp} tip="mcp" />

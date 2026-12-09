@@ -107,7 +107,7 @@ function McpCard({ off }: { off: boolean }) {
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-[15px] font-medium text-ink">
           <img src="https://www.google.com/s2/favicons?domain=claude.ai&sz=64" alt="" width={18} height={18} />
-          Claude, ChatGPT and Cursor
+          AI apps
         </span>
         <span className="aw-chip">MCP</span>
       </div>
@@ -145,7 +145,7 @@ function McpCard({ off }: { off: boolean }) {
           </div>
         </details>
         <details className="py-2.5">
-          <summary className="cursor-pointer font-medium text-ink">What it can do</summary>
+          <summary className="cursor-pointer font-medium text-ink">Tools</summary>
           <ul className="mt-2 flex flex-col gap-1.5">
             {MCP_TOOLS.map(([k, v]) => (
               <li key={k}>
@@ -236,7 +236,7 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
 
       {connected.length ? (
         <section className="flex flex-col gap-2">
-          <h3 className="aw-int-head">Connected</h3>
+          <h3 className="aw-int-head">Connected apps</h3>
           <ul className="flex flex-col divide-y divide-rule-faint rounded-aw-lg border border-rule-faint">
             {connected.map((a) => (
               <li key={a.slug} className="flex flex-wrap items-center gap-3 px-3 py-3">
@@ -266,7 +266,7 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
       {groups.length > 1 ? (
         <section className="flex flex-col gap-3">
           <div className="flex flex-col gap-2">
-            <h3 className="aw-int-head">{connected.length ? "Add more apps" : "Connect an app"}</h3>
+            <h3 className="aw-int-head">{connected.length ? "More apps" : "Apps"}</h3>
             <div className="flex flex-wrap gap-1.5">
               {groups.map((g) => (
                 <button key={g} type="button" className={`aw-chip aw-chip--btn${g === group ? " is-on" : ""}`} onClick={() => setGroup(g)}>

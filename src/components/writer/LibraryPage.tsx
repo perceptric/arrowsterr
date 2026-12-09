@@ -95,8 +95,8 @@ export function LibraryPage({ view, auth, canEdit, onCalendar }: { view: View; a
     return siteError ? (
       <ErrorNote error={siteError} />
     ) : (
-      <EmptyScreen drawing="globe" title="Add this brand's website">
-        Drafts need it to write in the brand&apos;s voice.
+      <EmptyScreen drawing="globe" title="No website yet">
+        Add this brand&apos;s website. Drafts need it to write in the brand&apos;s voice.
       </EmptyScreen>
     );
 
@@ -119,7 +119,7 @@ export function LibraryPage({ view, auth, canEdit, onCalendar }: { view: View; a
       ) : (
         <EmptyScreen
           drawing="drafts"
-          title="Write drafts that get cited"
+          title="No drafts yet"
           action={
             <span className="flex flex-wrap items-center justify-center gap-2">
               {onCalendar ? (
@@ -693,12 +693,17 @@ function ArticleView({
           {state.note || (state.s === "error" ? "Not saved" : state.s === "saving" ? "Saving" : "Saved")}
         </span>
         {extra}
-        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" aria-pressed={showReview && panelTab === "review"} onClick={() => (showReview && panelTab === "review" ? setReviewOpen(false) : openPanel("review"))}>
-          Review
-        </button>
-        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" aria-pressed={showReview && panelTab === "comments"} onClick={() => (showReview && panelTab === "comments" ? setReviewOpen(false) : openPanel("comments"))}>
-          Comments{openCount ? <span className="aw-num ml-1.5 text-muted">{openCount}</span> : null}
-        </button>
+        {showReview ? null : (
+          <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => openPanel(panelTab)} title="Open review, comments and history">
+            Review
+            {openCount ? (
+              <span className="aw-num ml-1.5 text-muted">
+                {openCount}
+                <span className="sr-only"> open comments</span>
+              </span>
+            ) : null}
+          </button>
+        )}
         <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" aria-haspopup="menu" disabled={!editor} onClick={(e) => setExportAt(e.currentTarget.getBoundingClientRect())}>
           Export
         </button>

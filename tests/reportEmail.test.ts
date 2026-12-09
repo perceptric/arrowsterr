@@ -10,21 +10,21 @@ const base: ReportEmail = {
   subject: null,
   when: "Every Monday at 09:00",
   period: "Last 30 days · Sep 26, 2026 – Oct 25, 2026",
-  files: ["AI Visibility by Prompt", "Sources AI Cites"],
+  files: ["Prompts", "Sources"],
   date: new Date("2026-10-26T09:00:00Z"),
 };
 
 test("the scheduled email: subject, the attached PDFs, and a plain-text copy", () => {
   const m = reportEmail({ ...base, sizes: [1_200_000, 740_000] });
   assert.equal(m.subject, "Acme: Weekly report, Oct 26, 2026");
-  assert.match(m.html, /AI Visibility by Prompt/);
-  assert.match(m.html, /Sources AI Cites/);
+  assert.match(m.html, /Prompts/);
+  assert.match(m.html, /Sources/);
   assert.match(m.html, /1\.2 MB/);
   assert.match(m.html, /Every Monday at 09:00\. Reply to this email to change or stop it\./);
   assert.match(m.html, /arrowsterr-logo-color\.png/);
   assert.match(m.text, /Last 30 days, Sep 26, 2026 – Oct 25, 2026/);
-  assert.match(m.text, /- AI Visibility by Prompt \(PDF, 1\.2 MB\)/);
-  assert.match(m.text, /- Sources AI Cites \(PDF, 740 KB\)/);
+  assert.match(m.text, /- Prompts \(PDF, 1\.2 MB\)/);
+  assert.match(m.text, /- Sources \(PDF, 740 KB\)/);
   assert.match(m.text, /Every Monday at 09:00\. Reply to this email to change or stop it\./);
   assert.doesNotMatch(m.html + m.text + m.subject, /·/);
 });

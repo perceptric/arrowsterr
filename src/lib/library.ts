@@ -20,7 +20,8 @@ export function workflowStep(status: "planned" | "brief" | "writing" | "review" 
 export type ContentStatus = "planned" | "brief" | "writing" | "review" | "published";
 
 /** The picker's value: a planned piece with no day is still an idea. */
-export const statusChoice = (i: { status: ContentStatus; due_date: string | null }) => (i.status === "planned" && !i.due_date ? "idea" : i.status);
+/** The status picker's choice for a piece. A finished outline ("brief") reads as Planned, or Idea with no day, like statusLabel. */
+export const statusChoice = (i: { status: ContentStatus; due_date: string | null }) => (i.status === "planned" || i.status === "brief" ? (i.due_date ? "planned" : "idea") : i.status);
 
 /**
  * What picking a status changes. Idea clears the day; Planned on a piece with no day puts it on `monday`

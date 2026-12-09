@@ -88,3 +88,11 @@ test("an outline whose draft didn't start shows why, and Try again starts the dr
     briefId: "b1",
   });
 });
+
+test("a piece whose doc came from outside offers Publish, and the writer's own work still comes first", () => {
+  const imported = writeState({ item, brief: null, draft: null, docId: "doc9" });
+  assert.deepEqual(imported, { kind: "publish", docId: "doc9", draftId: null, briefId: null });
+  assert.equal(libraryGroup(imported), "drafts");
+  assert.deepEqual(writeState({ item, brief: brief("generating", "research"), draft: null, docId: "doc9" }), { kind: "busy", label: "Researching" });
+  assert.equal(writeState({ item: { status: "published", url: "https://x.com/a" }, brief: null, draft: null, docId: "doc9" }).kind, "view");
+});

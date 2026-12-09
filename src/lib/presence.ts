@@ -256,8 +256,6 @@ export function parseGbp(result: unknown, domain: string | null): GbpPresence {
   };
 }
 
-/** What to search Google for: the name, plus the head office city when Wikidata knows it. */
-export const gbpKeyword = (name: string, hq: string | null | undefined) => (hq && !normName(name).includes(normName(hq)) ? `${name} ${hq}` : name).slice(0, 200);
 
 /** A tip for each source the brand is missing from, for the MCP tool and Zippie. */
 export function missingTips(p: BrandPresence): string[] {

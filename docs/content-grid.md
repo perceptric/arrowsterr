@@ -1,20 +1,24 @@
 # Library grid
 
-The Library is a grid of articles. Each row is one article, and the columns are lettered A, B, C like a sheet. Arrowsterr writes the brief; writers fill the article in, section by section beside the grid or in full view, then publish it to WordPress or their CMS.
+The Library is a grid of articles. Each row is one article. Arrowsterr writes the brief; writers fill the article in, section by section beside the grid or in full view, then publish it to WordPress or their CMS.
 
 Code: `src/components/writer/ContentGrid.tsx` (the grid), `SectionPanel.tsx` (one section in the side panel), `LibraryPage.tsx` (Full view: `ArticleView`), `src/lib/articleGrid.ts` (pure: the doc as heading and section pairs, the skeleton from the brief, each section's notes), `src/lib/gridData.ts` (reads and saves), `src/app/api/agentic-writer/grid/route.ts` (Generate brief).
 
 ## Columns
 
-**A Keyword**, with Full view once the article has a doc (or View brief before).
+**Keyword**: click it to open the full view once the article has a doc. The **⋯** menu beside it holds Full view, Generate and Sync to CMS. The source tag shows where an imported draft came from.
+
+**Write**: the row's next step only (Write draft, Review outline, Publish content, View post), as an outlined button so the page keeps one primary button. While the writer works it shows *Working...* with the step on hover. A draft imported from outside, with nothing from the writer, offers Publish content.
+
+On phones the grid becomes one card per piece: keyword, source, status, the Write button and the ⋯ menu.
 
 **Metadata**
-- **B Status:** the Content status, the same field and choices as the Keyword Deep Dive (Idea, Planned, Brief ready, Writing, In review, Published), through `statusChoice` and `statusPatch` in `library.ts`. Changing it here changes it there and in the Editorial Calendar. A finished brief moves it to Brief ready, and the first section a writer opens moves it to Writing. While the writer job works, a tag under it shows the step (Researching, Planning), or Failed with the reason as its tooltip.
-- **C Meta title, D Meta description, E Slug:** from the brief until the doc exists, then saved in `docs.meta` (`metaTitle`, `description`, `slug`), where Publish reads them. Click to edit.
+- **Status:** the Content status, the same field and choices as the Keyword Deep Dive (Idea, Planned, Brief ready, Writing, In review, Published), through `statusChoice` and `statusPatch` in `library.ts`. Changing it here changes it there and in the Editorial Calendar. A finished brief moves it to Brief ready, and the first section a writer opens moves it to Writing. While the writer job works, the step shows beside it (Researching, Outlining) unless it matches the status, or Failed with the reason as its tooltip.
+- **Meta title, Meta description, Slug:** from the brief until the doc exists, then saved in `docs.meta` (`metaTitle`, `description`, `slug`), where Publish reads them. Click to edit.
 
 **Content**: pairs of a heading and its section: H1 and Section 1, then H2 and Section 2 and so on. The grid shows as many pairs as its longest article needs plus one empty pair, at least 4. **+** at the end adds another pair (per site, in this browser).
 - **H1** is the article's title and **Section 1** its intro.
-- **H2, H3 …** are the doc's H2s in order, and each **Section** is what's written under it: its preview, what's inside (List, Table, Interactive, Image, Quote) and its word count. H3s stay inside their section.
+- **H2, H3 …** are the doc's H2s in order, and each **Section** is what's written under it: its preview (two lines), what's inside (List, Table, Interactive, Image, Quote) and its word count. H3s stay inside their section.
 - Before the doc, the headings show the brief's H1, outline and FAQ.
 
 ## Generate brief
@@ -29,7 +33,7 @@ Select rows and press **Generate brief**, or press the play button next to a row
 
 ## Generate content
 
-**Generate** next to the keyword (all sections) or in the side panel (that section) opens the review screen.
+**Generate** in a row's ⋯ menu (all sections) or in the side panel (that section) opens the review screen.
 
 - **Brand first.** Generating needs a Brand Voice, Brand Guidelines and a Brand Kit (`brandMissing` in `articleGrid.ts`). The server fills in any that are missing first (`ensureBrandSetup` in `brandSetupServer.ts`, see `docs/agentic-writing.md`), so nobody has to set them up by hand.
 - **Review.** Each section shows the brief's points for it (edit them, one per line) and the interactive module to build at its end: the one the brief planned for that H2, any of the 13 kinds, or none, with a line on when it helps. Sections that already have text say Replaces text. One note goes to every section.
@@ -47,7 +51,7 @@ Bottom-of-funnel keywords win as listicles (`src/lib/listicle.ts`):
 - **Connect site** in the Library (and **Connect a site** in Publish when the brand has none) opens the connect guide for this brand, step by step, for WordPress, Webflow, Shopify, HubSpot and Ghost (`ConnectWizard.tsx`, `cmsGuide.ts`). Connecting needs an admin.
 - **WordPress in one click** (`wpAuthorize.ts`): type the site address and click Connect with WordPress. A WordPress window opens on its own Authorize Application screen; the person approves, WordPress sends back an application password for their user to `/connect/wordpress`, which hands it to the Library window and closes. Nothing to copy. If the window loses its link back, the answer goes through the browser's storage and is cleared at once. An application password is still there as a fallback.
 - The guide's last step installs the Arrowsterr Connector plugin, with a button to the plugin upload screen and **Check plugin**, which asks the site (`wp_plugin`).
-- **Sync** on a row, or **Sync to CMS** in Full view, sends the saved article to the brand's site (`push` in `/api/cms`): the same post every time, built on the server from the doc (`docToHtml`). A draft stays a draft and a live post stays live; the category and tags from the last Publish stay. Image notes never go out.
+- **Sync to CMS** in a row's ⋯ menu, or **Sync to CMS** in Full view, sends the saved article to the brand's site (`push` in `/api/cms`): the same post every time, built on the server from the doc (`docToHtml`). A draft stays a draft and a live post stays live; the category and tags from the last Publish stay. Image notes never go out.
 - **HTML and modules:** WordPress gets each interactive module through the plugin (sized, sandboxed, kept across updates), or as a sandboxed frame in a Custom HTML block without it (`wpConvert.ts`). Other sites get each module as a self-contained sandboxed frame with its whole page inside (`framedModules`), so nothing has to load from elsewhere. Tables, lists and images go as plain HTML.
 
 ## Interactive modules
@@ -79,7 +83,7 @@ Every module follows the brand's style guide (`moduleStyle`, `moduleTheme`): the
 
 ## Tests
 
-`tests/articleGrid.test.ts` (the doc as heading and section pairs, the brief's plan before the doc, the skeleton from the brief, each section's notes, saving a section into its slice, the pair count, plain text, letters), `tests/moduleCatalog.test.ts` (the 13 kinds, the brief's list, the build prompt), `tests/library.test.ts` (the status picker the grid and the deep dive share), `tests/listicle.test.ts` (plurals, listicle slugs, the plan's slug, the brief's listicle rules and slug), `tests/wpAuthorize.test.ts` (site addresses, the approve screen's address, reading WordPress's answer); `tests/moduleCatalog.test.ts` also covers the brand style in the build prompt, the fonts, the module and list rules, image notes and modules framed for other CMSs.
+`tests/articleGrid.test.ts` (the doc as heading and section pairs, the brief's plan before the doc, the skeleton from the brief, each section's notes, saving a section into its slice, the pair count, plain text), `tests/moduleCatalog.test.ts` (the 13 kinds, the brief's list, the build prompt), `tests/library.test.ts` (the status picker the grid and the deep dive share), `tests/listicle.test.ts` (plurals, listicle slugs, the plan's slug, the brief's listicle rules and slug), `tests/wpAuthorize.test.ts` (site addresses, the approve screen's address, reading WordPress's answer); `tests/moduleCatalog.test.ts` also covers the brand style in the build prompt, the fonts, the module and list rules, image notes and modules framed for other CMSs.
 
 ## Running cost
 

@@ -17,7 +17,7 @@ export default async function Home() {
           <Logo size="md" />
           <div className="aw-frame aw-frame--shadow">
             <div className="aw-frame__body flex flex-col gap-4">
-              <h1 className="aw-h3 mb-0!">Connect Supabase</h1>
+              <h1 className="aw-h3 mb-0!">Supabase setup</h1>
               {missing.length ? (
                 <>
                   <p className="text-[16px]">Add these to the server settings, then redeploy:</p>

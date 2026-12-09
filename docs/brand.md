@@ -100,6 +100,7 @@ Write like the Navigator talks: short, direct and about the reader's next move.
 - **Short sentences.** One idea each, 8 to 14 words.
 - **Say "you".** Use "we" only for what Arrowsterr does ("We check every prompt daily").
 - **Verbs first** on buttons: "Run check", "Add prompts", "Start free", "Book a demo".
+- **Nouns for names.** Page titles, section and card headings, tabs, menu items, empty-state titles and tool titles are short nouns: "Sources", "Competitors", "Brand presence". Never a phrase or a question such as "Where AI gets its facts" or "Who AI recommends". The sentence under the heading explains it.
 - **Numbers over adjectives.** "Named in 38% of answers" beats "great visibility".
 - **Say "competitor".** Never "rival".
 - **No em dashes.** Use a full stop or a comma.
@@ -113,7 +114,7 @@ Write like the Navigator talks: short, direct and about the reader's next move.
 | Spot | Write | Avoid |
 |---|---|---|
 | Eyebrow | Pricing | PRICING PLANS!! |
-| Page headline | See where AI sends your buyers | Revolutionize your AI presence |
+| Page headline | AI visibility | See where AI sends your buyers |
 | Primary button | Run check | Submit |
 | Secondary button | Compare plans | Click here |
 | Empty state | No prompts yet. Add the questions your buyers ask. | Nothing to see here! |

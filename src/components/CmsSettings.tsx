@@ -98,7 +98,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
 
       {list?.length ? (
         <section className="flex flex-col gap-3">
-          <h2 className="aw-int-head">Connected</h2>
+          <h2 className="aw-int-head">Connected sites</h2>
           <ul className="aw-int-list">
             {list.map((c) => (
               <li key={c.id} className="aw-int-row">
@@ -138,7 +138,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
 
       {!setup ? (
         <section className="flex flex-col gap-3">
-          <h2 className="aw-int-head">{list?.length ? "Add another" : "Connect where you publish"}</h2>
+          <h2 className="aw-int-head">{list?.length ? "More sites" : "Publishing sites"}</h2>
           <ul className="aw-int-grid">
             {CMS.map((c) => {
               const count = list?.filter((x) => x.kind === c.id).length ?? 0;

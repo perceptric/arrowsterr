@@ -225,7 +225,7 @@ function FromCalendar({ sb, auth, site, canEdit, onBlank, onOpen }: { sb: Supaba
       {error ? <ErrorNote error={error} /> : null}
       <section className="aw-frame flex flex-wrap items-center justify-between gap-4 p-8">
         <span className="flex flex-col gap-1">
-          <h2 className="aw-h3">Start writing</h2>
+          <h2 className="aw-h3">New draft</h2>
         </span>
         {canEdit ? (
           <button type="button" className="aw-btn aw-btn--secondary" onClick={onBlank}>
@@ -236,13 +236,13 @@ function FromCalendar({ sb, auth, site, canEdit, onBlank, onOpen }: { sb: Supaba
       {items === null ? <Thinking text="Loading your calendar..." /> : null}
       {briefs.length ? (
         <section className="flex flex-col gap-3">
-          <h3 className="aw-h4">Briefs ready to write</h3>
+          <h3 className="aw-h4">Ready briefs</h3>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{briefs.map((i) => card(i, "Brief ready"))}</ul>
         </section>
       ) : null}
       {planned.length ? (
         <section className="flex flex-col gap-3">
-          <h3 className="aw-h4">Planned on the calendar</h3>
+          <h3 className="aw-h4">Planned pieces</h3>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{planned.slice(0, 12).map((i) => card(i, "Planned"))}</ul>
         </section>
       ) : null}

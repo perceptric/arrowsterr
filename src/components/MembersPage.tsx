@@ -310,7 +310,7 @@ export function MembersPage({
 
       {isAdmin ? (
         <section className="flex flex-col gap-4">
-          <h2 className="aw-h4">Invite someone</h2>
+          <h2 className="aw-h4">New invite</h2>
           <form onSubmit={invite} className="flex flex-col gap-3 sm:flex-row">
             <input
               type="email"

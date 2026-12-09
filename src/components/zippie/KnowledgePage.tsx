@@ -71,7 +71,7 @@ export function KnowledgePage() {
     z.reloadLib();
   }
   async function addLink() {
-    const url = await askText({ title: "Add a page from a link", placeholder: "https://", action: "Add" });
+    const url = await askText({ title: "Page link", placeholder: "https://", action: "Add" });
     if (!url) return;
     setBusy("Reading the page");
     setError("");

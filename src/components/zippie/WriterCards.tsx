@@ -390,7 +390,7 @@ export function OutlineEditCard({ briefId, before, sections, why, auth, canEdit 
           <Icon d={I.edit} />
         </span>
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-[15px] font-semibold text-ink">Changes to the outline</span>
+          <span className="text-[15px] font-semibold text-ink">Outline changes</span>
           <span className="text-[13px] text-muted">{why || "Nothing changes until you apply"}</span>
         </span>
       </div>
@@ -549,7 +549,7 @@ export function ReviseCard({ docId, title, edits, canEdit, refresh, auth }: { do
       ) : null}
       {refresh?.seo ? (
         <div className="flex flex-col gap-1.5 border-t border-rule-faint px-4 py-3">
-          <span className="text-[12px] font-medium text-muted">New SEO title and meta description</span>
+          <span className="text-[12px] font-medium text-muted">New meta tags</span>
           <span className="text-[14px] font-medium text-ink [overflow-wrap:anywhere]">{refresh.seo.title}</span>
           <span className="text-[13px] text-body [overflow-wrap:anywhere]">{refresh.seo.description}</span>
           {refresh.seo.why ? <span className="text-[12px] text-muted">{refresh.seo.why}</span> : null}

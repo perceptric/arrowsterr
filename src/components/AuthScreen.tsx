@@ -43,8 +43,8 @@ function Showcase() {
       </div>
       <div className="relative flex max-w-md flex-col gap-8">
         <div className="flex flex-col gap-3">
-          <h2 className="text-[34px] leading-[1.15] font-semibold tracking-[-0.02em] text-white">Know what AI says about your brand.</h2>
-          <p className="text-[16px] leading-relaxed text-white/80">Track how ChatGPT, Gemini, Claude, Perplexity and Google&apos;s AI answers talk about you, then fix what they get wrong.</p>
+          <h2 className="text-[34px] leading-[1.15] font-semibold tracking-[-0.02em] text-white">AI visibility</h2>
+          <p className="text-[16px] leading-relaxed text-white/80">Know what AI says about your brand. Track how ChatGPT, Gemini, Claude, Perplexity and Google&apos;s AI answers talk about you, then fix what they get wrong.</p>
         </div>
         <div className="rounded-aw-lg border border-white/15 bg-white/10 p-5 backdrop-blur-sm">
           <div className="flex items-center justify-between text-[12px] text-white/70">
@@ -178,10 +178,10 @@ function PasswordField({ id, label, value, onChange, autoComplete, autoFocus, me
 }
 
 const TITLES: Record<Mode, [string, string]> = {
-  signin: ["Welcome back", "Sign in to your Arrowsterr account."],
-  signup: ["Create your account", "Start tracking your brand in AI answers."],
-  forgot: ["Reset your password", "We'll email you a link to choose a new one."],
-  link: ["Sign in with a link", "We'll email you a link. No password needed."],
+  signin: ["Sign in", "Welcome back. Use your Arrowsterr account."],
+  signup: ["New account", "Start tracking your brand in AI answers."],
+  forgot: ["Password reset", "We'll email you a link to choose a new one."],
+  link: ["Sign-in link", "We'll email you a link. No password needed."],
 };
 
 /** Where each mode lives, for the ones with their own address: "Start free trial" on the website opens /signup. */
@@ -486,7 +486,7 @@ export function NewPassword({ sb, onDone }: { sb: SupabaseClient; onDone: () => 
 
   return (
     <Frame>
-      <h1 className="aw-h3 mb-0!">Choose a new password</h1>
+      <h1 className="aw-h3 mb-0!">New password</h1>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <PasswordField id="new-password" label="New password" value={password} onChange={setPassword} autoComplete="new-password" autoFocus meter />
         {error ? <ErrorNote error={error} /> : null}
@@ -525,7 +525,7 @@ export function CodeCheck({ sb, onDone }: { sb: SupabaseClient; onDone: () => vo
 
   return (
     <Frame>
-      <h1 className="aw-h3 mb-0!">Enter your code</h1>
+      <h1 className="aw-h3 mb-0!">Sign-in code</h1>
       <p className="text-[15px] text-body">Open your authenticator app and type the 6-digit code for Arrowsterr.</p>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <input

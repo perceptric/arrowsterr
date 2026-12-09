@@ -24,7 +24,7 @@ export function PromptsDoc({ r }: { r: PromptsSnapshot }) {
           {/* eslint-disable-next-line @next/next/no-img-element -- a remote logo on a static report */}
           {r.brand.logo ? <img src={r.brand.logo} alt="" width={36} height={36} className="h-9 w-9 object-contain" /> : null}
           <div className="flex flex-col">
-            <h1 className="text-[24px] font-medium text-ink">{r.brand.name}: AI visibility by prompt</h1>
+            <h1 className="text-[24px] font-medium text-ink">{r.brand.name}: prompts</h1>
             <span className="aw-small">
               {r.brand.domain} · last {r.days} days · as of {new Date(r.at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
             </span>

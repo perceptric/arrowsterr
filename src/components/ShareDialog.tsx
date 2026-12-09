@@ -69,7 +69,7 @@ export function ShareButton({
         <ShareIcon />
       </button>
       {state ? (
-        <Modal title={`Share ${title}`} onClose={() => setState(null)} width="max-w-lg">
+        <Modal title={`${title} link`} onClose={() => setState(null)} width="max-w-lg">
           {state.error ? (
             <ErrorNote error={state.error} />
           ) : (

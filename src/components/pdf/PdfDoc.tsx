@@ -199,7 +199,7 @@ function Quadrant({ dots }: { dots: CompetitorsPdf["quadrant"] }) {
   const midPos = (Math.min(...pos) + Math.max(...pos)) / 2;
   return (
     <figure className="pdf-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Brands by visibility and position">
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Visibility and position">
         <rect x={P} y={P} width={W - 2 * P} height={H - 2 * P} fill="var(--surface)" stroke="var(--line)" />
         <line x1={x(midPos)} x2={x(midPos)} y1={P} y2={H - P} stroke="var(--line)" />
         {v0 < 50 && v1 > 50 ? <line x1={P} x2={W - P} y1={y(50)} y2={y(50)} stroke="var(--line)" /> : null}
@@ -229,10 +229,10 @@ function Quadrant({ dots }: { dots: CompetitorsPdf["quadrant"] }) {
 function CompetitorsBody({ d }: { d: CompetitorsPdf }) {
   return (
     <>
-      <Section title="Where each brand sits">
+      <Section title="Brand positions">
         <Quadrant dots={d.quadrant} />
       </Section>
-      <Section title="Brands AI names most">
+      <Section title="Top brands">
         <table className="pdf-table">
           <thead>
             <tr>
@@ -358,7 +358,7 @@ function SourcesBody({ d }: { d: SourcesPdf }) {
   ];
   return (
     <>
-      <Section title="What AI reads when it answers">
+      <Section title="Sources">
         <div className="pdf-share" role="img" aria-label={parts.map((p) => `${p.label} ${pct(p.value)}`).join(", ")}>
           {parts.filter((p) => p.value > 0).map((p) => (
             <i key={p.label} style={{ width: `${p.value}%`, background: p.color }} />
@@ -373,7 +373,7 @@ function SourcesBody({ d }: { d: SourcesPdf }) {
           ))}
         </p>
       </Section>
-      <Section title="Top sites AI cites">
+      <Section title="Top cited sites">
         <table className="pdf-table">
           <thead>
             <tr>
@@ -424,7 +424,7 @@ function SourcesBody({ d }: { d: SourcesPdf }) {
           </tbody>
         </table>
       </Section>
-      <Section title="Your pages AI cites">
+      <Section title="Cited pages">
         {d.owned.length ? (
           <table className="pdf-table">
             <thead>
@@ -624,7 +624,7 @@ function KeywordBody({ d }: { d: KeywordPdf }) {
         )}
       </Section>
       {d.serp?.aio.shown ? (
-        <Section title="Sources in the AI Overview">
+        <Section title="AI Overview sources">
           {d.serp.aio.cites.length ? (
             <table className="pdf-table">
               <thead>
@@ -884,7 +884,7 @@ function GapBody({ d }: { d: GapPdf }) {
         ]}
       />
       {d.rivals.length ? (
-        <Section title="Competitors in AI answers">
+        <Section title="AI competitors">
           <table className="pdf-table">
             <thead>
               <tr>

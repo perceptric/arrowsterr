@@ -41,6 +41,9 @@ const leadH1 = (content: unknown): string | null => {
 
 export type SaveState = "saved" | "saving" | "error";
 
+/** Room kept around the caret as it moves: clear of the sticky toolbar on top and Zippie's chat bar floating at the bottom. */
+const CARET_ROOM = { top: 120, bottom: 160, left: 0, right: 0 };
+
 /** The article's text editor. editor() hands the parent the live editor, for export and publishing. */
 export function PlainEditor({
   sb,
@@ -116,6 +119,8 @@ export function PlainEditor({
     ],
     content: doc.content && Object.keys(doc.content).length ? doc.content : undefined,
     editorProps: {
+      scrollThreshold: CARET_ROOM,
+      scrollMargin: CARET_ROOM,
       // Paste or drop pictures straight into the article.
       handlePaste: (_view, event) => {
         const files = [...(event.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
@@ -261,6 +266,7 @@ export function PlainEditor({
       <input
         ref={fileInput}
         type="file"
+        aria-label="Images"
         accept="image/*"
         multiple
         hidden

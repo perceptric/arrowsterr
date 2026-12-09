@@ -209,7 +209,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "get_prompt_answers",
-    title: "Full AI answers for a prompt",
+    title: "Prompt answers",
     description: "The latest answer from each AI model for one prompt: the full text, the brands it named in order, the sites it cited, and where the brand ranked. Use it to see why a competitor wins a prompt.",
     inputSchema: { type: "object", properties: { brand: brandArg, prompt: { type: "string", description: "The prompt, or a few words from it." } }, required: ["prompt"] },
     annotations: { readOnlyHint: true, openWorldHint: false },
@@ -271,7 +271,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "get_cited_sources",
-    title: "Sites and pages AI cites",
+    title: "Cited sources",
     description: "The websites and pages AI answers link to for this brand's prompts, with how often and what kind of site each is (You, Competitor, UGC like Reddit, Reviews, Editorial, Reference, Corporate). Use it to find where to get mentioned.",
     inputSchema: { type: "object", properties: { brand: brandArg, days: daysArg, topic: topicArg, engine: engineArg } },
     annotations: { readOnlyHint: true, openWorldHint: false },
@@ -294,7 +294,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "get_ai_crawlers",
-    title: "AI crawlers on the site",
+    title: "AI crawlers",
     description:
       `Which AI crawlers (${CRAWLER_NAMES}) read the brand's own website, how often, the pages they read most, and key pages no AI bot opened. Data comes from Cloudflare (connected under Apps for Zippie) or the Arrowsterr Connector plugin on WordPress. Max 90 days.`,
     brandKeyDescription: `Which AI crawlers (${CRAWLER_NAMES}) read the brand's own website, how often, the pages they read most, and key pages no AI bot opened. Data comes from the site's Cloudflare account, once it is connected. Max 90 days.`,
@@ -328,10 +328,9 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "get_brand_presence",
-    title: "Where AI gets its facts",
+    title: "Brand presence",
     description:
-      `${PRESENCE} Review sites show what an editor last checked on the Sources page; this tool never spends extra tasks.`,
-    brandKeyDescription: `${PRESENCE} Review sites show the last saved check; this tool never spends extra.`,
+      `${PRESENCE} Review sites show the last saved check; this tool never spends extra tasks.`,
     inputSchema: { type: "object", properties: { brand: brandArg, days: daysArg } },
     // Free public lookups and saved results only, so Zippie gets it too.
     annotations: { readOnlyHint: true, openWorldHint: false },
@@ -347,7 +346,7 @@ export const TOOLS: Tool[] = [
           brand: { name: brand.name, domain: brand.domain },
           days: p.days,
           brands: list.map((b) => ({ ...b, tips: missingTips(b) })),
-          note: list.some((b) => b.trustpilot.status === "unchecked" || b.gbp.status === "unchecked") ? (brandKey(ctx) ? "Some review sites are not checked yet." : "Some review sites are not checked yet. An editor can press Check review sites on the Sources page.") : undefined,
+          note: list.some((b) => b.trustpilot.status === "unchecked" || b.gbp.status === "unchecked") ? "Some review sites are not checked yet." : undefined,
         },
         OUTSIDE,
       );
@@ -640,7 +639,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "add_prompts",
-    title: "Track new prompts",
+    title: "New prompts",
     description: "Start tracking new prompts for the brand under a topic. Daily checks ask every AI model these prompts. Respects the plan's prompt limit.",
     inputSchema: {
       type: "object",
@@ -693,7 +692,7 @@ async function siteOf(ctx: Ctx, brand: Brand) {
 export const PROMPTS = [
   {
     name: "weekly_ai_visibility_report",
-    title: "Weekly AI visibility report",
+    title: "Weekly visibility report",
     description: "A short client-ready summary of how AI answers talked about the brand this week.",
     arguments: [{ name: "brand", description: "Brand name or domain", required: false }],
     text: (a: Record<string, string>) =>
@@ -701,7 +700,7 @@ export const PROMPTS = [
   },
   {
     name: "find_content_gaps",
-    title: "Find content gaps",
+    title: "Content gaps",
     description: "Prompts where competitors get named and the brand does not, turned into pieces for the Content Plan.",
     arguments: [{ name: "brand", description: "Brand name or domain", required: false }],
     text: (a: Record<string, string>) =>
@@ -720,7 +719,7 @@ export const PROMPTS = [
   },
   {
     name: "write_draft_in_my_voice",
-    title: "Write a draft in my voice",
+    title: "Draft in brand voice",
     description: "Write an article for a Content Plan piece in the brand's voice, push it to Drafts, score it and fix it.",
     arguments: [
       { name: "keyword", description: "The piece's keyword", required: true },

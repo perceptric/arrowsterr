@@ -7,7 +7,6 @@ import {
   bareHost,
   descriptionOf,
   factIds,
-  gbpKeyword,
   labelOf,
   lastEditOf,
   normName,
@@ -177,52 +176,6 @@ async function readPaid<T extends Paid>(key: string, path: string, parse: (resul
 
 const trustpilotOf = (host: string) => readPaid<TrustpilotPresence>(tpKey(host), TP, (r) => parseTrustpilot(r));
 const gbpOf = (host: string, domain: string, m: Market) => readPaid<GbpPresence>(gbpKey(host, m), GBP, (r) => parseGbp(r, domain));
-
-/** True when this brand has a site and a paid source with nothing saved or queued. */
-async function needsCheck(b: Who, m: Market): Promise<boolean> {
-  const host = bareHost(b.domain);
-  if (!host) return false;
-  for (const key of [tpKey(host), gbpKey(host, m)]) {
-    if (await readCache(key, WEEK)) continue;
-    const task = await readCache<Pending>(taskKey(key), PENDING_FOR);
-    if (!task?.id) return true;
-  }
-  return false;
-}
-
-/** The brands a check would pay for. Each costs TASK_COST.presence. */
-export async function toCheck(list: Who[], m: Market): Promise<Who[]> {
-  const flags = await Promise.all(list.map((b) => needsCheck(b, m)));
-  return list.filter((_, i) => flags[i]);
-}
-
-/**
- * Queue Trustpilot and Google Business Profile tasks for these brands, skipping any that are saved or queued.
- * hq is the head office city from Wikidata, which helps Google find the right profile. Returns tasks queued.
- */
-export async function postChecks(list: (Who & { hq?: string | null })[], m: Market): Promise<number> {
-  const tp: { key: string; body: Record<string, unknown> }[] = [];
-  const gbp: { key: string; body: Record<string, unknown> }[] = [];
-  for (const b of list) {
-    const host = bareHost(b.domain);
-    if (!host) continue;
-    const free = async (key: string) => !(await readCache(key, WEEK)) && !(await readCache<Pending>(taskKey(key), PENDING_FOR))?.id;
-    // depth 20 is one billing unit: the rating, the count and the newest reviews.
-    if (await free(tpKey(host))) tp.push({ key: tpKey(host), body: { domain: host, depth: 20, sort_by: "recency", priority: 1 } });
-    if (await free(gbpKey(host, m))) gbp.push({ key: gbpKey(host, m), body: { keyword: gbpKeyword(b.name, b.hq), location_code: m.location, language_code: m.language, priority: 1 } });
-  }
-  let queued = 0;
-  for (const [path, jobs] of [[TP, tp], [GBP, gbp]] as const) {
-    if (!jobs.length) continue;
-    const tasks = await call(`${path}/task_post`, jobs.map((j) => j.body));
-    for (let i = 0; i < jobs.length; i++) {
-      if (tasks[i]?.status_code !== 20100 || !tasks[i]?.id) continue;
-      await writeCache(taskKey(jobs[i].key), { id: tasks[i].id, at: Date.now() });
-      queued++;
-    }
-  }
-  return queued;
-}
 
 /** Every source for each brand: Wikipedia live or saved, and the paid sources as saved or queued. */
 export async function brandPresence(list: Who[], m: Market): Promise<BrandPresence[]> {

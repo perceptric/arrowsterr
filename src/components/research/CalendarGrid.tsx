@@ -21,7 +21,10 @@ export function Chip({ item, onOpen, canDrag = true, showDate = false }: { item:
         e.dataTransfer.setData("text/plain", item.id);
         e.dataTransfer.effectAllowed = "move";
       }}
-      onClick={onOpen}
+      onClick={(e) => {
+        e.stopPropagation(); // a chip on a day opens the piece, not the day
+        onOpen();
+      }}
       title={item.keyword}
       className="aw-cal-card"
       style={{ ["--stage" as string]: item.stage ? STAGE_COLORS[item.stage] : "var(--aw-faint)" }}
@@ -61,7 +64,7 @@ function useDrop(canEdit: boolean, onMove: (id: string, date: string | null) => 
 
 /**
  * The Editorial Calendar as a month or a week of days. Drag a piece to another day to move it, or onto a day
- * from the sidebar to schedule it. Click a day to open it.
+ * from the sidebar to schedule it. Click a day, or press Enter on it, to open it.
  */
 export function CalendarGrid({
   items,
@@ -133,16 +136,23 @@ export function CalendarGrid({
             <div
               key={key}
               {...drop(key)}
+              role="button"
+              tabIndex={0}
+              aria-label={`${d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}${list.length ? `, ${list.length} ${list.length === 1 ? "item" : "items"}` : ""}`}
               onClick={() => onDay(key)}
-              className={`group flex ${mode === "week" ? "min-h-[60vh]" : "min-h-28"} min-w-0 flex-col gap-1 border-r border-b border-rule-faint p-1.5 [&:nth-child(7n)]:border-r-0 ${inMonth ? "bg-white" : "bg-paper"} ${over === key ? "bg-brand-pale! outline-2 -outline-offset-2 outline-brand" : ""} cursor-pointer hover:bg-brand-pale/60`}
+              onKeyDown={(e) => {
+                // Enter or Space on the day itself; keys on a chip inside belong to the chip.
+                if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                e.preventDefault();
+                onDay(key);
+              }}
+              className={`group flex ${mode === "week" ? "min-h-[60vh]" : "min-h-28"} min-w-0 flex-col gap-1 border-r border-b border-rule-faint p-1.5 [&:nth-child(7n)]:border-r-0 ${inMonth ? "bg-white" : "bg-paper"} ${over === key ? "bg-brand-pale! outline-2 -outline-offset-2 outline-brand" : ""} cursor-pointer hover:bg-brand-pale/60 relative focus-visible:z-10`}
             >
               <span className="flex items-center justify-between">
                 <span className={`aw-num text-[12px] ${key === today ? "bg-brand px-1.5 text-white" : inMonth ? "text-ink" : "text-faint"}`}>{d.getDate()}</span>
               </span>
               {list.map((i) => (
-                <span key={i.id} onClick={(e) => e.stopPropagation()}>
-                  <Chip item={i} onOpen={() => onOpen(i.id)} canDrag={canEdit} />
-                </span>
+                <Chip key={i.id} item={i} onOpen={() => onOpen(i.id)} canDrag={canEdit} />
               ))}
             </div>
           );

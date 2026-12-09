@@ -190,7 +190,7 @@ export function ConnectWizard({
   }
 
   return (
-    <Modal title={done ? `${spec?.label ?? "CMS"} connected` : spec ? `Connect ${spec.label}` : "Connect your CMS"} onClose={onClose} width="max-w-xl">
+    <Modal title={spec?.label ?? "CMS"} onClose={onClose} width="max-w-xl">
       {done ? (
         <div className="flex flex-col gap-4">
           <p className="text-[14px] text-body">

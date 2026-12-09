@@ -63,6 +63,7 @@ function BulkInput({ value, onChange, noun, placeholder, disabled }: { value: st
         <input
           ref={file}
           type="file"
+          aria-label="Keyword list file"
           accept=".csv,.txt,text/csv,text/plain"
           className="hidden"
           onChange={async (e) => {
@@ -201,7 +202,22 @@ function RecentRuns({ runs, current, noun, path, onOpen }: { runs: Recent[] | nu
 type KwResult = { rows: KwSummary[]; cost: number; country: string; id?: string | null };
 
 /** Up to 500 keywords: volume, difficulty, intent, CPC, trend and SERP features side by side. */
-export function BulkKeywords({ sb, auth, site, canEdit, onResearch }: { sb: SupabaseClient; auth: RunAuth; site: Site; canEdit: boolean; onResearch: (keyword: string) => void }) {
+export function BulkKeywords({
+  sb,
+  auth,
+  site,
+  canEdit,
+  onResearch,
+  onSingle,
+}: {
+  sb: SupabaseClient;
+  auth: RunAuth;
+  site: Site;
+  canEdit: boolean;
+  onResearch: (keyword: string) => void;
+  /** Back to researching one keyword at a time. */
+  onSingle?: () => void;
+}) {
   const k = (name: string) => `kwb:${site.id}:${name}`;
   const [text, setText] = useStash(k("text"), "");
   const [country, setCountry] = useStash(k("country"), site.profile.country && MARKETS[site.profile.country] ? site.profile.country : "United States");
@@ -277,6 +293,11 @@ export function BulkKeywords({ sb, auth, site, canEdit, onResearch }: { sb: Supa
             Analyze {list.length > 1 ? `${list.length.toLocaleString("en-US")} keywords` : ""}
           </button>
           <span className="text-[12px] text-muted">{costNote(list.length)}</span>
+          {onSingle ? (
+            <button type="button" className="aw-text-link ml-auto text-[13px]" onClick={onSingle}>
+              Single keyword
+            </button>
+          ) : null}
         </div>
         <RecentRuns runs={saved.recent} current={result?.id} noun="keywords" path="/keywords" onOpen={(id) => saved.open(id, true)} />
       </form>

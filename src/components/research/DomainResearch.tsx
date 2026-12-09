@@ -390,7 +390,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
                 cols={[
                   {
                     id: "domain",
-                    label: "Competitor (click to analyze)",
+                    label: "Competitor",
                     type: "text",
                     value: (c) => c.domain,
                     cell: (c) => (
@@ -419,7 +419,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
       ) : null}
 
       {!busy && !report ? (
-        <EmptyScreen drawing="globe" title="See how any site wins search" examples={[site.domain, "hubspot.com", "notion.so"]} onExample={canEdit ? (x) => analyze(x, "domain") : undefined} fill={false}>
+        <EmptyScreen drawing="globe" title="Domain research" examples={[site.domain, "hubspot.com", "notion.so"]} onExample={canEdit ? (x) => analyze(x, "domain") : undefined} fill={false}>
           Type a domain to see its keywords, pages and competitors.
         </EmptyScreen>
       ) : null}

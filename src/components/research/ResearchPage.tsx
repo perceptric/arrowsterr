@@ -100,7 +100,7 @@ export function ResearchPage({
         <Thinking text={`Loading ${brand.domain}...`} />
       ) : !site ? (
         error ? null : (
-          <EmptyScreen drawing="search" title="Research isn't set up yet">
+          <EmptyScreen drawing="search" title="Research not set up">
             Ask an editor to open Research once for {brand.domain}.
           </EmptyScreen>
         )

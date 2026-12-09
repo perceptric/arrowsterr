@@ -5,15 +5,15 @@ import { def, SKILL_TOOLS, type Def } from "./shared.ts";
 export const HELPERS: Def[] = [
   def({
     slug: "create-a-skill",
-    title: "Create a skill",
+    title: "Skill builder",
     group: "helpers",
     speed: "quick",
     result: "Card you save",
     tools: ["propose_skill"],
-    description: 'Writes a new skill as a SKILL.md and shows it on a card to save in Skills, Personal or for the whole Workspace. Use it when someone says "create a skill", "make a skill", "teach Zippie to", "save this as a skill", "every time I ask for this" or "do it this way from now on". Do not use it to save facts about the business (use Add to Knowledge).',
+    description: 'Writes a new skill as a SKILL.md and shows it on a card to save in Skills, Personal or for the whole Workspace. Use it when someone says "create a skill", "make a skill", "teach Zippie to", "save this as a skill", "every time I ask for this" or "do it this way from now on". Do not use it to save facts about the business (use Knowledge entry).',
     intro: "Writes a skill for the person to review and save: when to use it, the steps, the rules and the shape of the answer.",
     use: ["Someone wants Zippie to do a job the same way every time.", "Someone just walked Zippie through a job and says save this."],
-    notFor: ["Facts about the business: use Add to Knowledge."],
+    notFor: ["Facts about the business: use Knowledge entry."],
     steps: [
       "If it isn't clear what the skill does and when, ask one short question.",
       "Pick a name in lowercase words joined by dashes and a title that starts with a verb.",
@@ -27,7 +27,7 @@ export const HELPERS: Def[] = [
   }),
   def({
     slug: "add-to-knowledge",
-    title: "Add to Knowledge",
+    title: "Knowledge entry",
     group: "helpers",
     speed: "quick",
     result: "Card you save",
@@ -35,7 +35,7 @@ export const HELPERS: Def[] = [
     description: 'Turns a page, a file or a note into Knowledge pages by kind (Brand, Product, Competitor, Proof, Persona, Style) and shows a card to save them. Use it when someone says "add this to Knowledge", "remember this", "save our pricing", "learn this page" or "teach Zippie about".',
     intro: "Keeps Knowledge short and sorted: one page per kind, each fact once.",
     use: ["Someone shares a link, a file or facts to remember."],
-    notFor: ["A way of doing a job: use Create a skill."],
+    notFor: ["A way of doing a job: use Skill builder."],
     steps: [
       "Read the source: crawl_page for a link, or the text in the chat.",
       "Check Knowledge with read_knowledge for a page of the same kind, so facts aren't saved twice.",

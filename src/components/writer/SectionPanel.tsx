@@ -201,6 +201,7 @@ export function SectionPanel({
           accept="image/*"
           multiple
           hidden
+          aria-label="Images"
           onChange={(e) => {
             const files = [...(e.target.files ?? [])];
             e.target.value = "";

@@ -9,9 +9,9 @@ import { answered, battle, brandStats, competitorDomains, domainRows, promptRows
 export type AiPage = "prompts" | "competitors" | "sources";
 export type PdfPage = AiPage | ResearchPage;
 export const PDF_PAGES: { id: PdfPage; title: string }[] = [
-  { id: "prompts", title: "AI Visibility by Prompt" },
-  { id: "competitors", title: "Competitive Analysis in AI Answers" },
-  { id: "sources", title: "Sources AI Cites" },
+  { id: "prompts", title: "Prompts" },
+  { id: "competitors", title: "Competitors" },
+  { id: "sources", title: "Sources" },
   { id: "keywords", title: "Keyword Report" },
   { id: "domain", title: "Domain Report" },
   { id: "gap", title: "Keyword Gap" },
@@ -65,7 +65,7 @@ const tile = (now: BrandStat[], before: BrandStat[] | null, m: Metric, value: (s
   return { now: value(now.find((s) => s.isYou)), before: before ? value(before.find((s) => s.isYou)) : null, rank: r?.rank ?? null, of: r?.of ?? null };
 };
 
-// ─────────────── Prompts → "AI Visibility by Prompt" ───────────────
+// ─────────────── Prompts → "Prompts" ───────────────
 
 export type PromptsPdf = {
   page: "prompts";
@@ -120,7 +120,7 @@ export function promptsPdf(v: PdfView): PromptsPdf {
   };
 }
 
-// ─────────────── Competitors → "Competitive Analysis in AI Answers" ───────────────
+// ─────────────── Competitors → "Competitors" ───────────────
 
 type BrandRow = { name: string; domain: string | null; isYou: boolean; visibility: number; visibilityBefore: number | null; position: number | null; positionBefore: number | null; sentiment: number | null; mentions: number };
 export type CompetitorsPdf = {
@@ -175,7 +175,7 @@ export function competitorsPdf(v: PdfView): CompetitorsPdf {
   };
 }
 
-// ─────────────── Sources → "Sources AI Cites" ───────────────
+// ─────────────── Sources → "Sources" ───────────────
 
 export type SourcesPdf = {
   page: "sources";
@@ -194,7 +194,7 @@ export function sourcesPdf(v: PdfView): SourcesPdf {
   const urls = urlRows(chats, v.brand.domain, comp);
   const share = Object.fromEntries(typeShares(domains).map((s) => [s.type, s.share])) as Record<string, number>;
   const link = (u: (typeof urls)[number]) => ({ url: u.url, title: u.title, domain: u.domain, type: u.type, used: u.used, chats: u.chats, prompts: u.prompts.length });
-  // The Sources page groups types the same way: your site, review sites, everything else (SourcesPage.tsx groupOf).
+  // Types in three groups: your site, review sites, everything else.
   const owned = share.You ?? 0;
   const reviews = share.Reviews ?? 0;
   return {
