@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { brandMissing, briefSkeleton, contentPairs, docToText, FAQ_H2, letter, notesFor, pairCount, partNodes, partOfPair, planOf, plannedModule, replacePart, splitDoc, summarize, type BriefPlan } from "../src/lib/articleGrid.ts";
+import { brandMissing, briefSkeleton, contentPairs, docToText, docWords, FAQ_H2, letter, notesFor, pairCount, partNodes, partOfPair, planOf, plannedModule, replacePart, splitDoc, summarize, type BriefPlan } from "../src/lib/articleGrid.ts";
 import type { PmNode } from "../src/lib/docHtml.ts";
 
 const t = (text: string): PmNode => ({ type: "text", text });
@@ -85,11 +85,13 @@ test("a section's edit goes back into its own slice, and keeps its H2 when it co
   assert.deepEqual(splitDoc(intro).sections.map((x) => x.h2), ["Why now", "Pricing", "Verdict", "FAQ"]);
 });
 
-test("the grid always shows 20 pairs, more when someone adds them, and never fewer than an article needs", () => {
-  assert.equal(pairCount(4, 0), 20);
-  assert.equal(pairCount(4, 3), 23);
-  assert.equal(pairCount(26, 0), 26);
-  assert.equal(pairCount(4, -2), 20);
+test("the grid shows the longest article's pairs and one spare, at least 4, plus any someone adds", () => {
+  assert.equal(pairCount(0, 0), 4);
+  assert.equal(pairCount(2, 0), 4);
+  assert.equal(pairCount(6, 0), 7);
+  assert.equal(pairCount(6, 3), 10);
+  assert.equal(pairCount(26, 0), 27);
+  assert.equal(pairCount(6, -2), 7);
 });
 
 test("a section's face counts its words and names what is inside", () => {
@@ -169,4 +171,21 @@ test("the brief's image spots show in each section's notes and as notes in the d
   assert.equal(tools[tools.length - 1].content?.[0].text, "Image: A screenshot of each tool's dashboard. Alt: Dashboards side by side");
   // A section with only an image spot still gets notes.
   assert.deepEqual(notesFor({ ...withImages, outline: [] }, 0, "The 9 tools")?.points, []);
+});
+
+test("one word count for the editor, the Review panel, the grid and imports: list items and blocks never run together, notes left out", () => {
+  const t = (text: string) => ({ type: "text", text });
+  const doc = {
+    type: "doc",
+    content: [
+      { type: "heading", attrs: { level: 1 }, content: [t("Best CRM")] },
+      { type: "paragraph", content: [t("Pick "), { type: "text", text: "one", marks: [{ type: "bold" }] }, t(" today.")] },
+      { type: "bulletList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [t("Fast setup")] }] }, { type: "listItem", content: [{ type: "paragraph", content: [t("Free plan")] }] }] },
+      { type: "note", content: [t("Writer note, not counted")] },
+      { type: "paragraph", content: [t("— 2026 —")] },
+    ],
+  };
+  assert.equal(docWords(doc), 10);
+  assert.equal(docWords(null), 0);
+  assert.equal(docWords({ type: "doc" }), 0);
 });

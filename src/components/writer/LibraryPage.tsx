@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Editor } from "@tiptap/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { docToMarkdown } from "@/lib/articles";
-import { docToText } from "@/lib/articleGrid";
+import { docToText, docWords } from "@/lib/articleGrid";
 import { wordFile } from "@/lib/briefDoc";
 import { getDoc, getGuideline, type Doc, type DocMeta, type Site } from "@/lib/db";
 import type { RunAuth } from "@/lib/runner";
@@ -14,7 +14,7 @@ import { currentSupabase } from "@/lib/supa";
 import type { View } from "@/lib/view";
 import { briefIdForItem, getBrief, getDraftForBrief, listTopics, type FullBrief, type FullDraft, type Topic } from "@/lib/writerLibrary";
 import type { BrandGuideline } from "@/lib/writerTypes";
-import { PlainEditor, type SaveState } from "../content/PlainEditor";
+import { countWords, PlainEditor, type SaveState } from "../content/PlainEditor";
 import { ConnectWizard } from "../ConnectWizard";
 import { Pop } from "../Pickers";
 import { PublishPanel } from "../research/PublishPanel";
@@ -37,7 +37,7 @@ import { DocHistory } from "./DocHistory";
 import { ContentGrid } from "./ContentGrid";
 import { AddContent } from "./AddContent";
 import { OutlineView } from "./OutlineView";
-import { BriefProgress, DraftProgress, libraryKey, RegenerateDialog, StateTag, useBrandSite, usePoll, useWide, type LibraryOpen } from "./parts";
+import { BriefProgress, DraftProgress, libraryKey, RegenerateDialog, SourceTag, StateTag, useBrandSite, usePoll, useWide, type LibraryOpen } from "./parts";
 import { errorText } from "@/lib/errors";
 
 // Drafts (docs/drafts-plan.md): every keyword from the Editorial Calendar, as a grid of articles (ContentGrid).
@@ -138,14 +138,18 @@ export function LibraryPage({ view, auth, canEdit, onCalendar }: { view: View; a
   );
 }
 
-function Back({ onBack, title, children }: { onBack: () => void; title: string; children?: React.ReactNode }) {
+/** The bar above a piece: back to Drafts, its title (cut short before the bar wraps), a tag after it, and actions. */
+function Back({ onBack, title, tag, children }: { onBack: () => void; title: string; tag?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="flex min-w-0 items-center gap-3">
+      <span className="flex min-w-0 flex-1 basis-60 items-center gap-3">
         <button type="button" className="aw-text-link shrink-0 text-[13px]" onClick={onBack}>
           ← Drafts
         </button>
-        <span className="truncate text-[15px] font-medium text-ink">{title}</span>
+        <span className="truncate text-[15px] font-medium text-ink" title={title}>
+          {title}
+        </span>
+        {tag ? <span className="shrink-0">{tag}</span> : null}
       </span>
       {children ? <span className="flex flex-wrap items-center gap-2">{children}</span> : null}
     </div>
@@ -409,7 +413,7 @@ function ArticleView({
   const [editor, setEditor] = useState<Editor | null>(null);
   const [state, setState] = useState<{ s: SaveState; note?: string }>({ s: "saved" });
   const [title, setTitle] = useState(doc.title);
-  const [words, setWords] = useState(doc.words);
+  const [words, setWords] = useState(() => docWords(doc.content));
   const [publishing, setPublishing] = useState(false);
   const [exportAt, setExportAt] = useState<DOMRect | null>(null);
   const [view, setView] = useState<"edit" | "html" | "md" | "text">("edit");
@@ -542,6 +546,29 @@ function ArticleView({
     setWords(m.words);
   }, []);
   const onState = useCallback((s: SaveState, note?: string) => setState({ s, note }), []);
+  // Where an imported draft came from (draftSource.ts), shown beside the title. Nothing before 107_drafts_api.sql runs.
+  const [origin, setOrigin] = useState<{ source: string | null; source_url: string | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    sb.from("docs")
+      .select("source, source_url")
+      .eq("id", doc.id)
+      .maybeSingle()
+      .then(({ data }) => live && setOrigin((data as typeof origin) ?? null));
+    return () => {
+      live = false;
+    };
+  }, [sb, doc.id]);
+  // The top bar's count follows the text as it's typed, the same count as the Review panel's.
+  useEffect(() => {
+    if (!editor) return;
+    const count = () => setWords(countWords(editor));
+    count();
+    editor.on("update", count);
+    return () => {
+      editor.off("update", count);
+    };
+  }, [editor]);
 
   const html = () => brandTables(exportClean(editor?.getHTML() ?? ""), guideline);
 
@@ -657,7 +684,7 @@ function ArticleView({
           },
         ]}
       />
-      <Back onBack={onBack} title={title || "Article"}>
+      <Back onBack={onBack} title={title || "Article"} tag={<SourceTag source={origin?.source} url={origin?.source_url} />}>
         <span className="aw-num px-1 text-[12px] whitespace-nowrap text-muted">
           {words.toLocaleString("en-US")} words · {Math.max(1, Math.round(words / 230))} min read
         </span>

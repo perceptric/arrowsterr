@@ -12,6 +12,7 @@ import { useStash } from "@/lib/stash";
 import { Confirm, Modal } from "../reports/Dialog";
 import { post } from "../research/shared";
 import { errorText } from "@/lib/errors";
+import { sourceTag } from "@/lib/draftSource";
 import { ErrorNote } from "../ui";
 
 // Pieces the Library shares.
@@ -19,6 +20,19 @@ import { ErrorNote } from "../ui";
 const TAG: Record<string, string> = { generating: "aw-status--warn", ready: "aw-status--pending", approved: "aw-status--ranked", failed: "aw-status--missed" };
 
 /** A brief's or draft's state as a square tag. */
+/** Where an imported draft came from, linked to the original when there is one. Drafts made here show nothing. */
+export function SourceTag({ source, url }: { source: string | null | undefined; url?: string | null }) {
+  const label = sourceTag(source);
+  if (!label) return null;
+  return url ? (
+    <a className="aw-tag hover:text-ink" href={url} target="_blank" rel="noopener noreferrer" title="Open the original">
+      {label} ↗
+    </a>
+  ) : (
+    <span className="aw-tag">{label}</span>
+  );
+}
+
 export function StateTag({ status }: { status: string | null | undefined }) {
   if (!status) return <span className="text-muted">–</span>;
   return <span className={`aw-status ${TAG[status] ?? "aw-status--pending"}`}>{statusLabel(status)}</span>;

@@ -15,7 +15,7 @@ import { Pop, SelectPop } from "../Pickers";
 import { post, STATUS_PICK } from "../research/shared";
 import { libraryGroup, writeState, type WriteState } from "@/lib/writeFlow";
 import { ErrorNote, Seg, Thinking } from "../ui";
-import { usePoll, type LibraryOpen } from "./parts";
+import { SourceTag, usePoll, type LibraryOpen } from "./parts";
 import { ConnectWizard } from "../ConnectWizard";
 import { AddContent } from "./AddContent";
 import { GenerateDialog } from "./GenerateDialog";
@@ -27,7 +27,7 @@ import { errorText } from "@/lib/errors";
 // Metadata: Status (the same Content status as the Keyword Deep Dive), Meta title, Meta description, Slug.
 // Write (docs/agentic-writing.md): the same button as the Editorial Calendar, after the keyword. A filter at the top
 // shows all pieces, outlines, drafts or published posts.
-// Content: H1 and Section 1, H2 and Section 2, up to H20 and Section 20, and more with +. Write drafts researches,
+// Content: H1 and Section 1, H2 and Section 2, as many as the longest article needs plus one spare, and more with +. Write drafts researches,
 // outlines and writes each article (docs/drafts-plan.md); there's no brief to review. Each section opens in the side
 // panel to edit or write again, and Full view opens the whole article, with Publish.
 
@@ -396,6 +396,7 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
                 <td className={`${cell} aw-dgrid__key sticky z-10`} style={{ left: W.check }}>
                   <div className="flex flex-col items-start gap-1">
                     <span className="w-full font-medium text-ink wrap-break-word">{r.topic.keyword}</span>
+                    <SourceTag source={r.doc?.source} url={r.doc?.source_url} />
                     <span className="flex items-center gap-3">
                       {r.doc ? (
                         <button type="button" className="aw-text-link text-[12px]" onClick={() => fullView(r)}>

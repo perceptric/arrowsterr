@@ -2,17 +2,18 @@
 // Rows are the Library's topics with their brief's plan and their article's doc. A doc starts from the brief
 // (briefSkeleton) the first time someone writes a section, and is saved here as they write.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { briefSkeleton, docToText, planOf, type GridPlan, type RawBrief } from "./articleGrid";
+import { briefSkeleton, docWords, planOf, type GridPlan, type RawBrief } from "./articleGrid";
 
 export type { GridPlan };
 import type { PmNode } from "./docHtml";
 import type { DocPublishMeta } from "./writerAgent";
 import { listTopics, type Topic } from "./writerLibrary";
 
-export type GridDoc = { id: string; title: string; content: PmNode; meta: DocPublishMeta; words: number; updated_at: string };
+/** source and source_url: where an imported draft came from (draftSource.ts). Null for one made in Drafts. */
+export type GridDoc = { id: string; title: string; content: PmNode; meta: DocPublishMeta; words: number; updated_at: string; source?: string | null; source_url?: string | null };
 export type GridRow = { topic: Topic; plan: GridPlan | null; doc: GridDoc | null };
 
-const DOC_COLS = "id, calendar_item_id, title, content, meta, words, updated_at";
+const DOC_COLS = "id, calendar_item_id, title, content, meta, words, updated_at, source, source_url";
 
 /** Every row of a site's grid, newest first. */
 export async function listGrid(sb: SupabaseClient, siteId: string): Promise<GridRow[]> {
@@ -54,7 +55,7 @@ export async function startDoc(sb: SupabaseClient, r: { workspaceId: string; sit
 
 /** Save the article's text, with its word count. */
 export async function saveGridDoc(sb: SupabaseClient, id: string, content: PmNode) {
-  const words = docToText(content).split(/\s+/).filter(Boolean).length;
+  const words = docWords(content);
   const { error } = await sb.from("docs").update({ content, words, updated_at: new Date().toISOString() }).eq("id", id);
   if (error) throw new Error(error.message);
   return words;

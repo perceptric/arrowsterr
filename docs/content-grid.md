@@ -12,7 +12,7 @@ Code: `src/components/writer/ContentGrid.tsx` (the grid), `SectionPanel.tsx` (on
 - **B Status:** the Content status, the same field and choices as the Keyword Deep Dive (Idea, Planned, Brief ready, Writing, In review, Published), through `statusChoice` and `statusPatch` in `library.ts`. Changing it here changes it there and in the Editorial Calendar. A finished brief moves it to Brief ready, and the first section a writer opens moves it to Writing. While the writer job works, a tag under it shows the step (Researching, Planning), or Failed with the reason as its tooltip.
 - **C Meta title, D Meta description, E Slug:** from the brief until the doc exists, then saved in `docs.meta` (`metaTitle`, `description`, `slug`), where Publish reads them. Click to edit.
 
-**Content**: pairs of a heading and its section, always H1 and Section 1 through H20 and Section 20. **+** at the end adds another pair (per site, in this browser), and the grid never shows fewer pairs than its longest article needs.
+**Content**: pairs of a heading and its section: H1 and Section 1, then H2 and Section 2 and so on. The grid shows as many pairs as its longest article needs plus one empty pair, at least 4. **+** at the end adds another pair (per site, in this browser).
 - **H1** is the article's title and **Section 1** its intro.
 - **H2, H3 …** are the doc's H2s in order, and each **Section** is what's written under it: its preview, what's inside (List, Table, Interactive, Image, Quote) and its word count. H3s stay inside their section.
 - Before the doc, the headings show the brief's H1, outline and FAQ.

@@ -15,6 +15,7 @@ import { createDoc, deleteDoc, getBrief, listCalendar, updateCalendarItem, type 
 import type { RunAuth } from "@/lib/runner";
 import { useStash } from "@/lib/stash";
 import { briefGuides, briefToDoc, type Guide } from "@/lib/writer";
+import { docWords } from "@/lib/articleGrid";
 import type { BrandGuideline } from "@/lib/writerTypes";
 import { BusyButton, Chevron, ErrorNote, Thinking } from "../ui";
 import { Pop, useAnchoredPop } from "../Pickers";
@@ -372,7 +373,7 @@ export function DocEditor({
       if (timer.current) clearTimeout(timer.current);
       setState("saving");
       timer.current = setTimeout(async () => {
-        const words = draftText(ed).split(/\s+/).filter(Boolean).length;
+        const words = docWords(ed.getJSON());
         try {
           await saveDoc(sb, doc.id, { title: titleRef.current || "Untitled", content: ed.getJSON() as Record<string, unknown>, words });
           setState("saved");
