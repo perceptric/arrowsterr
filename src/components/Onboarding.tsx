@@ -274,7 +274,7 @@ export function Onboarding({
   const steps: { id: Step; label: string }[] = [
     { id: "topics", label: "Topics" },
     { id: "prompts", label: "Prompts" },
-    { id: "writer", label: "Your writer" },
+    { id: "writer", label: "Writer" },
   ];
   const at = step === "done" ? steps.length : steps.findIndex((s) => s.id === step);
 
@@ -415,7 +415,7 @@ function KitStep({ auth, website, agency, agencySite, onClose }: { auth: RunAuth
   };
   if (!site)
     return (
-      <WelcomeCard step="Your brand" title={agency ? "Your agency's website" : "Your brand's website"} onSubmit={() => draft.trim() && setSite(draft.trim())}>
+      <WelcomeCard step="Brand" title={agency ? "Agency website" : "Brand website"} onSubmit={() => draft.trim() && setSite(draft.trim())}>
         <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={agency ? "agency.com" : "acme.com"} aria-label="Website" required autoFocus className="aw-input" />
         <button type="submit" className="aw-btn aw-btn--accent aw-btn--lg w-full" disabled={!draft.trim()}>
           Learn my brand
@@ -427,14 +427,14 @@ function KitStep({ auth, website, agency, agencySite, onClose }: { auth: RunAuth
     );
   return (
     <div className="flex flex-col items-center gap-2">
-      <span className="aw-onb__kicker">Your brand</span>
+      <span className="aw-onb__kicker">Brand</span>
       <KitLearn key={site} auth={auth} website={site} onDone={confirm} onAnother={() => setSite(null)} onSkip={onClose} />
     </div>
   );
 }
 
 /**
- * "Your writer": the persona built from the brand's site and posts, with its sample paragraph. Looks right saves it
+ * "Writer": the persona built from the brand's site and posts, with its sample paragraph. Looks right saves it
  * to the brand's voice and to Knowledge. The brand already exists here, so there is no way back to the prompts.
  */
 function WriterStep({ auth, name, logo, brandId, build, onNext }: { auth: RunAuth; name: string; logo: string; brandId: string; build: (added?: { urls?: string[]; text?: string }, fresh?: boolean) => Promise<Built>; onNext: () => void }) {
@@ -475,7 +475,7 @@ function WriterStep({ auth, name, logo, brandId, build, onNext }: { auth: RunAut
   };
   return (
     <>
-      <StepHead n={3} logo={logo ? <BrandLogo src={logo} name={name} size={18} /> : null} kicker={name || "Your writer"} title="Your writer">
+      <StepHead n={3} logo={logo ? <BrandLogo src={logo} name={name} size={18} /> : null} kicker={name || "Writer"} title="Writer">
         Every article is written by this persona, from your own pages and posts.
       </StepHead>
       {error ? (
@@ -574,7 +574,7 @@ function YouStep({ step, init, onNext }: { step: string; init: { first: string; 
   const [first, setFirst] = useState(init.first);
   const [last, setLast] = useState(init.last);
   return (
-    <WelcomeCard step={step} title="Create your profile" onSubmit={() => first.trim() && onNext({ first: first.trim(), last: last.trim() })}>
+    <WelcomeCard step={step} title="Profile" onSubmit={() => first.trim() && onNext({ first: first.trim(), last: last.trim() })}>
       <div className="flex flex-col gap-1.5">
         <span className="aw-label">Name</span>
         <div className="grid grid-cols-2 gap-3">
@@ -595,13 +595,13 @@ function AboutStep({ step, init, onBack, onNext }: { step: string; init: About; 
   const [type, setType] = useState(init.type);
   const ok = Boolean(role && size && type);
   return (
-    <WelcomeCard step={step} title="About your company" onSubmit={() => ok && onNext({ role, size, type })}>
+    <WelcomeCard step={step} title="Company" onSubmit={() => ok && onNext({ role, size, type })}>
       <div className="flex flex-col gap-1.5">
-        <span className="aw-label">What&apos;s your role?</span>
+        <span className="aw-label">Role</span>
         <Dropdown label="Your role" value={role} onChange={setRole} placeholder="Pick one" className="aw-dropdown--field h-11! w-full" options={ROLES.map((r) => ({ id: r, label: r }))} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="aw-label">How many people work at your company?</span>
+        <span className="aw-label">Company size</span>
         <div className="aw-onb__choices grid grid-cols-3 gap-2" role="radiogroup" aria-label="Company size">
           {COMPANY_SIZES.map((x) => (
             <button key={x} type="button" role="radio" aria-checked={size === x} className={`aw-onb__choice ${size === x ? "is-on" : ""}`} onClick={() => setSize(x)}>
@@ -611,7 +611,7 @@ function AboutStep({ step, init, onBack, onNext }: { step: string; init: About; 
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="aw-label">What kind of company is it?</span>
+        <span className="aw-label">Company type</span>
         <div className="aw-onb__choices grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Company type">
           {COMPANY_TYPES.map((t) => (
             <button key={t.id} type="button" role="radio" aria-checked={type === t.id} className={`aw-onb__choice ${type === t.id ? "is-on" : ""}`} onClick={() => setType(t.id)}>
@@ -635,7 +635,7 @@ function AboutStep({ step, init, onBack, onNext }: { step: string; init: About; 
 function WorkspaceStep({ step, init, onBack, onNext }: { step: string; init: string; onBack?: () => void; onNext: (name: string) => void }) {
   const [name, setName] = useState(init);
   return (
-    <WelcomeCard step={step} title="Create your workspace" lead="Your team shares one workspace: brands, prompts, research and the Content Plan." onSubmit={() => name.trim() && onNext(name.trim())}>
+    <WelcomeCard step={step} title="Workspace" lead="Your team shares one workspace: brands, prompts, research and the Content Plan." onSubmit={() => name.trim() && onNext(name.trim())}>
       <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Company or team name" aria-label="Workspace name" required autoFocus className="aw-input" />
       <button type="submit" className="aw-btn aw-btn--accent aw-btn--lg w-full" disabled={!name.trim()}>
         Continue
@@ -663,11 +663,11 @@ function SiteStep(p: { seo: boolean; website: string; setWebsite: (v: string) =>
       <form onSubmit={p.onSubmit} className="aw-frame aw-onb__hero">
         <div className="flex flex-col gap-6 p-7 sm:p-10">
           <span className="aw-onb__kicker">Brand setup</span>
-          <h1 className="aw-h2 mb-0!">{p.seo ? "Find the keywords that bring you buyers" : "Track your brand in AI search"}</h1>
-          <p className="text-[16px] text-body">Our AI analyst researches your business on its own, then picks the buying topics and prompts worth tracking.</p>
+          <h1 className="aw-h2 mb-0!">{p.seo ? "Keyword research" : "AI visibility"}</h1>
+          <p className="text-[16px] text-body">{p.seo ? "Find the keywords that bring you buyers." : "Track your brand in AI search."} Our AI analyst researches your business on its own, then picks the buying topics and prompts worth tracking.</p>
           <div>
             <label className="aw-label" htmlFor="website">
-              Your website
+              Website
             </label>
             <input id="website" value={p.website} onChange={(e) => p.setWebsite(e.target.value)} placeholder="acme.com" required autoFocus className="aw-input aw-input--hero" />
           </div>
@@ -676,7 +676,7 @@ function SiteStep(p: { seo: boolean; website: string; setWebsite: (v: string) =>
           </button>
         </div>
         {p.seo ? null : (
-          <ul className="aw-onb__path aw-onb__path--3" aria-label="What happens next">
+          <ul className="aw-onb__path aw-onb__path--3" aria-label="Next steps">
             {["Research", "Topics", "Prompts"].map((x, i) => (
               <li key={x}>
                 <b>{i + 1}</b>
@@ -694,7 +694,7 @@ function TopicsStep({ name, logo, topics, setTopics, onBack, onNext, quick }: { 
   const on = topics.filter((t) => t.on).length;
   return (
     <>
-      <StepHead n={1} logo={logo ? <BrandLogo src={logo} name={name} size={18} /> : null} kicker={name || "Topics"} title="Topics to track">
+      <StepHead n={1} logo={logo ? <BrandLogo src={logo} name={name} size={18} /> : null} kicker={name || "Topics"} title="Topics">
         The buying categories your customers ask AI about. Untick any that do not fit.
       </StepHead>
 
@@ -746,8 +746,8 @@ function PromptsStep(p: { plan: PlanTopic[]; setPlan: (v: PlanTopic[]) => void; 
   const cost = costLine(p.used, p.engines, p.checkEvery);
   return (
     <>
-      <StepHead n={2} kicker="Prompts" title="Prompts we will ask AI">
-        Five prompts per topic, written the way your buyers ask. Untick or edit any of them.
+      <StepHead n={2} kicker="Daily checks" title="Prompts">
+        We will ask AI these prompts, five per topic, written the way your buyers ask. Untick or edit any of them.
       </StepHead>
       {cost ? (
         <div className="aw-cost">
@@ -827,10 +827,10 @@ export function DoneStep({ name, logo, seo, engines, prompts, checking, onExit }
   return (
     <section className="aw-frame aw-onb__done">
       <span className="aw-onb__seal">{logo ? <BrandLogo src={logo} name={name} size={40} /> : "✓"}</span>
-      <span className="aw-onb__kicker">All set</span>
-      <h1 className="aw-onb__title">{seo ? `${name || "Your brand"} is ready` : left ? "Your first check is running" : "Your first check is done"}</h1>
+      <span className="aw-onb__kicker">Setup</span>
+      <h1 className="aw-onb__title">{seo ? name || "Brand" : "First check"}</h1>
       {seo ? (
-        <p className="text-[16px] text-body">Open the Content Plan and click Build to plan 12 weeks of revenue-driven content.</p>
+        <p className="text-[16px] text-body">{name || "Your brand"} is ready. Open the Content Plan and click Build to plan 12 weeks of revenue-driven content.</p>
       ) : (
         <>
           <p className="text-[16px] text-body">
@@ -839,7 +839,7 @@ export function DoneStep({ name, logo, seo, engines, prompts, checking, onExit }
               : `Every AI model answered your ${prompts} prompts. Your dashboard is ready.`}
           </p>
           {rows.length ? (
-            <ul className="aw-checks" aria-label="First check, by AI model">
+            <ul className="aw-checks" aria-label="First check by model">
               {rows.map((r) => {
                 const full = r.done >= r.total;
                 return (

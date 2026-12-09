@@ -110,7 +110,7 @@ export function ShoppingReport({ auth, brand, canEdit, onCatalog }: { auth: RunA
       {tab === "prompts" || noPrompts ? (
         <Prompts auth={auth} brand={brand} canEdit={canEdit} report={report} onChange={reload} empty={noPrompts} />
       ) : !report.totals.runs ? (
-        <EmptyScreen drawing="waiting" title="First answers on the way">
+        <EmptyScreen drawing="waiting" title="No answers yet">
           Numbers show after the first runs on ChatGPT and Google AI Mode.
         </EmptyScreen>
       ) : tab === "overview" ? (
@@ -142,7 +142,7 @@ function Overview({ report: r, brand }: { report: ShopReport; brand: BrandRef })
           { label: "Product share", value: pctText(n.productShare), delta: <Change now={n.productShare?.p ?? null} before={b.productShare?.p ?? null} real={r.shareChange.real} />, sub: rangeText(n.productShare) },
           { label: "Avg card position", value: posText(n.avgPosition), sub: b.avgPosition !== null && n.avgPosition !== null ? `was ${posText(b.avgPosition)}` : undefined },
           { label: "Products seen", value: <>{n.productsSeen}<span className="text-muted text-[13px]"> of {r.products.length}</span></> },
-          { label: "Prompts you're in", value: <>{n.promptsIn}<span className="text-muted text-[13px]"> of {n.prompts}</span></> },
+          { label: "Prompt coverage", value: <>{n.promptsIn}<span className="text-muted text-[13px]"> of {n.prompts}</span></> },
           { label: "Card rate", value: pctText(n.cardRate), sub: `${r.totals.runs.toLocaleString()} runs` },
         ]}
       />
@@ -192,7 +192,7 @@ function Products({ report: r, limit }: { report: ShopReport; limit?: number }) 
     <section className="aw-frame overflow-x-auto">
       {limit ? (
         <div className="aw-frame__head">
-          <h2 className="aw-h4">Your products in AI answers</h2>
+          <h2 className="aw-h4">Products</h2>
         </div>
       ) : null}
       <table className="aw-table aw-table--keep">
@@ -202,7 +202,7 @@ function Products({ report: r, limit }: { report: ShopReport; limit?: number }) 
             <th>Product share</th>
             <th className="text-right">Avg position</th>
             <th className="text-right">Prompts</th>
-            <th>Store shown most</th>
+            <th>Top store</th>
             <th className="text-right">Price shown</th>
           </tr>
         </thead>
@@ -342,7 +342,7 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
         {!ideas ? (
           <EmptyScreen
             drawing="prompts"
-            title="Pick your shopping prompts"
+            title="Shopping prompts"
             action={
               canEdit ? (
                 <button type="button" className="aw-btn aw-btn--primary" disabled={Boolean(busy)} onClick={suggest}>
@@ -475,7 +475,7 @@ function Sources({ report: r }: { report: ShopReport }) {
         <thead>
           <tr>
             <th>Page</th>
-            <th className="text-right">Runs it backed your cards</th>
+            <th className="text-right">Runs backed</th>
           </tr>
         </thead>
         <tbody>

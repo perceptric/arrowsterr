@@ -50,6 +50,6 @@ test("Zippie's catalog, use_skill and the / menu read skills the same way", () =
   const ok = pickSkillResult(list, "system:anti-ai-review");
   assert.ok(ok.ok && ok.text.includes("<skill>") && ok.text.includes('<file name="anti-ai-writing.md">'));
   assert.equal(pickSkillResult(list, "system:made-up").ok, false);
-  assert.equal(matchSkills(list, "link")[0].title, "Link a new post");
+  assert.equal(matchSkills(list, "new post")[0].title, "New post links");
   assert.ok(matchSkills(list, "audit").some((s) => s.slug === "page-audit"));
 });

@@ -20,7 +20,7 @@ const logo = (l: { name: string; logo: string }) => <BrandLogo src={l.logo} name
 
 const ROWS: { group: string; rows: CompareRow[] }[] = [
   {
-    group: "Your plan",
+    group: "Plan",
     rows: [
       { label: "Tasks a month", icon: icon("zap"), value: (p) => n(p.tasksPerMonth) },
       { label: "Tasks a month, AI Visibility only", icon: icon("zap"), value: (_, id) => n(VIS_TASKS[id] ?? 0) },
@@ -36,7 +36,6 @@ const ROWS: { group: string; rows: CompareRow[] }[] = [
       { label: "Prompts checked daily", icon: icon("radar"), logos: <LogoStack size={16} />, value: (p) => n(p.prompts) },
       { label: "On-demand checks a day", icon: icon("pulse"), value: (p) => n(p.checkNowPerDay) },
       { label: "Competitors per brand", icon: icon("swap"), value: (p) => n(p.competitors) },
-      { label: "Sources AI cites", icon: icon("quote"), value: () => "✓" },
       { label: "History", icon: icon("clock"), value: (p) => history(p.historyDays) },
     ],
   },
@@ -52,7 +51,7 @@ const ROWS: { group: string; rows: CompareRow[] }[] = [
     ],
   },
   {
-    group: "Connect & reports",
+    group: "Integrations & reports",
     rows: [
       { label: "Google Search Console", icon: logo(LOGOS.gsc), value: () => "✓" },
       { label: "Google Analytics 4", icon: logo(LOGOS.ga4), value: () => "✓" },
@@ -124,9 +123,8 @@ export function PricingPage() {
         </header>
 
         <section className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-4 pt-10 pb-12 text-center sm:px-8">
-          <span className="aw-chip aw-chip--brand">Pricing</span>
-          <h1 className="aw-display mb-0!">Be the brand AI recommends</h1>
-          <p className="aw-lede max-w-2xl">Tick what you need on any plan: AI Visibility, SEO Research or both. Every plan starts with a 7-day free trial, no card.</p>
+          <h1 className="aw-display mb-0!">Pricing</h1>
+          <p className="aw-lede max-w-2xl">Be the brand AI recommends. Tick what you need on any plan: AI Visibility, SEO Research or both. Every plan starts with a 7-day free trial, no card.</p>
           <ul className="flex flex-wrap justify-center gap-2">
             {AIS.map((a) => (
               <li key={a.name} className="flex items-center gap-2 rounded-full border border-rule bg-white py-1.5 pr-3.5 pl-1.5 text-[13px] font-medium text-ink shadow-aw-sm">
@@ -225,8 +223,8 @@ export function PricingPage() {
       <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-8">
         <div className="flex flex-col items-center gap-5 rounded-aw-xl bg-[linear-gradient(135deg,var(--aw-brand),var(--aw-brand-deep))] px-6 py-14 text-center text-white">
           <LogoStack size={30} />
-          <h2 className="text-[32px] leading-tight font-medium text-white sm:text-[40px]">Find out what AI says about you</h2>
-          <p className="max-w-xl text-[16px] text-white/80">Your first results in minutes. 7 days free, no card.</p>
+          <h2 className="text-[32px] leading-tight font-medium text-white sm:text-[40px]">AI visibility</h2>
+          <p className="max-w-xl text-[16px] text-white/80">Find out what AI says about you. Your first results in minutes. 7 days free, no card.</p>
           <Link href="/" className="aw-btn aw-btn--lg bg-white! text-brand!">
             Try 7 days free
           </Link>

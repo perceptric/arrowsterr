@@ -17,11 +17,11 @@ import { errorText } from "@/lib/errors";
 
 type Tab = "missing" | "shared" | "weaker" | "lead" | "only";
 const LABEL = (them: string): Record<Tab, string> => ({
-  missing: `Owned by ${them}`,
-  shared: "Shared Keywords",
+  missing: `${them} only`,
+  shared: "Shared keywords",
   weaker: "Opportunity",
-  lead: "You lead",
-  only: "Owned by you",
+  lead: "Your lead",
+  only: "Yours only",
 });
 const rank = (n: number | null) => (n === null ? <span className="text-muted">–</span> : <span className="aw-rank">#{n}</span>);
 
@@ -191,7 +191,7 @@ export function KeywordGap({
       {busy ? <Thinking text={`Comparing ${me.name} with ${nameOf(query)}...`} /> : null}
 
       {!busy && !gap && !error ? (
-        <EmptyScreen drawing="gap" title="Find the keywords competitors win" fill={false}>
+        <EmptyScreen drawing="gap" title="Keyword gap" fill={false}>
           Type a competitor&apos;s domain, or pick one above, to compare keywords with yours.
         </EmptyScreen>
       ) : null}
@@ -304,7 +304,7 @@ export function Venn({ them, you, themLogo, youLogo, counts, tab, onTab }: { the
       </div>
       <div className="flex flex-col items-center gap-2 px-4 py-5">
         <button type="button" onClick={() => onTab("shared")} aria-pressed={tab === "shared"} className={`aw-chip ${tab === "shared" ? "aw-chip--brand" : ""}`}>
-          Shared Keywords <span className="aw-num">{fmtNum(counts.shared)}</span>
+          Shared keywords <span className="aw-num">{fmtNum(counts.shared)}</span>
         </button>
         <svg viewBox="0 0 760 380" className="w-full max-w-[820px]" role="group" aria-label={`Keywords ${them} and ${you} rank for`}>
           <defs>

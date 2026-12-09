@@ -103,9 +103,9 @@ function checksOf(doc: PmNode, title: string, input: ReviewInput): Check[] {
   out.push({ label: "Reading level", value: `Grade ${g}. Aim for 9 or lower.`, state: g <= 9 ? "ok" : "warn" });
   if (kw) {
     const inTitle = title.toLowerCase().includes(kw);
-    out.push({ label: "Keyword in the title", value: inTitle ? `“${input.keyword}” is in the title` : `Add “${input.keyword}” to the title`, state: inTitle ? "ok" : "warn" });
+    out.push({ label: "Title keyword", value: inTitle ? `“${input.keyword}” is in the title` : `Add “${input.keyword}” to the title`, state: inTitle ? "ok" : "warn" });
     const early = opening.includes(kw);
-    out.push({ label: "Keyword early", value: early ? "Used in the first 100 words" : "Use it in the first 100 words", state: early ? "ok" : "warn" });
+    out.push({ label: "Early keyword", value: early ? "Used in the first 100 words" : "Use it in the first 100 words", state: early ? "ok" : "warn" });
   }
   out.push({ label: "Sections", value: `${h2} H2 heading${h2 === 1 ? "" : "s"}`, state: h2 >= 3 ? "ok" : "warn" });
   out.push({ label: "Image alt text", value: images ? (noAlt ? `${noAlt} of ${images} images have no alt text` : `All ${images} images have alt text`) : "No images", state: images ? (noAlt ? "warn" : "ok") : "info" });

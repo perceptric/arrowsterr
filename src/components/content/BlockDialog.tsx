@@ -162,15 +162,15 @@ function Fields({ kind, spec, set }: { kind: BlockKind; spec: AnySpec; set: (p: 
     return (
       <>
         <Text label="Title" value={s.title} onChange={(title) => set({ title } as Partial<AnySpec>)} />
-        <Text label="What the reader enters" value={s.input.label} onChange={(label) => input({ label })} />
+        <Text label="Reader input" value={s.input.label} onChange={(label) => input({ label })} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Num label="Starts at" value={s.input.value} onChange={(value) => input({ value })} />
+          <Num label="Start value" value={s.input.value} onChange={(value) => input({ value })} />
           <Num label="Lowest" value={s.input.min} onChange={(min) => input({ min })} />
           <Num label="Highest" value={s.input.max} onChange={(max) => input({ max })} />
           <Num label="Step" value={s.input.step} onChange={(step) => input({ step })} />
         </div>
         <label className="flex flex-col gap-1.5 text-[13px] text-body">
-          How it works it out
+          Formula
           <select value={s.formula} onChange={(e) => set({ formula: e.target.value } as Partial<AnySpec>)} className={inputCls}>
             <option value="multiply">Their number × your number</option>
             <option value="percent">Your number as a % of theirs</option>
@@ -180,12 +180,12 @@ function Fields({ kind, spec, set }: { kind: BlockKind; spec: AnySpec; set: (p: 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_2fr]">
           <Num label="Your number (low)" value={s.factor.low} onChange={(low) => factor({ low })} />
           <Num label="Your number (high)" value={s.factor.high} onChange={(high) => factor({ high })} />
-          <Text label="It stands for" value={s.factor.label} onChange={(label) => factor({ label })} placeholder="conversion rate" />
+          <Text label="Number label" value={s.factor.label} onChange={(label) => factor({ label })} placeholder="conversion rate" />
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
           <Text label="Result label" value={s.result.label} onChange={(label) => result({ label })} />
-          <Text label="Before it" value={s.result.prefix} onChange={(prefix) => result({ prefix })} placeholder="$" />
-          <Text label="After it" value={s.result.suffix} onChange={(suffix) => result({ suffix })} placeholder="/mo" />
+          <Text label="Prefix" value={s.result.prefix} onChange={(prefix) => result({ prefix })} placeholder="$" />
+          <Text label="Suffix" value={s.result.suffix} onChange={(suffix) => result({ suffix })} placeholder="/mo" />
         </div>
       </>
     );
@@ -238,11 +238,11 @@ function Fields({ kind, spec, set }: { kind: BlockKind; spec: AnySpec; set: (p: 
       <>
         <Text label="Title" value={s.title} onChange={(title) => set({ title } as Partial<AnySpec>)} placeholder="NPS by month" />
         <div className="grid grid-cols-2 gap-3">
-          <Text label="Before each value" value={s.prefix} onChange={(prefix) => set({ prefix } as Partial<AnySpec>)} placeholder="$" />
-          <Text label="After each value" value={s.suffix} onChange={(suffix) => set({ suffix } as Partial<AnySpec>)} placeholder="%" />
+          <Text label="Prefix" value={s.prefix} onChange={(prefix) => set({ prefix } as Partial<AnySpec>)} placeholder="$" />
+          <Text label="Suffix" value={s.suffix} onChange={(suffix) => set({ suffix } as Partial<AnySpec>)} placeholder="%" />
         </div>
         <Rows
-          label="Points, in order"
+          label="Points"
           rows={s.rows}
           max={LIMITS.chartRows}
           make={() => ({ label: "", value: s.rows[s.rows.length - 1]?.value ?? 0 })}
@@ -254,7 +254,7 @@ function Fields({ kind, spec, set }: { kind: BlockKind; spec: AnySpec; set: (p: 
             </div>
           )}
         />
-        <Text label="Note under the chart" value={s.note} onChange={(note) => set({ note } as Partial<AnySpec>)} placeholder="Source or what the numbers cover" />
+        <Text label="Chart note" value={s.note} onChange={(note) => set({ note } as Partial<AnySpec>)} placeholder="Source or what the numbers cover" />
       </>
     );
   }
@@ -266,10 +266,10 @@ function Fields({ kind, spec, set }: { kind: BlockKind; spec: AnySpec; set: (p: 
         <div className="grid grid-cols-3 gap-3">
           <Num label="Lowest" value={s.min} onChange={(min) => set({ min } as Partial<AnySpec>)} step={1} />
           <Num label="Highest" value={s.max} onChange={(max) => set({ max } as Partial<AnySpec>)} step={1} />
-          <Num label="Starts at" value={s.start} onChange={(start) => set({ start } as Partial<AnySpec>)} step={1} />
+          <Num label="Start value" value={s.start} onChange={(start) => set({ start } as Partial<AnySpec>)} step={1} />
         </div>
         <Rows
-          label="Ranges, lowest first"
+          label="Ranges"
           rows={s.bands}
           max={LIMITS.bands}
           make={() => ({ upTo: s.max, label: "", text: "" })}
@@ -284,7 +284,7 @@ function Fields({ kind, spec, set }: { kind: BlockKind; spec: AnySpec; set: (p: 
             </>
           )}
         />
-        <p className="text-[12px] text-muted">Each range covers scores up to and including its number.</p>
+        <p className="text-[12px] text-muted">List the lowest range first. Each range covers scores up to and including its number.</p>
       </>
     );
   }

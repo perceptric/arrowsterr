@@ -663,10 +663,10 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
                           </span>
                         </div>
                       </td>
-                      <td className="aw-num text-right" title="Estimated monthly visits from Google">
+                      <td className="aw-num text-right" title="Est. traffic">
                         {short(r.traffic)}
                       </td>
-                      <td className="aw-num text-right" title="Keywords this page ranks for">
+                      <td className="aw-num text-right" title="Ranking keywords">
                         {short(r.keywords)}
                       </td>
                       <td>
@@ -690,12 +690,12 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
       {!busy && !report ? (
         <EmptyScreen
           drawing="search"
-          title="Find what your buyers search"
+          title="Keyword research"
           examples={["crm software", "best seo agencies", "how to start a podcast"]}
           onExample={canEdit ? (x) => analyze(x) : undefined}
           fill={false}
         >
-          Type a keyword to see its volume, difficulty and ideas.
+          Type a keyword to see how often buyers search it and how hard it is to rank.
         </EmptyScreen>
       ) : null}
     </div>

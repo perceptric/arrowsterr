@@ -319,8 +319,8 @@ function Results({
   const tops = topicRows(chats, topics, engines, brand.name);
   if (!topics.length)
     return (
-      <EmptyScreen drawing="prompts" title="Add the questions buyers ask" fill={false}>
-        Arrowsterr asks 6 AIs every day and tracks how they answer.
+      <EmptyScreen drawing="prompts" title="No prompts yet" fill={false}>
+        Add the questions buyers ask. Arrowsterr asks 6 AIs every day and tracks how they answer.
       </EmptyScreen>
     );
   const flip = (set: Set<string>, k: string) => (set.has(k) ? new Set([...set].filter((x) => x !== k)) : new Set([...set, k]));
@@ -647,7 +647,7 @@ function Detail({
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-rule-faint px-4 py-3">
-              <span className="aw-label">Your checks</span>
+              <span className="aw-label">Checks</span>
               <span className="flex flex-wrap gap-1">
                 {st.runs.map((r) => (
                   <span

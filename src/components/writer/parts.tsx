@@ -105,8 +105,8 @@ export function BriefProgress({ step }: { step: string }) {
   return (
     <Steps
       steps={[
-        { label: "Reading Google's top pages, AI answers and what people search", note: "", done: writing, on: !writing },
-        { label: "Writing the outline", note: "", done: false, on: writing },
+        { label: "Research", note: "", done: writing, on: !writing },
+        { label: "Outline", note: "", done: false, on: writing },
       ]}
     />
   );
@@ -122,10 +122,10 @@ export function DraftProgress({ draft, brief }: { draft: Pick<FullDraft, "step" 
   const order = ["sections", "check", "modules", "save", "done"];
   const at = order.indexOf(draft.step);
   const steps = [
-    { label: "Writing sections", note: total ? `${written} of ${total}` : "", done: at > 0, on: at === 0 },
-    { label: "Checking claims against the sources", note: "", done: at > 1, on: at === 1 },
-    ...(mods ? [{ label: "Building interactive modules", note: `${built} of ${mods}`, done: at > 2, on: at === 2 }] : []),
-    { label: "Saving the draft", note: "", done: at > 3, on: at === 3 },
+    { label: "Sections", note: total ? `${written} of ${total}` : "", done: at > 0, on: at === 0 },
+    { label: "Claim check", note: "", done: at > 1, on: at === 1 },
+    ...(mods ? [{ label: "Interactive modules", note: `${built} of ${mods}`, done: at > 2, on: at === 2 }] : []),
+    { label: "Save", note: "", done: at > 3, on: at === 3 },
   ];
   return <Steps steps={steps} />;
 }

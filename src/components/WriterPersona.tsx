@@ -77,7 +77,8 @@ export function SharperBox({ busy, onBuild }: { busy: boolean; onBuild: (urls: s
   const list = urls.split(/[\s,]+/).filter((u) => /^https?:\/\//i.test(u));
   return (
     <section className="aw-frame flex flex-col gap-3 p-5">
-      <span className="text-[14px] font-medium text-ink">Add 2 posts you like to make it sharper</span>
+      <span className="text-[14px] font-medium text-ink">Sample posts</span>
+      <p className="aw-small">Add 2 posts you like to make the persona sharper.</p>
       <textarea value={urls} rows={2} onChange={(e) => setUrls(e.target.value)} placeholder="https://" aria-label="Links to posts" className="aw-textarea text-[13px]!" />
       <textarea value={text} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Or paste writing" aria-label="Pasted writing" className="aw-textarea text-[13px]!" />
       <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm self-start" disabled={busy || (!list.length && text.trim().split(/\s+/).length < 80)} onClick={() => onBuild(list.slice(0, 3), text)}>

@@ -142,7 +142,7 @@ export function CommandMenu({ commands, shortcuts }: { commands: () => Command[]
       {keys ? (
         <Modal title="Keyboard shortcuts" onClose={() => setKeys(false)} width="max-w-md">
           <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
-            {[{ title: "Anywhere here", keys: [["Search sections and actions", [modKey(), "K"]], ["Show this list", ["?"]]] } as ShortcutGroup, ...shortcuts].map((g) => (
+            {[{ title: "General", keys: [["Search sections and actions", [modKey(), "K"]], ["Show this list", ["?"]]] } as ShortcutGroup, ...shortcuts].map((g) => (
               <div key={g.title} className="flex flex-col gap-1.5">
                 <span className="aw-micro">{g.title}</span>
                 {g.keys.map(([label, k]) => (

@@ -182,7 +182,7 @@ function Setup({ status, canEdit, call, brandName, onDone, onClose }: { status: 
     return (
       <EmptyScreen
         drawing="chart"
-        title="Connect your Google data"
+        title="Google data"
         action={
           <div className="flex flex-col items-center gap-5">
             <div className="flex flex-wrap justify-center gap-2">
@@ -216,7 +216,7 @@ function Setup({ status, canEdit, call, brandName, onDone, onClose }: { status: 
   return (
     <EmptyScreen
       drawing="chart"
-      title="Choose what to connect"
+      title="Google properties"
       action={
         <div className="flex w-full max-w-[560px] flex-col gap-3 text-left">
           <div className="aw-an-account">

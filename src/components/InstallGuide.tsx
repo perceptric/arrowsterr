@@ -86,7 +86,7 @@ export function InstallGuide({ snippet, platform }: { snippet: string; platform:
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <span className="aw-label">Your site is built with</span>
+        <span className="aw-label">Site builder</span>
         <div className="flex flex-wrap gap-2">
           {PLATFORMS.map((x) => (
             <button

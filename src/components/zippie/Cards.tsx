@@ -228,7 +228,7 @@ function SetupCard({ id, auth, canEdit, onSend }: { id: string; auth: RunAuth; c
       <div className="zp-setup-card">
         <Zippie size={34} mood="happy" />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[14px] font-medium text-ink">Connect your Google data</span>
+          <span className="text-[14px] font-medium text-ink">Google data</span>
           <span className="text-[13px] text-muted">Connect Google Analytics and Search Console.</span>
         </span>
         <button

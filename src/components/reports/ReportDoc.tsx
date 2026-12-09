@@ -226,7 +226,7 @@ export function ReportDoc({ r, id = "report", editing = false }: { r: ReportSnap
     ) : null,
     summary: (n) => r.summary ? (
         <section className="sec">
-          <SectionHead n={n} title="The short version" />
+          <SectionHead n={n} title="Summary" />
           <div className="grid g2">
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <p className="quote">{r.summary.headline}</p>
@@ -308,7 +308,7 @@ export function ReportDoc({ r, id = "report", editing = false }: { r: ReportSnap
     ) : null,
     competitors: (n) => r.competitors?.length ? (
         <section className="sec">
-          <SectionHead n={n} title="Who AI recommends" note="Share of AI answers that name each brand" />
+          <SectionHead n={n} title="Top brands" note="Share of AI answers that name each brand" />
           <div className="card">
             <table>
               <thead>
@@ -349,7 +349,7 @@ export function ReportDoc({ r, id = "report", editing = false }: { r: ReportSnap
           <SectionHead n={n} title="Website traffic" />
           <div className="grid g3">
             <Kpi label="Visits" value={num(r.traffic.visits)} change={<Change now={r.traffic.visits} before={r.traffic.visitsBefore} />} />
-            <Kpi label="From AI assistants" value={num(r.traffic.ai)} change={<Change now={r.traffic.ai} before={r.traffic.aiBefore} />} />
+            <Kpi label="AI visits" value={num(r.traffic.ai)} change={<Change now={r.traffic.ai} before={r.traffic.aiBefore} />} />
             <div className="card" style={{ display: "flex", alignItems: "center", gap: 16, color: "var(--ink)" }}>
               <Ring value={r.traffic.visits ? (r.traffic.ai / r.traffic.visits) * 100 : null} size={96} label="AI share" />
               <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -388,7 +388,7 @@ export function ReportDoc({ r, id = "report", editing = false }: { r: ReportSnap
           <div className="grid g3">
             <Kpi label="Visitors" value={num(r.visitors.total)} />
             <Kpi label="Hot buyers" value={num(r.visitors.hot)} />
-            <Kpi label="Took a key action" value={num(r.visitors.actions)} />
+            <Kpi label="Key actions" value={num(r.visitors.actions)} />
           </div>
           {r.visitors.top.length ? (
             <div className="card">
@@ -396,7 +396,7 @@ export function ReportDoc({ r, id = "report", editing = false }: { r: ReportSnap
                 <thead>
                   <tr>
                     <th>Top visitors</th>
-                    <th>Came from</th>
+                    <th>Source</th>
                     <th className="r">Buyer score</th>
                   </tr>
                 </thead>

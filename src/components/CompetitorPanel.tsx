@@ -238,7 +238,7 @@ export function CompetitorPanel({
 
       <section className={SECTION}>
         <div className="aw-frame__head justify-between">
-          <h3 className="aw-h4">Prompts they win</h3>
+          <h3 className="aw-h4">Prompts won</h3>
           <span className="aw-micro">{wins.length}</span>
         </div>
         {wins.length ? (
@@ -382,7 +382,7 @@ export function CompetitorPanel({
       {domain && (auth || report) ? (
         <section ref={seoRef} className={`${SECTION} scroll-mt-4`}>
           <div className="aw-frame__head justify-between">
-            <h3 className="aw-h4">SEO performance deep-dive</h3>
+            <h3 className="aw-h4">SEO performance</h3>
             {report ? (
               <span className="aw-micro">
                 {flag(report.country)} {report.country} · {report.domain}

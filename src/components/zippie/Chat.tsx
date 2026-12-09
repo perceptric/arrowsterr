@@ -20,7 +20,6 @@ const SUGGEST: Record<string, string[]> = {
   Traffic: ["Why did my rankings drop?", "Run a site health check"],
   Prompts: ["How visible are we in AI this month?", "Suggest new prompts to track"],
   Competitors: ["Why does AI pick my top competitor?", "Run a competitor teardown"],
-  Sources: ["Which sources should we pitch?", "Draft replies for the threads AI cites"],
   Integrations: ["Fix missing meta descriptions on my site", "Add alt text to my images"],
   Skills: ["Create a skill from how we write", "Which skills fix technical SEO?"],
   Knowledge: ["Build our writer persona", "Add our pricing page to Knowledge"],
@@ -188,7 +187,7 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
           <Thread compact content={content} />
         ) : (
           <div className="zp-panel__empty">
-            <h3 className="text-[15px] font-semibold text-ink">{z.where.page ? `Ask about ${z.where.page}` : "What can Zippie do?"}</h3>
+            <h3 className="text-[15px] font-semibold text-ink">Suggestions</h3>
             <div className="zp-sugg zp-sugg--left">
               {(SUGGEST[z.where.page] ?? START).map((s) => (
                 <button key={s} type="button" onClick={() => z.send(s)}>

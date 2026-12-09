@@ -95,8 +95,8 @@ export function LibraryPage({ view, auth, canEdit, onCalendar }: { view: View; a
     return siteError ? (
       <ErrorNote error={siteError} />
     ) : (
-      <EmptyScreen drawing="globe" title="Add this brand's website">
-        Drafts need it to write in the brand&apos;s voice.
+      <EmptyScreen drawing="globe" title="No website yet">
+        Add this brand&apos;s website. Drafts need it to write in the brand&apos;s voice.
       </EmptyScreen>
     );
 
@@ -119,7 +119,7 @@ export function LibraryPage({ view, auth, canEdit, onCalendar }: { view: View; a
       ) : (
         <EmptyScreen
           drawing="drafts"
-          title="Write drafts that get cited"
+          title="No drafts yet"
           action={
             <span className="flex flex-wrap items-center justify-center gap-2">
               {onCalendar ? (

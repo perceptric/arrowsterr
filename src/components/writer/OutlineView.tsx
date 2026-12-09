@@ -469,7 +469,7 @@ function SectionDetail({
 
       {searches.length
         ? block(
-            "Answers these searches",
+            "Searches",
             <span className="flex flex-wrap gap-2">
               {searches.map((q) => (
                 <span key={q.keyword} className="inline-flex items-center gap-2 rounded-full border border-rule bg-white px-3 py-1 text-[14px] text-ink">
@@ -531,7 +531,7 @@ function Points({ points, disabled, onSave }: { points: string[]; disabled: bool
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) commit(list);
       }}
     >
-      <Label>What it covers</Label>
+      <Label>Key points</Label>
       <ul className="flex flex-col">
         {list.map((p, i) => (
           <li key={i} className="flex items-start gap-3">
@@ -611,10 +611,10 @@ function VisualCard({ visual: v, fixed, onVisual }: { visual: VisualChip; fixed:
         <span className="aw-visual__kind">{v.kindLabel}</span>
         {editing ? (
           <div className="flex flex-col gap-3">
-            <Field label={image ? "What it shows" : "Title"} id={ids.a}>
+            <Field label={image ? "Description" : "Title"} id={ids.a}>
               <input id={ids.a} value={a} onChange={(e) => setA(e.target.value)} onKeyDown={(e) => e.key === "Enter" && done()} className="aw-input" autoFocus />
             </Field>
-            <Field label={image ? "Alt text" : "What it does"} id={ids.z}>
+            <Field label={image ? "Alt text" : "Purpose"} id={ids.z}>
               {image ? (
                 <input id={ids.z} value={z} onChange={(e) => setZ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && done()} className="aw-input" />
               ) : (

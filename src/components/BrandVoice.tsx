@@ -14,7 +14,7 @@ const FIELDS: { id: keyof Form; label: string; area?: boolean }[] = [
   { id: "sentences", label: "Sentence length" },
   { id: "use", label: "Words to use", area: true },
   { id: "avoid", label: "Words to avoid", area: true },
-  { id: "naming", label: "How the brand names itself and its product" },
+  { id: "naming", label: "Brand and product names" },
   { id: "reader", label: "Target reader" },
 ];
 
@@ -96,7 +96,7 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
       <div className="aw-frame flex flex-col gap-4 p-5">
         <label className="flex flex-col gap-1.5">
           <span className="flex items-center justify-between">
-            <span className="aw-label">Links to your best writing</span>
+            <span className="aw-label">Writing samples (links)</span>
             <span className="aw-num text-[11px] text-muted">
               {lines} / {MAX_URLS}
             </span>
@@ -104,7 +104,7 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
           <textarea value={urls} disabled={!canEdit} onChange={(e) => setUrls(e.target.value)} rows={4} placeholder={`https://${brand.name.toLowerCase().replace(/[^a-z0-9]+/g, "")}.com/blog/...`} className="aw-textarea text-[13px]!" />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="aw-label">Or paste text</span>
+          <span className="aw-label">Writing samples (text)</span>
           <textarea value={text} disabled={!canEdit} onChange={(e) => setText(e.target.value)} rows={5} className="aw-textarea text-[13px]!" />
         </label>
         {skipped.length ? (

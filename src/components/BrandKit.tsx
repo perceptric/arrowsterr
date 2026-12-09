@@ -61,9 +61,9 @@ function KitFacts({ kit, domain }: { kit: BrandKit; domain: string }) {
     ["Text", kit.type.body, body],
   ];
   return (
-    <section className="flex flex-col gap-3" aria-label="What we found">
+    <section className="flex flex-col gap-3" aria-label="Findings">
       <div className="flex items-baseline justify-between gap-3 px-1">
-        <h2 className="text-[15px] font-semibold text-ink">What we found</h2>
+        <h2 className="text-[15px] font-semibold text-ink">Findings</h2>
         <span className="text-[13px] text-muted">From {domain}</span>
       </div>
       <div className="aw-kit__facts">
@@ -196,7 +196,7 @@ export function KitLearn({ auth, website, brandId = null, onDone, onAnother, onS
   return (
     <section className="aw-kit" aria-label="Brand Kit">
       <div className="flex flex-col items-center gap-1 text-center">
-        <h1 className="aw-onb__title">Your Brand Kit</h1>
+        <h1 className="aw-onb__title">Brand Kit</h1>
         <p className="text-[15px] text-body">{done.saved === false ? NOT_READY : "Every report and article uses this look."}</p>
       </div>
       <div className="aw-kit__show">
@@ -467,7 +467,7 @@ export function BrandKitPanel({ sb, auth, canEdit, brand }: { sb: SupabaseClient
     return (
       <EmptyScreen
         drawing="palette"
-        title="Give reports your brand's look"
+        title="Brand Kit"
         fill={false}
         action={
           <div className="flex flex-col items-center gap-3">
@@ -492,7 +492,7 @@ export function BrandKitPanel({ sb, auth, canEdit, brand }: { sb: SupabaseClient
           </div>
         }
       >
-        Arrowsterr reads {brand.name}&apos;s site for its colors, fonts and logo.
+        Give reports your brand&apos;s look. Arrowsterr reads {brand.name}&apos;s site for its colors, fonts and logo.
       </EmptyScreen>
     );
 

@@ -248,7 +248,7 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
 
       {noting ? (
         <label className="flex flex-col gap-2">
-          <span className="text-[14px] font-medium text-ink">Note for the writer</span>
+          <span className="text-[14px] font-medium text-ink">Writer note</span>
           <textarea
             value={notes}
             disabled={!canEdit}

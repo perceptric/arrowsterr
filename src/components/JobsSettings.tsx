@@ -127,7 +127,7 @@ export function ExportsSettings({ sb, ws, brands, onBrand }: { sb: SupabaseClien
 
       <section className="flex flex-col gap-4">
         <div>
-          <h3 className="aw-h4">Import prompts</h3>
+          <h3 className="aw-h4">Prompt import</h3>
           <p className="aw-small mt-1">A CSV with one prompt per row. Name the columns prompt and topic to sort them into topics. Prompts already tracked are skipped.</p>
         </div>
         {brands.length ? (
@@ -362,7 +362,7 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
       {list === null ? (
         <SkeletonRows rows={6} cols={4} />
       ) : !list.length ? (
-        <EmptyScreen drawing="gears" title="Nothing has run yet" fill={false}>
+        <EmptyScreen drawing="gears" title="No actions yet" fill={false}>
           Checks, plan builds and drafts show up here.
         </EmptyScreen>
       ) : (

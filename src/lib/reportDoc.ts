@@ -9,7 +9,7 @@ export const BLOCKS: { id: BlockId; label: string; website?: boolean }[] = [
   { id: "summary", label: "AI summary" },
   { id: "wins", label: "Wins and watch list" },
   { id: "models", label: "Visibility on each AI" },
-  { id: "competitors", label: "Who AI recommends" },
+  { id: "competitors", label: "Top brands" },
   { id: "traffic", label: "Website traffic", website: true },
   { id: "visitors", label: "Visitors and leads", website: true },
   { id: "content", label: "Content" },

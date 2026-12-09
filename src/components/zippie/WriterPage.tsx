@@ -123,20 +123,20 @@ function AutopilotDialog({ sb, site, brand, tz, userId, canEdit, onClose }: { sb
       <div className="flex flex-col gap-4">
         <label className="flex items-start justify-between gap-4">
           <span className="flex flex-col gap-0.5">
-            <span className="text-[14px] font-medium text-ink">Write on a schedule</span>
+            <span className="text-[14px] font-medium text-ink">Schedule</span>
             <span className="text-[13px] text-muted">Zippie picks the best pieces from {brand.name}&apos;s Calendar and writes them.</span>
           </span>
           <input type="checkbox" checked={a.on} disabled={!canEdit} onChange={(e) => setA({ ...a, on: e.target.checked })} aria-label="Write on a schedule" />
         </label>
         <div className="flex flex-col">
           {row(
-            "How often",
-            <Dropdown label="How often" value={a.cadence} disabled={!canEdit || !a.on} onChange={(v) => setA({ ...a, cadence: v })} options={[{ id: "daily" as const, label: "Every day" }, { id: "weekdays" as const, label: "Weekdays" }]} />,
+            "Frequency",
+            <Dropdown label="Frequency" value={a.cadence} disabled={!canEdit || !a.on} onChange={(v) => setA({ ...a, cadence: v })} options={[{ id: "daily" as const, label: "Every day" }, { id: "weekdays" as const, label: "Weekdays" }]} />,
           )}
           {row("Time", <Dropdown label="Time" value={a.hour} disabled={!canEdit || !a.on} onChange={(v) => setA({ ...a, hour: v })} options={Array.from({ length: 24 }, (_, h) => ({ id: h, label: hourLabel(h) }))} />)}
-          {row("Articles each time", <Dropdown label="Articles each time" value={a.count} disabled={!canEdit || !a.on} onChange={(v) => setA({ ...a, count: v })} options={[1, 2, 3].map((n) => ({ id: n, label: String(n) }))} />)}
+          {row("Articles per run", <Dropdown label="Articles per run" value={a.count} disabled={!canEdit || !a.on} onChange={(v) => setA({ ...a, count: v })} options={[1, 2, 3].map((n) => ({ id: n, label: String(n) }))} />)}
           <div className="flex flex-col gap-2.5 border-t border-rule-faint py-3.5">
-            <span className="text-[14px] text-muted">Go as far as</span>
+            <span className="text-[14px] text-muted">Last step</span>
             <div className="grid grid-cols-2 gap-2">
               {tile(a.stop === "outline", "The outline", "You review it, then write the draft", () => setA({ ...a, stop: "outline" }))}
               {tile(a.stop === "draft", "The full draft", "Outline, then draft, no stop", () => setA({ ...a, stop: "draft" }))}
@@ -144,7 +144,7 @@ function AutopilotDialog({ sb, site, brand, tz, userId, canEdit, onClose }: { sb
           </div>
           {a.stop === "draft" ? (
             <div className="flex flex-col gap-2.5 border-t border-rule-faint py-3.5">
-              <span className="text-[14px] text-muted">When the draft is done</span>
+              <span className="text-[14px] text-muted">Finished drafts</span>
               <div className="grid grid-cols-3 gap-2">
                 {tile(a.after === "keep", "Keep in Drafts", "You publish it", () => setA({ ...a, after: "keep" }))}
                 {tile(a.after === "draft", "Send as a draft", "To your site, unpublished", () => setA({ ...a, after: "draft" }))}

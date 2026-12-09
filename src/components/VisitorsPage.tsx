@@ -96,7 +96,7 @@ export function VisitorsPage({ view, auth }: { view: View; auth: RunAuth }) {
         <h1 className="aw-h2">Visitors</h1>
         <EmptyScreen
           drawing="visitors"
-          title="Meet every visitor"
+          title="Visitor paths"
           action={
             <button
               type="button"
@@ -110,7 +110,7 @@ export function VisitorsPage({ view, auth }: { view: View; auth: RunAuth }) {
             </button>
           }
         >
-          Connect your site in Traffic to follow each visitor&apos;s path to buying.
+          Meet every visitor. Connect your site in Traffic to follow each visitor&apos;s path to buying.
         </EmptyScreen>
         <AiCrawlers auth={auth} brand={brand} days={days} />
       </div>
@@ -146,7 +146,7 @@ export function VisitorsPage({ view, auth }: { view: View; auth: RunAuth }) {
     },
     {
       id: "source",
-      label: "First came from",
+      label: "First source",
       type: "text",
       value: (v) => v.source,
       cell: (v) => (
@@ -184,7 +184,7 @@ export function VisitorsPage({ view, auth }: { view: View; auth: RunAuth }) {
         ),
     },
     { id: "intent", label: "Buying pages", type: "text", value: (v) => v.intentPages.join(", ") },
-    { id: "entry", label: "Landed on", type: "text", value: (v) => v.entry },
+    { id: "entry", label: "Landing page", type: "text", value: (v) => v.entry },
     { id: "first", label: "First seen", type: "date", value: (v) => v.firstAt, cell: (v) => when(v.firstAt) },
     { id: "last", label: "Last seen", type: "date", value: (v) => v.lastAt, cell: (v) => ago(v.lastAt) },
   ];
@@ -276,7 +276,7 @@ function Journey({ v, domain, load, onClose }: { v: Visitor; domain: string; loa
           </div>
           {v.reasons.length ? (
             <p className="mb-5 text-[13px] text-body">
-              <span className="aw-label mr-2">Why</span>
+              <span className="aw-label mr-2">Reasons</span>
               {v.reasons.join(" · ")}
             </p>
           ) : null}

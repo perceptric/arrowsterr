@@ -113,7 +113,7 @@ export function Authorize({ config }: { config: SupaConfig }) {
   if (!ask)
     return (
       <Frame>
-        <h1 className="aw-h3 mb-0!">Nothing to approve</h1>
+        <h1 className="aw-h3 mb-0!">No request</h1>
         <p className="text-[15px] text-body">Start the connection from your AI app, like Claude or Cursor. It sends you back here to approve it.</p>
       </Frame>
     );
@@ -132,7 +132,7 @@ export function Authorize({ config }: { config: SupaConfig }) {
       </div>
       {app && !app.known ? (
         <div className="aw-callout flex flex-col gap-2 text-[14px]">
-          <span className="font-medium text-ink">We don&apos;t know this app</span>
+          <span className="font-medium text-ink">Unknown app</span>
           <span>
             Any site can call itself &ldquo;{app.name}&rdquo;. Only allow it if you started this from your own AI app and you trust <strong className="text-ink">{app.host}</strong>.
           </span>

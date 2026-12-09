@@ -50,8 +50,8 @@ const all: Record<string, Email> = {
   confirm: authEmail("confirm", { url, email: "a@b.co", code: "123456" }),
   magic: authEmail("magic", { url, email: "a@b.co", code: "123456" }),
   recovery: authEmail("recovery", { url, email: "a@b.co" }),
-  welcome: welcomeEmail({ brand: "Acme", steps: [{ title: "Make your workspace", done: true }, { title: "Add your brand", done: true }, { title: "See your first answers", done: false }], trialEnds: new Date("2026-11-26T12:00:00Z"), url, sign: { name: "Sam", role: "Founder" } }, footer),
-  welcomeNoBrand: welcomeEmail({ brand: null, steps: [{ title: "Add your brand", done: false }], url }, footer),
+  welcome: welcomeEmail({ brand: "Acme", steps: [{ title: "Workspace", done: true }, { title: "Brand", done: true }, { title: "First answers", done: false }], trialEnds: new Date("2026-11-26T12:00:00Z"), url, sign: { name: "Sam", role: "Founder" } }, footer),
+  welcomeNoBrand: welcomeEmail({ brand: null, steps: [{ title: "Brand", done: false }], url }, footer),
   noBrand: noBrandEmail({ url }, footer),
   firstLook: firstLookEmail({ brand: "Acme", visibility: 18, answers: 96, top: [{ name: "Rival", visibility: 54 }, { name: "Other", visibility: 20 }], example: { engine: "ChatGPT", prompt: "best crm", names: ["Rival", "Other"], youNamed: false }, url }, footer),
   firstLookLead: firstLookEmail({ brand: "Acme", visibility: 60, answers: 40, top: [{ name: "Rival", visibility: 30 }], example: null, url }, footer),
@@ -119,7 +119,7 @@ test("getting-started emails use the brand's real numbers and show the answer th
   assert.equal(all.firstLook.subject, "Rival shows up in AI answers more than Acme");
   assert.match(all.firstLook.text, /ChatGPT, "best crm":\n1\. Rival\n2\. Other\nNot named: Acme/);
   assert.equal(all.firstLookLead.subject, "Acme is in 60% of AI answers so far");
-  assert.match(all.welcome.text, /\[x\] Add your brand\n3\. See your first answers/);
+  assert.match(all.welcome.text, /\[x\] Brand\n3\. First answers/);
   assert.match(all.welcome.text, /Free trial until Nov 26/);
   assert.match(all.welcome.text, /Sam\nFounder/);
   assert.equal(all.welcomeNoBrand.subject, "See what ChatGPT says about your brand");

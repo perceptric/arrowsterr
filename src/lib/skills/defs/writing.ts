@@ -49,7 +49,7 @@ export const WRITING: Def[] = [
   }),
   def({
     slug: "humanize",
-    title: "Humanize in our voice",
+    title: "Brand voice rewrite",
     group: "writing",
     speed: "quick",
     result: "Rewritten text",
@@ -94,7 +94,7 @@ export const WRITING: Def[] = [
   }),
   def({
     slug: "fix-structure",
-    title: "Fix default structure",
+    title: "Structure fix",
     group: "writing",
     speed: "quick",
     result: "New outline",

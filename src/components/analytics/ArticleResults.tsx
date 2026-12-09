@@ -54,7 +54,7 @@ export function ArticleResults({ itemId, brandId, auth }: { itemId: string; bran
   if (!r?.result) return null;
   const res = r.result;
   return (
-    <div className="aw-an-results" aria-label="Results since it went live">
+    <div className="aw-an-results" aria-label="Results">
       <span className="aw-an-results__span">{resultSpan(r)}</span>
       <dl className="aw-an-results__list">
         {RESULT_COLS.map((c) => (

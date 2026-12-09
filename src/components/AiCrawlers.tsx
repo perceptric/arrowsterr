@@ -241,7 +241,7 @@ export function AiCrawlers({ auth, brand, days }: { auth: RunAuth; brand: { id: 
               </section>
 
               <section className="flex min-w-0 flex-col gap-2">
-                <span className="aw-label">Key pages AI bots skipped</span>
+                <span className="aw-label">Skipped pages</span>
                 {!data.checkedPages ? (
                   <p className="aw-small">We couldn&apos;t find your sitemap, so there&apos;s no page list to check.</p>
                 ) : !data.skippedCount ? (

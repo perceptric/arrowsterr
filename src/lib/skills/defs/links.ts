@@ -25,7 +25,7 @@ export const LINKS: Def[] = [
   }),
   def({
     slug: "add-internal-links",
-    title: "Add internal links",
+    title: "Internal links",
     group: "links",
     speed: "quick",
     result: "Changes to approve",
@@ -51,7 +51,7 @@ export const LINKS: Def[] = [
   }),
   def({
     slug: "link-new-post",
-    title: "Link a new post",
+    title: "New post links",
     group: "links",
     speed: "quick",
     result: "Changes to approve",

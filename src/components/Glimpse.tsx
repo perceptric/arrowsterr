@@ -14,7 +14,7 @@ export function Glimpse({ track, plan, interval, title, pitch, admin, busy, onBo
   return (
     <EmptyScreen
       drawing="lock"
-      title={title ?? `Add ${TRACKS[track].label} to your plan`}
+      title={title ?? TRACKS[track].label}
       action={
         <>
           {admin ? (
@@ -28,7 +28,7 @@ export function Glimpse({ track, plan, interval, title, pitch, admin, busy, onBo
         </>
       }
     >
-      {pitch ?? (admin ? "One plan change opens it for every brand." : "Ask an admin to add it to the plan.")}
+      {pitch ?? (admin ? `Add ${TRACKS[track].label} to your plan. One plan change opens it for every brand.` : `Ask an admin to add ${TRACKS[track].label} to the plan.`)}
     </EmptyScreen>
   );
 }

@@ -152,7 +152,7 @@ function StoreRules({ retailers, floor, canEdit, onSave }: { retailers: string[]
     <section className="flex flex-col gap-4 border-t border-rule pt-4">
       {error ? <ErrorNote error={error} /> : null}
       <div className="flex flex-col gap-2">
-        <span className="aw-label">Your retailers</span>
+        <span className="aw-label">Retailers</span>
         <div className="flex flex-wrap items-center gap-1.5">
           {list.map((r) => (
             <span key={r} className="inline-flex items-center gap-1.5 rounded-aw border border-rule px-2 py-1 text-[12.5px] text-ink">
@@ -520,7 +520,7 @@ export function ShoppingPage({ auth, brand, canEdit, onPublishing }: { auth: Run
         {panel}
         <EmptyScreen
           drawing="shop"
-          title={reading ? "Reading your products" : "Track your products in AI answers"}
+          title={reading ? "Product sync" : "AI Shopping"}
           action={
             canEdit ? (
               <button type="button" className="aw-btn aw-btn--primary" onClick={() => setOpen(true)}>
@@ -529,7 +529,7 @@ export function ShoppingPage({ auth, brand, canEdit, onPublishing }: { auth: Run
             ) : undefined
           }
         >
-          See which products ChatGPT and Google AI Mode show, where and at what price.
+          {reading ? "Reading your products." : "Track your products in AI answers."} See which products ChatGPT and Google AI Mode show, where and at what price.
         </EmptyScreen>
       </div>
     );

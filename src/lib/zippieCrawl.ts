@@ -137,20 +137,20 @@ export function siteIssues(pages: CrawledPage[]): Issue[] {
     }
   };
   const issues: Issue[] = [
-    { key: "broken", label: "Pages that return an error", severity: "fix", pages: pages.filter((p) => p.status >= 400 || p.status === 0).map((p) => p.url) },
-    { key: "noindex", label: "Pages in the sitemap with noindex", severity: "fix", pages: ok.filter((p) => p.inSitemap && p.facts!.noindex).map((p) => p.finalUrl) },
-    { key: "chains", label: "Redirect chains (more than 1 hop)", severity: "fix", pages: pages.filter((p) => p.hops > 1).map((p) => p.url) },
-    { key: "canonical", label: "Canonical points to another page", severity: "check", pages: ok.filter((p) => p.facts!.canonical && urlKey(p.facts!.canonical) !== urlKey(p.finalUrl)).map((p) => p.finalUrl) },
-    { key: "no-title", label: "No title", severity: "fix", pages: ok.filter((p) => !p.facts!.title).map((p) => p.finalUrl) },
-    { key: "dup-title", label: "Titles used on more than one page", severity: "fix", pages: byValue((p) => p.facts!.title) },
-    { key: "long-title", label: "Titles over 60 characters", severity: "check", pages: ok.filter((p) => p.facts!.title.length > 60).map((p) => p.finalUrl) },
-    { key: "no-description", label: "No meta description", severity: "fix", pages: ok.filter((p) => !p.facts!.description).map((p) => p.finalUrl) },
-    { key: "dup-description", label: "Meta descriptions used on more than one page", severity: "check", pages: byValue((p) => p.facts!.description) },
-    { key: "h1", label: "No H1, or more than one", severity: "check", pages: ok.filter((p) => p.facts!.h1.length !== 1).map((p) => p.finalUrl) },
-    { key: "thin", label: "Thin pages (under 300 words)", severity: "check", pages: ok.filter((p) => !home(p.finalUrl) && p.facts!.words < 300).map((p) => p.finalUrl) },
-    { key: "orphan", label: "No internal links point here", severity: "check", pages: ok.filter((p) => !home(p.finalUrl) && !inbound.get(urlKey(p.finalUrl))).map((p) => p.finalUrl) },
-    { key: "alt", label: "Images with no alt text", severity: "check", pages: ok.filter((p) => p.facts!.images.some((i) => i.alt === null)).map((p) => p.finalUrl) },
-    { key: "schema", label: "No structured data", severity: "check", pages: ok.filter((p) => !p.facts!.schema.length).map((p) => p.finalUrl) },
+    { key: "broken", label: "Error pages", severity: "fix", pages: pages.filter((p) => p.status >= 400 || p.status === 0).map((p) => p.url) },
+    { key: "noindex", label: "Noindex pages in sitemap", severity: "fix", pages: ok.filter((p) => p.inSitemap && p.facts!.noindex).map((p) => p.finalUrl) },
+    { key: "chains", label: "Redirect chains", severity: "fix", pages: pages.filter((p) => p.hops > 1).map((p) => p.url) },
+    { key: "canonical", label: "Canonical to another page", severity: "check", pages: ok.filter((p) => p.facts!.canonical && urlKey(p.facts!.canonical) !== urlKey(p.finalUrl)).map((p) => p.finalUrl) },
+    { key: "no-title", label: "Missing titles", severity: "fix", pages: ok.filter((p) => !p.facts!.title).map((p) => p.finalUrl) },
+    { key: "dup-title", label: "Duplicate titles", severity: "fix", pages: byValue((p) => p.facts!.title) },
+    { key: "long-title", label: "Long titles", severity: "check", pages: ok.filter((p) => p.facts!.title.length > 60).map((p) => p.finalUrl) },
+    { key: "no-description", label: "Missing meta descriptions", severity: "fix", pages: ok.filter((p) => !p.facts!.description).map((p) => p.finalUrl) },
+    { key: "dup-description", label: "Duplicate meta descriptions", severity: "check", pages: byValue((p) => p.facts!.description) },
+    { key: "h1", label: "H1 problems", severity: "check", pages: ok.filter((p) => p.facts!.h1.length !== 1).map((p) => p.finalUrl) },
+    { key: "thin", label: "Thin pages", severity: "check", pages: ok.filter((p) => !home(p.finalUrl) && p.facts!.words < 300).map((p) => p.finalUrl) },
+    { key: "orphan", label: "Orphan pages", severity: "check", pages: ok.filter((p) => !home(p.finalUrl) && !inbound.get(urlKey(p.finalUrl))).map((p) => p.finalUrl) },
+    { key: "alt", label: "Missing alt text", severity: "check", pages: ok.filter((p) => p.facts!.images.some((i) => i.alt === null)).map((p) => p.finalUrl) },
+    { key: "schema", label: "Missing structured data", severity: "check", pages: ok.filter((p) => !p.facts!.schema.length).map((p) => p.finalUrl) },
   ];
   return issues.filter((i) => i.pages.length);
 }

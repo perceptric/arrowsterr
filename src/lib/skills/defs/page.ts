@@ -5,7 +5,7 @@ import { def, type Def } from "./shared.ts";
 export const PAGE: Def[] = [
   def({
     slug: "write-outline",
-    title: "Write outline",
+    title: "Outline",
     group: "page",
     speed: "deep",
     result: "Outline in Drafts",
@@ -29,7 +29,7 @@ export const PAGE: Def[] = [
   }),
   def({
     slug: "write-article",
-    title: "Write article",
+    title: "Full article",
     group: "page",
     speed: "deep",
     result: "Article in Drafts",

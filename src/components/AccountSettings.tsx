@@ -160,7 +160,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
           </div>
         </div>
         <div>
-          <span className="aw-label">Your role</span>
+          <span className="aw-label">Role</span>
           <Dropdown label="Your role" value={role} onChange={setRole} placeholder="Pick one" className="aw-dropdown--field w-full" options={ROLES.map((r) => ({ id: r, label: r }))} />
         </div>
         <div>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { ClientAuthorize } from "@/components/ClientAuthorize";
 
-export const metadata: Metadata = { title: "Connect an app · Arrowsterr", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "App connection · Arrowsterr", robots: { index: false, follow: false } };
 
 // Where AI apps (Claude, ChatGPT, Cursor) send people to approve access to a workspace.
 export default async function AuthorizePage() {

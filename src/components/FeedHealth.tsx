@@ -188,7 +188,7 @@ export function FeedHealth({ auth, brandId, canEdit, onCatalog }: { auth: RunAut
             </section>
 
             <section className="flex flex-col gap-2">
-              <span className="aw-label">Details AI shopping answers use</span>
+              <span className="aw-label">Product details</span>
               <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {missing.map((m) => (
                   <li key={m.k} className="flex flex-col gap-1 rounded-aw border border-rule-faint bg-surface-2 p-3">

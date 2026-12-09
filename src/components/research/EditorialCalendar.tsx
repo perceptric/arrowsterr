@@ -426,10 +426,10 @@ export function EditorialCalendar({
       }),
     },
     { id: "notes", label: "Notes", type: "text", value: (i) => i.notes, width: 180, edit: ed(text("notes")) },
-    { id: "rank", label: "Now ranks", type: "number", value: (i) => i.current_rank, cell: (i) => (i.current_rank ? `#${i.current_rank}` : <span className="text-muted">–</span>) },
+    { id: "rank", label: "Current rank", type: "number", value: (i) => i.current_rank, cell: (i) => (i.current_rank ? `#${i.current_rank}` : <span className="text-muted">–</span>) },
     {
       id: "why",
-      label: "Why",
+      label: "Reason",
       type: "text",
       value: (i) => i.reason ?? null,
       width: 280,
@@ -443,7 +443,7 @@ export function EditorialCalendar({
           <span className="text-muted">–</span>
         ),
     },
-    { id: "also", label: "Also covers", type: "text", value: (i) => i.secondary.join(", "), width: 200, cell: (i) => <span className="block max-w-72 truncate" title={i.secondary.join("\n")}>{i.secondary.join(" · ") || "–"}</span> },
+    { id: "also", label: "Secondary keywords", type: "text", value: (i) => i.secondary.join(", "), width: 200, cell: (i) => <span className="block max-w-72 truncate" title={i.secondary.join("\n")}>{i.secondary.join(" · ") || "–"}</span> },
     { id: "source", label: "Source", type: "list", value: (i) => i.source },
     ...custom.map(
       (c): Col<CalendarItem> => ({
@@ -537,7 +537,7 @@ export function EditorialCalendar({
         {progress}
         <EmptyScreen
           drawing="calendar"
-          title="Plan 12 weeks of content"
+          title="Editorial calendar"
           action={
             canEdit && !running ? (
               <>
@@ -553,7 +553,7 @@ export function EditorialCalendar({
             ) : undefined
           }
         >
-          {running ? "Your plan is being built. It lands here when it is done." : canEdit ? "Arrowsterr picks the keywords that bring buyers and gives each a date." : "Ask an editor to build the Content Plan."}
+          {running ? "Your plan is being built. It lands here when it is done." : canEdit ? "Arrowsterr plans 12 weeks of content. It picks the keywords that bring buyers and gives each a date." : "Ask an editor to build the Content Plan."}
         </EmptyScreen>
         {toast}
       </div>
@@ -602,7 +602,7 @@ export function EditorialCalendar({
       {progress}
       {!items.length && lastDone && !running ? (
         <section className="aw-frame flex flex-col items-center gap-3 px-6 py-12 text-center">
-          <span className="aw-h4">Your Content Plan is empty</span>
+          <span className="aw-h4">Empty Content Plan</span>
           {canEdit ? (
             <BusyButton className="aw-btn aw-btn--accent" onClick={restore} done={null}>
               Restore the AI&apos;s plan

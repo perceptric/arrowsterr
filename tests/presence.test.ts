@@ -4,7 +4,6 @@ import {
   bareHost,
   cleanHost,
   claimValues,
-  gbpKeyword,
   lastEditOf,
   missingTips,
   nameMatches,
@@ -155,11 +154,6 @@ test("a Google Business Profile counts only when it links to the brand's site", 
   assert.equal(parseGbp(result, null).status, "missing");
 });
 
-test("the Google search adds the head office city once", () => {
-  assert.equal(gbpKeyword("HubSpot", "Cambridge"), "HubSpot Cambridge");
-  assert.equal(gbpKeyword("HubSpot", null), "HubSpot");
-  assert.equal(gbpKeyword("Bank of London", "London"), "Bank of London");
-});
 
 test("the list is the brand, then up to 3 competitors without repeats", () => {
   const list = presenceList({ name: "HubSpot", domain: "hubspot.com" }, [

@@ -68,7 +68,6 @@ import { Onboarding, type Checking, type NewBrand, type Welcome } from "./Onboar
 import { PromptsPage } from "./PromptsPage";
 import { ResearchPage, type Tool } from "./research/ResearchPage";
 import type { SeoStart } from "./research/DomainResearch";
-import { SourcesPage } from "./SourcesPage";
 import { AnalyticsPage } from "./AnalyticsPage";
 import { ReportsPage } from "./reports/ReportsPage";
 import { VisitorsPage } from "./VisitorsPage";
@@ -88,16 +87,16 @@ import { errorText } from "@/lib/errors";
 import { ErrorBoundary, ErrorNote } from "./ui";
 
 export type { Brand } from "@/lib/db";
-type Page = "prompts" | "competitors" | "domains" | "urls" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "gap" | ContentPage | "summary" | ZippiePageId | SettingsTab;
+type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "gap" | ContentPage | "summary" | ZippiePageId | SettingsTab;
 type ZippiePageId = "zippie" | "skills" | "knowledge";
 /** Zippie's own pages, in the sidebar's Zippie tab (docs/zippie-skills-plan.md). */
 const ZIPPIE_PAGES: Page[] = ["zippie", "skills", "knowledge"];
 const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Zippie", skills: "Skills", knowledge: "Knowledge" };
 const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
 const RESEARCH: Page[] = ["keywords", "domain", "gap", "calendar"];
-const VISIBILITY: Page[] = ["prompts", "competitors", "domains", "urls"];
+const VISIBILITY: Page[] = ["prompts", "competitors"];
 /** Pages with their own PDF (docs/reports.md, section 32.3). */
-const PDF_OF: Partial<Record<Page, PdfPage>> = { prompts: "prompts", competitors: "competitors", domains: "sources", urls: "sources", keywords: "keywords", domain: "domain", gap: "gap" };
+const PDF_OF: Partial<Record<Page, PdfPage>> = { prompts: "prompts", competitors: "competitors", keywords: "keywords", domain: "domain", gap: "gap" };
 /** Pages with Share, a frozen link anyone can open (docs/reports.md, section 32.7). */
 const SHARE_OF: Partial<Record<Page, "prompts" | "competitors">> = { prompts: "prompts", competitors: "competitors" };
 
@@ -105,8 +104,6 @@ const SHARE_OF: Partial<Record<Page, "prompts" | "competitors">> = { prompts: "p
 const SLUGS: Record<Page, string> = {
   prompts: "/prompts",
   competitors: "/competitors",
-  domains: "/sources",
-  urls: "/sources/urls",
   shopping: "/ai-shopping",
   traffic: "/analytics",
   visitors: "/visitors",
@@ -145,8 +142,10 @@ const ALIASES: Record<string, Page> = {
   "/traffic": "traffic",
   "/agent": "zippie",
   "/overview": "prompts",
-  "/domains": "domains",
-  "/urls": "urls",
+  "/domains": "prompts",
+  "/urls": "prompts",
+  "/sources": "prompts",
+  "/sources/urls": "prompts",
   "/keyword-research": "keywords",
   "/keywords": "keywords",
   "/research": "keywords",
@@ -365,7 +364,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const [topic, setTopic] = useState("All");
   const [focus, setFocus] = useState<string | null>(null); // competitor to open on the Competitors page
   const [focusTopic, setFocusTopic] = useState<string | null>(null); // topic to scroll to on the Prompts page
-  const [seoStart, setSeoStart] = useState<SeoStart | null>(null); // a site or link from Sources to open in Domain Research
+  const [seoStart, setSeoStart] = useState<SeoStart | null>(null); // a site or link to open in Domain Research
   const [error, setError] = useState("");
   const [plan, setPlan] = useState<PlanUsage | null>(null);
   // A Starter on the SEO toolset opens on Keyword Research, the first page it has.
@@ -1002,8 +1001,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               {page === "settings" ? <TimezoneSetting key={`tz-${ws.id}`} sb={sb} ws={ws} /> : null}
             </SettingsPage>
           ) : !view ? (
-            <EmptyScreen drawing="flag" title="Add your first brand">
-              Ask an editor or admin to add one.
+            <EmptyScreen drawing="flag" title="No brands yet">
+              Ask an editor or admin to add your first brand.
             </EmptyScreen>
           ) : plan && trackOf(page) && !plan.open[trackOf(page)!] ? (
             <Glimpse
@@ -1076,18 +1075,6 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
             <ShoppingPage key={view.brand.id} auth={auth} brand={{ id: view.brand.id, name: view.brand.name, domain: view.brand.domain }} canEdit={canEdit} onPublishing={() => go("publishing")} />
           ) : page === "traffic" ? (
             <AnalyticsPage key={view.brand.id} view={view} auth={auth} sb={sb} canEdit={canEdit} />
-          ) : page === "domains" || page === "urls" ? (
-            <SourcesPage
-              key={view.brand.id}
-              view={view}
-              sb={sb}
-              auth={canEdit ? auth : null}
-              reader={auth}
-              onSeo={(target, scope) => {
-                setSeoStart({ target, scope });
-                go("domain");
-              }}
-            />
           ) : (
             <PromptsPage
               key={`${view.brand.id}-${focusTopic ?? ""}`}
@@ -1129,7 +1116,7 @@ const ROLE_LABEL = { owner: "Owner", admin: "Admin", editor: "Editor", viewer: "
 
 /** The toolset a page belongs to. Starter opens one of them. */
 const trackOf = (page: Page): Track | null =>
-  ["prompts", "competitors", "domains", "urls", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "gap", "calendar", "writer", "library"].includes(page) ? "seo" : null;
+  ["prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "gap", "calendar", "writer", "library"].includes(page) ? "seo" : null;
 
 /** The big modules of the app. Each opens to its own pages. */
 const NAV: { group: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
@@ -1140,12 +1127,11 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
       { id: "traffic", label: "Analytics", icon: "trend" },
       { id: "prompts", label: "Prompts", icon: "prompts" },
       { id: "competitors", label: "Competitors", icon: "competitors" },
-      { id: "domains", label: "Sources", icon: "sources", also: ["urls"] },
       { id: "shopping", label: "AI Shopping", icon: "bag" },
     ],
   },
   {
-    group: "Plan & Create",
+    group: "Content",
     icon: "pen",
     items: [
       { id: "keywords", label: "Research", icon: "search", also: ["domain", "gap"] },
@@ -1154,7 +1140,7 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
     ],
   },
   {
-    group: "Publish",
+    group: "Publishing",
     icon: "send",
     items: [
       { id: "library", label: "Drafts", icon: "book" },
@@ -1361,7 +1347,7 @@ function Sidebar({
                 type="button"
                 onClick={async () => {
                   wsMenu.close();
-                  const name = await askText({ title: "Name your new workspace", action: "Create" });
+                  const name = await askText({ title: "New workspace", action: "Create" });
                   if (name) await onNewWorkspace(name);
                 }}
                 className="flex h-8 w-full items-center rounded-aw px-2 text-left text-[13px] text-body hover:bg-surface-2"

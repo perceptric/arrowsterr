@@ -123,25 +123,25 @@ const AI_FIELDS: {
 }[] = [
   {
     id: "about",
-    label: "About the business",
+    label: "Business",
     hint: "What you sell, who you are, what makes you different. Facts the AI can use.",
     rows: 4,
   },
   {
     id: "audience",
-    label: "Who you write for",
+    label: "Audience",
     hint: "The readers and buyers. Their job, their problems, how much they know.",
     rows: 3,
   },
   {
     id: "voice",
-    label: "How you write",
+    label: "Voice",
     hint: "Tone, style and rules. For example: short sentences, US spelling, no jargon.",
     rows: 3,
   },
   {
     id: "avoid",
-    label: "Never do or say",
+    label: "Off-limits",
     hint: "Claims, words, competitors or topics the AI must stay away from.",
     rows: 3,
   },
@@ -279,7 +279,7 @@ export function AccessSettings({ sb, ws, email }: { sb: SupabaseClient; ws: Work
       <section className="flex flex-col gap-4 rounded-aw border border-rule p-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h3 className="aw-h4">Join with a company email</h3>
+            <h3 className="aw-h4">Email domain access</h3>
             <p className="aw-small mt-1">
               {shared
                 ? `You sign in with ${domain}, which anyone can sign up for. An admin with a company email can turn this on.`
@@ -359,7 +359,7 @@ export function RetentionSettings({ plan }: { plan: PlanUsage | null }) {
           <thead>
             <tr>
               <th>Data</th>
-              <th>How long we keep it</th>
+              <th>Kept for</th>
             </tr>
           </thead>
           <tbody>
@@ -373,7 +373,7 @@ export function RetentionSettings({ plan }: { plan: PlanUsage | null }) {
         </table>
       </div>
       <section className="flex flex-col gap-2">
-        <h3 className="aw-h4">Removing data</h3>
+        <h3 className="aw-h4">Data removal</h3>
         <ul className="aw-list aw-list--tight">
           <li className="text-[15px]!">Removing a brand deletes all of its answers and history.</li>
           <li className="text-[15px]!">

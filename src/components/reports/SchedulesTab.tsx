@@ -38,7 +38,7 @@ type Schedule = {
 };
 type Send = { id: string; due_at: string; status: "working" | "sent" | "failed"; sent_at: string | null; error: string | null; file_ids: string[]; recipients?: string[] };
 const COLS = "id, brand_id, name, pages, design, params, cadence, weekday, monthday, hour, timezone, recipients, subject, active, next_run_at, last_run_at, created_at";
-const AI_PAGES = PDF_PAGES.filter((p): p is { id: AiPage; title: string } => p.id === "prompts" || p.id === "competitors" || p.id === "sources");
+const AI_PAGES = PDF_PAGES.filter((p): p is { id: AiPage; title: string } => p.id === "prompts" || p.id === "competitors");
 const DAYS = [7, 30, 60, 90];
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 const at = (t: string, tz: string) => new Date(t).toLocaleString("en-US", { timeZone: tz, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
@@ -135,7 +135,7 @@ export function SchedulesTab({
         </div>
       ) : null}
       {!list.length ? (
-        <EmptyScreen drawing="clock" title="Send reports on a schedule" fill={false} action={max > 0 ? addButton : canEdit ? upgrade : undefined}>
+        <EmptyScreen drawing="clock" title="Scheduled reports" fill={false} action={max > 0 ? addButton : canEdit ? upgrade : undefined}>
           {max > 0 ? "Pick a brand, its pages and who gets them." : "Scheduled reports are on Starter and up."}
         </EmptyScreen>
       ) : (

@@ -130,7 +130,6 @@ export const TASK_COST = {
   ai: 3, // a small AI job: ideas, a summary, prompt suggestions
   mcp: 1, // one MCP tool call or skill step that reads or changes the workspace; keyword_research uses keyword, domain_overview uses domain
   guideline: 10, // reading a site for its brand guideline
-  presence: 2, // one brand's Trustpilot and Google Business Profile check, kept a week
   article: ARTICLE_TASKS, // pricing v8: one Agentic Writer article
   refresh: 100, // a refresh of a live page from its Search Console searches (Analytics, pageRefreshServer.ts)
 } as const;
@@ -141,7 +140,7 @@ export const TASK_COST = {
  */
 export type Track = "visibility" | "seo";
 export const TRACKS: Record<Track, { label: string; short: string; text: string }> = {
-  visibility: { label: "AI Visibility", short: "AI Visibility", text: "Prompts checked daily across AI, competitors, sources and reports" },
+  visibility: { label: "AI Visibility", short: "AI Visibility", text: "Prompts checked daily across AI, competitors and reports" },
   seo: { label: "SEO Research", short: "SEO Research", text: "Keyword, domain and competitive research, Content Plan, the Editorial Calendar and the Agentic Writer" },
 };
 
