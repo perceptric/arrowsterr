@@ -90,3 +90,85 @@ export function sumScores(list: Score[]) {
     modulesAvg: Math.round((total((s) => s.modules) / n) * 10) / 10,
   };
 }
+
+// ─────────────── usefulness ───────────────
+// What a reader gets, beyond the house rules: the questions people ask that the article answers, the brief's names it
+// uses, how often it cites, and the judge's and the score's verdicts from the run (writerDraft.ts styled.review).
+
+export type Usefulness = {
+  /** People Also Ask questions, and those the article answers (most of a question's words appear in it). */
+  questions: number;
+  answered: number;
+  /** The brief's entities, and those the article names. */
+  entities: number;
+  entitiesUsed: number;
+  /** Links to a source page per 1,000 words. */
+  citesPer1k: number;
+  /** The draft's score (draftScore.ts, 0 to 100) and the judge's information gain (0 to 10), when the run had them. */
+  draftScore: number | null;
+  gain: number | null;
+  /** Lines the fact check repaired from the sources, and lines it cut. */
+  repaired: number;
+  cut: number;
+  faqSchema: boolean;
+  proof: "Ship" | "Hold" | null;
+};
+
+const ANSWERED = 0.6; // share of a question's words the article must use
+const QUESTION_WORD = 3; // words longer than this count
+const PER_K = 1000;
+const COMMON = new Set(["what", "when", "where", "which", "does", "with", "your", "that", "this", "from", "have", "best"]);
+// Anything between words: matches the " " in "cheap crm", rejects "crm".
+const WORD_GAP = /[^\p{L}\p{N}]+/u;
+
+export function usefulness(
+  sections: Section[],
+  pack: ResearchPack,
+  opts: { entities?: string[]; draftScore?: number | null; gain?: number | null; repaired?: number; cut?: number; faqSchema?: boolean; proof?: "Ship" | "Hold" | null } = {},
+): Usefulness {
+  const text = plain(sections.map((s) => [s.h2, ...s.blocks.map(blockText)].join("\n")).join("\n")).toLowerCase();
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const answered = pack.questions.filter((q) => {
+    const want = q.question.toLowerCase().split(WORD_GAP).filter((w) => w.length > QUESTION_WORD && !COMMON.has(w));
+    return want.length > 0 && want.filter((w) => text.includes(w)).length / want.length >= ANSWERED;
+  }).length;
+  const entities = opts.entities ?? [];
+  const sources = new Set(pack.pages.map((p) => urlKey(p.url)));
+  const raw = sections.map((s) => s.blocks.map(blockText).join("\n")).join("\n");
+  const cites = [...raw.matchAll(/\]\(([^)\s]+)\)/g)].filter((m) => sources.has(urlKey(m[1]))).length;
+  return {
+    questions: pack.questions.length,
+    answered,
+    entities: entities.length,
+    entitiesUsed: entities.filter((e) => e.trim() && text.includes(e.toLowerCase())).length,
+    citesPer1k: words ? Math.round((cites / words) * PER_K * 10) / 10 : 0,
+    draftScore: opts.draftScore ?? null,
+    gain: opts.gain ?? null,
+    repaired: opts.repaired ?? 0,
+    cut: opts.cut ?? 0,
+    faqSchema: opts.faqSchema ?? false,
+    proof: opts.proof ?? null,
+  };
+}
+
+/** Totals across topics, for the run's summary. */
+export function sumUsefulness(list: Usefulness[]) {
+  const avg = (f: (u: Usefulness) => number | null) => {
+    const vals = list.map(f).filter((v): v is number => v !== null);
+    return vals.length ? Math.round((vals.reduce((a, v) => a + v, 0) / vals.length) * 10) / 10 : null;
+  };
+  const total = (f: (u: Usefulness) => number) => list.reduce((a, u) => a + f(u), 0);
+  return {
+    questionsAnswered: total((u) => u.questions) ? Math.round((total((u) => u.answered) / total((u) => u.questions)) * 100) : null,
+    entitiesUsed: total((u) => u.entities) ? Math.round((total((u) => u.entitiesUsed) / total((u) => u.entities)) * 100) : null,
+    citesPer1k: avg((u) => u.citesPer1k),
+    draftScoreAvg: avg((u) => u.draftScore),
+    gainAvg: avg((u) => u.gain),
+    repaired: total((u) => u.repaired),
+    cut: total((u) => u.cut),
+    faqSchema: total((u) => (u.faqSchema ? 1 : 0)),
+    ship: total((u) => (u.proof === "Ship" ? 1 : 0)),
+    hold: total((u) => (u.proof === "Hold" ? 1 : 0)),
+    articles: list.length,
+  };
+}

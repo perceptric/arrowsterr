@@ -7,7 +7,9 @@ import { enqueue, finish, retry, type Job } from "./jobs";
 import { NOTES_SCHEMA } from "./articleNotes";
 import { allSuggestions } from "./kwReport";
 import { publishAfterDraft } from "./writerPublish";
-import { drive, runBrief, toPack, type ResearchRows, type BriefDeps, type BriefRow, type BriefStore, type Outcome, type ResearchPack, type WriterContext } from "./writerBrief";
+import { drive, profileText, promptsFor, runBrief, toPack, type AiView, type ResearchRows, type BriefDeps, type BriefRow, type BriefStore, type Outcome, type ResearchPack, type WriterContext } from "./writerBrief";
+import { latestAnswersFor, listRuns, type Profile } from "./db";
+import { FLOW_SCHEMA, GAIN_SCHEMA } from "./writerFlow";
 import { chainDraft, CHECK_SCHEMA, requestDraft, runDraft, SECTION_SCHEMA, type DraftAsk, type DraftDeps, type DraftRow, type DraftStore, type QuotaStore, type ChainStore } from "./writerDraft";
 import { MODULE_SCHEMA } from "./writerModules";
 import { ensureBrandSetup } from "./brandSetupServer";
@@ -25,6 +27,13 @@ import { draftImages } from "./writerImagesServer";
 
 /** The model every writer call uses. Sonnet 5.5 unless WRITER_MODEL says otherwise. */
 export const writerModel = () => process.env.WRITER_MODEL?.trim() || claudeModel();
+/**
+ * The judge: a stronger model than the writer for the calls that grade the draft (the style review, the fact check
+ * and the information gain check). Opus 5.5 unless JUDGE_MODEL says otherwise. Opus 5.5 and Sonnet 5.5 refuse a
+ * temperature, so the judge's steadiness comes from effort "high" and a JSON schema.
+ */
+export const judgeModel = () => process.env.JUDGE_MODEL?.trim() || "claude-opus-5-5";
+const judge = () => ({ model: judgeModel(), effort: "high" as const });
 
 const must = <T>(r: { data: T; error: { message: string } | null }) => {
   if (r.error) throw new Error(r.error.message);
@@ -73,7 +82,10 @@ export function draftStore(db: SupabaseClient): DraftStore {
         if (there?.meta?.writer_draft_id === d.id) mine = there;
         else if (there) must(await db.from("docs").update({ calendar_item_id: null }).eq("id", there.id));
       }
-      const meta = { ...doc.meta, ...(mine?.meta ?? {}), status: "ready", writer_draft_id: d.id };
+      // A person's own meta wins over the draft's, except the FAQ schema the draft made itself: it follows the new FAQ.
+      const old = mine?.meta ?? {};
+      const schema = doc.meta.schema && (!old.schema || old.schemaAuto) ? { schema: doc.meta.schema, schemaAuto: true } : {};
+      const meta = { ...doc.meta, ...old, ...schema, status: "ready", writer_draft_id: d.id };
       const row = { title: doc.title, content: doc.content, words: doc.words, meta, updated_at: at };
       if (mine) {
         // The old text is saved first (053_library_review.sql), so a regenerate can always be undone by hand.
@@ -139,18 +151,40 @@ export async function loadResearch(db: SupabaseClient, runId: string): Promise<R
   return toPack({ run: r, pages: (must(pages) ?? []) as ResearchRows["pages"], answers: (must(answers) ?? []) as ResearchRows["answers"] });
 }
 
-/** The brand, its voice, kit and guidelines, and its sitemap for internal links. */
-export async function loadWriterContext(db: SupabaseClient, siteId: string, brandId: string | null): Promise<WriterContext> {
-  const site = must(await db.from("sites").select("name, domain, brand_id, pages").eq("id", siteId).maybeSingle()) as { name: string; domain: string; brand_id: string | null; pages: { url: string }[] | null } | null;
+/**
+ * The brand, its voice, kit and guidelines, its profile as brand facts, its sitemap for internal links and, with a
+ * keyword, what AI answers say about the topic today for the brand's tracked prompts.
+ */
+export async function loadWriterContext(db: SupabaseClient, siteId: string, brandId: string | null, keyword?: string): Promise<WriterContext> {
+  const site = must(await db.from("sites").select("name, domain, brand_id, pages, profile").eq("id", siteId).maybeSingle()) as { name: string; domain: string; brand_id: string | null; pages: { url: string }[] | null; profile: Profile | null } | null;
   if (!site) throw new Error("This topic's website was deleted.");
   const id = brandId ?? site.brand_id;
-  const brand = id ? ((must(await db.from("brands").select("name, domain").eq("id", id).maybeSingle()) as { name: string; domain: string } | null) ?? null) : null;
+  const brand = id ? ((must(await db.from("brands").select("name, domain, prompts, profile").eq("id", id).maybeSingle()) as { name: string; domain: string; prompts: string[] | null; profile: Profile | null } | null) ?? null) : null;
   const ctx = id ? await loadBrandContext(db, id) : { voice: null, kit: null, guidelines: null, sample: DEFAULT_SAMPLE };
+  const name = brand?.name || site.name;
+  const ai = id && keyword ? await loadAiView(db, id, name, brand?.prompts ?? [], keyword).catch(() => null) : null;
   return {
-    brand: { name: brand?.name || site.name, domain: (brand?.domain || site.domain).replace(/^https?:\/\//, "").replace(/\/.*$/, "") },
+    brand: { name, domain: (brand?.domain || site.domain).replace(/^https?:\/\//, "").replace(/\/.*$/, "") },
     ...ctx,
     sitemap: (Array.isArray(site.pages) ? site.pages : []).map((p) => p?.url).filter((u): u is string => typeof u === "string").slice(0, 400),
+    profile: profileText({ ...(brand?.profile ?? {}), ...(site.profile ?? {}) }) || undefined,
+    ai,
   };
+}
+
+/** What AI answers said in the last 60 days for the brand's prompts on this topic, and the pages they cited most. */
+async function loadAiView(db: SupabaseClient, brandId: string, brand: string, prompts: string[], keyword: string): Promise<AiView | null> {
+  const picked = promptsFor(prompts, keyword);
+  if (!picked.length) return null;
+  const since = new Date(Date.now() - 60 * 864e5).toISOString();
+  const [answers, runs] = await Promise.all([latestAnswersFor(db, brandId, picked, since), listRuns(db, brandId, 30)]);
+  const seen = new Set<string>();
+  const latest = answers.filter((a) => a.text && !seen.has(`${a.prompt}|${a.engine}`) && seen.add(`${a.prompt}|${a.engine}`)).slice(0, 6);
+  const count = new Map<string, number>();
+  for (const r of runs) for (const c of r.chats ?? []) if (picked.includes(c.prompt)) for (const src of c.sources ?? []) count.set(src.url, (count.get(src.url) ?? 0) + 1);
+  const cited = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([url, n]) => ({ url, n }));
+  const named = (t: string) => t.toLowerCase().includes(brand.toLowerCase());
+  return latest.length || cited.length ? { answers: latest.map((a) => ({ engine: a.engine, prompt: a.prompt, text: a.text, named: named(a.text) })), cited } : null;
 }
 
 // ─────────────── paid calls ───────────────
@@ -162,7 +196,7 @@ const briefDeps = (db: SupabaseClient): BriefDeps => ({
     // The brand's kit, guidelines and voice are filled in the first time they're needed (brandSetupServer.ts).
     await ensureBrandSetup(db, b.brand_id);
     // The piece's funnel stage rides along: a BOFU brief is a listicle (listicle.ts).
-    const [ctx, item] = await Promise.all([loadWriterContext(db, b.site_id, b.brand_id), db.from("calendar_items").select("stage").eq("id", b.item_id).maybeSingle()]);
+    const [ctx, item] = await Promise.all([loadWriterContext(db, b.site_id, b.brand_id, b.keyword), db.from("calendar_items").select("stage").eq("id", b.item_id).maybeSingle()]);
     return { ...ctx, stage: ((item.data as { stage?: WriterContext["stage"] } | null)?.stage ?? null) };
   },
   write: (prefix, prompt, schema) => askJson(prompt, schema, { prefix, model: writerModel(), maxTokens: 20000 }),
@@ -186,13 +220,17 @@ const draftDeps = (db: SupabaseClient): DraftDeps => ({
   async context(d, b) {
     if (!b.research_run_id) throw new Error("The brief behind this draft has no research.");
     await ensureBrandSetup(db, d.brand_id);
-    const [ctx, pack] = await Promise.all([loadWriterContext(db, d.site_id, d.brand_id), loadResearch(db, b.research_run_id)]);
+    const [ctx, pack] = await Promise.all([loadWriterContext(db, d.site_id, d.brand_id, b.keyword), loadResearch(db, b.research_run_id)]);
     return { ctx, pack };
   },
   writeSection: (prefix, prompt) => askJson(prompt, SECTION_SCHEMA, { prefix, model: writerModel(), maxTokens: 4000 }),
-  check: (prefix, prompt) => askJson(prompt, CHECK_SCHEMA, { prefix, model: writerModel(), maxTokens: 3000 }),
+  // The whole-draft pass for flow and repeats, right after the sections (writerFlow.ts).
+  flow: (prefix, prompt) => askJson(prompt, FLOW_SCHEMA, { prefix, model: writerModel(), maxTokens: 6000 }),
+  // The judge's calls. Opus 5.5 always thinks, so they get room for it.
+  check: (prefix, prompt) => askJson(prompt, CHECK_SCHEMA, { prefix, ...judge(), maxTokens: 16000 }),
+  gain: (prefix, prompt) => askJson(prompt, GAIN_SCHEMA, { prefix, ...judge(), maxTokens: 12000 }),
   // The writing skills are the cached system prompt, shared by every article's review and fixes.
-  styleReview: (prefix, prompt) => askJson(prompt, REVIEW_SCHEMA, { system: STYLE_SYSTEM, prefix, model: writerModel(), maxTokens: 6000 }),
+  styleReview: (prefix, prompt) => askJson(prompt, REVIEW_SCHEMA, { system: STYLE_SYSTEM, prefix, ...judge(), maxTokens: 16000 }),
   styleFix: (prefix, prompt) => askJson(prompt, SECTION_SCHEMA, { system: STYLE_SYSTEM, prefix, model: writerModel(), maxTokens: 5000 }),
   // The polish pass: five more writing skills as their own cached system prompt (writerPolish.ts).
   polish: (prefix, prompt) => askJson(prompt, POLISH_SCHEMA, { system: POLISH_SYSTEM, prefix, model: writerModel(), maxTokens: 8000 }),

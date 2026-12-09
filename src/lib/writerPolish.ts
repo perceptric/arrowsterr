@@ -205,3 +205,11 @@ export function proofDraft(sections: Section[], opts: { examples?: { name: strin
   const lint = lintDraft(sections, opts.examples ?? [], opts.allow ?? []).length;
   return { verdict: reasons.length ? "Hold" : "Ship", reasons: [...new Set(reasons)].slice(0, 30), lint };
 }
+
+/** The proof's Hold reasons on a saved draft (writer_drafts.styled), or null when it may go out. Autopilot never sends a
+ * held draft to the site (writerPublish.ts). */
+export function holdReasons(styled: unknown): string[] | null {
+  const proof = (styled as { proof?: { verdict?: string; reasons?: unknown } } | null)?.proof;
+  if (proof?.verdict !== "Hold") return null;
+  return (Array.isArray(proof.reasons) ? proof.reasons : []).map(String).filter(Boolean);
+}

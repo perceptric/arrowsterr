@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkedNumbers, scoreArticle, sumScores } from "../src/lib/writerScore.ts";
+import { checkedNumbers, scoreArticle, sumScores, sumUsefulness, usefulness } from "../src/lib/writerScore.ts";
 import type { ResearchPack } from "../src/lib/writerBrief.ts";
 import type { Section } from "../src/lib/writerDraft.ts";
 
@@ -32,4 +32,21 @@ test("a number the research has is sourced, a made-up one is not, and stray link
   const sum = sumScores([s, s]);
   assert.equal(sum.unsourcedNumbers, 2);
   assert.equal(sum.imagesAvg, 2);
+});
+
+test("usefulness counts the questions answered, the names used and the cites per 1,000 words", () => {
+  const sections = [
+    { key: "intro", h2: "", blocks: [{ type: "p" as const, text: "The cheapest CRM plan costs little. See [the guide](https://a.com/crm).", items: [], rows: [] }] },
+  ];
+  const pack = { keyword: "crm", pages: [{ url: "https://a.com/crm", title: "", domain: "a.com", kind: "serp" as const, position: 1, words: 1, headings: [], body: "" }], questions: [{ question: "What is the cheapest CRM plan?", answer: null }, { question: "How do pipelines work?", answer: null }], aiOverview: "", answers: [] };
+  const u = usefulness(sections, pack, { entities: ["CRM", "Salesforce"], draftScore: 82, gain: 7, repaired: 1, cut: 2, faqSchema: true, proof: "Ship" });
+  assert.equal(u.questions, pack.questions.length);
+  assert.equal(u.answered, 1);
+  assert.equal(u.entitiesUsed, 1);
+  assert.ok(u.citesPer1k > 0);
+  const sum = sumUsefulness([u, { ...u, proof: "Hold", gain: null }]);
+  assert.equal(sum.questionsAnswered, 50);
+  assert.equal(sum.gainAvg, 7, "a run without the gain check is left out of the average");
+  assert.equal(sum.ship, 1);
+  assert.equal(sum.hold, 1);
 });

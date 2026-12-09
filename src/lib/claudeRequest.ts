@@ -22,7 +22,7 @@ export type AskOpts = {
   searches?: number;
   maxTokens?: number;
   model?: string;
-  effort?: "low" | "medium" | "high";
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
   schema?: Record<string, unknown>;
   prefix?: string;
   system?: string;

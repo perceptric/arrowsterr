@@ -18,7 +18,7 @@ export type SectionAsk = { part: { kind: "intro" } | { kind: "section"; h2: stri
 async function setup(db: SupabaseClient, b: BriefRow) {
   if (!b.brief) throw new Error("This article has no brief yet. Generate the brief first.");
   if (!b.research_run_id) throw new Error("This article's brief has no research. Regenerate the brief.");
-  const [ctx, pack] = await Promise.all([loadWriterContext(db, b.site_id, b.brand_id), loadResearch(db, b.research_run_id)]);
+  const [ctx, pack] = await Promise.all([loadWriterContext(db, b.site_id, b.brand_id, b.keyword), loadResearch(db, b.research_run_id)]);
   const sources = sourcesFor(b.brief, pack);
   return { ctx, brief: b.brief, prefix: `${contextPrefix(ctx, pack, sources)}\n\n${briefText(b.brief, b.notes)}`, sources };
 }

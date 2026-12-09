@@ -108,15 +108,17 @@ The `write_article` steps become:
 
 | Step | What happens | Model |
 |---|---|---|
-| 1. Sections | One call each, as today, with the voice sample, the house rules and the examples in the cached prefix | Sonnet 5.5 |
+| 1. Sections | One call each, with the voice sample, the house rules, the examples, the brand facts and what AI answers say today in the cached prefix. Each section reads the whole draft so far (up to 16,000 characters, from the end) | Sonnet 5.5 |
+| 1b. Flow | One call reads the whole draft and fixes what writing it a section at a time breaks: repeats, sections that open the same way, seams and clashes (section 11) | Sonnet 5.5 |
 | 2. Style lint | Code checks every sentence against the house rules: dashes, banned words, "not X, Y" patterns, short sentences, paragraph length, words since the last list, "quietly", repeated adverbs, missing "{Name} is a..." openers | none |
-| 3. Style review | One call reads the whole draft against the rules (the method of the humanizer, anti-ai-writing strict review and writing-enforcer skills, written as our own rules) and returns the ids of lines that break them, with the reason | Sonnet 5.5 |
+| 3. Style review | One call reads the whole draft against the rules (the method of the humanizer, anti-ai-writing strict review and writing-enforcer skills, written as our own rules) and returns the ids of lines that break them, with the reason | Opus 5.5 (the judge) |
 | 4. Style fix | One call rewrites only the flagged lines from steps 2 and 3, keeping facts and links. Step 2 runs again; a line that still fails keeps its fixed text and is listed in the draft's review notes | Sonnet 5.5 |
-| 5. Claim check | As today: unsupported claims are cut, links checked | Sonnet 5.5 |
+| 4b. Score round | The draft's score and its information gain over the top pages; below the bar, the sections they name are revised once (section 11) | Opus 5.5 for the gain, Sonnet 5.5 for the revise |
+| 5. Claim check | The judge reads the source pages at length. A line they don't support is repaired from the pages when it can be, and cut when it can't. Links checked, then the lint runs again | Opus 5.5 (the judge) |
 | 6. Proofread | Code: a title's number matches the count of items ("11 Best" and 11 H2s), dates match their weekdays, no leftover markers, no repeated paragraphs | none |
 | 7. Images | Screenshots, then the image specs (one call) and renders, then each image goes in where the outline put it | Sonnet 5.5 for specs |
 | 8. Modules | As today | Sonnet 5.5 |
-| 9. Save | Into the doc, Status Ready | none |
+| 9. Save | Into the doc, Status Ready, with the FAQ as FAQPage structured data in the doc's meta | none |
 
 Each step saves its output before the next, as today, so a killed job starts where it stopped and pays once. The Library's draft view shows a **Review notes** panel: lines the style fix could not clear, facts in `checks`, and screenshots that need a person.
 
@@ -180,3 +182,26 @@ Setting up a brand costs about $0.04 once (the kit and guidelines calls), so abo
 | **Monthly total** | **~$442** | **~$4,432** |
 
 That adds about $147 at Beta and about $1,482 at Growth over today's article cost.
+
+## 11. Flow, gain and the score
+
+`src/lib/writerFlow.ts` holds the passes that read the whole draft. All of them save their output, so a killed job picks up where it stopped.
+
+**What the writer knows.** The cached prefix carries the brand's profile as brand facts (products, customers, features, position, competitors and the team's own facts, from `knowledgeText` in `writerAgent.ts`), and what AI answers said in the last 60 days for the brand's three tracked prompts closest to the keyword, with the pages they cite most (`loadAiView` in `writerServer.ts`). The writer may state brand facts about the brand. It reads the AI answers to see what to beat, and never cites them or takes a fact from them. The research reads up to 15 cited pages, and the prompts read up to 16 sources.
+
+**Flow.** Right after the sections, one call reads the draft by section with an id on every line. It returns line edits and cuts for repeats, openers, seams and clashes. Each edit passes the fact audit and the lint (`applyEdits`). A cut never touches a line with a link, a block an edit changed, or the last line of a block.
+
+**The judge.** The style review, the fact check and the gain check run on a stronger model than the writer: `JUDGE_MODEL`, Opus 5.5 by default, at effort "high". Opus 5.5 and Sonnet 5.5 refuse a temperature setting, so the judge's steadiness comes from the effort level and a JSON schema. The fact check and the gain check read the source pages at 12,000 characters each (`judgePrefix` in `writerBrief.ts`). Their calls are long, so a job turn that has already saved something leaves them to the next turn once it is 20 seconds in (`JUDGE_START_MS`).
+
+**Repairs.** The fact check returns a fix with each line it names: the line rewritten so a source page supports it. A fix is kept when every number it adds is in the pages, the notes or the brand facts, and the lint finds no more in it than in the old line. Otherwise the line is cut. The draft keeps both lists (`checked.fixed`, `checked.cut`) and the lint count after.
+
+**Score round.** Before the fact check, the draft gets its score (`draftScore.ts`, 0 to 100) and, from the judge, its information gain over the top pages (0 to 10) with the sections that only restate them. Under 75 points or under 6 for gain, each section they point to is revised once: what the top pages miss, the brief's missing names, and more depth when the draft is short. A revise may add a value only when a source or a note holds it (`reviseAudit`). The score on the finished draft is saved as `styled.score`.
+
+**FAQ.** Each FAQ answer gets the fact notes that share the most words with its question. The finished FAQ becomes FAQPage JSON-LD in `meta.schema`, which Publish sends to WordPress and the other sites. A regenerated draft refreshes the schema it made, and leaves one a person wrote.
+
+**Autopilot.** A draft the proof holds (Hold) stays in Drafts. The Autopilot chat says why, and nothing goes to the site.
+
+**Eval.** `node scripts/writer-baseline.mjs` runs this production path on the 20 recorded topics into `tests/fixtures/writer/latest`, with fact notes, flow, polish, the judge and the gain check. Each article saves its usefulness next to its score: People Also Ask questions answered, the brief's names used, cites per 1,000 words, the draft score, the gain, repairs, cuts, the FAQ schema and the proof. `--fake` checks the wiring for free.
+
+**Cost.** The judge costs twice the writer per token ($4 and $20 per million on Opus 5.5). The fact check writes the long judge prefix to the cache once (about 48K tokens), and the gain check reads it at a tenth of the price. Our estimate is about $0.60 more per article; the eval's usage numbers are the check.
+

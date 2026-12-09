@@ -85,7 +85,11 @@ function minus(a: string[], b: string[]): string[] {
  * Compare a text before and after an edit. names: protected names that must not disappear (the brand, example names,
  * source names). maxCut: the share of words that may go (0.3).
  */
-export function factAudit(before: string, after: string, opts: { names?: string[]; maxCut?: number } = {}): Audit {
+/**
+ * mayAdd: values ("number 12", as values() writes them) and link addresses an edit may add, because a source or a
+ * fact note already holds them. The revise round uses it; every other edit adds nothing.
+ */
+export function factAudit(before: string, after: string, opts: { names?: string[]; maxCut?: number; mayAdd?: { values?: Set<string>; links?: Set<string> } } = {}): Audit {
   const a = norm(before);
   const b = norm(after);
   const reasons: string[] = [];
@@ -108,14 +112,14 @@ export function factAudit(before: string, after: string, opts: { names?: string[
   const va = values(before);
   const vb = values(after);
   const lost = minus(va, vb);
-  const added = minus(vb, va);
+  const added = minus(vb, va).filter((v) => !opts.mayAdd?.values?.has(v));
   if (lost.length) block(`lost ${lost.join("; ")}`);
   if (added.length) block(`added ${added.join("; ")}`);
 
   const la = links(before);
   const lb = links(after);
   const lostLinks = minus(la, lb);
-  const addedLinks = minus(lb, la);
+  const addedLinks = minus(lb, la).filter((l) => !opts.mayAdd?.links?.has(l));
   if (lostLinks.length) block(`lost link ${lostLinks.join(", ")}`);
   if (addedLinks.length) block(`added link ${addedLinks.join(", ")}`);
 

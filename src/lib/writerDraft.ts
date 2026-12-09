@@ -9,8 +9,12 @@
 // Every step saves its output, so a killed job restarts where it stopped and never pays twice for a finished step.
 // Pure: the database and the paid calls come in as `store` and `deps` (writerServer.ts), so tests run it offline.
 import type { BriefRow, Outcome, PlannedModule, ResearchPack, SourcePage, WriterBrief, WriterContext } from "./writerBrief.ts";
-import { draftPrefix } from "./writerBrief.ts";
-import { lintDraft, type Finding } from "./houseRules.ts";
+import { draftPrefix, judgePrefix } from "./writerBrief.ts";
+import { lintDraft, lintText, type Finding } from "./houseRules.ts";
+import { values } from "./factAudit.ts";
+import { scoreDraft } from "./draftScore.ts";
+import type { PmNode } from "./docHtml.ts";
+import { applyFlow, cleanGain, flowPrompt, gainPrompt, GAIN_MIN, reviseAsks, reviseAudit, revisePrompt, SCORE_MIN, type FlowOut, type Gain } from "./writerFlow.ts";
 import { CLAIM_METHOD, findingsFor, fixPrompt, lengthPrompt, mergeFindings, proofreadTitle, reviewPrompt, styleResult } from "./writerStyle.ts";
 import { allowedTerms } from "./houseLint.ts";
 import { tidy } from "./tidy.ts";
@@ -29,7 +33,11 @@ export type Section = { key: string; h2: string; blocks: Block[] };
 /** A module as the draft built it. text is a template's plain version (interactiveTemplates.ts), which goes in the
  * article right after the block. */
 export type ModuleState = { status: "ok" | "retry" | "dropped"; attempts: number; html: string | null; error: string | null; text?: TemplateBlock[] };
-export type Checked = { sections: Section[]; cut: { id: string; why: string }[]; unlinked: number };
+/** The fact check's result: lines it cut, lines it repaired from the sources, links it took out, and the lint after. */
+export type Checked = { sections: Section[]; cut: { id: string; why: string }[]; unlinked: number; fixed?: { id: string; before: string; after: string; why: string }[]; lint?: number };
+/** The score round before the fact check (writerFlow.ts): the score and the gain, what each section was asked to change,
+ * and how far the revise got. after is the score once the revise is done. */
+export type Review = { score: number; fixes: string[]; gain: Gain | null; asks: [number, string[]][]; next: number; revised: string[]; blocked: { key: string; why: string }[]; after?: number; done?: boolean };
 /** A line the style passes changed or flagged, by its claim id (claimLines). */
 export type StyleNote = { id: string; rule: string; before: string; after: string | null };
 export type Styled = {
@@ -53,6 +61,13 @@ export type Styled = {
   blocked?: { key: string; why: string }[];
   /** The proof on the finished draft: Ship, or Hold with the reasons. */
   proof?: Proof;
+  /** The flow pass over the whole draft (writerFlow.ts), and the sections after it, which the style passes start from. */
+  flow?: FlowOut | null;
+  base?: Section[];
+  /** The score round between the style passes and the fact check. */
+  review?: Review;
+  /** The score (draftScore.ts) on the finished draft. */
+  score?: number;
   done?: boolean;
 };
 
@@ -83,7 +98,7 @@ export type DraftRow = {
   ready_at: string | null;
 };
 
-export type DocOut = { title: string; content: Record<string, unknown>; words: number; meta: { title: string; metaTitle: string; description: string; slug: string; image?: string } };
+export type DocOut = { title: string; content: Record<string, unknown>; words: number; meta: { title: string; metaTitle: string; description: string; slug: string; image?: string; schema?: string; schemaAuto?: boolean } };
 
 export type DraftStore = {
   draft(id: string): Promise<DraftRow | null>;
@@ -95,7 +110,12 @@ export type DraftStore = {
 export type DraftDeps = {
   context(d: DraftRow, b: BriefRow): Promise<{ ctx: WriterContext; pack: ResearchPack }>;
   writeSection(prefix: string, prompt: string): Promise<unknown>;
+  /** The flow pass over the whole draft (FLOW_SCHEMA). Without it, the style passes start from the sections as written. */
+  flow?: (prefix: string, prompt: string) => Promise<unknown>;
+  /** The fact check, by the judge, reading the source pages at length (judgePrefix). */
   check(prefix: string, prompt: string): Promise<unknown>;
+  /** The information gain check, by the judge (GAIN_SCHEMA). Without it, only the score decides the revise. */
+  gain?: (prefix: string, prompt: string) => Promise<unknown>;
   /** The style review and fix (writerStyle.ts), with the writing skills as a cached system prompt. Without them, only the lint runs. */
   styleReview?: (prefix: string, prompt: string) => Promise<unknown>;
   styleFix?: (prefix: string, prompt: string) => Promise<unknown>;
@@ -113,6 +133,7 @@ export type DraftDeps = {
 };
 
 export const BUDGET_MS = 90_000; // a turn plus one long call stays under the worker route's 300 seconds
+export const JUDGE_START_MS = 20_000; // the judge's long calls start only this early in a turn, so they fit in it too
 export const MODULE_TRIES = 2; // the first build and one retry
 const FAQ = "Frequently asked questions";
 
@@ -133,8 +154,31 @@ export function planSections(b: WriterBrief): SectionPlan[] {
   return [
     { key: "intro", kind: "intro", h2: "", points: [b.angle, b.searchIntent].filter(Boolean), h3: [], sources: b.outline[0]?.sources ?? [], cta: false, ...fromCard("intro") },
     ...h2,
-    ...(b.faqs.length ? [{ key: "faq", kind: "faq" as const, h2: FAQ, points: b.faqs.map((f) => `${f.question} ${f.answer}`), h3: b.faqs.map((f) => ({ title: f.question, points: [f.answer] })), sources: [], cta: false }] : []),
+    ...(b.faqs.length ? [{ key: "faq", kind: "faq" as const, h2: FAQ, points: b.faqs.map((f) => `${f.question} ${f.answer}`), h3: b.faqs.map((f) => ({ title: f.question, points: [f.answer] })), sources: [], cta: false, ...(b.notes ? { facts: faqFacts(b) } : {}) }] : []),
   ];
+}
+
+const FAQ_NOTES = 2; // fact notes per question
+const FAQ_FACTS = 12; // fact notes for the whole FAQ
+const FAQ_HITS = 2; // shared words a note needs with a question and its answer
+const FAQ_WORD = 3; // words longer than this count
+// Anything between words: matches the ", " in "price, plans", rejects "price".
+const NON_WORD = /[^\p{L}\p{N}]+/u;
+
+/** The fact notes each FAQ answer can use: the notes that share the most words with its question and brief answer. */
+export function faqFacts(b: Pick<WriterBrief, "faqs" | "notes">): string[] {
+  const words = (t: string) => new Set(t.toLowerCase().split(NON_WORD).filter((w) => w.length > FAQ_WORD));
+  const notes = (b.notes ?? []).map((n) => ({ id: n.id, w: words(`${n.fact} ${n.quote}`) }));
+  const picks = b.faqs.flatMap((f) => {
+    const q = [...words(`${f.question} ${f.answer}`)];
+    return notes
+      .map((n) => ({ id: n.id, hits: q.filter((w) => n.w.has(w)).length }))
+      .filter((x) => x.hits >= FAQ_HITS)
+      .sort((x, y) => y.hits - x.hits)
+      .slice(0, FAQ_NOTES)
+      .map((x) => x.id);
+  });
+  return [...new Set(picks)].slice(0, FAQ_FACTS);
 }
 
 /** The brief, as the writer reads it. */
@@ -186,15 +230,19 @@ export const SECTION_SCHEMA = {
   },
 };
 
-export function sectionPrompt(plan: SectionPlan[], i: number, b: WriterBrief, sources: SourcePage[], prev: Section | null, note: string | null): string {
+/** Characters of the draft so far that each section reads, from the end. */
+export const DRAFT_SO_FAR = 16_000;
+
+/** before: the sections written so far (one, or none for a section written alone). */
+export function sectionPrompt(plan: SectionPlan[], i: number, b: WriterBrief, sources: SourcePage[], before: Section[] | Section | null, note: string | null): string {
   const s = plan[i];
   const words = Math.round(b.wordTarget / Math.max(1, plan.filter((p) => p.kind === "h2").length + 0.6));
   // With fact notes, the section's facts are its card's notes, each with its source's URL; nothing else counts.
   const notes = (b.notes ?? []).filter((n) => s.facts?.includes(n.id));
   const cite = b.notes
     ? notes.length
-      ? `${notes.map((n) => `${n.id}: ${n.fact} Quote: "${n.quote}" Source: ${sources[n.source - 1]?.url ?? ""}`).join("\n")}\nUse only these facts in this section. A number, price, date or claim about a named product that isn't in them stays out.`
-      : "No fact notes for this section: write it without numbers, prices, dates or claims about named products."
+      ? `${notes.map((n) => `${n.id}: ${n.fact} Quote: "${n.quote}" Source: ${sources[n.source - 1]?.url ?? ""}`).join("\n")}\nUse only these facts in this section, plus the brand facts above for what the brand itself offers. A number, price, date or claim about a named product that isn't in them stays out.`
+      : "No fact notes for this section: write it without numbers, prices, dates or claims about named products. What the brand itself offers may come from the brand facts above."
     : s.sources.length
       ? s.sources.map((n) => `[${n}] ${sources[n - 1]?.url ?? ""}`).join("\n")
       : "any source above that backs a claim";
@@ -206,10 +254,12 @@ export function sectionPrompt(plan: SectionPlan[], i: number, b: WriterBrief, so
       : s.kind === "faq"
         ? `Write the FAQ section "${s.h2}": each question as an h3 block, followed by a 2 to 4 sentence answer as a p block.\nQuestions:\n${s.h3.map((h) => `- ${h.title} (${h.points[0] ?? ""})`).join("\n")}`
         : `Write the section "${s.h2}", about ${s.words ?? words} words. Don't repeat the H2 itself.${s.job ? `\nIts job: ${s.job}` : ""}\nKey points:\n${s.points.map((p) => `- ${p}`).join("\n")}${s.h3.length ? `\nH3s (as h3 blocks, in order): ${s.h3.map((h) => `${h.title} (${h.points.join("; ")})`).join(" | ")}` : ""}`;
+  const so = (Array.isArray(before) ? before : before ? [before] : []).map(sectionPlain).join("\n\n");
+  const sofar = so.length > DRAFT_SO_FAR ? `… ${so.slice(-DRAFT_SO_FAR)}` : so;
   return `${what}
 
 The article's sections, for flow: ${plan.map((p) => (p.kind === "intro" ? "Intro" : p.h2)).join(" → ")}
-${prev ? `The end of the section before this one:\n${sectionPlain(prev).slice(-1200)}\n` : ""}
+${sofar ? `The draft so far. Build on it: never repeat a point, example, fact, definition or opening move it already uses, and pick up where it leaves off.\n${sofar}\n` : ""}
 Cite from:
 ${cite}
 ${example ? `This section features ${example.name} (${example.url}). Use its facts and its own page and pricing page (source ${example.sources.join(", ") || "above"}), and link to it once.${s.h3.some((h) => /^pros$/i.test(h.title)) ? `
@@ -257,7 +307,7 @@ export const CHECK_SCHEMA = {
   type: "object",
   additionalProperties: false,
   required: ["cut"],
-  properties: { cut: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "why"], properties: { id: S, why: S } } } },
+  properties: { cut: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "why", "fix"], properties: { id: S, why: S, fix: S } } } },
 };
 
 export function checkPrompt(sections: Section[]): string {
@@ -265,14 +315,16 @@ export function checkPrompt(sections: Section[]): string {
 
 Check this draft against the numbered sources above. A claim is supported when a source above says it, or it is common knowledge, or it is the brand describing itself in the Brand Voice.
 
-List the id of every sentence, list item or table row that makes a claim the sources don't support: a number, a fact, a quote, a study, a product detail or a link to a page that doesn't say it. Opinions, advice, transitions and questions are fine. When in doubt about a number, cut it.
+List the id of every sentence, list item or table row that makes a claim the sources don't support: a number, a fact, a quote, a study, a product detail or a link to a page that doesn't say it. Opinions, advice, transitions and questions are fine. When in doubt about a number, name it.
+
+For each one, give fix: the line rewritten so a source page above supports every part of it. Read the page itself, not only the notes: correct the number, name or detail to what the page says, or soften the claim to what it does say, and cite it as [anchor](the page's URL). Keep the line's job in its paragraph, its length and the house rules. Leave fix empty when no page supports any version of the line; it is then cut.
 
 The draft (id: text, with links as <url>):
 ${claimLines(sections)
   .map((l) => `${l.id}: ${stripLinks(l.text)}`)
   .join("\n")}
 
-Reply with cut: [{id, why}], and an empty list when everything is supported.`;
+Reply with cut: [{id, why, fix}], and an empty list when everything is supported.`;
 }
 
 const linkKey = (u: string) => u.replace(/#.*$/, "").replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
@@ -284,9 +336,27 @@ const hostOf = (u: string) => {
   }
 };
 
-/** Cut what the check named, and unlink every link that isn't a saved source, an internal link or the brand's site. */
-export function applyCheck(sections: Section[], cut: { id: string; why: string }[], allowed: { urls: string[]; domain: string }): Checked {
-  const ids = new Set(cut.map((c) => c.id));
+/**
+ * Repair or cut what the check named, and unlink every link that isn't a saved source, an internal link or the
+ * brand's site. A repair is kept when every value it adds is in the sources (corpus) and the house lint finds no more
+ * in it than in the line it replaces; otherwise the line is cut.
+ */
+export function applyCheck(sections: Section[], named: { id: string; why: string; fix?: string }[], allowed: { urls: string[]; domain: string }, opts: { corpus?: string; allow?: string[] } = {}): Checked {
+  const have = new Set(values(opts.corpus ?? ""));
+  const repairs = new Map<string, string>();
+  const fixed: NonNullable<Checked["fixed"]> = [];
+  const repairOf = (id: string, old: string, inList: boolean): string | null => {
+    const c = named.find((x) => x.id === id);
+    const fix = c?.fix?.trim();
+    if (!c || !fix || fix === old) return null;
+    const before = new Set(values(old));
+    if (values(fix).some((v) => !before.has(v) && !have.has(v))) return null;
+    if (lintText(fix, { inList, allow: opts.allow }).length > lintText(old, { inList, allow: opts.allow }).length) return null;
+    repairs.set(id, fix);
+    fixed.push({ id, before: old, after: fix, why: c.why });
+    return fix;
+  };
+  const ids = new Set(named.map((c) => c.id));
   const ok = new Set(allowed.urls.map(linkKey));
   const domain = allowed.domain.replace(/^www\./, "").toLowerCase();
   let unlinked = 0;
@@ -303,11 +373,11 @@ export function applyCheck(sections: Section[], cut: { id: string; why: string }
       blocks: s.blocks
         .map((b, bi): Block | null => {
           if (b.type === "p" || b.type === "quote") {
-            const kept = sentences(b.text).filter((_, k) => !ids.has(`${si}.${bi}.${k}`));
+            const kept = sentences(b.text).flatMap((t, k) => (ids.has(`${si}.${bi}.${k}`) ? [repairOf(`${si}.${bi}.${k}`, t, false)].filter((x): x is string => x !== null) : [t]));
             return kept.length ? { ...b, text: fix(kept.join(" ")) } : null;
           }
           if (b.type === "ul" || b.type === "ol") {
-            const items = b.items.filter((_, k) => !ids.has(`${si}.${bi}.i${k}`)).map(fix);
+            const items = b.items.flatMap((t, k) => (ids.has(`${si}.${bi}.i${k}`) ? [repairOf(`${si}.${bi}.i${k}`, t, true)].filter((x): x is string => x !== null) : [t])).map(fix);
             return items.length ? { ...b, items } : null;
           }
           if (b.type === "table") {
@@ -321,7 +391,7 @@ export function applyCheck(sections: Section[], cut: { id: string; why: string }
     // An h3 left with nothing under it goes too.
     .map((s) => ({ ...s, blocks: s.blocks.filter((b, i, all) => b.type !== "h3" || (all[i + 1] && all[i + 1].type !== "h3")) }))
     .filter((s) => s.key === "intro" || s.blocks.length);
-  return { sections: out, cut, unlinked };
+  return { sections: out, cut: named.filter((c) => !repairs.has(c.id)).map((c) => ({ id: c.id, why: c.why })), unlinked, fixed };
 }
 
 // ─────────────── the doc ───────────────
@@ -410,6 +480,23 @@ export function cellPlan(b: WriterBrief, part: { kind: "intro" } | { kind: "sect
 }
 
 const plainOf = (b: Block) => (b.type === "table" ? b.rows.map((r) => r.join(" ")).join(" ") : b.type === "ul" || b.type === "ol" ? b.items.join(" ") : b.text);
+// Links and bold or italic marks: matches "[Acme](https://acme.com)" and "**fast**", rejects "Acme".
+const MARKS = /\[([^\]]+)\]\([^)]+\)|\*\*?([^*]+)\*\*?/g;
+const inlinePlain = (t: string) => t.replace(MARKS, (_, a?: string, b?: string) => a ?? b ?? "").replace(/\s+/g, " ").trim();
+
+/**
+ * The FAQ section as FAQPage structured data (JSON-LD, as a string), from its h3 questions and the text under each.
+ * Empty when the draft has no FAQ. Publishing sends it with the article (writerPublish.ts, wpSync.ts).
+ */
+export function faqSchema(sections: Section[]): string {
+  const faq = sections.find((s) => s.key === "faq");
+  const pairs = (faq?.blocks ?? [])
+    .reduce<{ q: string; a: string[] }[]>((acc, b) => (b.type === "h3" ? [...acc, { q: inlinePlain(b.text), a: [] }] : acc.length ? [...acc.slice(0, -1), { ...acc.at(-1)!, a: [...acc.at(-1)!.a, inlinePlain(plainOf(b))] }] : acc), [])
+    .map((p) => ({ q: p.q, a: p.a.filter(Boolean).join(" ") }))
+    .filter((p) => p.q && p.a);
+  if (!pairs.length) return "";
+  return JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: pairs.map((p) => ({ "@type": "Question", name: p.q, acceptedAnswer: { "@type": "Answer", text: p.a } })) });
+}
 export const sectionPlain = (s: Section) => [s.h2, ...s.blocks.map(plainOf)].filter(Boolean).join("\n\n").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*?/g, "");
 const countWords = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
@@ -464,13 +551,14 @@ export function buildDoc(
   const rest = modules.filter((_, i) => !placed.has(i)).flatMap(moduleNodes);
   if (rest.length) content.splice(faq >= 0 ? faq : content.length, 0, ...rest);
   const words = countWords(sections.map(sectionPlain).join(" "));
+  const schema = faqSchema(sections);
   const h1 = title || b.h1;
   const metaTitle = title && b.titles[0] === b.h1 ? title : (b.titles[0] ?? h1);
   return {
     title: h1,
     content: { type: "doc", content: content.length ? content : [{ type: "paragraph" }] },
     words,
-    meta: { title: metaTitle, metaTitle, description: b.metaDescription, slug: b.slug, ...(images?.featured ? { image: images.featured.src } : {}) },
+    meta: { title: metaTitle, metaTitle, description: b.metaDescription, slug: b.slug, ...(images?.featured ? { image: images.featured.src } : {}), ...(schema ? { schema, schemaAuto: true } : {}) },
   };
 }
 
@@ -512,6 +600,9 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   const now = deps.now ?? Date.now;
   const start = now();
   const over = () => now() - start > (deps.budgetMs ?? BUDGET_MS);
+  // A turn that already saved something leaves the judge's long calls to the next turn, once it's past their start.
+  let saved = false;
+  const late = () => saved && now() - start > Math.min(JUDGE_START_MS, deps.budgetMs ?? BUDGET_MS);
   const later: Outcome = { state: "wait", seconds: 1, why: "next step" };
   let d = await store.draft(id);
   if (!d) return { state: "failed", error: "This draft was deleted." };
@@ -527,10 +618,15 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   const sources = sourcesFor(brief, pack);
   // The stable start of every call for this draft, cached by Claude: the brand, the research and the brief.
   const prefix = `${draftPrefix(ctx, pack, sources, brief)}\n\n${briefText(brief, b.notes)}`;
+  // The judge reads the source pages at length, for the fact check's repairs and the information gain check.
+  const judge = judgePrefix(ctx, pack, sources, brief);
+  // Everything a new value may come from: the pages, the notes and the brand facts.
+  const corpus = [...sources.map((p) => p.body), ...(brief.notes ?? []).flatMap((n) => [n.fact, n.quote]), ctx.profile ?? ""].join("\n");
   const plan = planSections(brief);
   const save = async (patch: Partial<DraftRow>) => {
     await store.update(id, patch);
     d = { ...d!, ...patch };
+    saved = true;
   };
 
   // Step 1: sections, one call each, saved one by one.
@@ -538,7 +634,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   for (let i = 0; i < plan.length; i++) {
     if (sections[i]) continue;
     if (over()) return later;
-    const raw = await deps.writeSection(prefix, sectionPrompt(plan, i, brief, sources, sections[i - 1] ?? null, d.note));
+    const raw = await deps.writeSection(prefix, sectionPrompt(plan, i, brief, sources, sections.slice(0, i).filter((x): x is Section => Boolean(x)), d.note));
     sections[i] = cleanSection(raw, plan[i]);
     await save({ sections, step: i === plan.length - 1 ? "style" : "sections" });
   }
@@ -554,19 +650,34 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   const planOf = (sec: Section) => plan.find((p) => p.key === sec.key) ?? { key: sec.key, kind: "h2" as const, h2: sec.h2, points: [], h3: [], sources: [], cta: false };
   if (!d.styled?.done) {
     let st: Styled = d.styled ?? { sections: written, fixed: [], left: [], proofread: [] };
+    // The flow pass: one read of the whole draft for repeats, openers, seams and clashes. The style passes start
+    // from what it leaves.
+    if (st.flow === undefined) {
+      let flow: FlowOut | null = null;
+      let base = written;
+      if (deps.flow) {
+        if (over()) return later;
+        const out = applyFlow(written, await deps.flow(prefix, flowPrompt(written)), { names, allow });
+        base = out.sections;
+        flow = { applied: out.applied.slice(0, 60), refused: out.refused.slice(0, 60), cut: out.cut };
+      }
+      st = { ...st, sections: base, base, flow };
+      await save({ styled: st });
+    }
+    const start = st.base ?? written;
     if (!st.findings) {
-      const lint = lintDraft(written, examples, allow);
+      const lint = lintDraft(start, examples, allow);
       let review: unknown = null;
       if (deps.styleReview) {
         if (over()) return later;
-        review = await deps.styleReview(prefix, reviewPrompt(claimLines(written).map((l) => ({ id: l.id, text: stripLinks(l.text) })), lint, { sample: ctx.sample ?? "", examples }));
+        review = await deps.styleReview(prefix, reviewPrompt(claimLines(start).map((l) => ({ id: l.id, text: stripLinks(l.text) })), lint, { sample: ctx.sample ?? "", examples }));
       }
-      st = { ...st, findings: mergeFindings(lint, review, new Set(claimLines(written).map((l) => l.id))), next: 0, round: 1 };
+      st = { ...st, findings: mergeFindings(lint, review, new Set(claimLines(start).map((l) => l.id))), next: 0, round: 1 };
       await save({ styled: st });
     }
     // The fix rounds. Each section's rewrite is kept only when the fact audit passes.
     while ((st.round ?? 1) < 3) {
-      const base = st.round === 2 ? st.sections : written;
+      const base = st.round === 2 ? st.sections : start;
       const findings = st.findings ?? [];
       const out = [...st.sections];
       for (let si = st.next ?? 0; si < base.length; si++) {
@@ -633,18 +744,62 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
     }
     const out = st.sections;
     const title = proofreadTitle(brief.h1, out, examples.length);
-    const result = styleResult(written, out, st.findings ?? [], examples, claimLines, allow);
+    const result = styleResult(start, out, st.findings ?? [], examples, claimLines, allow);
     await save({ styled: { ...st, sections: out, ...result, proofread: title.notes, ...(title.title ? { title: title.title } : {}), done: true }, step: "check" });
+  }
+  const urls = [...brief.research.sources.map((s) => s.url), ...brief.internalLinks.map((l) => l.url)];
+
+  // The score round: the draft's score (draftScore.ts) and, from the judge, its information gain over the top pages.
+  // Below either bar, the sections they name are revised once, each rewrite audited, before the fact check.
+  if (d.styled && !d.styled.review?.done) {
+    let st: Styled = d.styled;
+    const scoreOf = (secs: Section[]) => scoreDraft(buildDoc(brief, secs, []).content as PmNode, brief, allow);
+    let rv = st.review;
+    if (!rv) {
+      const sc = scoreOf(st.sections);
+      let gain: Gain | null = null;
+      if (deps.gain) {
+        if (late()) return later;
+        gain = cleanGain(await deps.gain(judge, gainPrompt(st.sections)), st.sections.map((x) => x.key));
+      }
+      const low = sc.score < SCORE_MIN || (gain !== null && gain.gain < GAIN_MIN);
+      const asks = low && deps.styleFix ? [...reviseAsks(st.sections, sc, gain, (x) => countWords(sectionPlain(x))).entries()] : [];
+      rv = { score: sc.score, fixes: sc.fixes, gain, asks, next: 0, revised: [], blocked: [] };
+      st = { ...st, review: rv };
+      await save({ styled: st });
+    }
+    const out = [...st.sections];
+    for (let k = rv.next; k < rv.asks.length; k++) {
+      const [si, list]: [number, string[]] = rv.asks[k];
+      const sec: Section | undefined = out[si];
+      if (sec && deps.styleFix) {
+        if (over()) return later;
+        const fixed = cleanSection(await deps.styleFix(prefix, revisePrompt(sec, list)), planOf(sec));
+        const audit = fixed.blocks.length ? reviseAudit(sec, fixed, { names, corpus, urls }) : { status: "BLOCK" as const, reasons: ["the rewrite came back empty"] };
+        const lintOk = lintDraft([fixed], examples, allow).length <= lintDraft([sec], examples, allow).length;
+        if (audit.status !== "BLOCK" && lintOk) {
+          out[si] = fixed;
+          rv = { ...rv, revised: [...rv.revised, sec.key] };
+        } else rv = { ...rv, blocked: [...rv.blocked, { key: sec.key, why: audit.status === "BLOCK" ? audit.reasons.join("; ") : "the house lint finds more" }] };
+      }
+      rv = { ...rv, next: k + 1 };
+      st = { ...st, sections: out, review: rv };
+      await save({ styled: st });
+    }
+    st = { ...st, review: { ...rv, after: rv.revised.length ? scoreOf(out).score : rv.score, done: true } };
+    await save({ styled: st });
   }
   const styled = d.styled!.sections;
 
-  // Step 3: the check, one call over the whole draft.
+  // Step 3: the fact check, one call by the judge over the whole draft, reading the pages at length. A line the
+  // sources don't support is repaired from them when it can be, and cut when it can't. Then the lint runs again.
   if (!d.checked) {
-    if (over()) return later;
-    const raw = (await deps.check(prefix, checkPrompt(styled))) as { cut?: unknown };
-    const cut = (Array.isArray(raw?.cut) ? raw.cut : []).map((c) => ({ id: str((c as { id?: unknown }).id, 40), why: str((c as { why?: unknown }).why, 300) })).filter((c) => c.id);
-    const allowed = { urls: [...brief.research.sources.map((s) => s.url), ...brief.internalLinks.map((l) => l.url)], domain: ctx.brand.domain };
-    await save({ checked: applyCheck(styled, cut, allowed), check_at: new Date(now()).toISOString(), step: "images" });
+    if (late()) return later;
+    const raw = (await deps.check(judge, checkPrompt(styled))) as { cut?: unknown };
+    const field = (c: unknown, k: string, n: number) => str((c as Record<string, unknown> | null)?.[k], n);
+    const named = (Array.isArray(raw?.cut) ? raw.cut : []).map((c) => ({ id: field(c, "id", 40), why: field(c, "why", 300), fix: field(c, "fix", 1200) })).filter((c) => c.id);
+    const checked = applyCheck(styled, named, { urls, domain: ctx.brand.domain }, { corpus, allow });
+    await save({ checked: { ...checked, lint: lintDraft(checked.sections, examples, allow).length }, check_at: new Date(now()).toISOString(), step: "images" });
   }
   const final = d.checked!.sections;
 
@@ -686,7 +841,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   }
 
   // The proof on the finished text: Ship, or Hold with the reasons. Free.
-  if (d.styled && !d.styled.proof) await save({ styled: { ...d.styled, proof: proofDraft(final, { examples, allow }) } });
+  if (d.styled && !d.styled.proof) await save({ styled: { ...d.styled, proof: proofDraft(final, { examples, allow }), score: scoreDraft(buildDoc(brief, final, []).content as PmNode, brief, allow).score } });
 
   // Step 4: into the doc. Free, and safe to repeat.
   const built = brief.modules.map((module, j) => ({ module, html: mods[j]?.status === "ok" ? mods[j]!.html! : "", text: mods[j]?.text })).filter((m) => m.html);

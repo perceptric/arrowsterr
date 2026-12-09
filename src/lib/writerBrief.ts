@@ -13,6 +13,7 @@ import { rulesText, sampleText } from "./houseRules.ts";
 import { IMAGE_KINDS } from "./writerImageTypes.ts";
 import type { BriefImage, ImageKind } from "./writerImageTypes.ts";
 import { domainOf } from "./sources.ts";
+import { knowledgeText } from "./writerAgent.ts";
 import { cleanCards, cleanNotes, notesPrompt, notesText, type FactNote, type SectionCard, type Shape } from "./articleNotes.ts";
 import { groupSearches, offSearchHeadings, searchesText, type Search, type SearchGroup } from "./searchGroups.ts";
 
@@ -150,7 +151,50 @@ export type WriterContext = {
   persona?: WriterPersona | null;
   sitemap: string[]; // the brand's own pages, for internal links
   stage?: "bofu" | "mofu" | "tofu" | null; // the piece's funnel stage: BOFU briefs are listicles
+  /** The brand's profile as facts the writer may state about the brand: products, customers, features, position,
+   * competitors and the team's own facts (writerAgent.ts knowledgeText). */
+  profile?: string;
+  /** What AI answers say today for the brand's tracked prompts on this topic, and the pages they cite most. */
+  ai?: AiView | null;
 };
+
+/** The brand's tracked AI answers that touch a topic (Perception), for the writer to read. Never a source. */
+export type AiView = { answers: { engine: string; prompt: string; text: string; named: boolean }[]; cited: { url: string; n: number }[] };
+
+/** The brand's profile, as the brand facts the writer reads. */
+export const profileText = (p: Parameters<typeof knowledgeText>[0]) => knowledgeText(p);
+
+const AI_PROMPTS = 3; // tracked prompts read for a topic
+const PROMPT_WORD = 2; // words longer than this are compared, less the common ones
+const COMMON = new Set(["the", "and", "for", "with", "how", "what", "which", "who", "why", "are", "can", "you", "your", "best", "top", "does", "from", "that", "this", "into"]);
+// Anything between words: matches the " " in "small crm", rejects "crm".
+const WORD_GAP = /[^\p{L}\p{N}]+/u;
+
+/** The brand's tracked prompts closest to a keyword, by the words they share. */
+export function promptsFor(prompts: string[], keyword: string, max = AI_PROMPTS): string[] {
+  const words = (t: string) => new Set(t.toLowerCase().split(WORD_GAP).filter((w) => w.length > PROMPT_WORD && !COMMON.has(w)));
+  const want = words(keyword);
+  return prompts
+    .map((p, i) => ({ p, i, n: [...words(p)].filter((w) => want.has(w)).length }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+    .slice(0, max)
+    .map((x) => x.p);
+}
+
+/** What AI answers say about the topic today, and who they cite. They show what to beat; they are never a source. */
+export function aiText(brand: string, ai: AiView | null | undefined): string {
+  if (!ai || (!ai.answers.length && !ai.cited.length)) return "";
+  const answers = ai.answers.map((a) => `--- ${a.engine}, asked "${a.prompt}" (${a.named ? `names ${brand}` : `doesn't name ${brand}`}) ---\n${clip(a.text, 1500)}`).join("\n\n");
+  const cited = ai.cited.map((c) => `- ${c.url} (${c.n})`).join("\n");
+  return [
+    `How AI answers this topic today, from ${brand}'s tracked prompts. Read them to see what AI already says, what it misses and which pages it trusts. Cover what they miss, answer the question more directly than they do and make ${brand}'s case plainly where it fits. They are not sources: never cite them, quote them or take a fact from them.`,
+    answers,
+    cited ? `Pages AI cites most for these prompts (times cited):\n${cited}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
 
 export type BriefStore = {
   brief(id: string): Promise<BriefRow | null>;
@@ -173,8 +217,9 @@ export type BriefDeps = {
 };
 
 export const POLL_S = 30; // how often the brief job looks at its research while it runs
-export const MAX_SOURCES = 12; // pages the prompts read
+export const MAX_SOURCES = 16; // pages the prompts read
 export const EXCERPT = 4_500; // characters of each page the prompts read
+export const JUDGE_EXCERPT = 12_000; // characters of each page the fact check and the information gain check read
 
 // ─────────────── the research as text ───────────────
 /** The pages the brief and draft use, best first: Google's results by rank, then the pages AI answers cite. */
@@ -198,6 +243,8 @@ export function brandText(c: WriterContext): string {
     c.persona ? `Writer persona:\n${personaText(c.persona)}` : "",
     k ? `Brand Kit: colors primary ${k.colors.primary}, secondary ${k.colors.secondary}, ink ${k.colors.ink}, text ${k.colors.text}; fonts ${k.fonts.heading} for headings, ${k.fonts.body} for text.` : "",
     c.guidelines?.body ? `Brand guidelines:\n${clip(c.guidelines.body, 6000)}` : "",
+    c.profile ? `Brand facts (from ${c.brand.name}'s profile; true, and the only facts about ${c.brand.name} itself you may state):\n${clip(c.profile, 6000)}` : "",
+    aiText(c.brand.name, c.ai),
     sampleText(c.sample ?? ""),
     rulesText(),
   ]
@@ -206,11 +253,11 @@ export function brandText(c: WriterContext): string {
 }
 
 /** The research every prompt reads: numbered sources with their text, People Also Ask and the AI answers. */
-export function researchText(pack: ResearchPack, sources: SourcePage[]): string {
+export function researchText(pack: ResearchPack, sources: SourcePage[], excerpt = EXCERPT): string {
   const pages = sources
     .map((p, i) => {
       const heads = p.headings.slice(0, 25).join(" | ");
-      return `[${i + 1}] ${p.title ?? p.url}\n${p.url}\n${p.kind === "serp" ? `Google rank ${p.position ?? "?"}` : p.kind === "example" ? "A featured example's own page" : "Cited by an AI answer"} · ${p.words} words\nHeadings: ${heads || "none"}\n${clip(p.body, EXCERPT)}`;
+      return `[${i + 1}] ${p.title ?? p.url}\n${p.url}\n${p.kind === "serp" ? `Google rank ${p.position ?? "?"}` : p.kind === "example" ? "A featured example's own page" : "Cited by an AI answer"} · ${p.words} words\nHeadings: ${heads || "none"}\n${clip(p.body, excerpt)}`;
     })
     .join("\n\n");
   const paa = pack.questions.map((q) => `- ${q.question}${q.answer ? ` (Google's answer: ${clip(q.answer, 300)})` : ""}`).join("\n");
@@ -227,8 +274,8 @@ export function researchText(pack: ResearchPack, sources: SourcePage[]): string 
 }
 
 /** The stable start of every prompt for a topic: the brand and the research. Claude caches it. */
-export const contextPrefix = (c: WriterContext, pack: ResearchPack, sources: SourcePage[]) =>
-  `You are the senior content strategist and writer for ${c.brand.name}.\n\n${brandText(c)}\n\n${researchText(pack, sources)}`;
+export const contextPrefix = (c: WriterContext, pack: ResearchPack, sources: SourcePage[], excerpt = EXCERPT) =>
+  `You are the senior content strategist and writer for ${c.brand.name}.\n\n${brandText(c)}\n\n${researchText(pack, sources, excerpt)}`;
 
 /**
  * The draft's stable start (Draft and Write, Phase 1): with fact notes on the brief, the writer reads the brand and
@@ -236,6 +283,13 @@ export const contextPrefix = (c: WriterContext, pack: ResearchPack, sources: Sou
  */
 export const draftPrefix = (c: WriterContext, pack: ResearchPack, sources: SourcePage[], b: Pick<WriterBrief, "notes" | "research">) =>
   b.notes ? `You are the senior content writer for ${c.brand.name}.\n\n${brandText(c)}\n\nKeyword: ${pack.keyword}\n\n${notesText(b.notes, b.research.sources)}` : contextPrefix(c, pack, sources);
+
+/**
+ * The judge's stable start: the brand, the source pages at length and, with fact notes, the notes. The fact check
+ * repairs a sentence from the pages themselves, and the information gain check compares the draft with them.
+ */
+export const judgePrefix = (c: WriterContext, pack: ResearchPack, sources: SourcePage[], b: Pick<WriterBrief, "notes" | "research">) =>
+  `${contextPrefix(c, pack, sources, JUDGE_EXCERPT).replace(/^You are the senior content strategist and writer for/, "You are the senior editor and fact checker for")}${b.notes ? `\n\n${notesText(b.notes, b.research.sources)}` : ""}`;
 
 // ─────────────── the brief call ───────────────
 const S = { type: "string" } as const;

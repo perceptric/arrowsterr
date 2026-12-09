@@ -1,40 +1,48 @@
-// Draft and Write, Phase 0 (docs/draft-and-write-build.md): run today's writer on the 20 recorded topics and save
-// what it makes, with its score (src/lib/writerScore.ts). This is the baseline every later phase has to beat.
+// The writer's eval (docs/draft-and-write-build.md): run the writer on the 20 recorded topics and save what it makes,
+// with its score and its usefulness (src/lib/writerScore.ts). The Phase 0 baseline (tests/fixtures/writer/baseline)
+// is what every change has to beat.
 //
-//   ANTHROPIC_API_KEY=... node scripts/writer-baseline.mjs [slug ...]     about $0.82 a topic (check)
+//   ANTHROPIC_API_KEY=... node scripts/writer-baseline.mjs [slug ...]     more than the baseline's $1.01 a topic:
+//                                                                         the judge runs on Opus 5.5 (check usage)
 //   node scripts/writer-baseline.mjs --fake [slug ...]                    no Claude: checks the wiring for free
 //
-// It runs the app's own brief and draft steps (runBrief, runDraft) with the same prompts, schemas, models and token
-// limits as src/lib/writerServer.ts, on the recorded research instead of the database. Two things are left out:
-// screenshots and drawn images (they need the worker), and reading each featured example's own page.
-// Output: tests/fixtures/writer/baseline/<slug>.json, and summary.json with the totals. A topic already done is
-// skipped, so a stopped run picks up where it left off.
+// It runs the production path: the app's own brief and draft steps (runBrief, runDraft) with the same prompts,
+// schemas, models, judge, effort and token limits as src/lib/writerServer.ts, fact notes, flow, polish and the gain
+// check included, on the recorded research instead of the database. Left out: screenshots and drawn images (they need
+// the worker), reading each featured example's own page, and the brand's tracked AI answers (no recorded ones).
+// WRITER_NOTES=0 runs without fact notes, as the Phase 0 baseline did.
+// Output: tests/fixtures/writer/latest/<slug>.json (WRITER_OUT for another folder), and summary.json with the totals.
+// A topic already done is skipped, so a stopped run picks up where it left off.
 import { mkdir, writeFile, access } from "node:fs/promises";
 import Anthropic from "@anthropic-ai/sdk";
 import { jsonrepair } from "jsonrepair";
 import { BRIEF_SCHEMA, runBrief } from "../src/lib/writerBrief.ts";
 import { NOTES_SCHEMA } from "../src/lib/articleNotes.ts";
 import { CHECK_SCHEMA, runDraft, SECTION_SCHEMA } from "../src/lib/writerDraft.ts";
+import { FLOW_SCHEMA, GAIN_SCHEMA } from "../src/lib/writerFlow.ts";
 import { REVIEW_SCHEMA, STYLE_SYSTEM } from "../src/lib/writerStyle.ts";
 import { MODULE_SCHEMA } from "../src/lib/writerModules.ts";
 import { POLISH_SCHEMA, POLISH_SYSTEM, auditSection } from "../src/lib/writerPolish.ts";
 import { isGrammarError, schemaPrompt } from "../src/lib/jsonReply.ts";
-import { replyText, requestBody, thinkingFix } from "../src/lib/claudeRequest.ts";
-import { scoreArticle, sumScores } from "../src/lib/writerScore.ts";
+import { replyText, requestBody, thinkingFix, thinkingOffFor } from "../src/lib/claudeRequest.ts";
+import { scoreArticle, sumScores, sumUsefulness, usefulness } from "../src/lib/writerScore.ts";
 import { contextOf, loadFixture, packOf, recorded, topics } from "../tests/writerFixtures.ts";
 
-// WRITER_OUT runs the same topics into another folder (Phase 2 writes tests/fixtures/writer/phase2), so the baseline stays.
-const OUT = process.env.WRITER_OUT || "tests/fixtures/writer/baseline";
+// WRITER_OUT runs the same topics into another folder, so the baseline and earlier runs stay.
+const OUT = process.env.WRITER_OUT || "tests/fixtures/writer/latest";
+const NOTES = process.env.WRITER_NOTES !== "0";
 const args = process.argv.slice(2);
 const FAKE = args.includes("--fake");
 const only = args.filter((a) => !a.startsWith("--"));
 const MODEL = process.env.WRITER_MODEL?.trim() || process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
-const usage = { calls: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
+// The judge, as writerServer.ts judgeModel() and judge(): the style review, the fact check and the gain check.
+const JUDGE = { model: process.env.JUDGE_MODEL?.trim() || "claude-opus-5-5", effort: "high" };
+const usage = { calls: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0, judgeCalls: 0, judgeInput: 0, judgeCacheRead: 0, judgeCacheWrite: 0, judgeOutput: 0 };
 
 // ───── one Claude call, built by the app's own src/lib/claudeRequest.ts, read the way claude.ts reads it ─────
 const client = FAKE ? null : new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, baseURL: process.env.WRITER_BASELINE_API || "https://api.anthropic.com" });
 const tooBig = new WeakSet();
-let off = "between_tools"; // how this model takes "thinking off" (src/lib/claudeRequest.ts)
+const offs = new Map(); // how each model takes "thinking off" (src/lib/claudeRequest.ts)
 
 function parseJson(text) {
   const t = text.replace(/```(?:json)?/g, "");
@@ -50,20 +58,31 @@ async function ask(prompt, opts) {
   for (let tries = 0; ; tries++) {
     try {
       let msg;
+      const model = opts.model ?? MODEL;
+      const off = offs.get(model) ?? thinkingOffFor(model);
       try {
-        msg = await client.messages.create(requestBody(prompt, opts, MODEL, off));
+        msg = await client.messages.create(requestBody(prompt, opts, model, off));
       } catch (e) {
         const fix = opts.schema && e?.status === 400 ? thinkingFix(String(e?.message), off) : null;
         if (!fix) throw e;
-        off = fix;
-        msg = await client.messages.create(requestBody(prompt, opts, MODEL, off));
+        offs.set(model, fix);
+        msg = await client.messages.create(requestBody(prompt, opts, model, fix));
       }
       const u = msg.usage;
-      usage.calls++;
-      usage.input += u.input_tokens ?? 0;
-      usage.cacheRead += u.cache_read_input_tokens ?? 0;
-      usage.cacheWrite += u.cache_creation_input_tokens ?? 0;
-      usage.output += u.output_tokens ?? 0;
+      // The judge's tokens are counted apart too: they cost twice the writer's.
+      const add = (k, v) => void (usage[k] += v ?? 0);
+      add("calls", 1);
+      add("input", u.input_tokens);
+      add("cacheRead", u.cache_read_input_tokens);
+      add("cacheWrite", u.cache_creation_input_tokens);
+      add("output", u.output_tokens);
+      if (model !== MODEL) {
+        add("judgeCalls", 1);
+        add("judgeInput", u.input_tokens);
+        add("judgeCacheRead", u.cache_read_input_tokens);
+        add("judgeCacheWrite", u.cache_creation_input_tokens);
+        add("judgeOutput", u.output_tokens);
+      }
       return replyText(msg);
     } catch (e) {
       // A hiccup (busy, rate limit, network, 5xx) is tried again with growing waits.
@@ -124,7 +143,7 @@ async function run(t) {
     research: async () => pack,
     context: async () => ctx,
     write: (prefix, prompt, schema = BRIEF_SCHEMA) => askJson(prompt, schema, { prefix, maxTokens: 20000 }),
-    ...(process.env.WRITER_NOTES ? { notes: (prefix, prompt) => askJson(prompt, NOTES_SCHEMA, { prefix, maxTokens: 8000 }) } : {}),
+    ...(NOTES ? { notes: (prefix, prompt) => askJson(prompt, NOTES_SCHEMA, { prefix, maxTokens: 8000 }) } : {}),
     model: MODEL,
   };
   for (let i = 0; i < 10; i++) {
@@ -145,10 +164,12 @@ async function run(t) {
   const draftDeps = {
     context: async () => ({ ctx, pack }),
     writeSection: (prefix, prompt) => askJson(prompt, SECTION_SCHEMA, { prefix, maxTokens: 4000 }),
-    check: (prefix, prompt) => askJson(prompt, CHECK_SCHEMA, { prefix, maxTokens: 3000 }),
-    styleReview: (prefix, prompt) => askJson(prompt, REVIEW_SCHEMA, { system: STYLE_SYSTEM, prefix, maxTokens: 6000 }),
+    flow: (prefix, prompt) => askJson(prompt, FLOW_SCHEMA, { prefix, maxTokens: 6000 }),
+    check: (prefix, prompt) => askJson(prompt, CHECK_SCHEMA, { prefix, ...JUDGE, maxTokens: 16000 }),
+    gain: (prefix, prompt) => askJson(prompt, GAIN_SCHEMA, { prefix, ...JUDGE, maxTokens: 12000 }),
+    styleReview: (prefix, prompt) => askJson(prompt, REVIEW_SCHEMA, { system: STYLE_SYSTEM, prefix, ...JUDGE, maxTokens: 16000 }),
     styleFix: (prefix, prompt) => askJson(prompt, SECTION_SCHEMA, { system: STYLE_SYSTEM, prefix, maxTokens: 5000 }),
-    ...(process.env.WRITER_OUT ? { polish: (prefix, prompt) => askJson(prompt, POLISH_SCHEMA, { system: POLISH_SYSTEM, prefix, maxTokens: 8000 }) } : {}),
+    polish: (prefix, prompt) => askJson(prompt, POLISH_SCHEMA, { system: POLISH_SYSTEM, prefix, maxTokens: 8000 }),
     buildModule: (prefix, prompt) => askJson(prompt, MODULE_SCHEMA, { prefix, maxTokens: 12000 }),
     spec: (prefix, prompt, schema) => askJson(prompt, schema, { prefix, maxTokens: 3000 }),
     model: MODEL,
@@ -179,13 +200,23 @@ async function run(t) {
     .filter((x) => x.audit.status === "BLOCK")
     .map((x) => ({ key: x.key, why: x.audit.reasons }));
   const spent = Object.fromEntries(Object.entries(usage).map(([k, v]) => [k, v - before[k]]));
-  const result = { slug: t.slug, keyword: t.keyword, kind: t.kind, stage: t.stage, model: MODEL, at: new Date().toISOString(), seconds: Math.round((Date.now() - started) / 1000), usage: spent, score, title: doc?.title ?? null, brief: brief.brief, sections: final, cut: draft.checked?.cut ?? [], styleLeft: draft.styled?.left ?? [], proof: draft.styled?.proof ?? null, polish: draft.styled?.polish ? { applied: draft.styled.polish.applied.length, refused: draft.styled.polish.refused } : null, blocked: draft.styled?.blocked ?? [], tidied: draft.styled?.tidied ?? [], factChanges, modules: draft.modules.map((m) => ({ status: m?.status, error: m?.error ?? null })) };
+  const review = draft.styled?.review ?? null;
+  const useful = usefulness(final, pack, {
+    entities: brief.brief.entities ?? [],
+    draftScore: draft.styled?.score ?? null,
+    gain: review?.gain?.gain ?? null,
+    repaired: draft.checked?.fixed?.length ?? 0,
+    cut: draft.checked?.cut?.length ?? 0,
+    faqSchema: Boolean(doc?.meta?.schema),
+    proof: draft.styled?.proof?.verdict ?? null,
+  });
+  const result = { slug: t.slug, keyword: t.keyword, kind: t.kind, stage: t.stage, model: MODEL, judge: JUDGE.model, notes: NOTES, at: new Date().toISOString(), seconds: Math.round((Date.now() - started) / 1000), usage: spent, score, usefulness: useful, review, flow: draft.styled?.flow ? { applied: draft.styled.flow.applied.length, cut: draft.styled.flow.cut.length, refused: draft.styled.flow.refused.length } : null, fixed: draft.checked?.fixed ?? [], title: doc?.title ?? null, brief: brief.brief, sections: final, cut: draft.checked?.cut ?? [], styleLeft: draft.styled?.left ?? [], proof: draft.styled?.proof ?? null, polish: draft.styled?.polish ? { applied: draft.styled.polish.applied.length, refused: draft.styled.polish.refused } : null, blocked: draft.styled?.blocked ?? [], tidied: draft.styled?.tidied ?? [], factChanges, modules: draft.modules.map((m) => ({ status: m?.status, error: m?.error ?? null })) };
   if (FAKE) {
     console.log(`${t.slug}: wiring ok, ${final.length} sections, brief ${brief.status}, draft ${draft.status}, ${spent.calls} calls`);
     return null;
   }
   await writeFile(file, JSON.stringify(result, null, 1) + "\n");
-  console.log(`${t.slug}: ${score.words} words, ${score.lint} lint findings, proof ${result.proof?.verdict ?? "none"}, ${factChanges.length} fact changes, ${score.unsourced.length} of ${score.numbers} numbers unsourced, ${score.strayLinks.length} stray links, ${score.modules} modules, ${spent.calls} calls, ${result.seconds}s`);
+  console.log(`${t.slug}: ${score.words} words, score ${useful.draftScore ?? "?"}, gain ${useful.gain ?? "?"}, ${useful.answered} of ${useful.questions} questions answered, ${useful.repaired} repaired, ${score.lint} lint findings, proof ${result.proof?.verdict ?? "none"}, ${factChanges.length} fact changes, ${score.unsourced.length} of ${score.numbers} numbers unsourced, ${score.strayLinks.length} stray links, ${score.modules} modules, ${spent.calls} calls, ${result.seconds}s`);
   return result;
 }
 
@@ -211,7 +242,7 @@ if (!FAKE) {
   const { readdir, readFile } = await import("node:fs/promises");
   const done = [];
   for (const name of (await readdir(OUT)).filter((x) => x.endsWith(".json") && x !== "summary.json")) done.push(JSON.parse(await readFile(`${OUT}/${name}`, "utf8")));
-  const summary = { model: MODEL, at: new Date().toISOString(), ...sumScores(done.map((d) => d.score)), byKind: Object.fromEntries(["saas", "store", "agency", "local", "publisher"].map((k) => [k, sumScores(done.filter((d) => d.kind === k).map((d) => d.score))])) };
+  const summary = { model: MODEL, judge: JUDGE.model, notes: NOTES, at: new Date().toISOString(), ...sumScores(done.map((d) => d.score)), usefulness: sumUsefulness(done.filter((d) => d.usefulness).map((d) => d.usefulness)), byKind: Object.fromEntries(["saas", "store", "agency", "local", "publisher"].map((k) => [k, sumScores(done.filter((d) => d.kind === k).map((d) => d.score))])) };
   await writeFile(`${OUT}/summary.json`, JSON.stringify(summary, null, 1) + "\n");
   console.log(summary);
 }
