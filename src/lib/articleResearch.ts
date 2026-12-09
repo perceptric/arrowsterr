@@ -10,7 +10,7 @@ import { cleanSources, domainOf, type Source } from "./sources.ts";
 
 export const MIN_PAGES = 5; // an article needs this many pages read
 export const AI_ENGINES = 4; // engines asked in step 3
-export const MAX_CITED = 10; // cited pages read in step 3
+export const MAX_CITED = 15; // cited pages read in step 3
 export const MAX_PAGE_ATTEMPTS = 3; // tries per page, across rounds
 export const MAX_ROUNDS = 2; // times a run waits for more pages before it fails
 export const ROUND_WAIT_S = 15 * 60; // the wait before a round

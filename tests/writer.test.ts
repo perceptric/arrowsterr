@@ -467,3 +467,58 @@ test("a full month keeps the outline with the reason, and failed or missing outl
   assert.equal((await chainDraft(failed.store, quotaMemory().store, brief.id, { limit: 10, period: "2026-11" })).state, "skipped");
   assert.equal((await chainDraft(failed.store, quotaMemory().store, "nope", { limit: 10, period: "2026-11" })).state, "skipped");
 });
+
+test("the draft runs the flow pass, the score round and the judge's check, and saves the FAQ schema", async () => {
+  const brief = await approvedBrief();
+  const calls = { section: 0, check: 0, module: 0 };
+  const seen = { flow: 0, gain: 0, fix: 0, checkPrefix: "", gainPrefix: "", prompts: [] as string[] };
+  const base = draftDeps(calls);
+  const deps: DraftDeps = {
+    ...base,
+    writeSection: async (prefix, prompt) => {
+      seen.prompts.push(prompt);
+      if (prompt.startsWith("Write the FAQ")) return { blocks: [{ type: "h3", text: "What is the cheapest CRM?", items: [], rows: [] }, { type: "p", text: "HubSpot has a [free plan](https://a.com/crm).", items: [], rows: [] }] };
+      return base.writeSection(prefix, prompt);
+    },
+    flow: async () => {
+      seen.flow++;
+      return { edits: [], cut: [] };
+    },
+    gain: async (prefix) => {
+      seen.gain++;
+      seen.gainPrefix = prefix;
+      return { gain: 2, new: [], thin: [{ key: "h2-0", add: "Add what note n1 says." }] };
+    },
+    // The revise keeps the section and adds a sourced sentence.
+    styleFix: async (_p, prompt) => {
+      if (!prompt.includes("blocks as JSON):")) return { blocks: [] }; // a style fix: refused as empty, the text stays
+      seen.fix++;
+      const now = JSON.parse(prompt.split("blocks as JSON):\n")[1].split("\n\nReply")[0]) as { type: string; text: string }[];
+      return { blocks: now.map((b, i) => (i === 0 ? { ...b, text: `${b.text} Pipedrive starts at $14 a month, [per A](https://a.com/crm).` } : b)) };
+    },
+    check: async (prefix) => {
+      calls.check++;
+      seen.checkPrefix = prefix;
+      return { cut: [] };
+    },
+  };
+  const { db, store } = draftMemory(brief);
+  let meta: Record<string, unknown> = {};
+  const saveDoc = store.saveDoc;
+  store.saveDoc = (d, doc, at) => ((meta = doc.meta), saveDoc(d, doc, at));
+  const out = await runDraft(store, deps, "d1", 1);
+  assert.deepEqual(out, { state: "done" });
+  assert.equal(JSON.parse(String(meta.schema))["@type"], "FAQPage");
+  assert.equal(seen.flow, 1);
+  assert.equal(seen.gain, 1);
+  assert.ok(seen.fix >= 1, "the low gain sends its section to the revise");
+  assert.ok(seen.checkPrefix.includes("fact checker") && seen.gainPrefix.includes("fact checker"), "the judge reads its own prefix");
+  assert.ok(seen.prompts[2].includes("The draft so far"), "the third section reads the draft so far");
+  const review = db.row.styled?.review;
+  assert.equal(review?.done, true);
+  assert.equal(review?.gain?.gain, 2);
+  assert.ok(review?.revised.includes("h2-0"), `the revise passed the audit: $14 is in the sources (${JSON.stringify(review?.blocked)})`);
+  assert.equal(typeof db.row.styled?.score, "number");
+  assert.equal(db.row.styled?.proof?.verdict !== undefined, true);
+  assert.equal(db.docs.length, 1);
+});

@@ -16,6 +16,7 @@ import { dispatch } from "./integrations";
 import { enqueue } from "./jobs";
 import type { DocPublishMeta } from "./writerAgent";
 import { framedModules } from "./wpModules";
+import { holdReasons } from "./writerPolish";
 import { publishToWp, scheduleKey } from "./wpSync";
 import { pubStore, wpClient } from "./wpSyncServer";
 
@@ -79,12 +80,29 @@ async function wentLive(db: SupabaseClient, ws: string, itemId: string | null, t
   indexNow(ws, url);
 }
 
+const HOLD_SHOWN = 3; // reasons named in the chat line
+
+/** Send the draft on, unless the proof held it. Returns the line for the Autopilot chat. */
+async function heldOrSent(db: SupabaseClient, d: { workspace_id: string; doc_id: string; styled?: unknown }, keyword: string, live: boolean): Promise<string> {
+  const held = holdReasons(d.styled);
+  if (held) {
+    const why = held.slice(0, HOLD_SHOWN).join("; ");
+    return `**${keyword}** is written, and the last check held it back from your site${why ? `: ${why}` : ""}. Fix it in Drafts, then publish.`;
+  }
+  try {
+    return `**${keyword}** is written and ${await autoPublish(db, d.workspace_id, d.doc_id, live)}.`;
+  } catch (e) {
+    return `**${keyword}** is written, but sending it to your site failed: ${e instanceof Error ? e.message : String(e)}. Publish it from Drafts.`;
+  }
+}
+
 /**
  * After a draft is done: when Autopilot marked its piece (calendar_items.extra.publish_after), send it on and leave a
- * line in that day's Autopilot chat. The mark is cleared first, so a retried job never publishes twice.
+ * line in that day's Autopilot chat. The mark is cleared first, so a retried job never publishes twice. A draft the
+ * proof held (Hold) stays in Drafts, and the line says why.
  */
 export async function publishAfterDraft(db: SupabaseClient, draftId: string) {
-  const { data: d } = await db.from("writer_drafts").select("item_id, doc_id, workspace_id").eq("id", draftId).maybeSingle();
+  const { data: d } = await db.from("writer_drafts").select("item_id, doc_id, workspace_id, styled").eq("id", draftId).maybeSingle();
   if (!d?.doc_id || !d.item_id) return;
   const { data: item } = await db.from("calendar_items").select("keyword, extra").eq("id", d.item_id).maybeSingle();
   const extra = ((item?.extra ?? {}) as Record<string, unknown>) ?? {};
@@ -93,12 +111,7 @@ export async function publishAfterDraft(db: SupabaseClient, draftId: string) {
   const rest = { ...extra };
   delete rest.publish_after;
   await db.from("calendar_items").update({ extra: rest }).eq("id", d.item_id);
-  let line: string;
-  try {
-    line = `**${item?.keyword ?? "A piece"}** is written and ${await autoPublish(db, d.workspace_id, d.doc_id, after === "live")}.`;
-  } catch (e) {
-    line = `**${item?.keyword ?? "A piece"}** is written, but sending it to your site failed: ${e instanceof Error ? e.message : String(e)}. Publish it from Drafts.`;
-  }
+  const line = await heldOrSent(db, d, item?.keyword ?? "A piece", after === "live");
   const thread = typeof extra.autopilot_thread === "string" ? extra.autopilot_thread : null;
   if (thread) await db.from("ask_messages").insert({ thread_id: thread, workspace_id: d.workspace_id, role: "assistant", content: line, text: line });
 }

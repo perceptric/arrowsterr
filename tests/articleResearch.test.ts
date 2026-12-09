@@ -166,14 +166,14 @@ test("a stuck worker's page is given up after its last try", async () => {
   assert.equal(db.run.status, "done");
 });
 
-test("duplicate cited links are read once, never twice with Google's results, at most 10", () => {
+test("duplicate cited links are read once, never twice with Google's results, at most 15", () => {
   const answers = [
     { cited: [{ url: "https://www.a.com/x/", title: null, domain: "" }, { url: "https://a.com/x?utm_source=chatgpt.com", title: null, domain: "" }, { url: "https://site1.com/crm#top", title: null, domain: "" }] },
     { cited: [{ url: "https://b.com/y", title: null, domain: "" }, { url: "http://a.com/x", title: null, domain: "" }] },
-    { cited: Array.from({ length: 15 }, (_, i) => ({ url: `https://many${i}.com/p`, title: null, domain: "" })) },
+    { cited: Array.from({ length: 20 }, (_, i) => ({ url: `https://many${i}.com/p`, title: null, domain: "" })) },
   ];
   const out = citedToRead(answers, ["https://site1.com/crm"]);
-  assert.equal(out.length, 10);
+  assert.equal(out.length, 15);
   assert.equal(out[0], "https://www.a.com/x", "cited by two engines, so first");
   assert.equal(out.filter((u) => u.includes("a.com/x")).length, 1);
   assert.ok(!out.some((u) => u.includes("site1.com")), "already in Google's top 10");
