@@ -6,7 +6,7 @@ import { cleanSpec, DRAWN_KINDS, IMAGE_SPEC_SCHEMA, renderFrame, renderImage, ty
 import type { WriterBrief } from "./writerBrief.ts";
 import type { ImageKind, ImagesOut, MissingImage, PlacedImage } from "./writerImageTypes.ts";
 
-export const MAX_IMAGES = 12; // the featured image and up to 11 in the article
+export const MAX_IMAGES = 32; // the featured image and up to 31 in the article: a screenshot per option in a long list, plus charts
 export const WAIT_MS = 10 * 60_000; // after this, images still being made count as missing, so the draft finishes
 export const FEATURED = "featured";
 

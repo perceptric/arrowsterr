@@ -6,7 +6,7 @@
 import type { BrandKit } from "./brandKit.ts";
 import { voiceText, type BrandVoice } from "./brandVoice.ts";
 import { personaText, type WriterPersona } from "./writerPersona.ts";
-import { isListicle, listicleRules, listicleSlug, skeletonHeading } from "./listicle.ts";
+import { isListicle, listicleRules, listicleSlug, listSize, MAX_OPTIONS, optionCount, skeletonHeading } from "./listicle.ts";
 import { kindLabel, kindsForPrompt, MODULE_IDS } from "./moduleCatalog.ts";
 import { TEMPLATE_KINDS } from "./interactiveTemplates.ts";
 import { rulesText, sampleText } from "./houseRules.ts";
@@ -336,25 +336,48 @@ export const BRIEF_NOTES_SCHEMA = {
   },
 };
 
+/** The longest article a brief asks for: a full list of options at a few hundred words each fits. */
+export const MAX_WORDS = 12_000;
+/** The most H2s an outline keeps: a listicle's options plus its fixed sections. */
+export const MAX_H2S = MAX_OPTIONS + 5;
+
+/**
+ * The bar to beat: how Google's top 5 pages are built (length, headings and, for a list, how many options), so the
+ * outline's size comes from what ranks instead of a fixed number.
+ */
+export function barText(sources: SourcePage[]): string {
+  const top = sources
+    .filter((p) => p.kind === "serp")
+    .sort((a, b) => (a.position ?? 99) - (b.position ?? 99))
+    .slice(0, 5);
+  if (!top.length) return "";
+  const lines = top.map((p) => {
+    const n = optionCount(p);
+    return `- #${p.position ?? "?"} ${p.domain}: ${p.words.toLocaleString("en-US")} words, ${p.headings.length} headings${n ? `, ${n} options listed` : ""}`;
+  });
+  return `The bar to beat (Google's top pages for this keyword):\n${lines.join("\n")}`;
+}
+
 /** The instructions for the brief, after the cached brand and research. */
-export function briefPrompt(b: Pick<BriefRow, "keyword" | "notes" | "note">, c: WriterContext, sourceCount: number, factNotes?: string, groups: SearchGroup[] = []): string {
+export function briefPrompt(b: Pick<BriefRow, "keyword" | "notes" | "note">, c: WriterContext, sourceCount: number, factNotes?: string, groups: SearchGroup[] = [], sources: SourcePage[] = []): string {
   const searches = searchesText(groups);
+  const bar = barText(sources);
   const links = c.sitemap.slice(0, 150);
   return `${factNotes ? `${factNotes}
 
 ` : ""}Write the content brief for an article on "${b.keyword}" for ${c.brand.name}. A writer and an AI will write the draft from it, so it must be complete and exact.
 ${b.notes ? `\nThe editor's notes:\n${b.notes}\n` : ""}${b.note ? `\nThe editor asked for this change: ${b.note}\n` : ""}
 ${links.length ? `The brand's own pages (internal links must come from this list):\n${links.join("\n")}\n` : "The brand's sitemap is not known: leave internalLinks empty.\n"}
-${searches ? `${searches}\n` : ""}
+${searches ? `${searches}\n` : ""}${bar ? `${bar}\n` : ""}
 Rules:
 - titles: 3 title options, under 65 characters, with the keyword or close to it. h1 is the one you'd pick.
 - metaDescription: under 155 characters. slug: short, lowercase, hyphens.
-${isListicle(b.keyword, c.stage) ? `${listicleRules(b.keyword, new Date().getFullYear(), c.brand.name)}\n` : ""}
+${isListicle(b.keyword, c.stage) ? `${listicleRules(b.keyword, new Date().getFullYear(), c.brand.name, listSize(b.keyword, sources))}\n` : ""}
 - searchIntent: what the searcher wants and the format that serves it, in 1 or 2 sentences.
 - reader: who reads this, what they know, and what they want to do next.
 - angle: the point of view that makes this article better than the top pages, in 1 or 2 sentences.
-- wordTarget: a number, close to what the top pages need to cover the topic, plus what they miss.
-- outline: 5 to 9 H2s in order, each with 2 to 4 key points (short plain phrases under 12 words that say what the section covers, never source names or "per X"), H3s where useful, and the numbers of the sources [1..${sourceCount}] that back it. Every H2 cites at least one source when one fits. The intro is not an H2.
+- wordTarget: a number, at least what the top pages above use to cover the topic, plus what they miss.
+- outline: as many H2s as it takes to match or beat the top pages above: cover every topic most of them cover, plus the gaps, and no padding (a listicle has one H2 per option plus its fixed sections). List them in order, each with 2 to 4 key points (short plain phrases under 12 words that say what the section covers, never source names or "per X"), H3s where useful, and the numbers of the sources [1..${sourceCount}] that back it. Every H2 cites at least one source when one fits. The intro is not an H2.
   Headings are built from what people search, so the page ranks for those searches:
   - Every H2 is one of two things. (a) A search group${searches ? " from the list above" : " from People Also Ask"}: word it as the clearest, grammatical form of the group's biggest search, keeping its words (a question stays a question: "what are ai agent" becomes "What are AI agents?"), and list the exact searches it answers in searches, copied from the list. (b) A topic that at least 2 of the top Google pages give its own heading: word it the way they do ("Benefits of AI agents", "Types of AI agents"), and leave searches empty.
   - The one exception: a last H2 about ${c.brand.name} (how ${c.brand.name} helps, or uses it), with searches empty, when the brand has something real to say.
@@ -375,7 +398,7 @@ ${kindsForPrompt(factNotes ? TEMPLATE_KINDS : undefined)
   .map((l) => `  - ${l}`)
   .join("\n")}
 - examples: when the article features tools, companies, blogs, sites or pages (a listicle, an examples post, a comparison), one entry for each in the order they appear, and give each its own H2 that contains its name exactly (for a list, "1. Name"). name: as people write it. url: its own page, the homepage or the exact page the article talks about, from the sources or the AI answers. kind: what it is in two or three words ("SEO software", "B2B blog"). opener: one sentence, "{name} is a/an {kind of} company (or software) that {what it does}.", from the sources. facts: 2 to 4 facts the section will use, each from a source, with the source numbers in sources. Leave the list empty when the article features none.
-- images: 3 to 8 places an image helps the reader, never two in a row. placement (the exact H2 it goes under, or "intro"), kind, shows (what it shows, in one line), alt (one plain sentence for screen readers). Kinds: screenshot (url: the page to capture; every featured example gets one under its H2), chart (numbers: each value with its label, all from the sources, with their source numbers in sources), steps (a process in order), comparison (two or three options side by side), checklist (things to check), anatomy (the parts of a page or a thing, labeled). Leave url, numbers and sources empty when the kind doesn't use them. No stock-photo filler and no featured image; that one is made from the H1.
+- images: a screenshot under every featured example (one per option in a list), plus 3 to 8 other places an image helps the reader, never two in a row. placement (the exact H2 it goes under, or "intro"), kind, shows (what it shows, in one line), alt (one plain sentence for screen readers). Kinds: screenshot (url: the page to capture; every featured example gets one under its H2), chart (numbers: each value with its label, all from the sources, with their source numbers in sources), steps (a process in order), comparison (two or three options side by side), checklist (things to check), anatomy (the parts of a page or a thing, labeled). Leave url, numbers and sources empty when the kind doesn't use them. No stock-photo filler and no featured image; that one is made from the H1.
 - checks: facts the article would like to use but the sources don't confirm, in one line each, for an editor to check. Empty when there are none.
 ${factNotes ? `- job: what the reader can do or decide after reading, in one plain sentence under 20 words.
 - pov: the one claim this article argues, in one sentence ${c.brand.name} would agree with. It shapes the writing, never the headings.
@@ -439,7 +462,7 @@ export function cleanBrief(x: unknown, research: Omit<BriefResearch, "topPages" 
       searches: [...new Set(strs(p.searches, 200, 20).map((q) => q.toLowerCase()).filter((q) => known.has(q)))],
     }))
     .filter((p) => p.h2)
-    .slice(0, 12);
+    .slice(0, MAX_H2S);
   const h2s = outline.map((p) => p.h2);
   const pages = new Map(sitemap.map((u) => [linkKey(u), u]));
   const modules: PlannedModule[] = arr(o.modules)
@@ -475,7 +498,7 @@ export function cleanBrief(x: unknown, research: Omit<BriefResearch, "topPages" 
     searchIntent: str(o.searchIntent, 600),
     reader: str(o.reader, 600),
     angle: str(o.angle, 600),
-    wordTarget: Number.isFinite(target) ? Math.min(6000, Math.max(600, target)) : 1800,
+    wordTarget: Number.isFinite(target) ? Math.min(MAX_WORDS, Math.max(600, target)) : 1800,
     outline,
     entities: strs(o.entities, 80, 40),
     gaps: strs(o.gaps, 300, 10),
@@ -508,7 +531,7 @@ export function cleanBrief(x: unknown, research: Omit<BriefResearch, "topPages" 
     examples,
     checks: strs(o.checks, 300, 12),
     research: { ...research, topPages: str(o.topPages, 1500), aiAnswers: str(o.aiAnswers, 1500) },
-    ...notesPart(o, outline, meta, sitemap, research.sources.map((s) => s.url), Number.isFinite(target) ? Math.min(6000, Math.max(600, target)) : 1800),
+    ...notesPart(o, outline, meta, sitemap, research.sources.map((s) => s.url), Number.isFinite(target) ? Math.min(MAX_WORDS, Math.max(600, target)) : 1800),
     model: meta.model,
     at: meta.at,
   };
@@ -602,7 +625,7 @@ export async function runBrief(store: BriefStore, deps: BriefDeps, id: string, v
   };
   const meta = { model: deps.model, at: new Date(now()).toISOString(), keyword: b.keyword, stage: ctx.stage, ...(notes ? { notes: notes.notes, notesDropped: notes.dropped } : {}) };
   const schema = notes ? BRIEF_NOTES_SCHEMA : BRIEF_SCHEMA;
-  const prompt = briefPrompt(b, ctx, sources.length, factNotes, groups);
+  const prompt = briefPrompt(b, ctx, sources.length, factNotes, groups, sources);
   const headings = sources.filter((p) => p.kind === "serp").slice(0, 5).map((p) => p.headings);
   // A listicle's fixed H2s (quick overview, compared, each "N. Name", how to choose) follow its shape, not searches.
   const listicle = isListicle(b.keyword, ctx.stage);

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { imageNodes, imagePath, imagesResult, imageTasks, missingNote, planRenders, specPrompt, unsupportedNumbers, WAIT_MS, type ImageRow } from "../src/lib/writerImages.ts";
+import { imageNodes, imagePath, imagesResult, imageTasks, MAX_IMAGES, missingNote, planRenders, specPrompt, unsupportedNumbers, WAIT_MS, type ImageRow } from "../src/lib/writerImages.ts";
 import type { BriefImage } from "../src/lib/writerImageTypes.ts";
 import type { ImageSpec } from "../src/lib/imageTemplates.ts";
 
@@ -28,9 +28,10 @@ test("tasks: the featured image is n 0, brief images keep their place, notes and
   assert.equal(t[2].url, "https://ahrefs.com/");
 });
 
-test("tasks stay at 12 at most", () => {
-  const many = Array.from({ length: 20 }, (_, i): BriefImage => ({ placement: "Pricing", shows: `x${i}`, alt: "", kind: "steps" }));
-  assert.equal(imageTasks({ h1: "T", images: many }).length, 12);
+test("tasks stay at MAX_IMAGES at most: room for a screenshot per option in a long list", () => {
+  const many = Array.from({ length: 40 }, (_, i): BriefImage => ({ placement: "Pricing", shows: `x${i}`, alt: "", kind: "screenshot", url: `https://x${i}.com/` }));
+  assert.equal(MAX_IMAGES, 32);
+  assert.equal(imageTasks({ h1: "T", images: many }).length, MAX_IMAGES);
 });
 
 test("the spec prompt lists only drawn images, with their numbers", () => {
