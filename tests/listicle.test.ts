@@ -62,3 +62,29 @@ test("a BOFU brief's slug is the listicle slug, whatever came back; other briefs
   assert.equal(cleanBrief(raw, research, [], { model: "m", at: "", keyword: "seo agency", stage: "mofu" }).slug, "seo-agency-guide");
   assert.equal(cleanBrief(raw, research, [], { model: "m", at: "", keyword: "seo agency" }).slug, "seo-agency-guide");
 });
+
+test("a list page's size comes from the top-ranking pages, with 12 as the floor for best and alternatives pages", async () => {
+  const { listSize, optionCount, listicleRules, MAX_OPTIONS } = await import("../src/lib/listicle.ts");
+  const page = (position: number, title: string, n = 0) => ({ kind: "serp", position, title, headings: Array.from({ length: n }, (_, i) => `${i + 1}. Tool ${i}`) });
+  assert.equal(optionCount(page(1, "15 Best Freshdesk Alternatives in 2026")), 15);
+  assert.equal(optionCount(page(1, "Freshdesk alternatives", 9)), 9);
+  // Small top lists still get 12.
+  assert.deepEqual(listSize("freshdesk alternatives", [page(1, "7 Best Freshdesk Alternatives"), page(2, "6 Freshdesk Competitors")]), { min: 12, top: 7 });
+  // A bigger list in the top 3 raises the bar; one ranked 4th doesn't.
+  assert.deepEqual(listSize("freshdesk alternatives", [page(2, "18 Best Freshdesk Alternatives"), page(4, "22 Freshdesk Alternatives")]), { min: 18, top: 18 });
+  assert.equal(listSize("best crm", [page(1, "40 Best CRM Software")]).min, MAX_OPTIONS);
+  // Head-to-head pages have no floor of 12.
+  assert.equal(listSize("zendesk vs freshdesk", [page(1, "Zendesk vs Freshdesk")]).min, 2);
+  const r = listicleRules("freshdesk alternatives", 2026, "Acme", { min: 18, top: 18 });
+  assert.match(r, /at least 18 options, because the biggest list among Google's top 3 pages has 18/);
+  assert.match(listicleRules("freshdesk alternatives", 2026, "Acme", { min: 12, top: 7 }), /at least 12 options, because a "best" or "alternatives" page lists at least 12, more than the 7/);
+});
+
+test("the brief shows the bar to beat and no fixed H2 count", async () => {
+  const { barText } = await import("../src/lib/writerBrief.ts");
+  const src = (position: number, title: string, words: number) => ({ url: `https://s${position}.com`, title, domain: `s${position}.com`, kind: "serp" as const, position, words, headings: ["1. A", "2. B", "Pricing"], body: "" });
+  const t = barText([src(2, "Two", 3000), src(1, "14 Best Freshdesk Alternatives", 4200)]);
+  assert.match(t, /^The bar to beat/);
+  assert.match(t, /- #1 s1\.com: 4,200 words, 3 headings, 14 options listed\n- #2 s2\.com: 3,000 words, 3 headings, 2 options listed/);
+  assert.equal(barText([]), "");
+});
