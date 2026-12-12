@@ -5,7 +5,7 @@ import { Zippie } from "../Zippie";
 import { I, Icon, Reply } from "./Cards";
 import { Composer } from "./Composer";
 import { WorkingOn } from "./WritingChats";
-import { useZippie } from "./ZippieContext";
+import { hereLabel, useZippie } from "./ZippieContext";
 import { ErrorNote } from "../ui";
 
 // Zippie on every page, the way Lightfield and Omniscient do it: a chat box floating at the bottom of the page names
@@ -138,7 +138,7 @@ export function ZippieDock({ offset = 0 }: { offset?: number }) {
         <Composer
           skills={z.lib.skills}
           busy={z.busy}
-          here={z.where.page ? `${z.where.page}${z.where.brand ? `: ${z.where.brand}` : ""}` : null}
+          here={hereLabel(z.where)}
           pending={z.pending}
           onPending={z.setPending}
           onStop={z.stop}
@@ -203,7 +203,7 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
         <Composer
           skills={z.lib.skills}
           busy={z.busy}
-          here={z.where.page ? `${z.where.page}${z.where.brand ? `: ${z.where.brand}` : ""}` : null}
+          here={hereLabel(z.where)}
           pending={z.pending}
           onPending={z.setPending}
           onStop={z.stop}

@@ -173,7 +173,17 @@ async function handle(request: Request) {
     const line = (x: AskEvent | { type: "thread"; id: string; title: string; projectId: string | null }) => void writer.write(JSON.stringify(x) + "\n").catch(() => {});
     line({ type: "thread", id: thread.id, title: thread.title, projectId: thread.project_id });
     if (thread.project_id) void db.from("ask_projects").update({ updated_at: new Date().toISOString() }).eq("id", thread.project_id);
-    const where = body.where && typeof body.where === "object" ? { brand: str(body.where.brand, 120) || null, page: str(body.where.page, 80), id: str(body.where.id, 60) || null } : null;
+    const w = body.where && typeof body.where === "object" ? body.where : null;
+    const where = w
+      ? {
+          brand: str(w.brand, 120) || null,
+          page: str(w.page, 80),
+          id: str(w.id, 60) || null,
+          kind: w.kind === "draft" || w.kind === "outline" ? (w.kind as "draft" | "outline") : null,
+          item: str(w.item, 60) || null,
+          title: str(w.title, 200) || null,
+        }
+      : null;
     const work = answer({ db, ws, userId, canEdit, threadId: thread.id, projectId: thread.project_id, where }, message, line, str(body.skill, 120) || null)
       .then(() => true)
       .catch((e) => {

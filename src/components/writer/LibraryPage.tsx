@@ -170,6 +170,15 @@ function PieceView({ sb, auth, site, brandId, id, canEdit, onBack }: { sb: Supab
   const [error, setError] = useState("");
   const docRef = useRef<string | null>(null);
   const [docKey, setDocKey] = useState("");
+  // Zippie reads what's on screen: the written draft once there is one, else the outline by its Calendar piece.
+  const written = draft?.status === "ready" && doc ? doc : null;
+  useZippieRecord(
+    brief
+      ? written
+        ? { id: written.id, kind: "draft", item: brief.item_id, title: written.title || brief.brief?.h1 || brief.keyword }
+        : { id: brief.id, kind: "outline", item: brief.item_id, title: brief.brief?.h1 || brief.keyword }
+      : null,
+  );
 
   const load = useCallback(async () => {
     try {
@@ -357,9 +366,9 @@ function Writing({ title, brief, draft, onBack }: { title: string; brief: FullBr
 
 /** An article's doc by its id: the one a writer started in the grid (Full view). */
 function DocView({ sb, auth, site, brandId, id, canEdit, onBack }: { sb: SupabaseClient; auth: RunAuth; site: Site; brandId: string; id: string; canEdit: boolean; onBack: () => void }) {
-  // Zippie reads this draft when someone asks about it from the chat bar.
-  useZippieRecord(id);
   const [doc, setDoc] = useState<Doc | null | undefined>(undefined);
+  // Zippie reads this draft when someone asks about it from the chat bar.
+  useZippieRecord({ id, kind: "draft", item: doc?.calendar_item_id ?? null, title: doc?.title ?? null });
   const [error, setError] = useState("");
   useEffect(() => {
     let live = true;

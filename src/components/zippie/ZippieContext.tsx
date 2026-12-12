@@ -16,8 +16,10 @@ export type Thread = { id: string; title: string; updated_at: string; project_id
 export type Writing = { projectId: string | null; pieces: Record<string, WritingPiece[]> };
 export type KnowledgeRow = { id: string; kind: "file" | "url" | "note"; name: string; source: string; chars: number; scope: "workspace" | "personal"; owner_id: string | null; created_at: string; updated_at: string };
 export type Library = { skills: Skill[]; knowledge: KnowledgeRow[]; me: string; setup?: string };
-/** Where the person is: the brand picked, the page, and the record on screen (a draft) when there is one. */
-export type ZippieWhere = { brand: string | null; page: string; id?: string | null };
+/** The record on screen: a written draft (a doc) or an outline with no draft yet, with its Calendar piece and title. */
+export type ZippieRecord = { id: string; kind: "draft" | "outline"; item?: string | null; title?: string | null };
+/** Where the person is: the brand picked, the page, and the record on screen when there is one. */
+export type ZippieWhere = { brand: string | null; page: string; id?: string | null; kind?: ZippieRecord["kind"] | null; item?: string | null; title?: string | null };
 
 type Ctx = {
   auth: RunAuth;
@@ -45,8 +47,8 @@ type Ctx = {
   /** A skill picked from the Skills page, waiting in the composer. */
   pending: Pick<Skill, "key" | "title"> | null;
   setPending: (s: Pick<Skill, "key" | "title"> | null) => void;
-  /** The record on screen, set by the page that shows it (the open draft). */
-  setRecord: (id: string | null) => void;
+  /** The record on screen, set by the page that shows it (the open draft or outline). */
+  setRecord: (r: ZippieRecord | null) => void;
 };
 
 const ZippieCtx = createContext<Ctx | null>(null);
@@ -67,7 +69,7 @@ const write = (k: string, v: string | null) => {
   }
 };
 
-export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }: { auth: RunAuth; canEdit: boolean; where: Omit<ZippieWhere, "id">; onZippiePage: boolean; children: React.ReactNode }) {
+export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }: { auth: RunAuth; canEdit: boolean; where: Pick<ZippieWhere, "brand" | "page">; onZippiePage: boolean; children: React.ReactNode }) {
   const api = useApi(auth);
   const [threads, setThreads] = useState<Thread[]>([]);
   const [writing, setWriting] = useState<Writing>({ projectId: null, pieces: {} });
@@ -78,9 +80,12 @@ export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }:
   const [lib, setLib] = useState<Library>({ skills: [], knowledge: [], me: "" });
   const [panel, setPanelState] = useState(() => read(PANEL_KEY) === "1");
   const [pending, setPending] = useState<Pick<Skill, "key" | "title"> | null>(null);
-  const [record, setRecord] = useState<string | null>(null);
+  const [record, setRecord] = useState<ZippieRecord | null>(null);
   const stopRef = useRef<AbortController | null>(null);
-  const here: ZippieWhere = useMemo(() => ({ brand: where.brand, page: where.page, id: record }), [where.brand, where.page, record]);
+  const here: ZippieWhere = useMemo(
+    () => ({ brand: where.brand, page: where.page, id: record?.id ?? null, kind: record?.kind ?? null, item: record?.item ?? null, title: record?.title ?? null }),
+    [where.brand, where.page, record],
+  );
 
   const setPanel = useCallback((open: boolean) => {
     setPanelState(open);
@@ -258,13 +263,25 @@ export function useZippie(): Ctx {
   return c;
 }
 
-/** Tell Zippie which record is on screen (the open draft), for questions like "review this draft". */
-export function useZippieRecord(id: string | null) {
+/** Tell Zippie which record is on screen (the open draft or outline), for asks like "review this" or "make it 12". */
+export function useZippieRecord(r: ZippieRecord | null) {
   const c = useContext(ZippieCtx);
   const set = c?.setRecord;
+  const id = r?.id ?? null;
+  const kind = r?.kind ?? null;
+  const item = r?.item ?? null;
+  const title = r?.title ?? null;
   useEffect(() => {
     if (!set) return;
-    set(id);
+    set(id && kind ? { id, kind, item, title } : null);
     return () => set(null);
-  }, [set, id]);
+  }, [set, id, kind, item, title]);
+}
+
+/** The words on the chip above the composer: the open record's title when there is one, else the page. */
+export function hereLabel(w: ZippieWhere): string | null {
+  if (!w.page) return null;
+  const brand = w.brand ? ` · ${w.brand}` : "";
+  if (w.id && w.title) return `${w.kind === "outline" ? "Outline" : "Draft"}: ${w.title}${brand}`;
+  return `${w.page}${w.brand ? `: ${w.brand}` : ""}`;
 }
