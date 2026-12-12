@@ -11,6 +11,7 @@ import { entitlement, requireWriter } from "./entitlements";
 import { enqueue, queueReady } from "./jobs";
 import { ToolError } from "./mcp/protocol";
 import { TOOLS as MCP_TOOLS } from "./mcp/tools";
+import { whereText, type AskWhere } from "./askWhere";
 import { charge, claudeCost } from "./meter";
 import { PLAYS, preparePlay, type Play } from "./plays";
 import { MAIN, skillCatalog, skillFromRow, skillPrompt, USE_SKILL, pickSkillResult, type Skill } from "./skills/format";
@@ -23,7 +24,7 @@ import { report } from "./errorsServer";
 // and propose fixes to its CMS. It never changes a site on its own: every edit waits in a change set
 // until someone approves it in the app.
 
-export type AskCtx = { db: SupabaseClient; ws: string; userId: string; canEdit: boolean; threadId: string; projectId?: string | null; where?: { brand: string | null; page: string; id?: string | null } | null };
+export type AskCtx = { db: SupabaseClient; ws: string; userId: string; canEdit: boolean; threadId: string; projectId?: string | null; where?: AskWhere | null };
 export type AskEvent =
   | { type: "text"; text: string }
   | { type: "tool"; name: string; label: string }
@@ -392,7 +393,7 @@ export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) =
   systemBlocks[systemBlocks.length - 1].cache_control = { type: "ephemeral" };
   // The brand and page the person asks from change often, so they go after the cached part.
   if (ctx.where?.page === "Writer") systemBlocks.push({ type: "text", text: WRITER_PAGE });
-  if (ctx.where?.page) systemBlocks.push({ type: "text", text: `The person is on the ${ctx.where.page} page${ctx.where.brand ? ` with the brand ${ctx.where.brand} picked` : ""}${ctx.where.id ? ` (the record on screen has id ${ctx.where.id}; read_draft reads it when it's a draft)` : ""}. Start from that brand and page unless they say otherwise.` });
+  if (ctx.where?.page) systemBlocks.push({ type: "text", text: whereText(ctx.where) });
   // A skill picked with / goes after the cached part too, since it changes from message to message.
   if (picked) {
     systemBlocks.push({ type: "text", text: skillPrompt(picked) });

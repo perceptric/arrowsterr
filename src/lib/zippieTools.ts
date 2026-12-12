@@ -5,6 +5,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { docToMarkdown } from "./articles";
 import { ToolError } from "./mcp/protocol";
+import type { AskWhere } from "./askWhere";
 import { safeFetch } from "./safeFetch";
 import { findPages } from "./sitemap";
 import { filesProblems, MAIN } from "./skills/format";
@@ -16,7 +17,7 @@ import { addDays, OPP_LABEL } from "./seoAnalytics";
 import { pageFacts, robotsReport, siteIssues, speedReport, urlKey, type CrawledPage, type PageFacts } from "./zippieCrawl";
 
 /** What a tool needs from the chat it runs in. Same shape as AskCtx in ask.ts. */
-export type ToolCtx = { db: SupabaseClient; ws: string; userId: string; canEdit: boolean; threadId: string; where?: { brand: string | null; page: string; id?: string | null } | null };
+export type ToolCtx = { db: SupabaseClient; ws: string; userId: string; canEdit: boolean; threadId: string; where?: AskWhere | null };
 export type ToolEmit = (e: { type: "proposal"; proposal: Proposal } | { type: "writer"; card: WriterCard }) => void;
 export type Proposal = { kind: "skill"; scope: "personal" | "workspace"; files: Record<string, string> } | { kind: "knowledge"; scope: "personal" | "workspace"; title: string; body: string; replaces: string | null };
 export type ZippieTool = { name: string; label: string; description: string; input_schema: Anthropic.Tool.InputSchema; run: (ctx: ToolCtx, args: Record<string, unknown>, emit: ToolEmit) => Promise<unknown> };
@@ -247,8 +248,12 @@ const BASE_TOOLS: ZippieTool[] = [
     description: "Read a draft from Drafts as Markdown. With no id, reads the draft open on screen, or lists the latest drafts to pick from.",
     input_schema: { type: "object", properties: { id: { type: "string" }, title: { type: "string", description: "Find a draft by title." } } },
     async run(ctx, args) {
-      const id = str(args.id, 60) || (ctx.where?.id ?? "");
+      const onScreen = ctx.where?.kind === "outline" ? "" : (ctx.where?.id ?? "");
+      const id = str(args.id, 60) || onScreen;
       const title = str(args.title, 200);
+      // An outline on screen isn't a draft yet: point Zippie at the writer tools instead of saying nothing is open.
+      if (!id && !title && ctx.where?.kind === "outline")
+        throw new ToolError(`The piece on screen${ctx.where.title ? ` ("${ctx.where.title}")` : ""} is an outline with no draft yet. Read it with writing_status${ctx.where.item ? ` (item_id ${ctx.where.item})` : ""} and change it with edit_outline.`);
       if (id || title) {
         let q = ctx.db.from("docs").select("id, title, content, words, updated_at").eq("workspace_id", ctx.ws);
         q = id ? q.eq("id", id) : q.ilike("title", `%${title.replace(/[%,]/g, "")}%`);
