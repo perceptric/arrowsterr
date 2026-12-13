@@ -55,7 +55,7 @@ export async function autoPublish(db: SupabaseClient, ws: string, docId: string,
       html,
       mode: !live ? "draft" : at ? "schedule" : "publish",
       scheduleAt: at,
-      options: { slug: cut(meta.slug, 120), metaDescription: cut(meta.description, 400), image: cut(meta.image, 1000), schema: cut(meta.schema, 50_000) },
+      options: { slug: cut(meta.slug, 120), metaDescription: cut(meta.description, 400), image: cut(meta.image, 1000), imageAlt: cut(meta.imageAlt, 200), schema: cut(meta.schema, 50_000) },
     });
     if (at) await enqueue("wp_publish", { pubId: pub.id, at }, { workspaceId: ws, key: scheduleKey(pub.id, at), runAt: new Date(Date.parse(at) + 90_000), maxAttempts: 8 }).catch(() => {});
     if (now) await wentLive(db, ws, doc.calendar_item_id, title, pub.url ?? null, "wordpress");

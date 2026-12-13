@@ -5,7 +5,7 @@ import { docToHtml } from "./docHtml";
 import { indexNow } from "./indexing";
 import { finish, retry, type Job } from "./jobs";
 import { safeFetch } from "./safeFetch";
-import { editedInWp, runScheduled, type Pub, type PubStore, type Wp, type WpRes } from "./wpSync";
+import { editedInWp, mediaName, runScheduled, type Pub, type PubStore, type Wp, type WpRes } from "./wpSync";
 import { NOT_READY } from "@/lib/errors";
 
 // WordPress and the database behind wpSync.ts: the signed-in REST client, image uploads, the doc_publications
@@ -66,10 +66,9 @@ export function wpClient(c: Config): Wp {
   return {
     siteUrl: root,
     req: (method, path, body) => req(method, path, body),
-    upload: async (src, alt) => {
+    upload: async (src, alt, fileName) => {
       let bytes: Buffer | undefined;
       let type = "image/jpeg";
-      let name = "image";
       const data = /^data:(image\/[\w.+-]+);base64,([\s\S]*)$/i.exec(src);
       if (data) {
         type = data[1].toLowerCase();
@@ -80,11 +79,10 @@ export function wpClient(c: Config): Wp {
         if (!got.ok || !got.bytes?.length) return null;
         type = (got.headers.get("content-type") ?? "image/jpeg").split(";")[0].trim();
         bytes = got.bytes;
-        name = new URL(got.url).pathname.split("/").pop() || "image";
       }
       if (!bytes.length || bytes.length > MAX_IMAGE || !/^image\/(jpeg|png|gif|webp|avif|svg\+xml)$/.test(type) || type === "image/svg+xml") return null;
       const ext = type.split("/")[1].replace("jpeg", "jpg");
-      name = name.replace(/[^\w.-]/g, "").replace(/\.[^.]*$/, "").slice(0, 60) || "image";
+      const name = fileName || mediaName(alt, src);
       const r = await req("POST", "/wp/v2/media?_fields=id,source_url", undefined, { bytes, type, name: `${name}.${ext}` });
       const d = r.data as { id?: number; source_url?: string };
       if (r.status >= 300 || !d.id || !d.source_url) return null;

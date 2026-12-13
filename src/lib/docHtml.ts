@@ -56,7 +56,11 @@ function render(n: PmNode): string {
       return "<br>";
     case "image": {
       const src = safeUrl(a.src);
-      return src ? `<img src="${escAttr(src)}" alt="${escAttr(String(a.alt ?? ""))}">` : "";
+      if (!src) return "";
+      const size = ["width", "height"].map((k) => (Number(a[k]) > 0 ? ` ${k}="${Math.round(Number(a[k]))}"` : "")).join("");
+      const img = `<img src="${escAttr(src)}" alt="${escAttr(String(a.alt ?? ""))}"${size} loading="lazy">`;
+      const caption = String(a.caption ?? "").trim();
+      return caption ? `<figure>${img}<figcaption>${esc(caption)}</figcaption></figure>` : img;
     }
     case "table":
       return `<table><tbody>${kids(n)}</tbody></table>`;

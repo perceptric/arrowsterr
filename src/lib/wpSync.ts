@@ -6,12 +6,12 @@
 //   - a publish that died after WordPress made the post but before its id was saved finds that post again
 //     (the plugin tags each post with the article's id; without it, the same title made since that attempt).
 // Pure: WordPress (`Wp`) and the database (`PubStore`) come in from wpSyncServer.ts, so tests run offline.
-import { collectImages, htmlToBlocks, type Media } from "./wpConvert.ts";
+import { altFor, collectImages, htmlToBlocks, type Media } from "./wpConvert.ts";
 import { hashId } from "./wpModules.ts";
 
 export type WpStatus = "draft" | "pending" | "private" | "future" | "publish" | "trash" | "deleted";
 export type Mode = "draft" | "publish" | "schedule";
-export type PubOptions = { slug?: string; categoryId?: number | null; tags?: string[]; metaTitle?: string; metaDescription?: string; image?: string; schema?: string };
+export type PubOptions = { slug?: string; categoryId?: number | null; tags?: string[]; metaTitle?: string; metaDescription?: string; image?: string; imageAlt?: string; schema?: string };
 export type Pub = {
   id: string;
   workspace_id: string;
@@ -37,8 +37,8 @@ export type WpRes = { status: number; data: unknown };
 export type Wp = {
   siteUrl: string;
   req: (method: "GET" | "POST", path: string, body?: unknown) => Promise<WpRes>;
-  /** Fetch an image (an address or a data: URI) and add it to the media library. Null when it can't. */
-  upload: (src: string, alt: string) => Promise<{ id: number; url: string } | null>;
+  /** Fetch an image (an address or a data: URI) and add it to the media library. Null when it can't. The file is named from the alt text (mediaName). */
+  upload: (src: string, alt: string, name?: string) => Promise<{ id: number; url: string } | null>;
 };
 export type PubStore = {
   get: (docId: string, connectionId: string) => Promise<Pub | null>;
@@ -66,6 +66,25 @@ export type PublishResult = { pub: Pub; warnings: string[]; created: boolean };
 
 export const PLUGIN_MIN = "1.1.0"; // modules, the article tag and find
 export const MAX_IMAGES = 30;
+const MEDIA_NAME_MAX = 60;
+
+/** The media library file name (no extension): a slug of the alt text, else the image's own file name. */
+export function mediaName(alt: string, src: string): string {
+  const slug = alt
+    .toLowerCase()
+    .replace(/['\u2019]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, MEDIA_NAME_MAX)
+    .replace(/^-+|-+$/g, "");
+  if (slug) return slug;
+  let file = "";
+  try {
+    file = src.startsWith("data:") ? "" : (new URL(src).pathname.split("/").pop() ?? "");
+  } catch {
+    file = "";
+  }
+  return file.replace(/[^\w.-]/g, "").replace(/\.[^.]*$/, "").slice(0, MEDIA_NAME_MAX) || "image";
+}
 const LOCK_S = 180;
 const RECOVER_MS = 15 * 60_000; // a create in doubt this recent is looked for by title
 
@@ -206,8 +225,8 @@ export async function publishToWp(wp: Wp, store: PubStore, req: PublishRequest, 
     let failed = 0;
     for (const src of wanted.slice(0, MAX_IMAGES)) {
       if (media[src]) continue;
-      const alt = /alt="([^"]*)"/.exec(req.html.slice(Math.max(0, req.html.indexOf(src) - 400), req.html.indexOf(src) + src.length + 400))?.[1] ?? "";
-      const up = await wp.upload(src, alt).catch(() => null);
+      const alt = src === req.options.image ? (req.options.imageAlt?.trim() || title) : altFor(req.html, src);
+      const up = await wp.upload(src, alt, mediaName(alt, src)).catch(() => null);
       if (up) media[src] = up;
       else failed++;
     }

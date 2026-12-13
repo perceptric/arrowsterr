@@ -379,7 +379,7 @@ async function publishWordPress(
   db: SupabaseClient,
   sb: SupabaseClient,
   ws: string,
-  doc: { id: string; calendar_item_id: string | null },
+  doc: { id: string; calendar_item_id: string | null; meta?: unknown },
   conn: { id: string; config: Record<string, string> },
   input: PublishInput,
   body: Record<string, unknown>,
@@ -395,6 +395,8 @@ async function publishWordPress(
     .map((t) => str(t, 60))
     .filter(Boolean)
     .slice(0, 20);
+  // The alt text saved with the featured image (meta.imageAlt) goes with it only while it is still that image.
+  const saved = (doc.meta ?? {}) as DocPublishMeta;
   const options = {
     slug: input.slug.replace(/[^a-z0-9-]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 120),
     categoryId: Number(body.categoryId) > 0 ? Math.floor(Number(body.categoryId)) : null,
@@ -402,6 +404,7 @@ async function publishWordPress(
     metaTitle: str(body.metaTitle, 300),
     metaDescription: input.description,
     image: input.image,
+    imageAlt: input.image && input.image === saved.image ? str(saved.imageAlt, 200) : "",
     schema: input.schema,
   };
   try {
