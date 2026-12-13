@@ -73,3 +73,8 @@ test("publishToWp reads alt text from the img whose src matches, and the feature
   await publishToWp(wp, store, { workspaceId: "w", docId: "d", connectionId: "c", title: "Post title", html: "<p>x</p>", mode: "draft", options: { image: "https://cdn.x/hero.webp" } }).catch(() => {});
   assert.deepEqual(uploads, [["https://cdn.x/hero.webp", "Post title"]]);
 });
+
+test("visualChecks survives an image address with a malformed escape", () => {
+  const out = visualChecks(doc(img({ src: "https://x/100%.png", alt: "100%.png" }), img({ src: "https://x/100%.png", alt: "Pricing" })), {});
+  assert.equal(out.find((c) => c.label === "Alt text")?.value, "1 of 2 images need alt text");
+});

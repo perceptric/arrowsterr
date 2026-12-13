@@ -4,7 +4,14 @@ import type { PmNode } from "../docHtml.ts";
 export type Check = { label: string; value: string; state: "ok" | "warn" | "info" };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const fileOf = (src: string) => decodeURIComponent(src.split(/[?#]/)[0].split("/").pop() ?? "").toLowerCase();
+const fileOf = (src: string) => {
+  const name = src.split(/[?#]/)[0].split("/").pop() ?? "";
+  try {
+    return decodeURIComponent(name).toLowerCase();
+  } catch {
+    return name.toLowerCase(); // a stray % is not an escape: keep the name as written
+  }
+};
 
 function walk(n: PmNode, fn: (n: PmNode) => void) {
   fn(n);
