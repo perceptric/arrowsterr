@@ -14,7 +14,7 @@ import { NOT_READY } from "@/lib/errors";
 // The database, storage and Claude behind a draft's images (writerImages.ts), and the Fly worker's side:
 // /api/writer/image-next leases one image, /api/writer/image-done saves it (docs/agentic-writing.md, section 5).
 
-const BUCKET = "doc-images";
+export const BUCKET = "doc-images";
 const LEASE_S = 90; // 20 seconds a page and the frame, plus the trip
 const MAX_BYTES = 9_000_000; // under the bucket's 10 MB
 const must = <T>(r: { data: T; error: { message: string } | null }) => {
@@ -24,8 +24,8 @@ const must = <T>(r: { data: T; error: { message: string } | null }) => {
 const stamp = () => new Date().toISOString();
 
 const robotsSeen = new Map<string, { at: number; value: { status: number; body: string } | null }>();
-/** The same checks a research page gets: a public address, and robots.txt allows it. */
-const vetDeps: VetDeps = {
+/** The same checks a research page gets: a public address, and robots.txt allows it. Robots answers are kept an hour per site. */
+export const vetDeps: VetDeps = {
   resolve: async (host) => (await lookup(host, { all: true })).map((a) => a.address),
   async robots(origin) {
     const hit = robotsSeen.get(origin);

@@ -1,0 +1,279 @@
+// The visual agent's server side (src/lib/visuals/server.ts): starting a run on an article, running it turn by turn as
+// an agent_run job, and putting what it made into the latest copy of the article when it ends.
+import assert from "node:assert/strict";
+import { register } from "node:module";
+import { test } from "node:test";
+import type { Block, Message, ModelReply } from "../src/lib/agent/types.ts";
+import type { PmNode } from "../src/lib/docHtml.ts";
+import type { Placement } from "../src/lib/visuals/types.ts";
+import { fakeDb, type FakeDb } from "./fakeDb.ts";
+
+["SUPABASE_SECRET_KEY", "APP_URL"].forEach((k) => delete process.env[k]);
+globalThis.fetch = (() => Promise.reject(new Error("no network in tests"))) as typeof fetch;
+register(new URL("./fixtures/loader/hooks.mjs", import.meta.url));
+const { agentRunJob, finishVisuals, startVisuals, visualsOf } = await import("../src/lib/visuals/server.ts");
+const { WAIT_S } = await import("../src/lib/agent/limits.ts");
+
+const WS = "11111111-1111-4111-8111-111111111111";
+const SITE = "site-1";
+const DOC = "doc-1";
+const JOB_ID = 7;
+const RUN_ATTEMPTS = 6;
+const HEADINGS = 2;
+const H2 = 2;
+const WORDS = 20;
+const MODEL_ERRORS = 3; // MAX_ERRORS: three model errors in a row end the run
+const TITLE = "How to set up Intercom Fin";
+const OLD_IMAGE = "https://img/old-featured.webp";
+const FEATURED_URL = "https://img/run/0.webp";
+const DRAW_URL = "https://img/run/1.webp";
+const DRAW_W = 1600;
+const DRAW_H = 900;
+const FAILED_NOTE = "Visuals couldn't be finished. Run Add visuals again.";
+const RULES_NOTE = "Add a screenshot of the rules page: it needs a login.";
+const SUMMARY = "Nothing to picture: a how-to with no tools.";
+
+const p = (text: string): PmNode => ({ type: "paragraph", content: [{ type: "text", text }] });
+const h = (level: number, text: string): PmNode => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
+const CONTENT: PmNode = {
+  type: "doc",
+  content: [p("Fin answers support questions."), h(H2, "Turn on Fin"), p("Open the settings and press Turn on."), h(H2, "Write the rules"), p("Add rules for refunds.")],
+};
+
+type Row = Record<string, unknown>;
+const world = (meta: Row = {}) =>
+  fakeDb({
+    docs: [{ id: DOC, workspace_id: WS, site_id: SITE, calendar_item_id: null, title: TITLE, content: structuredClone(CONTENT), words: WORDS, meta, updated_at: "2026-12-13T10:00:00.000Z" }],
+    sites: [{ id: SITE, workspace_id: WS, brand_id: null }],
+  });
+
+const docOf = (db: FakeDb) => db.tables.docs[0] as Row & { content: PmNode; meta: Row };
+const runOf = (db: FakeDb) => db.tables.agent_runs[0] as Row & { id: string; status: string; state: { placements: Placement[]; notes: unknown[] } };
+const blocks = (db: FakeDb) => docOf(db).content.content ?? [];
+const types = (db: FakeDb) => blocks(db).map((b) => b.type);
+const images = (db: FakeDb) => blocks(db).filter((b) => b.type === "image");
+const noteText = (b: PmNode) => (b.content ?? []).flatMap((x) => x.content ?? []).map((x) => x.text).join("");
+const notesWith = (db: FakeDb, text: string) => blocks(db).filter((b) => b.type === "note" && noteText(b) === text);
+
+const call = (id: string, name: string, input: Row): Block => ({ type: "tool_use", id, name, input });
+const reply = (...content: Block[]): ModelReply => ({ content, stop_reason: "tool_use", cost: 0 });
+
+/** The model, the queue and the clock a job uses, as recording fakes. The model answers from a script. */
+function fakeEnv(script: (ModelReply | Error)[] = []) {
+  const calls = {
+    model: [] as { system: string; messages: Message[] }[],
+    enqueue: [] as unknown[][],
+    finish: [] as number[],
+    retry: [] as { id: number; seconds: number; count: boolean }[],
+  };
+  const env = {
+    model: async (system: string, _tools: unknown, messages: Message[]) => {
+      calls.model.push({ system, messages: structuredClone(messages) });
+      const next = script.shift();
+      if (!next) throw new Error("The model has no reply left in the script.");
+      if (next instanceof Error) throw next;
+      return next;
+    },
+    enqueue: async (...args: unknown[]) => {
+      calls.enqueue.push(args);
+      return 1;
+    },
+    queue: {
+      finish: async (id: number) => void calls.finish.push(id),
+      retry: async (id: number, _why: string, seconds: number, opts: { count: boolean }) => void calls.retry.push({ id, seconds, count: opts.count }),
+    },
+    now: Date.now,
+  };
+  return { env, calls };
+}
+
+const job = (runId: string) => ({ id: JOB_ID, kind: "agent_run" as const, key: `agent_run:${runId}`, workspace_id: WS, payload: { runId }, attempts: 1, max_attempts: RUN_ATTEMPTS });
+const start = (db: FakeDb, env: ReturnType<typeof fakeEnv>["env"]) => startVisuals(db as never, { workspaceId: WS, docId: DOC }, env as never);
+const turn = (db: FakeDb, runId: string, env: ReturnType<typeof fakeEnv>["env"]) => agentRunJob(db as never, job(runId), env as never);
+
+/** A placement the run recorded for a part of CONTENT (p1 "Turn on Fin" is heading 0, p2 "Write the rules" heading 1). */
+const placed = (part: "p1" | "p2"): Placement => {
+  const text = part === "p1" ? "Turn on Fin" : "Write the rules";
+  return {
+    visual: { id: "v1", kind: "screenshot", src: "https://img/shot.webp", width: DRAW_W, height: DRAW_H, url: "https://intercom.com/fin" },
+    part: { id: part, level: H2, text, index: part === "p1" ? 0 : 1 },
+    where: { at: "top" },
+    alt: "Fin settings with the Turn on button",
+    caption: "Intercom Fin settings, December 2026",
+  };
+};
+
+test("startVisuals makes one run per doc and queues the job", async () => {
+  const db = world({ image: OLD_IMAGE });
+  const { env, calls } = fakeEnv();
+  const first = await start(db, env);
+  const again = await start(db, env);
+  assert.equal(first.started, true);
+  assert.deepEqual(again, { runId: first.runId, started: false });
+  assert.equal(db.tables.agent_runs.length, 1);
+  assert.deepEqual(calls.enqueue, [["agent_run", { runId: first.runId }, { workspaceId: WS, key: `agent_run:${first.runId}`, maxAttempts: RUN_ATTEMPTS }]]);
+  const run = runOf(db);
+  assert.equal(run.status, "running");
+  assert.equal(run.doc_id, DOC);
+  assert.equal(run.kind, "visuals");
+  assert.deepEqual(run.state, { placements: [], notes: [], renders: 0, takes: {}, visuals: {}, headingCount: HEADINGS });
+  const messages = run.messages as Message[];
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].role, "user");
+  assert.ok(String(messages[0].content).includes('p1  H2 "Turn on Fin"'));
+  assert.ok(String(messages[0].content).includes("Add rules for refunds."));
+});
+
+test("startVisuals queues the featured image only when meta.image is empty", async () => {
+  const bare = world();
+  const { runId } = await start(bare, fakeEnv().env);
+  const rows = bare.tables.writer_images ?? [];
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].run_id, runId);
+  assert.equal(rows[0].n, 0);
+  assert.equal(rows[0].version, 0);
+  assert.equal(rows[0].kind, "featured");
+  assert.equal(rows[0].status, "queued");
+  assert.equal(rows[0].draft_id, null);
+  assert.ok(String(rows[0].html).includes(TITLE));
+
+  const withImage = world({ image: OLD_IMAGE });
+  await start(withImage, fakeEnv().env);
+  assert.equal((withImage.tables.writer_images ?? []).length, 0);
+});
+
+test("finishVisuals saves the old copy to doc_versions and applies placements", async () => {
+  const db = world({ image: OLD_IMAGE });
+  const { runId } = await start(db, fakeEnv().env);
+  runOf(db).state.placements.push(placed("p1"));
+  await finishVisuals(db as never, runOf(db) as never, "done");
+
+  assert.equal(db.tables.doc_versions.length, 1);
+  assert.equal(db.tables.doc_versions[0].doc_id, DOC);
+  assert.equal(db.tables.doc_versions[0].reason, "visuals");
+  assert.deepEqual(db.tables.doc_versions[0].content, CONTENT);
+  assert.deepEqual(types(db), ["paragraph", "heading", "image", "paragraph", "heading", "paragraph"]);
+  assert.equal(images(db)[0].attrs?.visualId, `${runId}-v1`);
+  assert.equal(images(db)[0].attrs?.alt, "Fin settings with the Turn on button");
+  assert.equal(docOf(db).meta.image, OLD_IMAGE);
+  assert.equal(runOf(db).status, "done");
+  assert.deepEqual(runOf(db).result, { placed: 1, unplaced: 0, notes: 0, summary: "" });
+});
+
+test("finishVisuals keeps a person's edit made during the run", async () => {
+  const db = world({ image: OLD_IMAGE });
+  await start(db, fakeEnv().env);
+  runOf(db).state.placements.push(placed("p2"));
+  // While the run works, a person adds a section above and changes a sentence.
+  const edited = blocks(db);
+  edited.splice(1, 0, h(H2, "Before you start"), p("You need an Intercom plan."));
+  edited[edited.length - 1] = p("Add rules for refunds and returns.");
+  await finishVisuals(db as never, runOf(db) as never, "done");
+
+  assert.deepEqual(types(db), ["paragraph", "heading", "paragraph", "heading", "paragraph", "heading", "image", "paragraph"]);
+  assert.equal(noteText({ type: "x", content: [blocks(db)[5]] }), "Write the rules");
+  assert.ok(JSON.stringify(docOf(db).content).includes("You need an Intercom plan."));
+  assert.ok(JSON.stringify(docOf(db).content).includes("refunds and returns"));
+  assert.ok(JSON.stringify(db.tables.doc_versions[0].content).includes("refunds and returns"));
+});
+
+test("a retried finish adds no visual or note twice", async () => {
+  const db = world({ image: OLD_IMAGE });
+  await start(db, fakeEnv().env);
+  runOf(db).state.placements.push(placed("p1"));
+  runOf(db).state.notes.push({ part: { id: "p2", level: H2, text: "Write the rules", index: 1 }, text: RULES_NOTE });
+  await finishVisuals(db as never, runOf(db) as never, "failed");
+  // The job died after saving the article and before closing the run, so the next try finishes again.
+  runOf(db).status = "running";
+  await finishVisuals(db as never, runOf(db) as never, "failed");
+
+  assert.equal(images(db).length, 1);
+  assert.equal(notesWith(db, RULES_NOTE).length, 1);
+  assert.equal(notesWith(db, FAILED_NOTE).length, 1);
+  assert.equal(runOf(db).status, "failed");
+});
+
+test("a how-to with no tools finishes with zero screenshots and a featured image", async () => {
+  const db = world();
+  const { env, calls } = fakeEnv([reply(call("t1", "finish", { summary: SUMMARY }))]);
+  const { runId } = await start(db, env);
+
+  await turn(db, runId, env);
+  // The model is done, but the featured image is still being made: the run waits for it without using an attempt.
+  assert.deepEqual(calls.retry, [{ id: JOB_ID, seconds: WAIT_S, count: false }]);
+  assert.equal(runOf(db).status, "running");
+
+  Object.assign(db.tables.writer_images[0], { status: "done", public_url: FEATURED_URL, width: DRAW_W, height: DRAW_H });
+  await turn(db, runId, env);
+  assert.deepEqual(calls.finish, [JOB_ID]);
+  assert.equal(calls.model.length, 1);
+  assert.ok(calls.model[0].system.includes("<skill>"));
+  assert.equal(images(db).length, 0);
+  assert.equal(docOf(db).meta.image, FEATURED_URL);
+  assert.equal(docOf(db).meta.imageAlt, TITLE);
+  assert.equal(runOf(db).status, "done");
+  assert.deepEqual(runOf(db).result, { placed: 0, unplaced: 0, notes: 0, summary: SUMMARY });
+});
+
+test("a drawing pauses the run for the worker, then lands under its heading", async () => {
+  const db = world({ image: OLD_IMAGE });
+  const spec = {
+    title: "Turn on Fin",
+    subtitle: "",
+    source: "",
+    items: [
+      { label: "Open the settings", text: "Go to the Fin settings page.", value: "" },
+      { label: "Press Turn on", text: "Fin starts answering at once.", value: "" },
+    ],
+    columns: [],
+    highlight: "",
+  };
+  const { env, calls } = fakeEnv([
+    reply(call("d1", "draw", { kind: "steps", spec })),
+    reply(call("pl", "place", { visual: "v1", part: "p1", where: "top", alt: "The two steps to turn on Fin", caption: "How to turn on Fin" }), call("f", "finish", { summary: "Added the steps." })),
+  ]);
+  const { runId } = await start(db, env);
+
+  await turn(db, runId, env);
+  assert.deepEqual(calls.retry, [{ id: JOB_ID, seconds: WAIT_S, count: false }]);
+  const row = db.tables.writer_images[0];
+  assert.deepEqual([row.run_id, row.n, row.version, row.kind, row.status], [runId, 1, 0, "steps", "queued"]);
+  assert.ok(String(row.html).includes("Press Turn on"));
+
+  Object.assign(row, { status: "done", public_url: DRAW_URL, width: DRAW_W, height: DRAW_H });
+  await turn(db, runId, env);
+  assert.deepEqual(calls.finish, [JOB_ID]);
+  assert.ok(JSON.stringify(calls.model[1].messages.at(-1)).includes(DRAW_URL));
+  assert.deepEqual(types(db), ["paragraph", "heading", "image", "paragraph", "heading", "paragraph"]);
+  assert.deepEqual(images(db)[0].attrs, { src: DRAW_URL, alt: "The two steps to turn on Fin", title: "How to turn on Fin", caption: "How to turn on Fin", visualId: `${runId}-v1`, width: DRAW_W, height: DRAW_H });
+  assert.deepEqual(runOf(db).result, { placed: 1, unplaced: 0, notes: 0, summary: "Added the steps." });
+});
+
+test("a failed run applies what was placed and adds the 'run Add visuals again' note", async () => {
+  const db = world({ image: OLD_IMAGE });
+  const down = () => new Error("overloaded");
+  const { env, calls } = fakeEnv(Array.from({ length: MODEL_ERRORS }, down));
+  const { runId } = await start(db, env);
+  runOf(db).state.placements.push(placed("p2"));
+
+  await Array.from({ length: MODEL_ERRORS }).reduce<Promise<void>>(async (done) => {
+    await done;
+    await turn(db, runId, env);
+  }, Promise.resolve());
+  assert.equal(calls.retry.length, MODEL_ERRORS - 1);
+  assert.deepEqual(calls.finish, [JOB_ID]);
+  assert.equal(runOf(db).status, "failed");
+  assert.deepEqual(types(db), ["paragraph", "heading", "paragraph", "heading", "image", "paragraph", "note"]);
+  assert.equal(notesWith(db, FAILED_NOTE).length, 1);
+});
+
+test("visualsOf says whether the doc has no run, a running one, or a finished one with its counts", async () => {
+  const db = world({ image: OLD_IMAGE });
+  assert.deepEqual(await visualsOf(db as never, DOC), { status: "none" });
+  await start(db, fakeEnv().env);
+  assert.deepEqual(await visualsOf(db as never, DOC), { status: "running" });
+  runOf(db).state.placements.push(placed("p1"));
+  runOf(db).state.notes.push({ part: { id: "p2", level: H2, text: "Write the rules", index: 1 }, text: RULES_NOTE });
+  await finishVisuals(db as never, runOf(db) as never, "done");
+  assert.deepEqual(await visualsOf(db as never, DOC), { status: "done", placed: 1, notes: 1 });
+});
