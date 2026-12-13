@@ -51,7 +51,7 @@ Every tool takes `brand` first, so a brand key only reaches its own brand's draf
 | `create_draft` | Push a new draft in Markdown. `external_id` makes it an upsert. |
 | `update_draft` | Replace the text, title or meta. |
 | `score_draft` | The score, what's missing and what to fix first. |
-| `add_visuals` | Adds screenshots, charts and diagrams to a draft where they help, and a featured image when it has none. Takes `brand` and `draft`. Runs in the background for a few minutes and only fills parts that have no visual yet. The old text is kept in Version history. Uses 30 tasks, and none when visuals are already going in. |
+| `add_visuals` | Adds screenshots, charts and diagrams to a draft where they help, and a featured image when it has none. Takes `brand` and `draft`. Runs in the background for a few minutes and only fills parts that have no visual yet. The old text is kept in Version history. Uses 30 tasks, and none when visuals are already going in. Refused with "Visuals aren't turned on for this workspace yet." when visuals aren't turned on for the workspace. |
 | `publish_draft` | Send to the brand's connected site, as a draft there or live. |
 
 The `write_draft_in_my_voice` prompt chains them: voice, brief, write, push, score, fix until 85 or more.
