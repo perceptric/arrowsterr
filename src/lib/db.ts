@@ -539,8 +539,22 @@ export async function createDoc(sb: SupabaseClient, d: { workspace_id: string; s
   return check(await sb.from("docs").insert(d).select(`${DOC_META}, content`).single()) as Doc;
 }
 
-export async function saveDoc(sb: SupabaseClient, id: string, d: { title: string; content: Record<string, unknown>; words: number }) {
-  check(await sb.from("docs").update({ ...d, updated_at: new Date().toISOString() }).eq("id", id));
+/** Saves a draft. Returns the updated_at it wrote. */
+export async function saveDoc(sb: SupabaseClient, id: string, d: { title: string; content: Record<string, unknown>; words: number }): Promise<string> {
+  const at = new Date().toISOString();
+  check(await sb.from("docs").update({ ...d, updated_at: at }).eq("id", id));
+  return at;
+}
+
+/**
+ * Saves a draft only if no one saved it since `since` (its updated_at as last read or written), so an old copy never
+ * writes over a newer one, such as the visual agent's (visuals/server.ts). Returns the new updated_at, or null when
+ * someone did save it in between.
+ */
+export async function saveDocIf(sb: SupabaseClient, id: string, d: { title: string; content: Record<string, unknown>; words: number }, since: string): Promise<string | null> {
+  const at = new Date().toISOString();
+  const rows = check(await sb.from("docs").update({ ...d, updated_at: at }).eq("id", id).eq("updated_at", since).select("id")) as { id: string }[] | null;
+  return rows?.length ? at : null;
 }
 
 /** Publishing details of a draft. Empty before supabase/021_doc_meta.sql runs. */

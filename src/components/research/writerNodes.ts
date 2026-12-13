@@ -1,14 +1,36 @@
 import { mergeAttributes, Node } from "@tiptap/react";
 import { BLOCK_INFO, readBlock } from "@/lib/blockTemplates";
 
-/** An old-style note to the writer. Kept so older drafts still open; never shown in the draft. */
+/**
+ * A note to the writer. An old-style one is kept so older drafts still open, and never shows in the draft. One the
+ * visual agent leaves (kind "visual", visuals/place.ts) shows in yellow where it belongs, until someone deletes it.
+ * A note is read, not typed in: it's one unit, like an image, so the paragraph inside a visual note is shown as it is.
+ */
 export const Note = Node.create({
   name: "note",
   group: "block",
   content: "inline*",
   defining: true,
+  atom: true,
+  isolating: true,
+  selectable: true,
+  addAttributes: () => ({
+    kind: { default: "", parseHTML: (el) => el.getAttribute("data-kind") ?? "", renderHTML: (a) => (a.kind ? { "data-kind": a.kind } : {}) },
+  }),
   parseHTML: () => [{ tag: "aside[data-note]" }],
-  renderHTML: ({ HTMLAttributes }) => ["aside", mergeAttributes(HTMLAttributes, { "data-note": "", class: "aw-note" }), 0],
+  // data-note comes first: exportClean finds notes by it.
+  renderHTML: ({ HTMLAttributes }) => ["aside", mergeAttributes({ "data-note": "", class: "aw-note" }, HTMLAttributes), 0],
+  addNodeView:
+    () =>
+    ({ node }) => {
+      const dom = document.createElement("aside");
+      dom.className = "aw-note";
+      dom.setAttribute("data-note", "");
+      if (node.attrs.kind) dom.setAttribute("data-kind", String(node.attrs.kind));
+      dom.contentEditable = "false";
+      dom.textContent = node.textContent;
+      return { dom };
+    },
 });
 
 /** An interactive element an agent coded: HTML, CSS and JavaScript, run in a sandbox in the editor and exported as is. */

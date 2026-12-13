@@ -1,7 +1,6 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import Table from "@tiptap/extension-table";
@@ -15,6 +14,7 @@ import type { Part, SectionNotes } from "@/lib/articleGrid";
 import type { PmNode } from "@/lib/docHtml";
 import { Modal } from "../reports/Dialog";
 import { Embed, Note } from "../research/writerNodes";
+import { VisualImage } from "../content/VisualImage";
 import { SidePanel } from "../ui";
 import { NOT_READY, errorText } from "@/lib/errors";
 
@@ -84,7 +84,7 @@ export function SectionPanel({
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3, 4] } }),
       Link.configure({ openOnClick: false }),
-      Image.configure({ inline: false, allowBase64: false }),
+      VisualImage.configure({ inline: false, allowBase64: false }),
       Placeholder.configure({ placeholder: ({ node }) => (node.type.name === "heading" ? "Heading" : part === "intro" ? "Write the intro" : "Write this section") }),
       Note,
       Embed,
@@ -127,7 +127,8 @@ export function SectionPanel({
         continue;
       }
       const src = sb.storage.from("doc-images").getPublicUrl(path).data.publicUrl;
-      editor.chain().focus().insertContent({ type: "image", attrs: { src, alt: f.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ") } }).run();
+      // Alt text starts empty for the writer to write (the Image panel in Full view), not the file name.
+      editor.chain().focus().insertContent({ type: "image", attrs: { src, alt: "" } }).run();
     }
   }
 

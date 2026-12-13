@@ -556,6 +556,13 @@ function ArticleView({
     setWords(m.words);
   }, []);
   const onState = useCallback((s: SaveState, note?: string) => setState({ s, note }), []);
+  // The editor loaded the article again (visuals went in): an open Publish panel reads its meta again, so it has the
+  // featured image the run set, and History shows the copies saved along the way.
+  const [loads, setLoads] = useState(0);
+  const reloaded = useCallback(() => {
+    setLoads((n) => n + 1);
+    setVersionStamp((n) => n + 1);
+  }, []);
   // Where an imported draft came from (draftSource.ts), shown beside the title. Nothing before 107_drafts_api.sql runs.
   const [origin, setOrigin] = useState<{ source: string | null; source_url: string | null } | null>(null);
   useEffect(() => {
@@ -754,7 +761,7 @@ function ArticleView({
       <div className={wide && showReview ? "grid grid-cols-[minmax(0,1fr)_320px] items-start gap-6" : ""}>
         <div className="min-w-0">
           <div className={view === "edit" ? "" : "hidden"}>
-            <PlainEditor sb={sb} workspaceId={auth.workspaceId} doc={doc} canEdit={canEdit} onSaved={saved} onEditor={setEditor} onState={onState} onComment={startComment} />
+            <PlainEditor sb={sb} auth={auth} doc={doc} canEdit={canEdit} onSaved={saved} onEditor={setEditor} onState={onState} onComment={startComment} onReloaded={reloaded} />
           </div>
           {view !== "edit" && editor ? (
             <Source
@@ -796,7 +803,7 @@ function ArticleView({
           </div>
         </Pop>
       ) : null}
-      {publishing ? <PublishPanel sb={sb} auth={auth} docId={doc.id} brandId={brandId} title={title} html={html} onClose={() => setPublishing(false)} /> : null}
+      {publishing ? <PublishPanel key={loads} sb={sb} auth={auth} docId={doc.id} brandId={brandId} title={title} html={html} onClose={() => setPublishing(false)} /> : null}
       {connecting ? <ConnectWizard auth={auth} brandId={brandId} onClose={() => setConnecting(false)} onConnected={() => {}} /> : null}
     </div>
   );
