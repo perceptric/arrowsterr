@@ -111,6 +111,16 @@ test("runs tools and stops when the model calls finish", async () => {
   assert.deepEqual(h.finished[0].run.messages, h.row.messages);
 });
 
+test("a refused reply ends the run as failed, and nothing in it runs", async () => {
+  const refused: ModelReply = { content: [text("I can't help with that."), call("u1", "place", { part: "p1" })], stop_reason: "refusal", cost: COST };
+  const { h, turn } = harness([refused]);
+  assert.deepEqual(await turn(), { done: true });
+  assert.deepEqual(h.finished.map((f) => f.why), ["failed"]);
+  assert.deepEqual(h.ran, []);
+  assert.equal(h.row.cost_usd, COST, "its cost still counts");
+  assert.deepEqual(h.row.messages.map((m) => m.role), ["user"], "a refused reply is not kept in the transcript");
+});
+
 test("a reply with no tool calls ends the run as done", async () => {
   const { h, turn } = harness([reply(text("Nothing here needs a visual."))]);
   assert.deepEqual(await turn(), { done: true });

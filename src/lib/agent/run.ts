@@ -9,6 +9,7 @@ const FINISH_TOOL = "finish";
 const GO_ON_S = 1; // the next job-turn carries on at once
 const LIMIT_TEXT = "You've reached the limit for this run. Call finish now.";
 const TOO_LONG = "took too long";
+const REFUSAL = "refusal"; // the model's stop_reason when it declines to go on
 
 type ToolUse = { id: string; name: string; input: Record<string, unknown> };
 type Turn<C> = { live: RunRow; system: string; tools: Tool<C>[]; ctx: C; deps: AgentDeps<C>; started: number };
@@ -150,6 +151,11 @@ async function step<C>(t: Turn<C>): Promise<TurnOut | null> {
     const errors = t.live.errors + 1;
     await save(t, { errors });
     return errors >= MAX_ERRORS ? end(t, "failed") : { wait: WAIT_S };
+  }
+  if (reply.stop_reason === REFUSAL) {
+    // Nothing in a refused reply runs, and it isn't kept: a job that dies here asks again rather than ending as done.
+    await save(t, { turns: t.live.turns + 1, cost_usd: t.live.cost_usd + reply.cost });
+    return end(t, "failed");
   }
   await save(t, {
     messages: [...t.live.messages, { role: "assistant", content: reply.content }],
