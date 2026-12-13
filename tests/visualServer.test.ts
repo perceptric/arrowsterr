@@ -7,12 +7,14 @@ import { test } from "node:test";
 import type { Block, Message, ModelReply } from "../src/lib/agent/types.ts";
 import type { PmNode } from "../src/lib/docHtml.ts";
 import type { Placement } from "../src/lib/visuals/types.ts";
+import { DEFAULT_KIT } from "../src/lib/brandKit.ts";
 import { fakeDb, type FakeDb } from "./fakeDb.ts";
+import { withStorage } from "./fakeStorage.ts";
 
 ["SUPABASE_SECRET_KEY", "APP_URL"].forEach((k) => delete process.env[k]);
 globalThis.fetch = (() => Promise.reject(new Error("no network in tests"))) as typeof fetch;
 register(new URL("./fixtures/loader/hooks.mjs", import.meta.url));
-const { agentRunJob, finishVisuals, startVisuals, visualRequest, visualsOf } = await import("../src/lib/visuals/server.ts");
+const { agentRunJob, finishVisuals, shotQueue, startVisuals, visualRequest, visualsOf } = await import("../src/lib/visuals/server.ts");
 const { visualTools } = await import("../src/lib/visuals/tools.ts");
 const { WAIT_S } = await import("../src/lib/agent/limits.ts");
 
@@ -388,6 +390,68 @@ test("an error from the visuals server never names the app", async () => {
   await assert.rejects(start(before108 as never, fakeEnv().env), (e: Error) => e.message.includes("still being set up") && !e.message.toLowerCase().includes("arrowsterr"));
   const source = ["server.ts", "serverRows.ts"].map((f) => readFileSync(new URL(`../src/lib/visuals/${f}`, import.meta.url), "utf8")).join("\n");
   assert.ok(!source.toLowerCase().includes("arrowsterr"));
+});
+
+// ─────────────── the screenshot cache ───────────────
+
+const SHOT_URL = "https://intercom.com/fin";
+const SHOT_FOCUS = "Fin settings";
+const SHOT_W = 1440;
+const SHOT_H = 1100;
+const FIRST_TAKE = new Uint8Array([1, 1, 1]);
+const LATER_TAKE = new Uint8Array([2, 2, 2]);
+const SHOT_N = 2; // the run's first shot is n 1; the cached one comes next
+const RUN_VERSION = 0;
+const brandOf = (primary: string) => ({ ...DEFAULT_KIT, colors: { ...DEFAULT_KIT.colors, primary } });
+const BRAND_A = brandOf("#123456");
+const BRAND_B = brandOf("#654321");
+
+type Shot = { rowId?: string; cached?: { src: string; width: number; height: number; title: string; focusFound: boolean } };
+const imageRow = (db: FakeDb, id: string) => db.tables.writer_images.find((r) => String(r.id) === id) as Row & { cache_key: string };
+const sharedFile = (key: string) => `doc-images/shots/${key}.webp`;
+
+/** What the worker leaves behind when it has taken a run's queued shot: the shared file and its page_shots row. */
+function cacheTake(db: FakeDb & { files: Record<string, Uint8Array> }, rowId: string, bytes: Uint8Array) {
+  const key = imageRow(db, rowId).cache_key;
+  db.files[sharedFile(key)] = bytes;
+  db.tables.page_shots = [
+    ...(db.tables.page_shots ?? []).filter((r) => r.key !== key),
+    { key, path: `shots/${key}.webp`, width: SHOT_W, height: SHOT_H, page_title: "Fin", final_url: SHOT_URL, focus_found: true, taken_at: new Date().toISOString() },
+  ];
+  return key;
+}
+
+test("a cached screenshot is copied into the run's own folder, so a later take of the page never changes it", async () => {
+  const db = withStorage(world({ image: OLD_IMAGE }));
+  const { runId } = await start(db, fakeEnv().env);
+  const run = { id: runId, workspace_id: WS };
+  const queue = shotQueue(db as never, run, async () => null, Date.now);
+  const first = (await queue(SHOT_URL, SHOT_FOCUS)) as Shot;
+  const key = cacheTake(db, String(first.rowId), FIRST_TAKE);
+
+  const again = (await queue(SHOT_URL, SHOT_FOCUS)) as Shot;
+  const own = `${WS}/${runId}/${RUN_VERSION}/${SHOT_N}.webp`;
+  assert.equal(again.cached?.src, `https://storage.test/doc-images/${own}`);
+  assert.deepEqual([again.cached?.width, again.cached?.height, again.cached?.focusFound], [SHOT_W, SHOT_H, true]);
+  const row = db.tables.writer_images.find((r) => r.n === SHOT_N);
+  assert.deepEqual([row?.status, row?.path, row?.kind, row?.cache_key], ["done", own, "screenshot", key]);
+
+  cacheTake(db, String(first.rowId), LATER_TAKE); // another run takes the page again
+  assert.deepEqual(db.files[`doc-images/${own}`], FIRST_TAKE);
+});
+
+test("the cache key carries the frame's brand: one workspace's framed shot is never another's", async () => {
+  const db = withStorage(world({ image: OLD_IMAGE }));
+  const { runId } = await start(db, fakeEnv().env);
+  const run = { id: runId, workspace_id: WS };
+  const branded = (kit: typeof BRAND_A) => shotQueue(db as never, run, async () => kit, Date.now);
+  const a = (await branded(BRAND_A)(SHOT_URL, SHOT_FOCUS)) as Shot;
+  const keyA = cacheTake(db, String(a.rowId), FIRST_TAKE);
+
+  const b = (await branded(BRAND_B)(SHOT_URL, SHOT_FOCUS)) as Shot;
+  assert.ok(b.rowId, "the other brand's shot is taken again, in its own frame");
+  assert.notEqual(imageRow(db, String(b.rowId)).cache_key, keyA);
+  assert.ok((await branded(BRAND_A)(SHOT_URL, SHOT_FOCUS) as Shot).cached, "the same brand gets the cached shot");
 });
 
 // ─────────────── Autopilot's publish, held for the visuals ───────────────

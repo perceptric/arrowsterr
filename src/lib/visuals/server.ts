@@ -19,13 +19,13 @@ import { safeFetch } from "../safeFetch";
 import { skillSystem, workspaceSkill } from "../skills/load";
 import { drive, type Outcome, type Queue } from "../writerBrief";
 import { imageTasks, planRenders } from "../writerImages";
-import { BUCKET, vetDeps } from "../writerImagesServer";
+import { vetDeps } from "../writerImagesServer";
 import { publishAfterDraft } from "../writerPublish";
 import { writerModel } from "../writerServer";
 import { pageFacts } from "../zippieCrawl";
 import { articleMap, docParts, INTRO_LEVEL, refOf } from "./parts";
 import { applyVisuals, findPart, liveParts, noteNode, visualNoteText } from "./place";
-import { addImageRow, cachedShot, closeRun, FEATURED_N, featuredRow, kitOf, loadDoc, loadRun, mapExtra, must, openRun, runStatus, stamp, UNIQUE_VIOLATION, workerRows, type DocRow, type RunResult, type VisualRun } from "./serverRows";
+import { addImageRow, cachedShot, closeRun, copyShot, FEATURED_N, featuredRow, kitOf, loadDoc, loadRun, mapExtra, must, openRun, runStatus, stamp, UNIQUE_VIOLATION, workerRows, type DocRow, type RunResult, type VisualRun } from "./serverRows";
 import { fresh, shotKey } from "./shots";
 import { visualTools, type VisualCtx, type VisualState } from "./tools";
 import type { VisualNote } from "./types";
@@ -193,6 +193,25 @@ async function links(url: string): ReturnType<VisualCtx["links"]> {
 }
 
 /**
+ * The run's screenshots: one from the cache is copied into the run's own folder and comes back at once, any other is
+ * queued for the worker. The cache key holds the frame's look, so a shot is only reused in the same brand's frame.
+ */
+export function shotQueue(db: SupabaseClient, run: { id: string; workspace_id: string }, kit: () => Promise<BrandKit | null>, now: () => number): VisualCtx["queueShot"] {
+  return async (url, focus) => {
+    const brand = await kit();
+    const key = shotKey(url, focus, renderFrame("", brand));
+    const image = { kind: "screenshot", url, focus, cache_key: key };
+    const hit = await cachedShot(db, key);
+    // A shot whose focus wasn't found on the page is taken again: the page may show it now.
+    const own = hit?.path && fresh(hit.taken_at, now()) && (hit.focus_found || !focus) ? await copyShot(db, run, { ...hit, path: hit.path }, image) : null;
+    if (hit && own) {
+      return { cached: { id: "", kind: "screenshot", src: own.src, width: hit.width ?? WIDTH, height: hit.height ?? SHOT.height, url: hit.final_url || url, title: hit.page_title ?? "", focusFound: Boolean(hit.focus_found) } };
+    }
+    return { rowId: await addImageRow(db, run, { ...image, html: renderFrame(url, brand) }) };
+  };
+}
+
+/**
  * The tools' view of the run: the parts the map named at the start with their text as it is now, the article's text
  * now (for the numbers a drawing may use), the run's state (the same object the runtime saves), and the outside world.
  */
@@ -200,16 +219,7 @@ function ctxFor(db: SupabaseClient, run: VisualRun, doc: DocRow, env: VisualsEnv
   const state = run.state as VisualState;
   const content = doc.content ?? EMPTY_DOC;
   const kit = once(() => kitOf(db, doc.site_id));
-  const queueShot: VisualCtx["queueShot"] = async (url, focus) => {
-    const key = shotKey(url, focus);
-    const hit = await cachedShot(db, key);
-    // A shot whose focus wasn't found on the page is taken again: the page may show it now.
-    if (hit?.path && fresh(hit.taken_at, env.now()) && (hit.focus_found || !focus)) {
-      const src = db.storage.from(BUCKET).getPublicUrl(hit.path).data.publicUrl;
-      return { cached: { id: "", kind: "screenshot", src, width: hit.width ?? WIDTH, height: hit.height ?? SHOT.height, url: hit.final_url || url, title: hit.page_title ?? "", focusFound: Boolean(hit.focus_found) } };
-    }
-    return { rowId: await addImageRow(db, run, { kind: "screenshot", url, focus, cache_key: key, html: renderFrame(url, await kit()) }) };
-  };
+  const queueShot = shotQueue(db, run, kit, env.now);
   const queueDraw = async (spec: ImageSpec) => ({ rowId: await addImageRow(db, run, { kind: spec.kind, html: renderImage(spec, await kit()) }) });
   const articleText = [doc.title, ...docParts(content).map((x) => `${x.text}\n${x.body}`)].join("\n");
   return { parts: liveParts(state.parts, content, state.headingCount), articleText, state, vet, links, queueShot, queueDraw };

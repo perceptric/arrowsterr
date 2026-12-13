@@ -8,7 +8,10 @@ import { loadBrandContext } from "../brandContext";
 import type { BrandKit } from "../brandKit";
 import type { PmNode } from "../docHtml";
 import type { WriterBrief } from "../writerBrief";
+import { imagePath } from "../writerImages";
+import { BUCKET } from "../writerImagesServer";
 import type { MapExtra } from "./parts";
+import { shotExt } from "./shots";
 import type { RowMeta } from "./tools";
 
 /** A run's image rows use version 0: the column is not null, and only a draft's rows count versions. */
@@ -110,6 +113,24 @@ export const featuredRow = async (db: SupabaseClient, runId: string) =>
 
 /** A cached screenshot of a page and focus (shots.ts shotKey), or null. */
 export const cachedShot = async (db: SupabaseClient, key: string) => must(await db.from("page_shots").select(SHOT_COLS).eq("key", key).maybeSingle()) as ShotRow | null;
+
+/**
+ * A cached screenshot copied into the run's own folder, with a done row at the run's next n: the shared file is taken
+ * again when it gets old or its focus was missing, and that must never change a picture already in an article.
+ * Null when the copy fails; the shot is then taken again.
+ */
+export async function copyShot(db: SupabaseClient, run: { id: string; workspace_id: string }, hit: ShotRow & { path: string }, image: Record<string, unknown>): Promise<{ id: string; src: string } | null> {
+  const ext = shotExt(hit.path);
+  if (!ext) return null;
+  const n = await nextN(db, run.id);
+  const path = imagePath(run.workspace_id, run.id, RUN_VERSION, n, ext);
+  const copied = await db.storage.from(BUCKET).copy(hit.path, path);
+  if (copied.error) return null;
+  const src = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  const { width, height, page_title, final_url, focus_found } = hit;
+  const id = await addImageRow(db, run, { ...image, status: "done", path, public_url: src, width, height, page_title, final_url, focus_found }, n);
+  return { id, src };
+}
 
 /** The brand kit of the article's site, for the run's drawings and frames; null when the site has no brand. */
 export async function kitOf(db: SupabaseClient, siteId: string): Promise<BrandKit | null> {

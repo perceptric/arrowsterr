@@ -1,18 +1,31 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fresh, SHOT_CACHE_DAYS, shotKey, shotPath } from "../src/lib/visuals/shots.ts";
+import { fresh, SHOT_CACHE_DAYS, shotExt, shotKey, shotPath } from "../src/lib/visuals/shots.ts";
 import { imagePath, sniff } from "../src/lib/writerImages.ts";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 13);
 const ago = (days: number) => new Date(NOW - days * DAY).toISOString();
 
+const LOOK = "<frame a>";
 test("shotKey ignores www, case, hash, trailing slash and utm, and keeps focus", () => {
-  assert.equal(shotKey("https://WWW.Intercom.com/pricing/?utm_source=x#a", ""), shotKey("https://intercom.com/pricing", ""));
-  assert.notEqual(shotKey("https://intercom.com/pricing", "Fin"), shotKey("https://intercom.com/pricing", ""));
-  assert.equal(shotKey("https://intercom.com/pricing", "  FIN "), shotKey("https://intercom.com/pricing", "fin"));
-  assert.notEqual(shotKey("https://intercom.com/pricing?plan=a", ""), shotKey("https://intercom.com/pricing", ""));
-  assert.match(shotKey("https://a.com", ""), /^[0-9a-f]{32}$/);
+  assert.equal(shotKey("https://WWW.Intercom.com/pricing/?utm_source=x#a", "", LOOK), shotKey("https://intercom.com/pricing", "", LOOK));
+  assert.notEqual(shotKey("https://intercom.com/pricing", "Fin", LOOK), shotKey("https://intercom.com/pricing", "", LOOK));
+  assert.equal(shotKey("https://intercom.com/pricing", "  FIN ", LOOK), shotKey("https://intercom.com/pricing", "fin", LOOK));
+  assert.notEqual(shotKey("https://intercom.com/pricing?plan=a", "", LOOK), shotKey("https://intercom.com/pricing", "", LOOK));
+  assert.match(shotKey("https://a.com", "", LOOK), /^[0-9a-f]{32}$/);
+});
+
+test("shotKey keeps the frame's look: the same page in another brand's frame is another picture", () => {
+  const url = "https://intercom.com/pricing";
+  assert.notEqual(shotKey(url, "Fin", LOOK), shotKey(url, "Fin", "<frame b>"));
+  assert.equal(shotKey(url, "Fin", LOOK), shotKey(url, "Fin", LOOK));
+});
+
+test("shotExt reads a cached file's extension", () => {
+  assert.equal(shotExt("shots/abc.webp"), "webp");
+  assert.equal(shotExt("shots/abc.jpg"), "jpg");
+  assert.equal(shotExt("shots/abc"), null);
 });
 
 test("shotPath keeps the file's own extension under shots/", () => {
