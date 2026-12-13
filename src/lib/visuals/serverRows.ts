@@ -31,8 +31,11 @@ export const must = <T>(r: { data: T; error: { message: string } | null }) => {
 };
 export const stamp = () => new Date().toISOString();
 
-/** A run with what the server needs beside the runtime's fields: its workspace and its article. */
-export type VisualRun = RunRow & { workspace_id: string; doc_id: string };
+/**
+ * A run with what the server needs beside the runtime's fields: its workspace and its article, and the draft when
+ * Write draft started it (Autopilot's publish waits for the run to end).
+ */
+export type VisualRun = RunRow & { workspace_id: string; doc_id: string; draft_id: string | null };
 export type DocRow = {
   id: string;
   workspace_id: string;
@@ -48,7 +51,7 @@ export type RunResult = { placed: number; unplaced: number; notes: number; summa
 export type ImageState = { status: WorkerRow["status"]; public_url: string | null };
 export type ShotRow = { path: string | null; width: number | null; height: number | null; page_title: string | null; final_url: string | null; focus_found: boolean | null; taken_at: string };
 
-const RUN_COLS = "id, workspace_id, doc_id, status, messages, waiting_on, waiting_since, state, turns, cost_usd, errors, created_at";
+const RUN_COLS = "id, workspace_id, doc_id, draft_id, status, messages, waiting_on, waiting_since, state, turns, cost_usd, errors, created_at";
 const DOC_COLS = "id, workspace_id, site_id, calendar_item_id, title, content, words, meta, updated_at";
 const IMAGE_COLS = "id, status, public_url, error, width, height, page_title, final_url, focus_found";
 const SHOT_COLS = "path, width, height, page_title, final_url, focus_found, taken_at";

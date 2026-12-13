@@ -240,21 +240,26 @@ const draftDeps = (db: SupabaseClient): DraftDeps => ({
   spec: (prefix, prompt, schema) => askJson(prompt, schema, { prefix, model: writerModel(), maxTokens: 3000 }),
   // Screenshots and branded images, made by the worker (writerImagesServer.ts, 057_writer_images.sql).
   images: draftImages(db, writerModel()),
-  // Or, with ai_settings.visualAgent on, the visual agent on the saved doc, at no extra tasks. Loaded when used, as
-  // visuals/server.ts reads writerModel from here.
-  visuals: {
-    on: (workspaceId) => visualAgentOn(db, workspaceId),
-    async start(p) {
-      const { startVisuals } = await import("./visuals/server");
-      try {
-        await startVisuals(db, p);
-      } catch (e) {
-        // The text is done either way: the article stays as written, and Add visuals can run on it later.
-        console.error("Visual agent: the run after the draft didn't start:", e instanceof Error ? e.message : e);
-      }
-    },
-  },
+  visuals: draftVisuals(db),
   model: writerModel(),
+});
+
+/**
+ * With ai_settings.visualAgent on, the visual agent on the draft's saved doc, at no extra tasks. Loaded when used, as
+ * visuals/server.ts reads writerModel from here. A server error fails the turn, so the job runs it again (the steps
+ * before are saved); an article the run can't use (deleted, or no text) is left as written.
+ */
+export const draftVisuals = (db: SupabaseClient): NonNullable<DraftDeps["visuals"]> => ({
+  on: (workspaceId) => visualAgentOn(db, workspaceId),
+  async start(p) {
+    const { startVisuals, StartError } = await import("./visuals/server");
+    try {
+      await startVisuals(db, p);
+    } catch (e) {
+      if (!(e instanceof StartError)) throw e;
+      console.error("Visual agent: the run after the draft didn't start:", e.message);
+    }
+  },
 });
 
 // ─────────────── the queue ───────────────
@@ -376,13 +381,27 @@ export async function writerBriefJob(db: SupabaseClient, job: Job) {
   });
 }
 
+/** True while a visual agent run Write draft started for this draft is going (108_visual_agent.sql). Before 108, none is. */
+async function visualsGoing(db: SupabaseClient, draftId: string): Promise<boolean> {
+  const { data, error } = await db.from("agent_runs").select("id").eq("draft_id", draftId).eq("kind", "visuals").eq("status", "running").limit(1);
+  return !error && Boolean(data?.length);
+}
+
+/**
+ * Autopilot's last step: send the finished draft to the brand's site when its settings say so (writerPublish.ts). A
+ * draft whose visual agent run is still going is sent when the run ends instead (visuals/server.ts), with its visuals.
+ */
+export async function autopilotAfterDraft(db: SupabaseClient, draftId: string) {
+  if (await visualsGoing(db, draftId)) return;
+  await publishAfterDraft(db, draftId);
+}
+
 /** writer_draft: a few steps per turn (sections, check, modules, doc), each saved, until the draft is ready. */
 export async function writerDraftJob(db: SupabaseClient, job: Job) {
   const { id = "", version } = payloadOf(job);
   const step = async (): Promise<Outcome> => {
     const out = await runDraft(draftStore(db), draftDeps(db), id, version);
-    // Autopilot's last step: send the finished draft to the brand's site when its settings say so (writerPublish.ts).
-    if (out.state === "done") await publishAfterDraft(db, id).catch((e) => console.error("Autopilot publish failed:", e instanceof Error ? e.message : e));
+    if (out.state === "done") await autopilotAfterDraft(db, id).catch((e) => console.error("Autopilot publish failed:", e instanceof Error ? e.message : e));
     return out;
   };
   await drive(job, Q, step, async (error) => {

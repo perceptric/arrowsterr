@@ -20,6 +20,7 @@ import { skillSystem, workspaceSkill } from "../skills/load";
 import { drive, type Outcome, type Queue } from "../writerBrief";
 import { imageTasks, planRenders } from "../writerImages";
 import { BUCKET, vetDeps } from "../writerImagesServer";
+import { publishAfterDraft } from "../writerPublish";
 import { writerModel } from "../writerServer";
 import { pageFacts } from "../zippieCrawl";
 import { articleMap, docParts } from "./parts";
@@ -240,6 +241,7 @@ async function giveUp(db: SupabaseClient, runId: string) {
   } catch (e) {
     console.error("Visual agent: couldn't put the visuals into the article:", messageOf(e));
     await closeQuietly(db, runId);
+    await sendHeld(db, run);
   }
 }
 
@@ -290,6 +292,19 @@ async function withFeatured(db: SupabaseClient, runId: string, doc: DocRow): Pro
   return row?.status === "done" && row.public_url ? { ...meta, image: row.public_url, imageAlt: doc.title } : meta;
 }
 
+/**
+ * Autopilot's publish for the draft that started the run, held while the run went (writerServer.ts
+ * autopilotAfterDraft): sent when the run ends, done or failed, so the post carries the visuals. Never fails the run.
+ */
+async function sendHeld(db: SupabaseClient, run: VisualRun) {
+  if (!run.draft_id) return;
+  try {
+    await publishAfterDraft(db, run.draft_id);
+  } catch (e) {
+    console.error("Autopilot publish failed:", messageOf(e));
+  }
+}
+
 /** Keeps the article as it was in doc_versions, then saves the new one, only if no one saved it in between. */
 async function saveDoc(db: SupabaseClient, doc: DocRow, content: PmNode, meta: Record<string, unknown>) {
   must(await db.from("doc_versions").insert({ workspace_id: doc.workspace_id, doc_id: doc.id, title: doc.title, content: doc.content, words: doc.words, reason: "visuals", label: VERSION_LABEL, created_by: null }));
@@ -300,8 +315,9 @@ async function saveDoc(db: SupabaseClient, doc: DocRow, content: PmNode, meta: R
 
 /**
  * Puts the run's visuals and notes into the latest copy of the article and closes the run. The article as it was is
- * kept in doc_versions first. A failed run keeps what it placed and adds a note to run Add visuals again. Safe to
- * call twice: a closed run is left alone, and a visual or note already in the article is not added again.
+ * kept in doc_versions first. A failed run keeps what it placed and adds a note to run Add visuals again. Then a
+ * draft that started the run is sent on, if Autopilot held it. Safe to call twice: a closed run is left alone, and a
+ * visual or note already in the article is not added again.
  */
 export async function finishVisuals(db: SupabaseClient, run: RunRow, why: EndReason): Promise<void> {
   const row = await loadRun(db, run.id);
@@ -310,7 +326,10 @@ export async function finishVisuals(db: SupabaseClient, run: RunRow, why: EndRea
   const failed = why === "failed";
   const counts = { notes: state.notes.length, summary: state.summary ?? "" };
   const doc = await loadDoc(db, row.doc_id);
-  if (!doc) return closeRun(db, run.id, "failed", { ...NO_RESULT, ...counts });
+  if (!doc) {
+    await closeRun(db, run.id, "failed", { ...NO_RESULT, ...counts });
+    return sendHeld(db, row);
+  }
 
   const before = doc.content ?? EMPTY_DOC;
   // Ids are made unique per run, so a later run's v1 is not taken for this one's.
@@ -318,6 +337,7 @@ export async function finishVisuals(db: SupabaseClient, run: RunRow, why: EndRea
   const applied = applyVisuals(before, placements, newNotes(before, state.notes, state.headingCount), state.headingCount);
   await saveDoc(db, doc, failed ? withFailedNote(applied.doc) : applied.doc, await withFeatured(db, run.id, doc));
   await closeRun(db, run.id, failed ? "failed" : "done", { placed: applied.placed, unplaced: applied.unplaced, ...counts });
+  await sendHeld(db, row);
 }
 
 /** The article's latest visuals run: none, running, or finished with how many visuals went in and how many notes. */

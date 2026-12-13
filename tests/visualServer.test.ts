@@ -360,3 +360,44 @@ test("an error from the visuals server never names the app", async () => {
   const source = ["server.ts", "serverRows.ts"].map((f) => readFileSync(new URL(`../src/lib/visuals/${f}`, import.meta.url), "utf8")).join("\n");
   assert.ok(!source.toLowerCase().includes("arrowsterr"));
 });
+
+// ─────────────── Autopilot's publish, held for the visuals ───────────────
+const DRAFT = "draft-1";
+const ITEM = "item-1";
+const THREAD = "thread-1";
+/** A run's article that Autopilot marked to send on when its draft is done (writerPublish.ts publishAfterDraft). */
+const autopilot = () => {
+  const db = world({ image: OLD_IMAGE });
+  db.tables.writer_drafts = [{ id: DRAFT, item_id: ITEM, doc_id: DOC, workspace_id: WS, styled: null }];
+  db.tables.calendar_items = [{ id: ITEM, keyword: "fin setup", extra: { publish_after: "draft", autopilot_thread: THREAD } }];
+  return db;
+};
+/** Autopilot's mark, and the lines it left in its chat: the mark is cleared and a line added when the draft is sent. */
+const sendState = (db: FakeDb) => [(db.tables.calendar_items[0].extra as Row).publish_after ?? null, (db.tables.ask_messages ?? []).length];
+const startFor = (db: FakeDb, env: ReturnType<typeof fakeEnv>["env"], draftId?: string) => startVisuals(db as never, { workspaceId: WS, docId: DOC, draftId }, env as never);
+
+test("a run Write draft started sends Autopilot's held publish when it ends, done or failed", async () => {
+  const done = autopilot();
+  await startFor(done, fakeEnv().env, DRAFT);
+  assert.deepEqual(sendState(done), ["draft", 0], "starting the run sends nothing");
+  runOf(done).state.placements.push(placed("p1"));
+  await finishVisuals(done as never, runOf(done) as never, "done");
+  assert.deepEqual(sendState(done), [null, 1], "sent with its visuals in");
+  assert.equal(images(done).length, 1);
+
+  const failed = autopilot();
+  const { env } = fakeEnv(Array.from({ length: MODEL_ERRORS }, () => new Error("overloaded")));
+  const { runId } = await startFor(failed, env, DRAFT);
+  await Array.from({ length: MODEL_ERRORS }).reduce<Promise<void>>(async (turned) => {
+    await turned;
+    await turn(failed, runId, env);
+  }, Promise.resolve());
+  assert.equal(runOf(failed).status, "failed");
+  assert.deepEqual(sendState(failed), [null, 1], "a failed run still sends the article, as it is");
+
+  // A run a person started with Add visuals has no draft waiting on it.
+  const own = autopilot();
+  await startFor(own, fakeEnv().env);
+  await finishVisuals(own as never, runOf(own) as never, "done");
+  assert.deepEqual(sendState(own), ["draft", 0]);
+});

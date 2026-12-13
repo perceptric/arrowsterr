@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { register } from "node:module";
-import { mock, test } from "node:test";
+import { mock, test, type TestContext } from "node:test";
 import type { BriefRow, ResearchPack, WriterBrief, WriterContext } from "../src/lib/writerBrief.ts";
 import type { DraftDeps, DraftRow, DraftStore } from "../src/lib/writerDraft.ts";
 import type { ImagesOut } from "../src/lib/writerImageTypes.ts";
@@ -23,6 +23,7 @@ const { isBranded } = await import("../src/lib/mcp/whiteLabel.ts");
 const { ZIPPIE_TOOLS } = await import("../src/lib/zippieTools.ts");
 const { pieceStatus } = await import("../src/lib/zippieWriter.ts");
 const { writerStateFor, writerStates } = await import("../src/lib/writerLibrary.ts");
+const { autopilotAfterDraft, draftVisuals } = await import("../src/lib/writerServer.ts");
 
 const WS = "11111111-1111-4111-8111-111111111111";
 const BRAND = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Acme Bakery", domain: "acmebakery.com" };
@@ -327,4 +328,90 @@ test("a draft whose visuals are going in reads as Adding visuals in the Write co
   const after = world({ runs: [{ ...running, status: "done", result: { placed: PLACED, notes: NOTES } }] });
   after.tables.writer_drafts = [draftLite];
   assert.deepEqual([(await pieceStatus(after as never, WS, ITEM))?.draft?.status, (await pieceStatus(after as never, WS, ITEM))?.draft?.busy], ["ready", false]);
+});
+
+// ─────────────── Autopilot, Write draft's own run, and partners' counts ───────────────
+const THREAD = "thread-autopilot";
+/** An Autopilot piece whose draft is ready: its publish waits on the mark in calendar_items.extra (writerPublish.ts). */
+function autopilot(runs: Record<string, unknown>[]) {
+  const db = world({ runs });
+  db.tables.writer_drafts = [{ ...draftLite, styled: null }];
+  db.tables.calendar_items = [{ id: ITEM, site_id: SITE, workspace_id: WS, keyword: "sourdough guide", status: "writing", extra: { publish_after: "draft", autopilot_thread: THREAD } }];
+  return db;
+}
+/** Autopilot's mark, and the lines it left in its chat: the mark is cleared and a line added when the draft is sent. */
+const sendState = (db: FakeDb) => [(db.tables.calendar_items[0].extra as Record<string, unknown>).publish_after ?? null, (db.tables.ask_messages ?? []).length];
+
+test("Autopilot holds a draft's publish while the visual agent run Write draft started is going", async () => {
+  const going = autopilot([{ ...running, draft_id: "d1" }]);
+  await autopilotAfterDraft(going as never, "d1");
+  assert.deepEqual(sendState(going), ["draft", 0], "the run sends it when it ends (visuals/server.ts)");
+  // With no run of its own going (flag off, a run that ended, or one a person started), it's sent at once, as before.
+  const sends = [[{ ...running, draft_id: "d1", status: "failed" }], [running], []].map(async (runs) => {
+    const db = autopilot(runs);
+    await autopilotAfterDraft(db as never, "d1");
+    assert.deepEqual(sendState(db), [null, 1]);
+  });
+  await Promise.all(sends);
+});
+
+test("Write draft's run that can't start fails the turn, so the job tries again with the text kept", async () => {
+  const { db, store } = memory();
+  const { deps } = draftDeps(true, db.events);
+  const down = { on: async () => true, start: async () => Promise.reject(new Error("Queue: down")) };
+  await assert.rejects(runDraft(store, { ...deps, visuals: down }, "d1", 1), { message: "Queue: down" });
+  assert.deepEqual([db.row.status, db.row.doc_id, db.events], ["generating", null, ["saveDoc"]], "not ready, so the job's retry runs the turn again");
+  assert.deepEqual(await runDraft(store, deps, "d1", 1), { state: "done" });
+  assert.deepEqual(db.events, ["saveDoc", "saveDoc", "start", "ready"], "the retry saves the same doc and starts the run, at no extra tasks");
+});
+
+test("the server's start for Write draft throws a server error for the job to retry, and only logs an article it can't use", async () => {
+  const log = mock.method(console, "error", () => {});
+  const args = { workspaceId: WS, docId: DOC, draftId: "d1" };
+  try {
+    // No queue on this server: the run can't be queued.
+    const db = world();
+    await assert.rejects(draftVisuals(db as never).start(args), (e: Error) => !(e instanceof StartError));
+    assert.equal((db.tables.agent_runs[0] as { status: string }).status, "failed", "the run that couldn't be queued is closed, so the retry starts afresh");
+    assert.equal(log.mock.callCount(), 0);
+    const gone = world();
+    gone.tables.docs = [];
+    await draftVisuals(gone as never).start(args);
+    assert.equal(log.mock.callCount(), 1, "a deleted or empty article can't take visuals: the draft is ready as written");
+  } finally {
+    log.mock.restore();
+  }
+});
+
+const QUEUED_JOB = 1;
+const MISSING = 404;
+/** A server with a job queue: the queue's one call is answered, and every other admin call finds nothing, as before its migration. */
+function queueOnline(t: TestContext) {
+  const env: Record<string, string> = { SUPABASE_URL: "https://db.example.test", SUPABASE_SECRET_KEY: "test-secret" };
+  const before = Object.keys(env).map((k) => [k, process.env[k]] as const);
+  Object.assign(process.env, env);
+  t.after(() => before.forEach(([k, v]) => (v === undefined ? Reflect.deleteProperty(process.env, k) : Object.assign(process.env, { [k]: v }))));
+  t.mock.method(globalThis, "fetch", async (url: string | URL) => {
+    const path = new URL(String(url)).pathname;
+    if (path.endsWith("/rpc/enqueue_job")) return Response.json(QUEUED_JOB);
+    return Response.json({ message: `${path} is not in this test`, code: "PGRST202" }, { status: MISSING });
+  });
+}
+const brandCounts = (db: FakeDb) => db.rpcs.filter((r) => r.name === "add_brand_tasks").map((r) => r.args.p_n);
+
+test("a brand key's add_visuals that starts a run counts its tasks on the brand, for the partner's report", async (t) => {
+  queueOnline(t);
+  const fresh = world();
+  const r = await callTool(brandKey(fresh), "add_visuals", { draft: EXTERNAL });
+  assert.ok(!r.isError, r.content[0].text);
+  assert.equal(r.structuredContent?.started, true);
+  assert.deepEqual(brandCounts(fresh), [TASK_COST.visuals]);
+  // A run already going takes no tasks, and a workspace key's calls aren't a brand's.
+  const going = world({ runs: [running] });
+  const again = await callTool(brandKey(going), "add_visuals", { draft: EXTERNAL });
+  assert.equal(again.structuredContent?.started, false);
+  assert.deepEqual(brandCounts(going), []);
+  const own = world();
+  assert.equal((await callTool(wsKey(own), "add_visuals", { draft: EXTERNAL })).structuredContent?.started, true);
+  assert.deepEqual(brandCounts(own), []);
 });

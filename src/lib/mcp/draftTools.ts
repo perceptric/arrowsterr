@@ -5,6 +5,7 @@ import { requireTrack } from "../entitlements";
 import { TASK_COST } from "../plans";
 import { addVisuals } from "../visuals/add";
 import { visualsOf } from "../visuals/server";
+import { brandTasks } from "./brandUsage";
 import { planError, textResult, ToolError, type ToolResult } from "./protocol";
 import type { Ctx, Tool } from "./tools";
 
@@ -209,6 +210,8 @@ export function draftTools(pickBrand: PickBrand): Tool[] {
         const out = await addVisuals(ctx.db, { workspaceId: ctx.ws, docId: d.id });
         if ("refused" in out) throw await planError(out.refused);
         if (!out.ok) throw new ToolError(out.error);
+        // The tasks were taken only for a new run (a run already going gave them back): a partner's report counts them.
+        if (out.started) brandTasks(ctx, TASK_COST.visuals);
         const said = out.started ? "The visuals go in over the next few minutes." : "Visuals are already going in, so nothing new started.";
         return textResult({ draft: { id: d.id, title: d.title }, run_id: out.runId, started: out.started }, `"${d.title}": ${said} Call get_draft to see when they're done.`);
       },
