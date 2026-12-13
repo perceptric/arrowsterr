@@ -100,7 +100,7 @@ const placed = (part: "p1" | "p2"): Placement => {
   const text = part === "p1" ? "Turn on Fin" : "Write the rules";
   return {
     visual: { id: "v1", kind: "screenshot", src: "https://img/shot.webp", width: DRAW_W, height: DRAW_H, url: "https://intercom.com/fin" },
-    part: { id: part, level: H2, text, index: part === "p1" ? 0 : 1 },
+    part: { id: part, level: H2, text, index: part === "p1" ? 0 : 1, parents: [] },
     where: { at: "top" },
     alt: "Fin settings with the Turn on button",
     caption: "Intercom Fin settings, December 2026",
@@ -185,7 +185,7 @@ test("a retried finish adds no visual or note twice", async () => {
   const db = world({ image: OLD_IMAGE });
   await start(db, fakeEnv().env);
   runOf(db).state.placements.push(placed("p1"));
-  runOf(db).state.notes.push({ part: { id: "p2", level: H2, text: "Write the rules", index: 1 }, text: RULES_NOTE });
+  runOf(db).state.notes.push({ part: { id: "p2", level: H2, text: "Write the rules", index: 1, parents: [] }, text: RULES_NOTE });
   await finishVisuals(db as never, runOf(db) as never, "failed");
   // The job died after saving the article and before closing the run, so the next try finishes again.
   runOf(db).status = "running";
@@ -277,7 +277,7 @@ test("visualsOf says whether the doc has no run, a running one, or a finished on
   await start(db, fakeEnv().env);
   assert.deepEqual(await visualsOf(db as never, DOC), { status: "running" });
   runOf(db).state.placements.push(placed("p1"));
-  runOf(db).state.notes.push({ part: { id: "p2", level: H2, text: "Write the rules", index: 1 }, text: RULES_NOTE });
+  runOf(db).state.notes.push({ part: { id: "p2", level: H2, text: "Write the rules", index: 1, parents: [] }, text: RULES_NOTE });
   await finishVisuals(db as never, runOf(db) as never, "done");
   assert.deepEqual(await visualsOf(db as never, DOC), { status: "done", placed: 1, notes: 1 });
 });

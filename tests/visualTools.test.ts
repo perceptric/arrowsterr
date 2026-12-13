@@ -25,12 +25,12 @@ const ARTICLE = "Intercom Fin costs $39 a month. Zendesk costs $55 a month. Fin 
 const TOOL_NAMES = ["read_part", "find_pages", "screenshot", "draw", "place", "remove", "note", "finish"];
 
 const part = (over: Partial<Part> & Pick<Part, "id" | "level" | "text" | "index">): Part => ({
-  start: 0, end: 0, words: 0, links: [], visuals: [], body: "", ...over,
+  parents: [], start: 0, end: 0, words: 0, links: [], visuals: [], body: "", ...over,
 });
 const PARTS: Part[] = [
   part({ id: "p0", level: 0, text: "intro", index: -1, body: "Support tools compared." }),
   part({ id: "p1", level: H2, text: "Pricing", index: 0, body: "Intercom Fin costs $39 a month." }),
-  part({ id: "p2", level: H3, text: "Intercom Fin", index: 1, body: "Fin answers questions.", visuals: [OLD_SRC] }),
+  part({ id: "p2", level: H3, text: "Intercom Fin", index: 1, parents: ["Pricing"], body: "Fin answers questions.", visuals: [OLD_SRC] }),
 ];
 
 type Calls = { vet: string[]; links: string[]; shots: { url: string; focus: string }[]; draws: ImageSpec[] };
@@ -370,7 +370,7 @@ test("place stores the visual, the part's ref and where", async () => {
   assert.ok(!isError(out));
   assert.deepEqual(h.ctx.state.placements, [{
     visual: h.ctx.state.visuals[v1],
-    part: { id: "p2", level: H3, text: "Intercom Fin", index: 1 },
+    part: { id: "p2", level: H3, text: "Intercom Fin", index: 1, parents: ["Pricing"] },
     where: { at: "after", words: "Fin answers" },
     alt: "Fin prices",
     caption: "Source: pricing pages",
@@ -398,7 +398,7 @@ test("remove only removes this run's placements", async () => {
 test("note stores the part's ref and the text, and refuses an unknown part or no text", async () => {
   const h = harness();
   assert.ok(!isError(await h.run("note", { part: "p2", text: " Add a screenshot of the Fin inbox. " })));
-  assert.deepEqual(h.ctx.state.notes, [{ part: { id: "p2", level: H3, text: "Intercom Fin", index: 1 }, text: "Add a screenshot of the Fin inbox." }]);
+  assert.deepEqual(h.ctx.state.notes, [{ part: { id: "p2", level: H3, text: "Intercom Fin", index: 1, parents: ["Pricing"] }, text: "Add a screenshot of the Fin inbox." }]);
   assert.ok(isError(await h.run("note", { part: "p9", text: "x" })));
   assert.ok(isError(await h.run("note", { part: "p1", text: "  " })));
   assert.equal(h.ctx.state.notes.length, 1);

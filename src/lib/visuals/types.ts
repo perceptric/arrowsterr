@@ -1,9 +1,14 @@
 // The shapes the visual agent tools pass around. Types only.
 import type { DrawnKind } from "../imageTemplates.ts";
+import type { PartLevel } from "./parts.ts";
 
 export type VisualKind = "screenshot" | Exclude<DrawnKind, "featured">;
-/** A section of the article: the intro (level 0) or one H2, H3 or H4 and what follows it. */
-export type PartRef = { id: string; level: 0 | 2 | 3 | 4; text: string; index: number };
+/**
+ * A section of the article: the intro (level 0) or one H2, H3 or H4 and what follows it. parents are the texts of the
+ * headings it sits under, outermost first (an H4's H2, then its H3), so the same H3 under each tool ("Overview",
+ * "Pricing") is told apart.
+ */
+export type PartRef = { id: string; level: PartLevel; text: string; index: number; parents: string[] };
 export type Part = PartRef & { start: number; end: number; words: number; links: string[]; visuals: string[]; body: string };
 export type Where = { at: "top" } | { at: "after"; words: string } | { at: "end" };
 export type Visual = { id: string; kind: VisualKind; src: string; width: number; height: number; url?: string };

@@ -63,7 +63,7 @@ export function altProblem(alt: string): string | null {
 
 // ─────────────── parts and visuals ───────────────
 const partOf = (ctx: VisualCtx, id: string) => ctx.parts.find((p) => p.id === id);
-const partRef = ({ id, level, text, index }: Part): PartRef => ({ id, level, text, index });
+const partRef = ({ id, level, text, index, parents }: Part): PartRef => ({ id, level, text, index, parents });
 const noPart = (ctx: VisualCtx, id: string) => refuse(`There is no part "${id}". The parts are ${ctx.parts.map((p) => p.id).join(", ")}.`);
 const visualOf = (state: VisualState, id: string) => (Object.hasOwn(state.visuals, id) ? state.visuals[id] : undefined);
 
