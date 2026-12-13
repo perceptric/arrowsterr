@@ -256,4 +256,42 @@ export const WRITING: Def[] = [
     rules: ["Never write a quote for a real person. Leave a [QUOTE NEEDED] marker."],
     output: ["The release."],
   }),
+  def({
+    slug: "visual-planning",
+    title: "Visual planning",
+    group: "writing",
+    speed: "deep",
+    result: "Visuals in the article",
+    tools: ["read_part", "find_pages", "screenshot", "draw", "place", "remove", "note", "finish"],
+    description: 'Reads a finished article and decides where a screenshot, chart or diagram helps the reader, then makes each one, checks it and places it with alt text and a caption. Use it when someone says "add visuals", "add screenshots", "add images to this article", "plan the visuals" or "where do charts help".',
+    intro: "The rules the visual agent follows for an article: which parts get a picture, which kind, and what counts as a good one. Kinds.md has the table of kinds.",
+    use: ["A finished article that has no visuals yet, or only some."],
+    notFor: ["Writing or rewriting the article text: use Write draft."],
+    steps: [
+      "Read the map. For each part, decide whether a reader would understand it faster, or trust it more, with a picture. Write down why. A part with no good reason gets nothing.",
+      "Use the table below to pick the kind.",
+      "For a screenshot, pick the page that matches the article. Use `find_pages` on the homepage when the brief gives only a domain. A pricing article shows the pricing page, a feature article shows the feature page and a \"best tools\" list shows the homepage. Use focus words when the part talks about one spot on the page.",
+      "Look at every image you get back. Take it again, with other focus words or another page, when something covers the page, it asks for a login, it shows an error or it's the wrong page. After 2 bad takes, leave a note instead.",
+      "Place each good visual with alt text (one plain sentence saying what it shows, with its numbers) and a caption. Screenshot captions name the page and the month: \"Intercom pricing page, December 2026\". Chart captions name the source.",
+      "Call `finish` with one line on what you added and what you left as notes.",
+    ],
+    output: ["One line on what was added and what was left as notes."],
+    rules: [
+      "Skip these:",
+      "the intro, definitions, opinions, the FAQ and the conclusion, unless a row above fits",
+      "parts under 80 words",
+      "stock photos, faces and decoration",
+      "pages behind a login",
+      "a second visual in a part, except a part that covers more than one tool",
+    ],
+    files: { "kinds.md": `# When to use which kind\n\n| The part... | Kind |
+|---|---|
+| names a product, tool or site the reader may try | screenshot of the page that fits the article |
+| walks through a public screen | screenshot focused on the spot the text describes |
+| compares 3 or more numbers | chart |
+| explains a process with 3 or more steps | steps |
+| compares 2 or 3 options on the same traits | comparison |
+| lists things to check or do | checklist |
+| explains the parts of a page or a thing | anatomy |` },
+  }),
 ];

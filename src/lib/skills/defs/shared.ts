@@ -73,6 +73,14 @@ export const SKILL_TOOLS = [
   "get_clusters",
   "propose_skill",
   "propose_knowledge",
+  "read_part",
+  "find_pages",
+  "screenshot",
+  "draw",
+  "place",
+  "remove",
+  "note",
+  "finish",
 ] as const;
 
 /** What the person should know about fixes a play can't make yet: Zippie lists them for the person to apply. */
