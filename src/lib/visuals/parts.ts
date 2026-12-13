@@ -3,7 +3,7 @@
 import { docWords } from "../articleGrid.ts";
 import type { PmNode } from "../docHtml.ts";
 import { domainOf } from "../sources.ts";
-import type { Part } from "./types.ts";
+import type { Part, PartRef } from "./types.ts";
 
 export const PART_CHARS = 1500;
 export const MAP_CHARS = 60_000;
@@ -50,6 +50,9 @@ function build(blocks: PmNode[], id: string, head: Head, end: number): Part {
   const body = blocks.map(plain).filter(Boolean).join("\n");
   return { id, ...head, end, words: docWords({ type: "doc", content: blocks }), links: [...new Set(all.flatMap((x) => x.hosts))], visuals: all.flatMap((x) => x.images), body };
 }
+
+/** What finds a part again in a later copy of the article: its id in the map, level, text, position and the headings above it. */
+export const refOf = ({ id, level, text, index, parents }: Part): PartRef => ({ id, level, text, index, parents });
 
 /** The headings a heading at `level` sits under: those still open above it, outermost first. */
 const openAbove = (open: Head[], level: PartLevel) => open.filter((o) => o.level < level);

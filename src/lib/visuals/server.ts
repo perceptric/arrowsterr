@@ -23,8 +23,8 @@ import { BUCKET, vetDeps } from "../writerImagesServer";
 import { publishAfterDraft } from "../writerPublish";
 import { writerModel } from "../writerServer";
 import { pageFacts } from "../zippieCrawl";
-import { articleMap, docParts, INTRO_LEVEL } from "./parts";
-import { applyVisuals, findPart, noteNode, visualNoteText } from "./place";
+import { articleMap, docParts, INTRO_LEVEL, refOf } from "./parts";
+import { applyVisuals, findPart, liveParts, noteNode, visualNoteText } from "./place";
 import { addImageRow, cachedShot, closeRun, FEATURED_N, featuredRow, kitOf, loadDoc, loadRun, mapExtra, must, openRun, runStatus, stamp, UNIQUE_VIOLATION, workerRows, type DocRow, type RunResult, type VisualRun } from "./serverRows";
 import { fresh, shotKey } from "./shots";
 import { visualTools, type VisualCtx, type VisualState } from "./tools";
@@ -149,7 +149,8 @@ export async function startVisuals(db: SupabaseClient, p: StartArgs, env: Visual
   const parts = docParts(doc.content ?? EMPTY_DOC);
   if (!parts.length) throw new StartError(EMPTY);
 
-  const state: VisualState = { placements: [], notes: [], renders: 0, takes: {}, visuals: {}, headingCount: parts.filter((x) => x.level !== INTRO_LEVEL).length };
+  const headingCount = parts.filter((x) => x.level !== INTRO_LEVEL).length;
+  const state: VisualState = { placements: [], notes: [], renders: 0, takes: {}, visuals: {}, headingCount, parts: parts.map(refOf) };
   const first: Message = { role: "user", content: articleMap(parts, await mapExtra(db, doc)) };
   const row = { workspace_id: p.workspaceId, kind: KIND, doc_id: p.docId, draft_id: p.draftId ?? null, created_by: p.by ?? null, status: "running", messages: [first], waiting_on: null, waiting_since: null, state, turns: 0, cost_usd: 0, errors: 0, updated_at: stamp() };
   const made = await db.from("agent_runs").insert(row).select("id").single();
@@ -191,9 +192,13 @@ async function links(url: string): ReturnType<VisualCtx["links"]> {
   return pageFacts(r.body, r.url).links.map((l) => ({ text: l.anchor, url: l.url }));
 }
 
-/** The tools' view of the run: the article as it is now, the run's state (the same object the runtime saves), and the outside world. */
+/**
+ * The tools' view of the run: the parts the map named at the start with their text as it is now, the article's text
+ * now (for the numbers a drawing may use), the run's state (the same object the runtime saves), and the outside world.
+ */
 function ctxFor(db: SupabaseClient, run: VisualRun, doc: DocRow, env: VisualsEnv): VisualCtx {
-  const parts = docParts(doc.content ?? EMPTY_DOC);
+  const state = run.state as VisualState;
+  const content = doc.content ?? EMPTY_DOC;
   const kit = once(() => kitOf(db, doc.site_id));
   const queueShot: VisualCtx["queueShot"] = async (url, focus) => {
     const key = shotKey(url, focus);
@@ -206,8 +211,8 @@ function ctxFor(db: SupabaseClient, run: VisualRun, doc: DocRow, env: VisualsEnv
     return { rowId: await addImageRow(db, run, { kind: "screenshot", url, focus, cache_key: key, html: renderFrame(url, await kit()) }) };
   };
   const queueDraw = async (spec: ImageSpec) => ({ rowId: await addImageRow(db, run, { kind: spec.kind, html: renderImage(spec, await kit()) }) });
-  const articleText = [doc.title, ...parts.map((x) => `${x.text}\n${x.body}`)].join("\n");
-  return { parts, articleText, state: run.state as VisualState, vet, links, queueShot, queueDraw };
+  const articleText = [doc.title, ...docParts(content).map((x) => `${x.text}\n${x.body}`)].join("\n");
+  return { parts: liveParts(state.parts, content, state.headingCount), articleText, state, vet, links, queueShot, queueDraw };
 }
 
 /** True while the featured image is still being made and the run hasn't waited RENDER_WAIT_MS for it. */

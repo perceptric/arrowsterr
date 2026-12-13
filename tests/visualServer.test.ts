@@ -122,7 +122,13 @@ test("startVisuals makes one run per doc and queues the job", async () => {
   assert.equal(run.status, "running");
   assert.equal(run.doc_id, DOC);
   assert.equal(run.kind, "visuals");
-  assert.deepEqual(run.state, { placements: [], notes: [], renders: 0, takes: {}, visuals: {}, headingCount: HEADINGS });
+  // The parts as the map names them, kept for the whole run: a later place, note or read_part means these.
+  const parts = [
+    { id: "p0", level: 0, text: "intro", index: -1, parents: [] },
+    { id: "p1", level: H2, text: "Turn on Fin", index: 0, parents: [] },
+    { id: "p2", level: H2, text: "Write the rules", index: 1, parents: [] },
+  ];
+  assert.deepEqual(run.state, { placements: [], notes: [], renders: 0, takes: {}, visuals: {}, headingCount: HEADINGS, parts });
   const messages = run.messages as Message[];
   assert.equal(messages.length, 1);
   assert.equal(messages[0].role, "user");
@@ -219,6 +225,27 @@ test("a how-to with no tools finishes with zero screenshots and a featured image
   assert.equal(docOf(db).meta.imageAlt, TITLE);
   assert.equal(runOf(db).status, "done");
   assert.deepEqual(runOf(db).result, { placed: 0, unplaced: 0, notes: 0, summary: SUMMARY });
+});
+
+test("part ids mean the parts of the map the agent read, even after a person adds a heading", async () => {
+  const db = world({ image: OLD_IMAGE });
+  const shot = { id: "v1", kind: "screenshot", src: "https://img/rules.webp", width: DRAW_W, height: DRAW_H };
+  const { env } = fakeEnv([
+    reply(call("r", "read_part", { part: "p2" })),
+    reply(call("pl", "place", { visual: "v1", part: "p2", where: "top", alt: "The rules page", caption: "Fin rules, December 2026" }), call("n", "note", { part: "p1", text: RULES_NOTE }), call("f", "finish", { summary: "Placed one." })),
+  ]);
+  const { runId } = await start(db, env);
+  runOf(db).state.visuals = { v1: shot };
+  // While the run works, a person adds a section at the top: in the article now, p2 would be "Turn on Fin".
+  blocks(db).splice(1, 0, h(H2, "Before you start"), p("You need an Intercom plan."));
+  await turn(db, runId, env);
+
+  const results = (runOf(db).messages as Message[]).flatMap((m) => (typeof m.content === "string" ? [] : m.content));
+  assert.equal(results.find((b) => b.tool_use_id === "r")?.content, "Add rules for refunds.", "read_part p2 read the rules part");
+  assert.deepEqual(types(db), ["paragraph", "heading", "paragraph", "heading", "note", "paragraph", "heading", "image", "paragraph"]);
+  const at = (text: string) => blocks(db).findIndex((b) => noteText(b) === text);
+  assert.equal(at("Write the rules") + 1, types(db).indexOf("image"), "the image is under Write the rules");
+  assert.equal(at("Turn on Fin") + 1, at(RULES_NOTE), "the note is at the top of Turn on Fin");
 });
 
 test("a drawing pauses the run for the worker, then lands under its heading", async () => {

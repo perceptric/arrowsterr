@@ -32,6 +32,18 @@ export function findPart(parts: Part[], ref: PartRef, headingCount: number): Par
   return headings.length === headingCount ? (headings.find((p) => p.index === ref.index) ?? null) : null;
 }
 
+/**
+ * The parts a run's tools work on: the ones the map named when the run started, so a part id means the same part for
+ * the whole run, each with its text and visuals from the latest copy of the article. A part that is gone has none.
+ */
+export function liveParts(refs: PartRef[], doc: PmNode, headingCount: number): Part[] {
+  const now = docParts(doc);
+  return refs.map((ref) => {
+    const part = findPart(now, ref, headingCount);
+    return part ? { ...part, ...ref } : { ...ref, start: -1, end: -1, words: 0, links: [], visuals: [], body: "" };
+  });
+}
+
 function plain(n: PmNode): string {
   if (n.type === "text") return n.text ?? "";
   return (n.content ?? []).map(plain).join(n.type === "paragraph" ? "" : "\n");

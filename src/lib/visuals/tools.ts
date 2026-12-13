@@ -7,6 +7,7 @@ import { MAX_RENDERS, MAX_TAKES_PER_URL } from "../agent/limits.ts";
 import type { Tool, ToolResult, WorkerRow } from "../agent/types.ts";
 import { cleanSpec, DRAWN_KINDS, IMAGE_SPEC_SCHEMA, LIMITS, SHOT, WIDTH, type DrawnKind, type ImageSpec } from "../imageTemplates.ts";
 import { numbers, unsupportedNumbers } from "../writerImages.ts";
+import { refOf } from "./parts.ts";
 import type { Part, PartRef, Placement, Visual, VisualNote, Where } from "./types.ts";
 
 const ALT_MAX = 160;
@@ -23,10 +24,11 @@ export type VisualState = {
   takes: Record<string, number>; // screenshots per vetted URL
   visuals: Record<string, Visual>; // every visual made in this run, by id (v1, v2, ...)
   headingCount: number;
+  parts: PartRef[]; // the parts as the map named them at the start: part ids mean these for the whole run
   summary?: string; // finish's one line
 };
 export type VisualCtx = {
-  parts: Part[];
+  parts: Part[]; // state.parts, each with its text and visuals from the latest copy of the article
   articleText: string;
   state: VisualState;
   vet: (url: string) => Promise<{ ok: true; url: string } | { ok: false; why: string }>;
@@ -63,7 +65,6 @@ export function altProblem(alt: string): string | null {
 
 // ─────────────── parts and visuals ───────────────
 const partOf = (ctx: VisualCtx, id: string) => ctx.parts.find((p) => p.id === id);
-const partRef = ({ id, level, text, index, parents }: Part): PartRef => ({ id, level, text, index, parents });
 const noPart = (ctx: VisualCtx, id: string) => refuse(`There is no part "${id}". The parts are ${ctx.parts.map((p) => p.id).join(", ")}.`);
 const visualOf = (state: VisualState, id: string) => (Object.hasOwn(state.visuals, id) ? state.visuals[id] : undefined);
 
@@ -295,7 +296,7 @@ const place: Tool<VisualCtx> = {
     if (placed) return refuse(`${visual.id} is placed in ${placed.part.id} already. To move it, remove it first.`);
     const inPart = part.visuals.includes(visual.src) || state.placements.some((pl) => pl.part.id === part.id && pl.visual.src === visual.src);
     if (inPart) return refuse(`${part.id} already has this picture.`);
-    state.placements.push({ visual, part: partRef(part), where, alt, caption: str(input.caption) });
+    state.placements.push({ visual, part: refOf(part), where, alt, caption: str(input.caption) });
     return ok(`Placed ${visual.id} in ${part.id}.`);
   },
 };
@@ -336,7 +337,7 @@ const note: Tool<VisualCtx> = {
     if (!part) return noPart(ctx, str(input.part));
     const text = str(input.text);
     if (!text) return refuse("The note is empty. Say what a person should add and why.");
-    ctx.state.notes.push({ part: partRef(part), text });
+    ctx.state.notes.push({ part: refOf(part), text });
     return ok(`Note left in ${part.id}.`);
   },
 };
