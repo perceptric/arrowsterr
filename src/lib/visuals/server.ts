@@ -72,14 +72,30 @@ const once = <T>(f: () => Promise<T>) => {
   return () => (memo.value ??= f());
 };
 
-/** The request for one model call: the system and the tools are cached, as they stay the same through the run. */
+/**
+ * The transcript with a cache breakpoint on its last block, so the next turn reads everything up to here (the map,
+ * the pictures, the tool results) from the cache. A copy: the run's saved messages stay as they were.
+ */
+function cachedTranscript(messages: Message[]): Message[] {
+  const last = messages.at(-1);
+  if (!last) return messages;
+  const blocks: Block[] = typeof last.content === "string" ? [{ type: "text", text: last.content }] : last.content;
+  const tail = blocks.at(-1);
+  if (!tail) return messages;
+  return [...messages.slice(0, -1), { ...last, content: [...blocks.slice(0, -1), { ...tail, cache_control: CACHE }] }];
+}
+
+/**
+ * The request for one model call. The system and the tools are cached, as they stay the same through the run, and so
+ * is the transcript up to its last block: 3 of the 4 breakpoints a request may have.
+ */
 export const visualRequest = (model: string, system: string, tools: Tool<VisualCtx>[], messages: Message[]): Anthropic.MessageCreateParamsNonStreaming => ({
   model,
   max_tokens: MAX_TOKENS,
   output_config: { effort: EFFORT },
   system: [{ type: "text", text: system, cache_control: CACHE }],
   tools: tools.map((t, i) => ({ name: t.name, description: t.description, input_schema: t.input_schema as Anthropic.Tool.InputSchema, ...(i === tools.length - 1 ? { cache_control: CACHE } : {}) })),
-  messages: messages as unknown as Anthropic.MessageParam[],
+  messages: cachedTranscript(messages) as unknown as Anthropic.MessageParam[],
 });
 
 /** One Claude call of the run, charged to the job. An error is logged here: the runtime only counts it. */

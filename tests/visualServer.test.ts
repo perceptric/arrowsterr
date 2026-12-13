@@ -39,6 +39,7 @@ const SUMMARY = "Nothing to picture: a how-to with no tools.";
 const MAX_TOKENS = 16_000;
 const LONG_AGO = "2026-01-01T00:00:00.000Z";
 const RULES_HEADING = 5; // "Write the rules" once a person added a section above it
+const TWO = 2;
 
 const p = (text: string): PmNode => ({ type: "paragraph", content: [{ type: "text", text }] });
 const h = (level: number, text: string): PmNode => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
@@ -379,6 +380,18 @@ test("the model request leaves room to think, sets the effort and caches the sys
   assert.deepEqual(body.output_config, { effort: "medium" });
   assert.deepEqual(body.tools?.at(-1)?.cache_control, { type: "ephemeral" });
   assert.deepEqual(body.system, [{ type: "text", text: "rules", cache_control: { type: "ephemeral" } }]);
+});
+
+test("the model request caches the transcript up to its last block, and leaves the run's messages as they were", () => {
+  const map: Message = { role: "user", content: "map" };
+  const transcript: Message[] = [map, { role: "assistant", content: [call("r", "read_part", { part: "p1" })] }, { role: "user", content: [{ type: "tool_result", tool_use_id: "r", content: "text" }] }];
+  const before = structuredClone(transcript);
+  const sent = visualRequest("claude-sonnet-5-5", "rules", visualTools(), transcript).messages as unknown as Message[];
+  assert.deepEqual((sent.at(-1)?.content as Block[]).at(-1), { type: "tool_result", tool_use_id: "r", content: "text", cache_control: { type: "ephemeral" } });
+  assert.equal(JSON.stringify(sent).split("cache_control").length, TWO, "one breakpoint in the transcript");
+  assert.deepEqual(transcript, before);
+  const first = visualRequest("claude-sonnet-5-5", "rules", visualTools(), [map]).messages;
+  assert.deepEqual(first, [{ role: "user", content: [{ type: "text", text: "map", cache_control: { type: "ephemeral" } }] }]);
 });
 
 test("an error from the visuals server never names the app", async () => {
