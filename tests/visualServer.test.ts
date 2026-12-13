@@ -1,6 +1,7 @@
 // The visual agent's server side (src/lib/visuals/server.ts): starting a run on an article, running it turn by turn as
 // an agent_run job, and putting what it made into the latest copy of the article when it ends.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import { test } from "node:test";
 import type { Block, Message, ModelReply } from "../src/lib/agent/types.ts";
@@ -11,7 +12,8 @@ import { fakeDb, type FakeDb } from "./fakeDb.ts";
 ["SUPABASE_SECRET_KEY", "APP_URL"].forEach((k) => delete process.env[k]);
 globalThis.fetch = (() => Promise.reject(new Error("no network in tests"))) as typeof fetch;
 register(new URL("./fixtures/loader/hooks.mjs", import.meta.url));
-const { agentRunJob, finishVisuals, startVisuals, visualsOf } = await import("../src/lib/visuals/server.ts");
+const { agentRunJob, finishVisuals, startVisuals, visualRequest, visualsOf } = await import("../src/lib/visuals/server.ts");
+const { visualTools } = await import("../src/lib/visuals/tools.ts");
 const { WAIT_S } = await import("../src/lib/agent/limits.ts");
 
 const WS = "11111111-1111-4111-8111-111111111111";
@@ -32,6 +34,8 @@ const DRAW_H = 900;
 const FAILED_NOTE = "Visuals couldn't be finished. Run Add visuals again.";
 const RULES_NOTE = "Add a screenshot of the rules page: it needs a login.";
 const SUMMARY = "Nothing to picture: a how-to with no tools.";
+const MAX_TOKENS = 16_000;
+const LONG_AGO = "2026-01-01T00:00:00.000Z";
 
 const p = (text: string): PmNode => ({ type: "paragraph", content: [{ type: "text", text }] });
 const h = (level: number, text: string): PmNode => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
@@ -276,4 +280,83 @@ test("visualsOf says whether the doc has no run, a running one, or a finished on
   runOf(db).state.notes.push({ part: { id: "p2", level: H2, text: "Write the rules", index: 1 }, text: RULES_NOTE });
   await finishVisuals(db as never, runOf(db) as never, "done");
   assert.deepEqual(await visualsOf(db as never, DOC), { status: "done", placed: 1, notes: 1 });
+});
+
+
+/** The db as it is when another start saves its run just before ours: our insert meets agent_runs_one_running_idx. */
+const racing = (db: FakeDb, winner: Row) => ({
+  ...db,
+  from: (table: string) => {
+    const q = db.from(table);
+    if (table !== "agent_runs") return q;
+    const conflict = { data: null, error: { message: 'duplicate key value violates unique constraint "agent_runs_one_running_idx"', code: "23505" } };
+    return Object.assign(q, {
+      insert: () => ({
+        select: () => ({
+          single: async () => {
+            await db.from("agent_runs").insert(winner);
+            return conflict;
+          },
+        }),
+      }),
+    });
+  },
+});
+
+test("a start that loses the race to the unique index returns the running run", async () => {
+  const db = world({ image: OLD_IMAGE });
+  const winner = { id: "run-winner", workspace_id: WS, kind: "visuals", doc_id: DOC, status: "running", updated_at: new Date().toISOString() };
+  const { env, calls } = fakeEnv();
+  const out = await start(racing(db, winner) as never, env);
+  assert.deepEqual(out, { runId: "run-winner", started: false });
+  assert.deepEqual(calls.enqueue, []);
+  assert.deepEqual(db.tables.agent_runs.map((r) => r.id), ["run-winner"]);
+});
+
+test("a start that fails after its run is saved closes the run, so the next start works", async () => {
+  const db = world();
+  const { env } = fakeEnv();
+  const queueDown = {
+    ...env,
+    enqueue: async () => {
+      throw new Error("The queue is down.");
+    },
+  };
+  await assert.rejects(start(db, queueDown), { message: "The queue is down." });
+  assert.equal(runOf(db).status, "failed");
+  const again = await start(db, fakeEnv().env);
+  assert.equal(again.started, true);
+  assert.equal(db.tables.agent_runs.filter((r) => r.status === "running").length, 1);
+});
+
+test("a running run that went quiet longer than a run can last is closed and a new one starts", async () => {
+  const db = world({ image: OLD_IMAGE });
+  const { env, calls } = fakeEnv();
+  const first = await start(db, env);
+  Object.assign(runOf(db), { created_at: LONG_AGO, updated_at: LONG_AGO });
+  const second = await start(db, env);
+  assert.equal(second.started, true);
+  assert.notEqual(second.runId, first.runId);
+  assert.equal(runOf(db).status, "failed");
+  assert.equal(calls.enqueue.length, HEADINGS);
+  assert.deepEqual(await visualsOf(db as never, DOC), { status: "running" });
+});
+
+test("the model request leaves room to think, sets the effort and caches the system and tools", () => {
+  const body = visualRequest("claude-sonnet-5-5", "rules", visualTools(), [{ role: "user", content: "map" }]);
+  assert.equal(body.max_tokens, MAX_TOKENS);
+  assert.deepEqual(body.output_config, { effort: "medium" });
+  assert.deepEqual(body.tools?.at(-1)?.cache_control, { type: "ephemeral" });
+  assert.deepEqual(body.system, [{ type: "text", text: "rules", cache_control: { type: "ephemeral" } }]);
+});
+
+test("an error from the visuals server never names the app", async () => {
+  const db = world();
+  // Before 108 has run, agent_runs is missing.
+  const missing = { data: null, error: { message: 'relation "public.agent_runs" does not exist' } };
+  const unready: Record<string, () => unknown> = { select: () => unready, eq: () => unready, limit: () => unready, maybeSingle: async () => missing };
+  const before108 = { ...db, from: (table: string) => (table === "agent_runs" ? unready : db.from(table)) };
+  await assert.rejects(start(before108 as never, fakeEnv().env), (e: Error) => e.message.includes("still being set up") && !e.message.toLowerCase().includes("arrowsterr"));
+  const source = ["server.ts", "serverRows.ts"].map((f) => readFileSync(new URL(`../src/lib/visuals/${f}`, import.meta.url), "utf8")).join("\n");
+  assert.ok(!source.toLowerCase().includes("arrowsterr"));
 });

@@ -1,16 +1,24 @@
-// The database rows behind a visual agent run (visuals/server.ts): the run, its article, and the images the Fly worker
-// makes for it (writer_images rows with a run_id and version 0), read the way the runtime and the tools use them.
+// The database rows behind a visual agent run (visuals/server.ts): the run, its article with its brand kit and brief,
+// and the images the Fly worker makes for it (writer_images rows with a run_id and version 0), read the way the
+// runtime and the tools use them.
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { RunRow, WorkerRow } from "../agent/types";
+import { loadBrandContext } from "../brandContext";
+import type { BrandKit } from "../brandKit";
 import type { PmNode } from "../docHtml";
-import { NOT_READY } from "../errors";
+import type { WriterBrief } from "../writerBrief";
+import type { MapExtra } from "./parts";
 import type { RowMeta } from "./tools";
 
 /** A run's image rows use version 0: the column is not null, and only a draft's rows count versions. */
 const RUN_VERSION = 0;
 /** The featured image is n 0, as in a draft. The run's screenshots and drawings follow from 1. */
 export const FEATURED_N = 0;
+/** Postgres' unique_violation: agent_runs_one_running_idx turned away a second running run of the same article. */
+export const UNIQUE_VIOLATION = "23505";
+// Errors from here can reach an MCP client, so they never name the app.
+const SETUP_PENDING = "Visuals are still being set up. Try again in a few minutes.";
 
 // Names a table or column of 108_visual_agent.sql in a database error: matches 'relation "public.agent_runs" does
 // not exist' and 'column writer_images.run_id does not exist'; not 'permission denied for table docs'.
@@ -18,7 +26,7 @@ export const FEATURED_N = 0;
 const NEW_TABLES = /agent_runs|page_shots|run_id/;
 
 export const must = <T>(r: { data: T; error: { message: string } | null }) => {
-  if (r.error) throw new Error(r.error.message + (NEW_TABLES.test(r.error.message) ? ` ${NOT_READY}` : ""));
+  if (r.error) throw new Error(r.error.message + (NEW_TABLES.test(r.error.message) ? ` ${SETUP_PENDING}` : ""));
   return r.data;
 };
 export const stamp = () => new Date().toISOString();
@@ -36,6 +44,7 @@ export type DocRow = {
   meta: Record<string, unknown> | null;
   updated_at: string | null;
 };
+export type RunResult = { placed: number; unplaced: number; notes: number; summary: string };
 export type ImageState = { status: WorkerRow["status"]; public_url: string | null };
 export type ShotRow = { path: string | null; width: number | null; height: number | null; page_title: string | null; final_url: string | null; focus_found: boolean | null; taken_at: string };
 
@@ -53,6 +62,15 @@ export async function loadRun(db: SupabaseClient, id: string): Promise<VisualRun
 }
 
 export const loadDoc = async (db: SupabaseClient, id: string) => must(await db.from("docs").select(DOC_COLS).eq("id", id).maybeSingle()) as DocRow | null;
+
+/** The article's running run of this kind, or null. */
+export const openRun = async (db: SupabaseClient, docId: string, kind: string) =>
+  must(await db.from("agent_runs").select("id, updated_at").eq("doc_id", docId).eq("kind", kind).eq("status", "running").limit(1).maybeSingle()) as { id: string; updated_at: string | null } | null;
+
+/** Closes a run that is still running. A run already closed is left as it is. */
+export async function closeRun(db: SupabaseClient, id: string, status: "done" | "failed", result: RunResult) {
+  must(await db.from("agent_runs").update({ status, result, updated_at: stamp() }).eq("id", id).eq("status", "running"));
+}
 
 export const runStatus = async (db: SupabaseClient, id: string) =>
   ((must(await db.from("agent_runs").select("status").eq("id", id).maybeSingle()) as { status: RunRow["status"] } | null)?.status ?? null);
@@ -89,3 +107,17 @@ export const featuredRow = async (db: SupabaseClient, runId: string) =>
 
 /** A cached screenshot of a page and focus (shots.ts shotKey), or null. */
 export const cachedShot = async (db: SupabaseClient, key: string) => must(await db.from("page_shots").select(SHOT_COLS).eq("key", key).maybeSingle()) as ShotRow | null;
+
+/** The brand kit of the article's site, for the run's drawings and frames; null when the site has no brand. */
+export async function kitOf(db: SupabaseClient, siteId: string): Promise<BrandKit | null> {
+  const site = must(await db.from("sites").select("brand_id").eq("id", siteId).maybeSingle()) as { brand_id: string | null } | null;
+  return site?.brand_id ? (await loadBrandContext(db, site.brand_id)).kit : null;
+}
+
+/** The keyword, intent and featured examples of the article's brief, when it was written from one. */
+export async function mapExtra(db: SupabaseClient, doc: DocRow): Promise<MapExtra> {
+  if (!doc.calendar_item_id) return {};
+  const { data } = await db.from("writer_briefs").select("keyword, brief").eq("item_id", doc.calendar_item_id).limit(1).maybeSingle();
+  const row = data as { keyword: string | null; brief: Partial<WriterBrief> | null } | null;
+  return { keyword: row?.keyword || undefined, intent: row?.brief?.searchIntent || undefined, examples: (row?.brief?.examples ?? []).map(({ name, url }) => ({ name, url })) };
+}

@@ -29,6 +29,8 @@ create table if not exists public.agent_runs (
 );
 create index if not exists agent_runs_doc_idx on public.agent_runs (doc_id, created_at desc);
 create index if not exists agent_runs_running_idx on public.agent_runs (updated_at) where status = 'running';
+-- One running run per article and kind: two starts at once (two clicks, Write draft and an MCP call) can't both win.
+create unique index if not exists agent_runs_one_running_idx on public.agent_runs (doc_id, kind) where status = 'running';
 
 alter table public.agent_runs enable row level security;
 drop policy if exists "agent runs read" on public.agent_runs;

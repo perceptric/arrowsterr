@@ -12,4 +12,5 @@ test("108 makes agent_runs, page_shots and run rows in writer_images", () => {
   assert.match(sql, /create or replace function public\.lease_writer_image/);
   assert.match(sql, /agent_runs[\s\S]*status = 'running'/);
   assert.match(sql, /skip locked/);
+  assert.ok(sql.includes("create unique index if not exists agent_runs_one_running_idx on public.agent_runs (doc_id, kind) where status = 'running';"));
 });
