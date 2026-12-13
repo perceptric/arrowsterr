@@ -26,6 +26,16 @@ export type Skill = {
   updatedAt?: string;
 };
 
+/**
+ * Skills a background job follows rather than Zippie: visual-planning is the visual agent's (visuals/server.ts), and its
+ * steps name the agent's own tools. They stay out of Zippie's list, use_skill and the / menu, and so does a workspace
+ * copy, which keeps the name so the job finds it (skills/load.ts).
+ */
+export const JOB_SKILLS: readonly string[] = ["visual-planning"];
+
+/** True when Zippie can use the skill in a chat: it is ready and no job's. */
+export const chatSkill = (s: Pick<Skill, "ready" | "slug">) => s.ready && !JOB_SKILLS.includes(s.slug);
+
 export const MAX_FILES = 12;
 export const MAX_FILE_CHARS = 40_000;
 export const MAX_DESCRIPTION = 1000;
@@ -196,8 +206,8 @@ export function skillPrompt(s: Pick<Skill, "title" | "files">): string {
 export const CATALOG_MAX = 80; // the 50 system skills and the team's own
 
 /** The list of skills Zippie can pick from, or "" when there are none. */
-export function skillCatalog(list: Pick<Skill, "key" | "title" | "description" | "ready">[], picked?: string | null): string {
-  const usable = list.filter((s) => s.ready && s.description.trim()).slice(0, CATALOG_MAX);
+export function skillCatalog(list: Pick<Skill, "key" | "slug" | "title" | "description" | "ready">[], picked?: string | null): string {
+  const usable = list.filter((s) => chatSkill(s) && s.description.trim()).slice(0, CATALOG_MAX);
   if (!usable.length) return "";
   const line = (s: (typeof usable)[number]) => `- ${s.key} | ${s.title.replace(/\s+/g, " ")} | ${s.description.replace(/\s+/g, " ").slice(0, MAX_DESCRIPTION)}`;
   return `Skills are the team's own ways of doing a job.
@@ -218,10 +228,11 @@ export const USE_SKILL = {
 };
 
 /** What use_skill returns for a key, or why it can't. */
-export function pickSkillResult(list: Pick<Skill, "key" | "title" | "files" | "ready">[], key: unknown): { ok: true; title: string; text: string } | { ok: false; text: string } {
+export function pickSkillResult(list: Pick<Skill, "key" | "slug" | "title" | "files" | "ready">[], key: unknown): { ok: true; title: string; text: string } | { ok: false; text: string } {
   const s = typeof key === "string" ? list.find((x) => x.key === key.trim()) : undefined;
   if (!s) return { ok: false, text: "No skill has that key. Answer without a skill, or pick a key from the list." };
   if (!s.ready) return { ok: false, text: `${s.title} isn't ready yet. Answer without it.` };
+  if (!chatSkill(s)) return { ok: false, text: `${s.title} runs on its own in a job, not in a chat. Answer without it.` };
   return { ok: true, title: s.title, text: `Use the skill "${s.title}" for this request. ${FOLLOW}\n\n${skillText(s)}` };
 }
 

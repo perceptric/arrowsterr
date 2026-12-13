@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "@/components/Dialogs";
-import { blankSkill, copyFiles, MAIN, matchSkills, parseSkill, type Skill } from "@/lib/skills/format";
+import { blankSkill, chatSkill, copyFiles, MAIN, matchSkills, parseSkill, type Skill } from "@/lib/skills/format";
 import { GROUPS } from "@/lib/skills/defs/shared";
 import { Drawing, EmptyNote, type DrawingKind } from "../Drawing";
 import { Markdown } from "../Markdown";
@@ -137,7 +137,7 @@ function SkillCard({ s, big, onOpen, onUse }: { s: Skill; big?: boolean; onOpen:
         <Icon d={I.file} size={13} />
         {s.result || "Answer"}
       </span>
-      {s.ready ? (
+      {chatSkill(s) ? (
         <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm zp-skill__use" onClick={() => onUse(s)} aria-label={`Use ${s.title} in the chat`}>
           Use
         </button>
@@ -270,7 +270,7 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
               </button>
             </span>
           ) : null}
-          {skill.ready ? (
+          {chatSkill(skill) ? (
             <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={onUse}>
               <Icon d={I.bolt} size={13} /> Use in chat
             </button>

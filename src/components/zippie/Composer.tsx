@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { matchSkills, type Skill } from "@/lib/skills/format";
+import { chatSkill, matchSkills, type Skill } from "@/lib/skills/format";
 import { GROUPS } from "@/lib/skills/defs/shared";
 import { I, Icon } from "./Cards";
 
@@ -42,7 +42,7 @@ export function Composer({
   const [withHere, setWithHere] = useState(true);
   const [menu, setMenu] = useState<{ q: string; i: number } | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const ready = useMemo(() => skills.filter((s) => s.ready), [skills]);
+  const ready = useMemo(() => skills.filter(chatSkill), [skills]);
 
   // A skill picked on the Skills page lands here.
   const [seenPending, setSeenPending] = useState(pending);

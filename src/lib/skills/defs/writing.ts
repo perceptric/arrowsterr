@@ -4,7 +4,7 @@
 import { BANNED, rulesText } from "../../houseRules.ts";
 import { SKILL_TEXT } from "../../skillText.ts";
 import { MAX_FILE_CHARS } from "../format.ts";
-import { def, type Def } from "./shared.ts";
+import { AGENT_TOOLS, def, type Def } from "./shared.ts";
 
 /** A long method split into files under the size limit, named name.md, name-2.md, ... */
 function parts(name: string, text: string): Record<string, string> {
@@ -262,7 +262,7 @@ export const WRITING: Def[] = [
     group: "writing",
     speed: "deep",
     result: "Visuals in the article",
-    tools: ["read_part", "find_pages", "screenshot", "draw", "place", "remove", "note", "finish"],
+    tools: [...AGENT_TOOLS],
     description: 'Reads a finished article and decides where a screenshot, chart or diagram helps the reader, then makes each one, checks it and places it with alt text and a caption. Use it when someone says "add visuals", "add screenshots", "add images to this article", "plan the visuals" or "where do charts help".',
     intro: "The rules the visual agent follows for an article: which parts get a picture, which kind, and what counts as a good one. Kinds.md has the table of kinds and the list of what to skip.",
     use: ["A finished article that has no visuals yet, or only some."],

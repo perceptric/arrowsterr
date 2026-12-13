@@ -23,6 +23,7 @@ const { isBranded } = await import("../src/lib/mcp/whiteLabel.ts");
 const { ZIPPIE_TOOLS } = await import("../src/lib/zippieTools.ts");
 const { pieceStatus } = await import("../src/lib/zippieWriter.ts");
 const { writerStateFor, writerStates } = await import("../src/lib/writerLibrary.ts");
+const { toolDefs } = await import("../src/lib/ask.ts");
 const { autopilotAfterDraft, draftVisuals } = await import("../src/lib/writerServer.ts");
 
 const WS = "11111111-1111-4111-8111-111111111111";
@@ -292,6 +293,15 @@ test("get_draft says how the draft's visuals stand", async () => {
 
 const zippie = (db: FakeDb, canEdit: boolean) => ({ db: db as never, ws: WS, userId: "user-1", canEdit, threadId: "thread-1", where: { brand: BRAND.name, page: "Drafts", id: DOC, kind: "draft" as const } });
 const addTool = () => ZIPPIE_TOOLS.find((t) => t.name === "add_visuals")!;
+
+test("Zippie offers add_visuals only when the workspace has visuals turned on", () => {
+  const names = (visuals: boolean) => toolDefs(true, visuals).map((t) => t.name);
+  assert.ok(names(true).includes("add_visuals"));
+  assert.ok(!names(false).includes("add_visuals"));
+  assert.ok(names(false).includes("write_article"), "the other writing tools stay");
+  const ask = readFileSync(new URL("../src/lib/ask.ts", import.meta.url), "utf8");
+  assert.ok(ask.includes("toolDefs(ctx.canEdit, await visualAgentOn(ctx.db, ctx.ws))"), "each answer reads the workspace's setting");
+});
 
 test("Zippie's add_visuals is for editors and finds the draft on screen", async () => {
   assert.ok(addTool(), "add_visuals is a Zippie tool");

@@ -2,8 +2,8 @@
 // only tools Zippie has, says when to use it, and passes the same checks a person's own skill must pass to save.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filesProblems, MAIN, matchSkills, parseSkill, skillCatalog, skillFromRow, pickSkillResult } from "../src/lib/skills/format.ts";
-import { GROUPS, SKILL_TOOLS, SYSTEM_SKILLS } from "../src/lib/skills/system.ts";
+import { chatSkill, filesProblems, MAIN, matchSkills, parseSkill, skillCatalog, skillFromRow, pickSkillResult } from "../src/lib/skills/format.ts";
+import { AGENT_TOOLS, GROUPS, SKILL_TOOLS, SYSTEM_SKILLS } from "../src/lib/skills/system.ts";
 import { readFileSync } from "node:fs";
 
 test("53 system skills in 7 groups, with unique slugs", () => {
@@ -25,11 +25,40 @@ test("every system skill is a valid SKILL.md that says when to use it", () => {
   }
 });
 
-test("system skills name only tools Zippie has", () => {
+test("system skills name only tools Zippie has, and a job's skill only its job's tools", () => {
   // Zippie's tools are the read-only MCP tools, the Content Plan tools and the local ones in ask.ts, zippieTools.ts and zippieWriter.ts.
-  const src = ["src/lib/mcp/tools.ts", "src/lib/ask.ts", "src/lib/zippieTools.ts", "src/lib/zippieWriter.ts", "src/lib/visuals/tools.ts"].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
-  for (const t of SKILL_TOOLS) assert.ok(src.includes(`name: "${t}"`), `${t} is not one of Zippie's tools`);
-  for (const s of SYSTEM_SKILLS) for (const t of s.tools) assert.ok((SKILL_TOOLS as readonly string[]).includes(t), `${s.slug} names ${t}`);
+  const read = (files: string[]) => files.map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
+  const zippie = read(["src/lib/mcp/tools.ts", "src/lib/ask.ts", "src/lib/zippieTools.ts", "src/lib/zippieWriter.ts"]);
+  const agent = read(["src/lib/visuals/tools.ts"]);
+  for (const t of SKILL_TOOLS) assert.ok(zippie.includes(`name: "${t}"`), `${t} is not one of Zippie's tools`);
+  for (const t of AGENT_TOOLS) assert.ok(agent.includes(`"${t}"`), `${t} is not one of the visual agent's tools`);
+  for (const s of SYSTEM_SKILLS) {
+    const allowed: readonly string[] = chatSkill(s) || !s.ready ? SKILL_TOOLS : AGENT_TOOLS;
+    for (const t of s.tools) assert.ok(allowed.includes(t), `${s.slug} names ${t}`);
+  }
+});
+
+test("the skill builder never offers the visual agent's tools", () => {
+  const agentOnly = AGENT_TOOLS.filter((t) => (SKILL_TOOLS as readonly string[]).includes(t));
+  assert.deepEqual(agentOnly, []);
+  const builder = Object.values(SYSTEM_SKILLS.find((s) => s.slug === "create-a-skill")!.files).join("\n");
+  const rule = builder.split("\n").find((l) => l.includes("Name only these tools:")) ?? "";
+  assert.ok(rule.includes("read_draft"));
+  for (const t of ["read_part", "find_pages", "screenshot", "draw", "place", "remove", "note"]) assert.ok(!rule.split(/[ ,.]+/).includes(t), t);
+});
+
+test("visual-planning is the visual agent's, so Zippie never lists or loads it, nor a workspace copy of it", () => {
+  const copy = skillFromRow({ id: "22222222-2222-2222-2222-222222222222", scope: "workspace", files: { [MAIN]: "---\nname: visual-planning\ndescription: Our visuals. Use it when we add visuals.\n---\n# Visual planning\n\n## Steps\n1. Read the map.\n\n## Output\n- Visuals." } });
+  const list = [copy, ...SYSTEM_SKILLS];
+  const system = SYSTEM_SKILLS.find((s) => s.slug === "visual-planning")!;
+  assert.equal(chatSkill(system), false);
+  assert.equal(chatSkill(copy), false);
+  assert.ok(!skillCatalog(list).includes("visual-planning"));
+  assert.ok(!skillCatalog(list).includes("Visual planning"));
+  assert.equal(pickSkillResult(list, system.key).ok, false);
+  assert.equal(pickSkillResult(list, copy.key).ok, false);
+  const page = ["src/components/zippie/Composer.tsx", "src/components/zippie/SkillsPage.tsx", "src/lib/ask.ts"].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8"));
+  page.forEach((src) => assert.ok(src.includes("chatSkill"), "the / menu, the Use buttons and a picked skill go by chatSkill"));
 });
 
 test("visual-planning is a System skill with the agent's tools", () => {

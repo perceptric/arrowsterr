@@ -12,7 +12,7 @@ import { BASE_RULES, GROUPS, type Def } from "./defs/shared.ts";
 import { TECH } from "./defs/tech.ts";
 import { WRITING } from "./defs/writing.ts";
 
-export { GROUPS, SKILL_TOOLS, type Group } from "./defs/shared.ts";
+export { AGENT_TOOLS, GROUPS, SKILL_TOOLS, type Group } from "./defs/shared.ts";
 
 export const DEFS: Def[] = [...TECH, ...LINKS, ...PAGE, ...AI, ...WRITING, ...HELPERS];
 
