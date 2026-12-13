@@ -11,7 +11,10 @@ export type DrawnKind = Exclude<ImageKind, "screenshot">;
 export const DRAWN_KINDS: readonly DrawnKind[] = ["featured", "chart", "steps", "comparison", "checklist", "anatomy"];
 export const WIDTH = 1600;
 export const FEATURED_HEIGHT = 840;
-/** The screenshot inside a frame keeps its own 1440 pixels, so it is never scaled. */
+/**
+ * The screenshot inside a frame keeps its own 1440 pixels, so it is never scaled. 900 is a plain shot's height; a
+ * clip around focus words can be taller (scripts/shotFocus.mjs), and the frame grows to fit it.
+ */
 export const SHOT = { width: 1440, height: 900 };
 /** Where the worker puts the screenshot (a data: URL) in a frame page. */
 export const SHOT_SLOT = "__SHOT__";
@@ -329,7 +332,8 @@ export function renderImage(spec: ImageSpec, kit: BrandKit | null): string {
 
 /**
  * The browser frame a screenshot sits in, with the page's address in the bar, like the blog's framed shots.
- * The worker swaps SHOT_SLOT for the picture it took (a data: URL), so the screenshot keeps its own pixels.
+ * The worker swaps SHOT_SLOT for the picture it took (a data: URL), so the screenshot keeps its own pixels: the slot
+ * is SHOT.width wide and as tall as the picture.
  */
 export function renderFrame(address: string, kit: BrandKit | null): string {
   const l = look(kit);
@@ -337,13 +341,13 @@ export function renderFrame(address: string, kit: BrandKit | null): string {
   const side = (WIDTH - SHOT.width - 6) / 2;
   return page(
     l,
-    `<div class="frame"><div class="bar"><i></i><i></i><i></i><span class="addr">${esc(shown)}</span></div><img class="shot" src="${SHOT_SLOT}" width="${SHOT.width}" height="${SHOT.height}" alt=""></div>`,
+    `<div class="frame"><div class="bar"><i></i><i></i><i></i><span class="addr">${esc(shown)}</span></div><img class="shot" src="${SHOT_SLOT}" width="${SHOT.width}" alt=""></div>`,
     `#canvas{padding:44px ${side}px 52px}
 .frame{width:${SHOT.width + 6}px;border:3px solid ${l.ink};border-radius:${l.radius + 2}px;overflow:hidden;background:${l.surface};box-shadow:12px 12px 0 ${l.primary}}
 .bar{height:68px;display:flex;align-items:center;gap:12px;padding:0 24px;border-bottom:3px solid ${l.ink};background:${l.surface}}
 .bar i{flex:none;width:18px;height:18px;border-radius:50%;border:2.5px solid ${l.ink};background:${l.paper}}
 .bar i:nth-child(1){background:#FF5F57}.bar i:nth-child(2){background:#FEBC2E}.bar i:nth-child(3){background:#28C840}
 .addr{margin-left:20px;flex:1;max-width:900px;height:44px;display:flex;align-items:center;padding:0 22px;border-radius:${Math.max(4, l.radius - 4)}px;background:${l.paper};border:2px solid ${l.line};font-size:30px;color:${l.muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.shot{display:block;width:${SHOT.width}px;height:${SHOT.height}px}`,
+.shot{display:block;width:${SHOT.width}px;height:auto}`,
   );
 }

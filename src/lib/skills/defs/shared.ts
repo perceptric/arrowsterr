@@ -75,6 +75,12 @@ export const SKILL_TOOLS = [
   "propose_knowledge",
 ] as const;
 
+/**
+ * The visual agent's own tools (visuals/tools.ts). Only a skill a job follows (format.ts JOB_SKILLS) names them: Zippie
+ * doesn't have them, so they stay out of SKILL_TOOLS and the skill builder's list.
+ */
+export const AGENT_TOOLS = ["read_part", "find_pages", "screenshot", "draw", "place", "remove", "note", "finish"] as const;
+
 /** What the person should know about fixes a play can't make yet: Zippie lists them for the person to apply. */
 export const LIST_FIXES = "When no play can make a fix (redirects, canonicals, robots.txt, server settings), list it plainly with the exact value to set, and say where in their CMS it goes. Never say you made it.";
 

@@ -1,7 +1,6 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import Table from "@tiptap/extension-table";
@@ -15,6 +14,7 @@ import type { Part, SectionNotes } from "@/lib/articleGrid";
 import type { PmNode } from "@/lib/docHtml";
 import { Modal } from "../reports/Dialog";
 import { Embed, Note } from "../research/writerNodes";
+import { VisualImage } from "../content/VisualImage";
 import { SidePanel } from "../ui";
 import { NOT_READY, errorText } from "@/lib/errors";
 
@@ -32,6 +32,7 @@ export function SectionPanel({
   notes,
   canEdit,
   onSave,
+  onKeep,
   onMove,
   canBack,
   canNext,
@@ -47,7 +48,14 @@ export function SectionPanel({
   nodes: PmNode[];
   notes: SectionNotes | null;
   canEdit: boolean;
-  onSave: (nodes: PmNode[]) => Promise<void>;
+  /**
+   * Save the section. base is the section as this copy began. nodes comes back as the article now holds the section:
+   * as written when saved (the article can keep its H2 on top or split off an H2 typed inside), or, when someone else
+   * changed it since (the visual agent), their section for the panel to load instead.
+   */
+  onSave: (nodes: PmNode[], base: PmNode[]) => Promise<{ saved: boolean; nodes: PmNode[] }>;
+  /** Keep the section's text in History. */
+  onKeep: (nodes: PmNode[]) => Promise<void>;
   onMove: (step: -1 | 1) => void;
   canBack: boolean;
   canNext: boolean;
@@ -61,20 +69,58 @@ export function SectionPanel({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const saveRef = useRef(onSave);
+  const keepRef = useRef(onKeep);
   useEffect(() => {
     saveRef.current = onSave;
+    keepRef.current = onKeep;
   });
+  // The section as this copy began, then as the article holds it after each save: a save checks the article's own
+  // section is still this.
+  const base = useRef(nodes);
+  // Saves run one after another, each from the one before.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const inTurn = (run: () => Promise<void>) => {
+    const before = queue.current;
+    queue.current = (async () => {
+      await before;
+      await run();
+    })();
+    return queue.current;
+  };
 
   const nodesOf = (ed: Editor) => ((ed.getJSON() as PmNode).content ?? []) as PmNode[];
-  const flush = async (ed: Editor) => {
+  const flush = (ed: Editor) => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     setState({ s: "saving" });
+    return inTurn(async () => {
+      const mine = nodesOf(ed);
+      try {
+        const out = await saveRef.current(mine, base.current);
+        if (!out.saved) return await takeTheirs(ed, out.nodes);
+        base.current = out.nodes;
+        setState({ s: "saved" });
+      } catch (e) {
+        setState({ s: "error", note: errorText(e) });
+      }
+    });
+  };
+  // The article's own section changed while this was written (visuals went in): it loads here, and what was typed
+  // goes to History first, so nothing is written over and nothing is lost.
+  const takeTheirs = async (ed: Editor, theirs: PmNode[]) => {
+    ed.setEditable(false, false);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
     try {
-      await saveRef.current(nodesOf(ed));
-      setState({ s: "saved" });
-    } catch (e) {
-      setState({ s: "error", note: errorText(e) });
+      await keepRef.current(nodesOf(ed));
+      ed.chain()
+        .setMeta("addToHistory", false)
+        .setContent({ type: "doc", content: theirs.length ? theirs : [{ type: "paragraph" }] }, false)
+        .run();
+      base.current = theirs;
+      setState({ s: "saved", note: "This section changed while you wrote, so it loaded again. Your text is in History." });
+    } finally {
+      if (!ed.isDestroyed) ed.setEditable(canEdit, false);
     }
   };
 
@@ -84,7 +130,7 @@ export function SectionPanel({
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3, 4] } }),
       Link.configure({ openOnClick: false }),
-      Image.configure({ inline: false, allowBase64: false }),
+      VisualImage.configure({ inline: false, allowBase64: false }),
       Placeholder.configure({ placeholder: ({ node }) => (node.type.name === "heading" ? "Heading" : part === "intro" ? "Write the intro" : "Write this section") }),
       Note,
       Embed,
@@ -101,13 +147,20 @@ export function SectionPanel({
       timer.current = setTimeout(() => void flush(ed), 1000);
     },
   });
-  // Save what's pending when the panel closes or moves to another section.
+  // Save what's pending when the panel closes or moves to another section, after any save already going. When the
+  // article's own section changed meanwhile, the text goes to History instead.
   useEffect(
     () => () => {
-      if (timer.current && editor) {
-        clearTimeout(timer.current);
-        void saveRef.current(nodesOf(editor)).catch(() => {});
-      }
+      if (!timer.current || !editor) return;
+      clearTimeout(timer.current);
+      const mine = nodesOf(editor);
+      void inTurn(async () => {
+        try {
+          if (!(await saveRef.current(mine, base.current)).saved) await keepRef.current(mine);
+        } catch {
+          // The panel is gone. What was typed before the last pause is saved.
+        }
+      });
     },
     [editor],
   );
@@ -127,7 +180,8 @@ export function SectionPanel({
         continue;
       }
       const src = sb.storage.from("doc-images").getPublicUrl(path).data.publicUrl;
-      editor.chain().focus().insertContent({ type: "image", attrs: { src, alt: f.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ") } }).run();
+      // Alt text starts empty for the writer to write (the Image panel in Full view), not the file name.
+      editor.chain().focus().insertContent({ type: "image", attrs: { src, alt: "" } }).run();
     }
   }
 

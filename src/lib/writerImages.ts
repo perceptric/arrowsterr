@@ -76,7 +76,10 @@ Rules:
 - source is empty unless the image shows numbers.`;
 }
 
-const numbers = (s: string) => [...s.replace(/(\d),(?=\d{3}\b)/g, "$1").matchAll(/\d+(?:\.\d+)?/g)].map((m) => m[0].replace(/\.0+$/, ""));
+// The whole numbers in a text, the way unsupportedNumbers reads them. Thousands commas go first, then each number is
+// matched: "$1,490/mo" gives "1490", "2.0x" gives "2", and "no digits" gives none.
+// https://regex101.com/?flavor=javascript&regex=%5Cd%2B(%3F%3A%5C.%5Cd%2B)%3F&flags=g&testString=%241490%2Fmo%0A2.0x%0Ano%20digits
+export const numbers = (s: string) => [...s.replace(/(\d),(?=\d{3}\b)/g, "$1").matchAll(/\d+(?:\.\d+)?/g)].map((m) => m[0].replace(/\.0+$/, ""));
 
 /**
  * The numbers a spec shows that the article text doesn't have. Chart values are checked always; in other text,
@@ -180,5 +183,17 @@ export const missingNote = (m: MissingImage) => ({
 });
 
 /** A file name for an image: the same for the same draft version and n, so a retry overwrites it. */
-export const imagePath = (workspaceId: string, draftId: string, version: number, n: number, ext: "png" | "jpg") => `${workspaceId}/${draftId}/${version}/${n}.${ext}`;
+export const imagePath = (workspaceId: string, draftId: string, version: number, n: number, ext: "png" | "jpg" | "webp") => `${workspaceId}/${draftId}/${version}/${n}.${ext}`;
 
+
+const hasAscii = (b: Uint8Array, at: number, text: string) => [...text].every((c, i) => b[at + i] === c.charCodeAt(0));
+const WEBP_HEAD = 12; // "RIFF", four size bytes, "WEBP"
+const WEBP_TAG_AT = 8;
+
+/** The file's real type from its first bytes: PNG, JPEG or WebP. */
+export function sniff(b: Uint8Array): "png" | "jpg" | "webp" | null {
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
+  if (b.length >= WEBP_HEAD && hasAscii(b, 0, "RIFF") && hasAscii(b, WEBP_TAG_AT, "WEBP")) return "webp";
+  return null;
+}

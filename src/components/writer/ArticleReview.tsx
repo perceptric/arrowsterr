@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { listRuns, type SavedRun } from "@/lib/db";
 import type { PmNode } from "@/lib/docHtml";
 import { docWords } from "@/lib/articleGrid";
+import { visualChecks, type Check } from "@/lib/visuals/checks";
 import { citations, coverage, promptsFor } from "@/lib/promptCoverage";
 import { ErrorNote, Seg } from "../ui";
 import { errorText } from "@/lib/errors";
@@ -18,8 +19,7 @@ import { errorText } from "@/lib/errors";
 //     engines cited the brand's site or named the brand for it in the latest run (promptCoverage.ts).
 //   Links: the internal links the brief planned, with a button that links the planned anchor text where it appears.
 
-export type ReviewInput = { keyword?: string; wordTarget?: number; meta?: string; domain: string; links?: { url: string; anchor: string }[] };
-type Check = { label: string; value: string; state: "ok" | "warn" | "info" };
+export type ReviewInput = { keyword?: string; wordTarget?: number; meta?: string; image?: string; domain: string; links?: { url: string; anchor: string }[] };
 type Head = { level: number; title: string; words: number; intro?: true };
 
 const textOf = (n: PmNode): string => (n.text ?? "") + (n.content ?? []).map(textOf).join(n.type === "paragraph" || n.type === "heading" ? "" : " ");
@@ -78,17 +78,11 @@ function checksOf(doc: PmNode, title: string, input: ReviewInput): Check[] {
   const kw = input.keyword?.trim().toLowerCase() ?? "";
   const opening = all.split(/\s+/).slice(0, 100).join(" ").toLowerCase();
   let h2 = 0;
-  let images = 0;
-  let noAlt = 0;
   let links = 0;
   let internal = 0;
   const host = input.domain.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "").toLowerCase();
   walk(doc, (n) => {
     if (n.type === "heading" && Number(n.attrs?.level) === 2) h2++;
-    if (n.type === "image") {
-      images++;
-      if (!String(n.attrs?.alt ?? "").trim()) noAlt++;
-    }
     for (const m of n.marks ?? []) {
       if (m.type !== "link") continue;
       links++;
@@ -108,7 +102,7 @@ function checksOf(doc: PmNode, title: string, input: ReviewInput): Check[] {
     out.push({ label: "Early keyword", value: early ? "Used in the first 100 words" : "Use it in the first 100 words", state: early ? "ok" : "warn" });
   }
   out.push({ label: "Sections", value: `${h2} H2 heading${h2 === 1 ? "" : "s"}`, state: h2 >= 3 ? "ok" : "warn" });
-  out.push({ label: "Image alt text", value: images ? (noAlt ? `${noAlt} of ${images} images have no alt text` : `All ${images} images have alt text`) : "No images", state: images ? (noAlt ? "warn" : "ok") : "info" });
+  out.push(...visualChecks(doc, { image: input.image }));
   out.push({ label: "Links", value: links ? `${links} link${links === 1 ? "" : "s"}, ${internal} to your own site` : "No links yet", state: internal ? "ok" : "warn" });
   if (input.meta !== undefined) {
     const ml = input.meta.length;

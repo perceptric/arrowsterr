@@ -110,13 +110,21 @@ test("BRANDED catches our name, our app's links and our plan words, and not plai
   for (const s of ["AI visibility", "SEO data", "No AI answers for Acme Bakery in the last 30 days yet.", "Visibility over time", "best crm for small agencies", "product"]) assert.ok(!isBranded(s), s);
 });
 
-test("every MCP tool, called with a brand key, answers and fails in neutral words", async () => {
+const RATE_WINDOW_MS = 60_000; // mcp/server.ts: a key gets 60 tool calls in this long
+
+test("every MCP tool, called with a brand key, answers and fails in neutral words", async (t) => {
   assert.ok(TOOLS.length >= 15, "the tool list loaded");
+  // Each pass runs in its own minute, in the past: neither meets the brand key's 60 calls a minute, however many tools
+  // there are, and the tests after this one start with all 60.
+  const earlier = Date.now() - RATE_WINDOW_MS;
+  const passAt = (answers: boolean) => (answers ? earlier - RATE_WINDOW_MS : earlier);
   for (const answers of [true, false]) {
+    t.mock.timers.enable({ apis: ["Date"], now: passAt(answers) });
     for (const tool of TOOLS) {
       const result = await callTool(brandKey(world({ answers })), tool.name, argsFor(tool));
       assert.deepEqual(branded(result), [], `${tool.name} (${answers ? "with" : "without"} answers) named Arrowsterr: ${result.content[0]?.text}`);
     }
+    t.mock.timers.reset();
   }
 });
 
@@ -202,7 +210,7 @@ test("domain_overview's plan errors are PlanErrors, so a brand key gets the plai
 });
 
 test("add_prompts at the prompt limit: a brand key hears the limit, never 'upgrade'; a workspace key is unchanged", async () => {
-  // The every-tool test above uses up the brand key's 60 calls a minute, so this one runs a minute later.
+  // A minute later, so the brand key's calls in the tests above don't count against its 60 a minute.
   mock.timers.enable({ apis: ["Date"], now: Date.now() + 61_000 });
   try {
     const full = Array.from({ length: 50 }, (_, i) => `prompt ${i}`);

@@ -1071,6 +1071,9 @@ body { background: var(--v10-canvas); }
 .aw .aw-editor .ProseMirror tr:last-child > * { border-bottom: 0; }
 .aw .aw-editor .ProseMirror td > p + p { margin-top: 0.4em; }
 .aw .aw-editor .ProseMirror .selectedCell { background: var(--aw-brand-pale); }
+.aw .aw-editor .ProseMirror figcaption { margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--aw-muted); text-align: center; }
+/* A picked image, note or interactive element. */
+.aw .aw-editor .ProseMirror-selectednode { outline: 2px solid var(--aw-brand); outline-offset: 2px; }
 .aw .aw-editor--draft .ProseMirror h2 { margin-top: 1.6em; }
 .aw .aw-editor .ProseMirror:focus { outline: none; box-shadow: none; }
 .aw .aw-editor .ProseMirror:focus-visible { box-shadow: none; }
@@ -1083,7 +1086,6 @@ body { background: var(--v10-canvas); }
 }
 .aw .aw-embed__edit { margin-left: 6px; padding: 0 6px; font: inherit; color: var(--aw-brand); border: 1px solid currentColor; background: #fff; cursor: pointer; }
 .aw .aw-embed__edit:hover { background: var(--aw-brand); color: #fff; }
-.aw .aw-embed.ProseMirror-selectednode { outline: 2px solid var(--aw-brand); outline-offset: 2px; }
 
 /* ── aw-empty ── */
 .aw .aw-empty { animation: aw-empty-rise 420ms var(--ease-out) both; }
@@ -1491,7 +1493,7 @@ body { background: var(--v10-canvas); }
   display: block; margin: 0.4em 0; padding: 8px 12px 8px 30px; position: relative; background: #FFF8E1; border-left: 2px solid #F5B70A; color: #6B5200; font-size: 13px; line-height: 1.5; border-radius: var(--aw-r-md);
 }
 .aw .aw-note::before { content: "✎"; position: absolute; left: 10px; top: 8px; }
-.aw .aw-editor aside.aw-note { display: none; }
+.aw .aw-editor aside.aw-note:not([data-kind="visual"]) { display: none; }
 
 /* ── aw-num ── */
 .aw .aw-num { letter-spacing: 0; font-family: var(--aw-font); font-variant-numeric: tabular-nums; }

@@ -106,7 +106,7 @@ export function KeywordDeepDive({
     },
   });
 
-  const making = ws?.brief?.status === "generating" || ws?.draft?.status === "generating";
+  const making = ws?.brief?.status === "generating" || ws?.draft?.status === "generating" || ws?.draft?.visuals === "running";
   useEffect(() => {
     if (!making) return;
     const t = setInterval(loadWriter, 5000);

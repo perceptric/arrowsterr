@@ -44,6 +44,15 @@ test("a ready draft offers Publish content and opens its doc", () => {
   assert.deepEqual(writeState({ item, brief: brief("approved"), draft: draft("ready") }), { kind: "publish", docId: "d1", draftId: "dr1", briefId: "b1" });
 });
 
+test("a ready draft shows Adding visuals while its visual agent run is going, then offers Publish", () => {
+  const adding = writeState({ item, brief: brief("approved"), draft: { ...draft("ready"), visuals: "running" } });
+  assert.deepEqual(adding, { kind: "busy", label: "Adding visuals" });
+  assert.equal(isBusy(adding), true, "the screen keeps asking until the run is done");
+  assert.equal(libraryGroup(adding), "drafts");
+  assert.equal(stepLabel("draft", "visuals"), "Adding visuals");
+  assert.equal(writeState({ item, brief: brief("approved"), draft: { ...draft("ready"), visuals: "done" } }).kind, "publish");
+});
+
 test("a ready draft whose doc is not saved yet stays busy", () => {
   assert.deepEqual(writeState({ item, brief: brief("approved"), draft: draft("ready", "done", null) }), { kind: "busy", label: "Saving" });
 });

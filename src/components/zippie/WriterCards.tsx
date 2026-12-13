@@ -8,12 +8,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { visualsOf, type VisualChip } from "@/lib/articleNotes";
 import type { OutlineSection, PieceStatus, Pick, RefreshInfo } from "@/lib/contentPicks";
-import { getDoc, getDocMeta, getGuideline, saveDoc, saveDocMeta } from "@/lib/db";
+import { getDoc, getDocMeta, getGuideline, saveDocIf, saveDocMeta } from "@/lib/db";
 import { docToHtml } from "@/lib/docHtml";
 import { addSections, applyEdits, wordsIn, type DraftEdit } from "@/lib/draftEdits";
 import { currentSupabase } from "@/lib/supa";
 import type { RunAuth } from "@/lib/runner";
 import { getBrief } from "@/lib/writerLibrary";
+import { stepLabel } from "@/lib/writeFlow";
 import { PublishPanel } from "../research/PublishPanel";
 import { post } from "../research/shared";
 import { brandTables } from "../research/Writer";
@@ -154,6 +155,8 @@ export function PieceCard({ itemId, keyword, api, auth, canEdit, onSend, publish
         </div>
       </div>
     );
+  // The text is done and in Drafts; the visual agent is adding screenshots, charts and diagrams to it.
+  if (d?.busy && d.status === stepLabel("draft", "visuals")) return working(`Adding visuals to “${title}”`, "Screenshots, charts and diagrams go in where they help. The draft is in Drafts already.");
   if (d?.busy) return working(`Writing “${title}”`, `${d.status}. Then Zippie checks every fact against the sources and builds the blocks.`);
   if (d && d.status === "failed") return failed("draft", d.error, () => onSend(`Write the draft for “${keyword}” again`, WRITE_ARTICLE));
   if (!o || o.busy) return working(o ? `${o.status} “${keyword}”` : `Researching “${keyword}”`, "Reading Google's top pages, AI answers and what people search. The outline shows here in a few minutes.");
@@ -491,7 +494,9 @@ export function ReviseCard({ docId, title, edits, canEdit, refresh, auth }: { do
       const out = applyEdits(doc.content as Record<string, unknown>, edits);
       if (!out.applied.length && edits.length && !refresh) throw new Error("The draft changed since Zippie read it, so none of the changes match any more. Ask Zippie to try again.");
       const content = refresh?.add.length ? addSections(out.doc, refresh.add) : out.doc;
-      await saveDoc(sb, docId, { title: doc.title, content, words: wordsIn(content) });
+      // Only over the copy it read: the visual agent may have put visuals in since. Pressing Apply again reads the new one.
+      const saved = await saveDocIf(sb, docId, { title: doc.title, content, words: wordsIn(content) }, doc.updated_at);
+      if (!saved) throw new Error("The draft was saved somewhere else just now, so nothing changed. Press Apply again.");
       if (refresh) {
         if (refresh.seo) await saveDocMeta(sb, docId, { ...(await getDocMeta(sb, docId)), metaTitle: refresh.seo.title, description: refresh.seo.description });
         // Publishing it again then counts as a refresh in Analytics' before and after (calendar_items.refreshed_at).

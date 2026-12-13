@@ -56,6 +56,12 @@ export function collectImages(html: string): string[] {
   return out;
 }
 
+/** The alt text of the image in the draft with this address; empty when there is none. */
+export function altFor(html: string, src: string): string {
+  const img = Array.from(parse(html).querySelectorAll("img")).find((i) => (i.getAttribute("src") ?? "").trim() === src);
+  return img?.getAttribute("alt") ?? "";
+}
+
 /** One module as a block: the plugin's shortcode, or an inline sandboxed iframe. */
 export function moduleMarkup(m: AwModule, plugin: boolean) {
   if (plugin) return block("shortcode", `[arrowsterr_module id="${m.id}"]`);

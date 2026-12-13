@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { docToMarkdown } from "@/lib/articles";
 import { docToText, docWords } from "@/lib/articleGrid";
 import { wordFile } from "@/lib/briefDoc";
-import { getDoc, getGuideline, type Doc, type DocMeta, type Site } from "@/lib/db";
+import { getDoc, getDocMeta, getGuideline, type Doc, type DocMeta, type Site } from "@/lib/db";
 import type { RunAuth } from "@/lib/runner";
 import { useStash } from "@/lib/stash";
 import { currentSupabase } from "@/lib/supa";
@@ -45,7 +45,8 @@ import { errorText } from "@/lib/errors";
 // page that follows it from the outline to the article (PieceView). An article opens in the plain editor with its
 // interactive modules running in sandboxed frames, its HTML, Markdown and Text views, Export and Publish.
 
-const making = (t: Topic) => t.brief?.status === "generating" || t.draft?.status === "generating";
+// A draft the visual agent is still working on counts too: it says Adding visuals until it's done.
+const making = (t: Topic) => t.brief?.status === "generating" || t.draft?.status === "generating" || t.draft?.visuals === "running";
 
 export function LibraryPage({ view, auth, canEdit, onCalendar }: { view: View; auth: RunAuth; canEdit: boolean; onCalendar?: () => void }) {
   const [sb] = useState(() => currentSupabase());
@@ -555,6 +556,22 @@ function ArticleView({
     setWords(m.words);
   }, []);
   const onState = useCallback((s: SaveState, note?: string) => setState({ s, note }), []);
+  // The editor loaded the article again (visuals went in): an open Publish panel reads its meta again, so it has the
+  // featured image the run set, and History shows the copies saved along the way.
+  const [loads, setLoads] = useState(0);
+  const reloaded = useCallback(() => {
+    setLoads((n) => n + 1);
+    setVersionStamp((n) => n + 1);
+  }, []);
+  // The featured image, for the Visuals checks; read again when the editor loads the article again or Publish closes.
+  const [featured, setFeatured] = useState("");
+  useEffect(() => {
+    let live = true;
+    void getDocMeta(sb, doc.id).then((m) => live && setFeatured(m.image ?? ""));
+    return () => {
+      live = false;
+    };
+  }, [sb, doc.id, loads, publishing]);
   // Where an imported draft came from (draftSource.ts), shown beside the title. Nothing before 107_drafts_api.sql runs.
   const [origin, setOrigin] = useState<{ source: string | null; source_url: string | null } | null>(null);
   useEffect(() => {
@@ -655,7 +672,7 @@ function ArticleView({
   );
   const panelBody =
     panelTab === "review" ? (
-      <ArticleReview sb={sb} brandId={brandId} editor={editor} title={title} input={{ ...review, domain: site.domain }} />
+      <ArticleReview sb={sb} brandId={brandId} editor={editor} title={title} input={{ ...review, image: featured, domain: site.domain }} />
     ) : panelTab === "comments" ? (
       <DocComments
         sb={sb}
@@ -753,7 +770,7 @@ function ArticleView({
       <div className={wide && showReview ? "grid grid-cols-[minmax(0,1fr)_320px] items-start gap-6" : ""}>
         <div className="min-w-0">
           <div className={view === "edit" ? "" : "hidden"}>
-            <PlainEditor sb={sb} workspaceId={auth.workspaceId} doc={doc} canEdit={canEdit} onSaved={saved} onEditor={setEditor} onState={onState} onComment={startComment} />
+            <PlainEditor sb={sb} auth={auth} doc={doc} canEdit={canEdit} onSaved={saved} onEditor={setEditor} onState={onState} onComment={startComment} onReloaded={reloaded} />
           </div>
           {view !== "edit" && editor ? (
             <Source
@@ -795,7 +812,7 @@ function ArticleView({
           </div>
         </Pop>
       ) : null}
-      {publishing ? <PublishPanel sb={sb} auth={auth} docId={doc.id} brandId={brandId} title={title} html={html} onClose={() => setPublishing(false)} /> : null}
+      {publishing ? <PublishPanel key={loads} sb={sb} auth={auth} docId={doc.id} brandId={brandId} title={title} html={html} onClose={() => setPublishing(false)} /> : null}
       {connecting ? <ConnectWizard auth={auth} brandId={brandId} onClose={() => setConnecting(false)} onConnected={() => {}} /> : null}
     </div>
   );

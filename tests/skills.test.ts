@@ -1,16 +1,16 @@
-// Zippie's system skills (docs/zippie-skills-plan.md, section 3): 52 skills in 7 groups, each a valid SKILL.md that names
+// Zippie's system skills (docs/zippie-skills-plan.md, section 3): 53 skills in 7 groups, each a valid SKILL.md that names
 // only tools Zippie has, says when to use it, and passes the same checks a person's own skill must pass to save.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filesProblems, MAIN, matchSkills, parseSkill, skillCatalog, skillFromRow, pickSkillResult } from "../src/lib/skills/format.ts";
-import { GROUPS, SKILL_TOOLS, SYSTEM_SKILLS } from "../src/lib/skills/system.ts";
+import { chatSkill, filesProblems, MAIN, matchSkills, parseSkill, skillCatalog, skillFromRow, pickSkillResult } from "../src/lib/skills/format.ts";
+import { AGENT_TOOLS, GROUPS, SKILL_TOOLS, SYSTEM_SKILLS } from "../src/lib/skills/system.ts";
 import { readFileSync } from "node:fs";
 
-test("52 system skills in 7 groups, with unique slugs", () => {
-  assert.equal(SYSTEM_SKILLS.length, 52);
-  assert.equal(new Set(SYSTEM_SKILLS.map((s) => s.slug)).size, 52);
+test("53 system skills in 7 groups, with unique slugs", () => {
+  assert.equal(SYSTEM_SKILLS.length, 53);
+  assert.equal(new Set(SYSTEM_SKILLS.map((s) => s.slug)).size, 53);
   const count = (g: string) => SYSTEM_SKILLS.filter((s) => s.group === g).length;
-  assert.deepEqual(Object.fromEntries(GROUPS.map((g) => [g.key, count(g.key)])), { tech: 12, links: 6, page: 7, ai: 5, research: 4, writing: 16, helpers: 2 });
+  assert.deepEqual(Object.fromEntries(GROUPS.map((g) => [g.key, count(g.key)])), { tech: 12, links: 6, page: 7, ai: 5, research: 4, writing: 17, helpers: 2 });
 });
 
 test("every system skill is a valid SKILL.md that says when to use it", () => {
@@ -25,11 +25,58 @@ test("every system skill is a valid SKILL.md that says when to use it", () => {
   }
 });
 
-test("system skills name only tools Zippie has", () => {
+test("system skills name only tools Zippie has, and a job's skill only its job's tools", () => {
   // Zippie's tools are the read-only MCP tools, the Content Plan tools and the local ones in ask.ts, zippieTools.ts and zippieWriter.ts.
-  const src = ["src/lib/mcp/tools.ts", "src/lib/ask.ts", "src/lib/zippieTools.ts", "src/lib/zippieWriter.ts"].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
-  for (const t of SKILL_TOOLS) assert.ok(src.includes(`name: "${t}"`), `${t} is not one of Zippie's tools`);
-  for (const s of SYSTEM_SKILLS) for (const t of s.tools) assert.ok((SKILL_TOOLS as readonly string[]).includes(t), `${s.slug} names ${t}`);
+  const read = (files: string[]) => files.map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
+  const zippie = read(["src/lib/mcp/tools.ts", "src/lib/ask.ts", "src/lib/zippieTools.ts", "src/lib/zippieWriter.ts"]);
+  const agent = read(["src/lib/visuals/tools.ts"]);
+  for (const t of SKILL_TOOLS) assert.ok(zippie.includes(`name: "${t}"`), `${t} is not one of Zippie's tools`);
+  for (const t of AGENT_TOOLS) assert.ok(agent.includes(`"${t}"`), `${t} is not one of the visual agent's tools`);
+  for (const s of SYSTEM_SKILLS) {
+    const allowed: readonly string[] = chatSkill(s) || !s.ready ? SKILL_TOOLS : AGENT_TOOLS;
+    for (const t of s.tools) assert.ok(allowed.includes(t), `${s.slug} names ${t}`);
+  }
+});
+
+test("the skill builder never offers the visual agent's tools", () => {
+  const agentOnly = AGENT_TOOLS.filter((t) => (SKILL_TOOLS as readonly string[]).includes(t));
+  assert.deepEqual(agentOnly, []);
+  const builder = Object.values(SYSTEM_SKILLS.find((s) => s.slug === "create-a-skill")!.files).join("\n");
+  const rule = builder.split("\n").find((l) => l.includes("Name only these tools:")) ?? "";
+  assert.ok(rule.includes("read_draft"));
+  for (const t of ["read_part", "find_pages", "screenshot", "draw", "place", "remove", "note"]) assert.ok(!rule.split(/[ ,.]+/).includes(t), t);
+});
+
+test("visual-planning is the visual agent's, so Zippie never lists or loads it, nor a workspace copy of it", () => {
+  const copy = skillFromRow({ id: "22222222-2222-2222-2222-222222222222", scope: "workspace", files: { [MAIN]: "---\nname: visual-planning\ndescription: Our visuals. Use it when we add visuals.\n---\n# Visual planning\n\n## Steps\n1. Read the map.\n\n## Output\n- Visuals." } });
+  const list = [copy, ...SYSTEM_SKILLS];
+  const system = SYSTEM_SKILLS.find((s) => s.slug === "visual-planning")!;
+  assert.equal(chatSkill(system), false);
+  assert.equal(chatSkill(copy), false);
+  assert.ok(!skillCatalog(list).includes("visual-planning"));
+  assert.ok(!skillCatalog(list).includes("Visual planning"));
+  assert.equal(pickSkillResult(list, system.key).ok, false);
+  assert.equal(pickSkillResult(list, copy.key).ok, false);
+  const page = ["src/components/zippie/Composer.tsx", "src/components/zippie/SkillsPage.tsx", "src/lib/ask.ts"].map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8"));
+  page.forEach((src) => assert.ok(src.includes("chatSkill"), "the / menu, the Use buttons and a picked skill go by chatSkill"));
+});
+
+test("visual-planning is a System skill with the agent's tools", () => {
+  const s = SYSTEM_SKILLS.find((x) => x.slug === "visual-planning")!;
+  assert.ok(s);
+  assert.equal(s.group, "writing");
+  assert.equal(s.speed, "deep");
+  assert.equal(s.result, "Visuals in the article");
+  assert.deepEqual(parseSkill(s.files[MAIN]).head.tools, ["read_part", "find_pages", "screenshot", "draw", "place", "remove", "note", "finish"]);
+});
+
+test("visual-planning carries the spec's steps, table and skip list", () => {
+  const spec = readFileSync(new URL("../docs/draft-visuals-design.md", import.meta.url), "utf8");
+  const sec = spec.slice(spec.indexOf("## 9. The skill"), spec.indexOf("## 10."));
+  const text = Object.values(SYSTEM_SKILLS.find((x) => x.slug === "visual-planning")!.files).join("\n");
+  const lines = sec.split("\n").filter((l) => /^\d\. |^\| |^- |^Skip:$/.test(l));
+  assert.ok(lines.length >= 20);
+  for (const l of lines) assert.ok(text.includes(l.replace(/^\d\. /, "")), l);
 });
 
 test("the writing skills carry the real methods as files", () => {

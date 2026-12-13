@@ -4,6 +4,7 @@ import { apiAuth } from "../integrations";
 import { metered, meterTotal } from "../meter";
 import { take } from "../entitlements";
 import { TASK_COST } from "../plans";
+import { brandTasks } from "./brandUsage";
 import { BAD_PARAMS, fail, INVALID_REQUEST, NO_METHOD, ok, PARSE_ERROR, planError, ToolError, VERSIONS, errorResult, type RpcReply, type RpcRequest } from "./protocol";
 import { PROMPTS, TOOLS, type Ctx } from "./tools";
 import { BRAND_KEY_INSTRUCTIONS, BRAND_KEY_SERVER, brandKeyError } from "./whiteLabel";
@@ -45,15 +46,6 @@ function allowed(ws: string) {
   calls.set(ws, recent);
   if (calls.size > 5000) calls.delete(calls.keys().next().value!);
   return true;
-}
-
-/** Count a brand key's tasks on its brand, for the partner's usage report (supabase/098_partner.sql). Never blocks or fails a call. */
-function brandTasks(ctx: Ctx, n: number) {
-  if (!ctx.brandId) return;
-  const period = new Date().toISOString().slice(0, 7);
-  void Promise.resolve(ctx.db.rpc("add_brand_tasks", { p_brand: ctx.brandId, p_ws: ctx.ws, p_period: period, p_n: n })).then(({ error }) => {
-    if (error && !/add_brand_tasks|brand_usage/.test(error.message)) console.error("Brand tasks:", error.message);
-  }, (e) => console.error("Brand tasks:", e instanceof Error ? e.message : e));
 }
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { ...CORS, ...headers } });
@@ -136,7 +128,8 @@ export async function handleOne(ctx: Ctx, m: RpcRequest): Promise<RpcReply | nul
           m.id,
           await metered(ctx.ws, `mcp ${tool.name}`, async () => {
             const result = await tool.run(ctx, args);
-            // These tools take their tasks only when they paid for fresh data.
+            // keyword_research and domain_overview take their tasks only when they paid for fresh data. add_visuals pays
+            // nothing here (its run is a job) and counts its own.
             if (tool.tasks && meterTotal() > 0) brandTasks(ctx, tool.tasks);
             return result;
           }),

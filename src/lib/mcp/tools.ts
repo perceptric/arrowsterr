@@ -23,7 +23,9 @@ import { planError, PlanError, ToolError, textResult, type Schema, type ToolResu
 export type Ctx = KeyScope;
 type Annotations = { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint?: boolean };
 /**
- * tasks: the tool takes this many tasks itself, only when it pays for fresh data, instead of the TASK_COST.mcp every other call uses.
+ * tasks: the tool takes this many tasks itself instead of the TASK_COST.mcp every other call uses: keyword_research and
+ * domain_overview only when they pay for fresh data (the server counts those on a brand key's brand), add_visuals when
+ * it starts a run (it counts them on the brand itself, brandUsage.ts).
  * brandKeyDescription: what a brand key's tools/list shows instead, when the description names Arrowsterr or its app (mcp/whiteLabel.ts).
  */
 export type Tool = { name: string; title: string; description: string; brandKeyDescription?: string; inputSchema: Schema; annotations: Annotations; tasks?: number; run: (ctx: Ctx, args: Record<string, unknown>) => Promise<ToolResult> };

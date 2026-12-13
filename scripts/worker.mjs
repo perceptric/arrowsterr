@@ -14,6 +14,7 @@
 // PDFs, pages and images stay off.
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { focusClip } from "./shotFocus.mjs";
 
 const url = (process.env.APP_URL ?? "").trim().replace(/\/+$/, "");
 const secret = (process.env.CRON_SECRET ?? "").trim();
@@ -405,19 +406,62 @@ async function pictureCanvas(chromium, html) {
   }
 }
 
+const WEBP_QUALITY = 0.86;
+const JPEG_QUALITY = 82;
+const MAX_CANVAS_H = 8000;
+
+/** Re-encode a PNG of the canvas as WebP in the page, or null when this Chromium can't. */
+async function webpOf(page, png) {
+  const url = await page.evaluate(
+    async ([b64, quality]) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      c.getContext("2d").drawImage(img, 0, 0);
+      return c.toDataURL("image/webp", quality);
+    },
+    [png.toString("base64"), WEBP_QUALITY],
+  ).catch(() => "");
+  return url.startsWith("data:image/webp") ? Buffer.from(url.slice(url.indexOf(",") + 1), "base64") : null;
+}
+
 async function canvasBytes(page, type) {
   const el = await page.$("#canvas");
   if (!el) throw new Error("The image page has no canvas.");
   const box = await el.boundingBox();
-  if (!box || box.height > 8000) throw new Error("The image is the wrong size.");
-  const bytes = await el.screenshot(type === "png" ? { type: "png" } : { type: "jpeg", quality: 82 });
-  return { bytes, width: Math.round(box.width), height: Math.round(box.height), type };
+  if (!box || box.height > MAX_CANVAS_H) throw new Error("The image is the wrong size.");
+  const size = { width: Math.round(box.width), height: Math.round(box.height) };
+  if (type === "png") return { bytes: await el.screenshot({ type: "png" }), ...size, type };
+  const webp = await webpOf(page, await el.screenshot({ type: "png" }));
+  if (webp) return { bytes: webp, ...size, type: "webp" };
+  return { bytes: await el.screenshot({ type: "jpeg", quality: JPEG_QUALITY }), ...size, type };
+}
+
+const FOCUS_WAIT_MS = 3_000;
+const TITLE_MAX = 300;
+
+/** A clip of the page around the first place the words appear, or null when they are not visible. */
+async function focusedShot(page, words) {
+  const spot = page.getByText(words, { exact: false }).filter({ visible: true }).first(); // hidden menu copies come first on many pages
+  if (!(await spot.isVisible({ timeout: FOCUS_WAIT_MS }).catch(() => false))) return null;
+  await spot.scrollIntoViewIfNeeded({ timeout: FOCUS_WAIT_MS }).catch(() => {});
+  const box = await spot.boundingBox().catch(() => null);
+  if (!box) return null;
+  const at = await page.evaluate(() => ({ scrollY: window.scrollY, width: document.documentElement.clientWidth, height: document.documentElement.scrollHeight }));
+  const clip = focusClip({ ...box, y: box.y + at.scrollY }, { width: at.width, height: at.height });
+  return page.screenshot({ type: "jpeg", quality: 88, fullPage: true, clip }).catch(() => null);
 }
 
 /** A screenshot of a page in its frame, or { final } when the page blocked the bot or came back blank. */
 async function screenshot(chromium, task) {
   const context = await (await shared(chromium)).newContext({ userAgent: READER_UA, viewport: { width: 1440, height: 900 }, locale: "en-US", serviceWorkers: "block", acceptDownloads: false });
   let shot;
+  let pageTitle = "";
+  let finalUrl = "";
+  let focusFound = false;
   try {
     const deadline = Date.now() + SHOT_MS;
     await publicOnly(context, deadline, ["media"]);
@@ -453,14 +497,18 @@ async function screenshot(chromium, task) {
     await sleep(400);
     const said = `${await page.title().catch(() => "")} ${await page.evaluate(() => (document.body ? document.body.innerText.slice(0, 600) : "")).catch(() => "")}`;
     if (BLOCKED.test(said)) return { final: true, error: "The page asked to prove a person is visiting." };
-    shot = await page.screenshot({ type: "jpeg", quality: 88 });
+    pageTitle = (await page.title().catch(() => "")).slice(0, TITLE_MAX);
+    finalUrl = page.url();
+    const focused = task.focus ? await focusedShot(page, task.focus) : null;
+    focusFound = Boolean(focused);
+    shot = focused ?? (await page.screenshot({ type: "jpeg", quality: 88 }));
   } finally {
     await context.close().catch(() => {});
   }
   const { page, context: frame } = await pictureCanvas(chromium, task.html.replace(SHOT_SLOT, `data:image/jpeg;base64,${shot.toString("base64")}`));
   try {
     if (await page.evaluate(blankShot)) return { final: true, error: "The page came back blank." };
-    return await canvasBytes(page, "jpg");
+    return { ...(await canvasBytes(page, "jpg")), title: pageTitle, final: finalUrl, ...(task.focus ? { found: focusFound } : {}) };
   } finally {
     await frame.close().catch(() => {});
   }
@@ -473,6 +521,14 @@ async function drawn(chromium, task) {
   } finally {
     await context.close().catch(() => {});
   }
+}
+
+const MIME = { png: "image/png", webp: "image/webp", jpg: "image/jpeg" };
+
+/** The page facts of a screenshot, as image-done query parameters. */
+function facts(out) {
+  if (out.title === undefined) return "";
+  return `&title=${encodeURIComponent(out.title)}&final=${encodeURIComponent(out.final)}${out.found === undefined ? "" : `&found=${out.found ? 1 : 0}`}`;
 }
 
 async function images(chromium, n) {
@@ -511,7 +567,7 @@ async function images(chromium, n) {
     }
     const done = `${url}/api/writer/image-done?id=${task.id}&worker=${worker}`;
     const sent = await (out.bytes
-      ? fetch(`${done}&w=${out.width}&h=${out.height}`, { method: "POST", headers: { ...auth, "Content-Type": out.type === "png" ? "image/png" : "image/jpeg" }, body: out.bytes, signal: AbortSignal.timeout(60_000) })
+      ? fetch(`${done}&w=${out.width}&h=${out.height}${facts(out)}`, { method: "POST", headers: { ...auth, "Content-Type": MIME[out.type] ?? "image/jpeg" }, body: out.bytes, signal: AbortSignal.timeout(60_000) })
       : fetch(done, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ error: out.error, final: out.final === true }), signal: AbortSignal.timeout(30_000) })
     )
       .then((r) => r.ok)

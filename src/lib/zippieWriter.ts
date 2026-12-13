@@ -11,12 +11,14 @@ import { dfsReady } from "./dataforseo";
 import { entitlement, requireActive, requireWriter } from "./entitlements";
 import { ToolError } from "./mcp/protocol";
 import { kindLabel } from "./moduleCatalog";
-import { draftQuota, periodOf } from "./plans";
+import { draftQuota, periodOf, TASK_COST } from "./plans";
 import { editSections, type BriefRow } from "./writerBrief";
 import { stepLabel } from "./writeFlow";
 import { startBrief, startDraft } from "./writerServer";
 import { applyEdits } from "./draftEdits";
 import { insertThread, linkPiece, writingProject } from "./writingChatsServer";
+import { addVisuals } from "./visuals/add";
+import { visualsOf } from "./visuals/server";
 import { brandOf } from "./zippieBrand";
 import type { ToolCtx, ToolEmit, ZippieTool } from "./zippieTools";
 
@@ -101,6 +103,13 @@ export async function loadPicks(db: SupabaseClient, ws: string, siteId: string, 
   return rankPicks(items.map((i) => ({ ...i, written: written.has(i.id) })), today(), n);
 }
 
+/** A ready draft whose doc the visual agent is working on shows Adding visuals, and its card keeps asking. */
+async function draftState(db: SupabaseClient, d: { status: string; step: string; doc_id: string | null }) {
+  if (d.status === "generating") return { status: stepLabel("draft", d.step), busy: true };
+  const visuals = d.status === "ready" && d.doc_id ? await visualsOf(db, d.doc_id).catch(() => null) : null;
+  return visuals?.status === "running" ? { status: stepLabel("draft", "visuals"), busy: true } : { status: d.status, busy: false };
+}
+
 /** Where one piece stands: the outline's headings with their searches, H3s and planned blocks, and the draft. */
 export async function pieceStatus(db: SupabaseClient, ws: string, itemId: string): Promise<PieceStatus | null> {
   const { data: item } = await db.from("calendar_items").select("id, keyword, site_id").eq("id", itemId).eq("workspace_id", ws).maybeSingle();
@@ -130,8 +139,23 @@ export async function pieceStatus(db: SupabaseClient, ws: string, itemId: string
           })),
         }
       : null,
-    draft: d ? { status: d.status === "generating" ? stepLabel("draft", d.step) : d.status, busy: d.status === "generating", error: d.error, words: d.words, doc_id: d.doc_id } : null,
+    draft: d ? { ...(await draftState(db, d)), error: d.error, words: d.words, doc_id: d.doc_id } : null,
   };
+}
+
+const DOC_REF_CHARS = 200; // an id, or a title to search for
+
+/** The article to add visuals to: by id, else by title (the newest match), else the draft on screen. */
+async function articleOf(ctx: ToolCtx, doc: string): Promise<{ id: string; title: string }> {
+  const ref = doc || (ctx.where?.kind === "outline" ? "" : (ctx.where?.id ?? ""));
+  if (!ref) throw new ToolError("Say which draft: its id or its title.");
+  const docs = () => ctx.db.from("docs").select("id, title").eq("workspace_id", ctx.ws);
+  // A title is not an id: the database refuses it as one, and the title search finds it.
+  const byId = await docs().eq("id", ref).maybeSingle();
+  const like = `%${ref.replaceAll("%", "").replaceAll(",", "")}%`;
+  const hit = !byId.error && byId.data ? byId.data : (await docs().ilike("title", like).order("updated_at", { ascending: false }).limit(1).maybeSingle()).data;
+  if (!hit) throw new ToolError("No draft found with that id or title.");
+  return hit as { id: string; title: string };
 }
 
 /** Show a card under the reply now, and keep it in the result so the chat shows it again when reopened. */
@@ -301,6 +325,26 @@ export const WRITER_TOOLS: ZippieTool[] = [
       const missed = check.missed.map((m) => ({ find: edits[m.index].find.slice(0, 120), why: m.why }));
       if (!ok.length) throw new ToolError(`None of the edits match the draft exactly: ${missed.map((m) => `"${m.find}" (${m.why})`).join("; ")}. Read it again with read_draft and copy the text exactly.`);
       return { ready: ok.length, missed, note: "A card with the changes is in the chat; nothing changes until the person presses Apply.", writer_card: card(emit, { view: "revise", doc_id: doc.id, title: doc.title ?? item.keyword, edits: ok }) };
+    },
+  },
+  {
+    name: "add_visuals",
+    label: "Starting the visuals",
+    description: `Add screenshots, charts and diagrams to an article in Drafts where they help the reader, and a featured image when it has none. Runs in the background for a few minutes and only fills parts that have no visual yet; the article as it was is kept in its history. Uses ${TASK_COST.visuals} tasks, given back when visuals are already going in. Pass the draft's id or title in doc, or leave it out for the draft on screen.`,
+    input_schema: { type: "object", properties: { doc: { type: "string", description: "The draft's id or title. Leave out for the draft on screen." } } },
+    async run(ctx, args) {
+      if (!ctx.canEdit) throw new ToolError("Only editors and admins can add visuals.");
+      const doc = await articleOf(ctx, str(args.doc, DOC_REF_CHARS));
+      const out = await addVisuals(ctx.db, { workspaceId: ctx.ws, docId: doc.id, by: ctx.userId });
+      if ("refused" in out) throw new ToolError(((await out.refused.json().catch(() => ({}))) as { error?: string }).error ?? "There aren't enough tasks left to add visuals.");
+      if (!out.ok) throw new ToolError(out.error);
+      return {
+        started: out.started,
+        run_id: out.runId,
+        doc_id: doc.id,
+        title: doc.title,
+        note: out.started ? "The visuals go in over the next few minutes; the article in Drafts updates when they're done." : "Visuals are already going in on this article, so nothing new started and no tasks were used.",
+      };
     },
   },
   {

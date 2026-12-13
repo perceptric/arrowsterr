@@ -24,6 +24,7 @@ export type DraftFrontMatter = { title?: string; keyword?: string; description?:
 const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "IFRAME", "FORM", "BUTTON", "INPUT", "SELECT", "TEXTAREA", "SVG", "NAV", "FOOTER", "HEAD", "META", "LINK", "TITLE", "ASIDE"]);
 const INLINE = new Set(["A", "B", "STRONG", "I", "EM", "U", "S", "STRIKE", "DEL", "CODE", "SPAN", "BR", "SUB", "SUP", "MARK", "SMALL", "ABBR", "CITE", "Q", "TIME", "LABEL", "FONT", "IMG"]);
 const LINK = { target: "_blank", rel: "noopener noreferrer nofollow" };
+const CAPTION_CHARS = 300;
 
 export const countWords = (content: PmNode) => docWords(content);
 const empty = (): PmNode => ({ type: "doc", content: [{ type: "paragraph" }] });
@@ -205,7 +206,9 @@ function block(el: El): PmNode[] {
       const imgEl = Array.from(el.children).find((c) => c.tagName.toUpperCase() === "IMG") ?? null;
       const img = imgEl ? imageOf(imgEl) : null;
       const cap = Array.from(el.children).find((c) => c.tagName.toUpperCase() === "FIGCAPTION");
-      if (img && cap?.textContent?.trim()) img.attrs!.title = cap.textContent.trim().slice(0, 300);
+      const caption = cap?.textContent?.trim().slice(0, CAPTION_CHARS);
+      // The caption shows under the image and goes out as a figcaption. title still carries it, as it did before.
+      if (img && caption) img.attrs = { ...img.attrs, title: caption, caption };
       return img ? [img] : blocks(el);
     }
     default:

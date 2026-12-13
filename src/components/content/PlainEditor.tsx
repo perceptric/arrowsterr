@@ -1,24 +1,32 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import Table from "@tiptap/extension-table";
 import TableCell from "@tiptap/extension-table-cell";
 import TableHeader from "@tiptap/extension-table-header";
 import TableRow from "@tiptap/extension-table-row";
+import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { saveDoc, type Doc, type DocMeta } from "@/lib/db";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { visualAgentOn } from "@/lib/aiSettings";
+import { getDoc, saveDoc, saveDocIf, type Doc, type DocMeta } from "@/lib/db";
+import { saveVersion } from "@/lib/docCollab";
+import { DocSaver, KEPT_LABEL, type DocCopy } from "@/lib/docSaver";
+import type { RunAuth } from "@/lib/runner";
 import { BLOCK_INFO, BLOCK_KINDS, readBlock, type BlockKind, type BlockSpec } from "@/lib/blockTemplates";
 import { BlockDialog, useBlockKit } from "./BlockDialog";
 import { CommentHighlight } from "./commentHighlight";
 import { SLASH, SlashMenu, slashKeysExtension } from "./SlashMenu";
 import { docWords } from "@/lib/articleGrid";
 import { Embed, Note } from "../research/writerNodes";
-import { NOT_READY } from "@/lib/errors";
+import { post } from "../research/shared";
+import { usePoll } from "../writer/parts";
+import { toast } from "../ui";
+import { VisualImage } from "./VisualImage";
+import { NOT_READY, errorText, httpError } from "@/lib/errors";
 
 // The plain editor in Content: a page editor with no AI in it.
 // Text, headings, lists, links, images, tables and interactive blocks. It saves as you type.
@@ -43,20 +51,48 @@ export type SaveState = "saved" | "saving" | "error";
 
 /** Room kept around the caret as it moves: clear of the sticky toolbar on top and Zippie's chat bar floating at the bottom. */
 const CARET_ROOM = { top: 120, bottom: 160, left: 0, right: 0 };
+/** The pause in typing before the article saves. */
+const SAVE_DELAY_MS = 1200;
+/** How often the editor asks how a visuals run is going. */
+const VISUALS_POLL_MS = 5000;
+const KEPT_NOTE = "What you typed meanwhile is in History.";
+
+/** The article's latest visual agent run (api/visuals). */
+type VisualsStatus = { status: "none" | "running" | "done" | "failed"; placed?: number; notes?: number };
+
+async function visualsStatus(auth: RunAuth, docId: string): Promise<VisualsStatus> {
+  const q = new URLSearchParams({ workspaceId: auth.workspaceId, docId });
+  const res = await fetch(`/api/visuals?${q}`, { headers: { Authorization: `Bearer ${await auth.token()}` } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw httpError(res.status, data);
+  return data as VisualsStatus;
+}
+
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** What a finished run did, for the note that shows when the article loads again. */
+function visualsNote(s: VisualsStatus): string {
+  if (s.status === "failed") return "Visuals stopped before they finished. What was made is in the article.";
+  const placed = s.placed ?? 0;
+  const notes = s.notes ?? 0;
+  if (!placed && !notes) return "Visuals are done. Nothing here needed one.";
+  const made = placed ? `Added ${count(placed, "visual")}` : "No visuals added";
+  return notes ? `${made}, and ${count(notes, "note")} on what else to add.` : `${made}.`;
+}
 
 /** The article's text editor. editor() hands the parent the live editor, for export and publishing. */
 export function PlainEditor({
   sb,
-  workspaceId,
+  auth,
   doc,
   canEdit,
   onSaved,
   onEditor,
   onState,
   onComment,
+  onReloaded,
 }: {
   sb: SupabaseClient;
-  workspaceId: string;
+  auth: RunAuth;
   doc: Doc;
   canEdit: boolean;
   onSaved: (meta: DocMeta) => void;
@@ -64,7 +100,10 @@ export function PlainEditor({
   onState: (s: SaveState, note?: string) => void;
   /** Start a comment on the selected text. Leave out to hide the Comment button. */
   onComment?: (quote: string) => void;
+  /** The article loaded again from the server (after visuals went in): anything else holding a copy reads it again. */
+  onReloaded?: () => void;
 }) {
+  const workspaceId = auth.workspaceId;
   const [title, setTitle] = useState(doc.title);
   const [hasH1, setHasH1] = useState(() => leadH1(doc.content) !== null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -79,25 +118,57 @@ export function PlainEditor({
   const [block, setBlock] = useState<{ kind: BlockKind; initial?: BlockSpec[BlockKind]; pos?: number; at?: number } | null>(null);
   const kit = useBlockKit(sb, workspaceId, doc.site_id);
 
+  // Saving beside other writers (docSaver.ts): a visuals run's finish writes the article on the server
+  // (visuals/server.ts), and so can another tab or the Drafts grid. Every save lands only on the copy this editor last
+  // loaded or saved. When the article changed in between, the editor loads the newer copy instead of writing over it,
+  // and keeps its own unsaved edits in History (reload). Saves run one after another, so two never race.
+  const [saver] = useState(
+    () =>
+      new DocSaver<Doc>(
+        {
+          saveIf: (d, since) => saveDocIf(sb, doc.id, d, since),
+          save: (d) => saveDoc(sb, doc.id, d),
+          load: () => getDoc(sb, doc.id),
+          keep: async (d) => void (await saveVersion(sb, { workspaceId, docId: doc.id, ...d, label: KEPT_LABEL, me: null })),
+        },
+        doc.updated_at || null,
+      ),
+  );
+  const following = useRef(false); // a visuals run is going on this article
+  const kept = useRef(false); // edits went to History on a reload, and the person hasn't been told yet
+  const reloadRef = useRef<() => Promise<void>>(async () => {});
+  const copyOf = (ed: Editor): DocCopy => ({ title: titleRef.current || "Untitled", content: ed.getJSON() as Record<string, unknown>, words: countWords(ed) });
+
+  /** Write the editor's copy now, after any save already going. */
+  const write = useCallback(
+    async (ed: Editor) => {
+      try {
+        const out = await saver.write(() => copyOf(ed));
+        // A newer copy is on the server (the visual agent's, another tab's): load it rather than write over it.
+        if (out.kind === "missed") return void reloadRef.current();
+        if (out.kind !== "saved") return;
+        onState("saved");
+        onSaved({ id: doc.id, site_id: doc.site_id, calendar_item_id: doc.calendar_item_id, title: out.copy.title, words: out.copy.words, updated_at: out.at });
+      } catch {
+        onState("error");
+      }
+    },
+    [saver, doc.id, doc.site_id, doc.calendar_item_id, onSaved, onState],
+  );
+
   // The same save path as the Agentic Writer: the whole draft, a moment after typing stops.
   const save = useCallback(
     (ed: Editor) => {
-      if (!canEdit) return;
+      if (!canEdit || saver.reloading) return;
+      saver.edit();
       if (timer.current) clearTimeout(timer.current);
       onState("saving");
-      timer.current = setTimeout(async () => {
+      timer.current = setTimeout(() => {
         timer.current = null;
-        const words = countWords(ed);
-        try {
-          await saveDoc(sb, doc.id, { title: titleRef.current || "Untitled", content: ed.getJSON() as Record<string, unknown>, words });
-          onState("saved");
-          onSaved({ id: doc.id, site_id: doc.site_id, calendar_item_id: doc.calendar_item_id, title: titleRef.current || "Untitled", words, updated_at: new Date().toISOString() });
-        } catch {
-          onState("error");
-        }
-      }, 1200);
+        void write(ed);
+      }, SAVE_DELAY_MS);
     },
-    [sb, doc.id, doc.site_id, doc.calendar_item_id, canEdit, onSaved, onState],
+    [canEdit, onState, write, saver],
   );
 
   const editor = useEditor({
@@ -106,7 +177,7 @@ export function PlainEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3, 4] } }),
       Link.configure({ openOnClick: false }),
-      Image.configure({ inline: false, allowBase64: false }),
+      VisualImage.configure({ inline: false, allowBase64: false }),
       Placeholder.configure({ placeholder: ({ node }) => (node.type.name === "heading" ? "Heading" : "Type / for headings, lists, images and tables") }),
       Note,
       Embed,
@@ -151,21 +222,157 @@ export function PlainEditor({
     onEditor(editor);
     return () => onEditor(null);
   }, [editor, onEditor]);
-  // Save what's pending when the article closes.
-  useEffect(
-    () => () => {
-      if (!timer.current || !editor) return;
-      clearTimeout(timer.current);
+  // Save what's pending when the article closes, after any save already going. A copy that is no longer the latest
+  // goes to History rather than over the newer one.
+  useEffect(() => {
+    if (!editor) return;
+    saver.open();
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      let d: DocCopy | null = null;
       try {
-        void saveDoc(sb, doc.id, { title: titleRef.current || "Untitled", content: editor.getJSON() as Record<string, unknown>, words: countWords(editor) }).catch(() => {});
+        d = copyOf(editor);
       } catch {
         // The editor is already gone. What was typed before the last pause is saved.
       }
-    },
-    [editor, sb, doc.id],
-  );
+      void saver.close(d);
+    };
+  }, [editor, saver]);
 
-  /** Upload pictures to the article's folder and put them in. Alt text is the file name; edit it on the site. */
+  // Add visuals (api/visuals), when the workspace has the visual agent (ai_settings.visualAgent): the agent works on
+  // the saved article in the background. The editor follows a run it started, one already going when it opened
+  // (Write draft, Zippie or MCP started it), or one a save ran into, and loads the article again when the run is done.
+  const authRef = useRef(auth);
+  useEffect(() => {
+    authRef.current = auth;
+  });
+  const [agentOn, setAgentOn] = useState(false);
+  const [visuals, setVisuals] = useState<"idle" | "starting" | "running">("idle");
+  const follow = useCallback(() => {
+    following.current = true;
+    setVisuals("running");
+  }, []);
+  /** True when a visuals run is going on this article now. */
+  const runGoing = useCallback(async () => {
+    try {
+      return (await visualsStatus(authRef.current, doc.id)).status === "running";
+    } catch {
+      return false;
+    }
+  }, [doc.id]);
+  /**
+   * Load the article as the server has it now, in place of this copy: when a visuals run is done (done says how it
+   * went), or when a save found a newer copy. Typing pauses while it loads, and edits not saved yet are kept in History
+   * first, so nothing is written over and nothing is lost. Says what happened in a note.
+   */
+  async function reload(done?: VisualsStatus): Promise<void> {
+    if (!editor || saver.reloading || saver.closed) return;
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    editor.setEditable(false, false);
+    try {
+      const out = await saver.reload(
+        () => copyOf(editor),
+        (fresh) => {
+          // Not an undo step: undo can't bring the old copy back over the new one. The cursor goes to the top, so no
+          // image is left picked by chance.
+          editor
+            .chain()
+            .setMeta("addToHistory", false)
+            .setContent(fresh.content && Object.keys(fresh.content).length ? fresh.content : "", false)
+            .command(({ tr }) => {
+              tr.setSelection(Selection.findFrom(tr.doc.resolve(0), 1, true) ?? Selection.atStart(tr.doc));
+              return true;
+            })
+            .run();
+          titleRef.current = fresh.title;
+          setTitle(fresh.title);
+          setHasH1(leadH1(fresh.content) !== null);
+          onSaved({ id: fresh.id, site_id: fresh.site_id, calendar_item_id: fresh.calendar_item_id, title: fresh.title, words: fresh.words, updated_at: fresh.updated_at });
+        },
+      );
+      if (!out) return;
+      if (out.kept) kept.current = true;
+      onState("saved");
+      onReloaded?.();
+      // A save found a newer copy: when a visuals run is going (Zippie, MCP or another tab started it), follow it.
+      if (!done && !following.current && agentOn && (await runGoing())) follow();
+      // While a run is going, its own note comes when it's done, and says where the edits went.
+      if (!done && following.current) return;
+      const note = done ? visualsNote(done) : "A newer copy of the article was saved, so it loaded here.";
+      toast(`${note}${kept.current ? ` ${KEPT_NOTE}` : ""}`, done?.status === "failed" ? "error" : "ok");
+      kept.current = false;
+    } catch (e) {
+      // This copy stays, and its stamp is still the old one, so it can't write over the newer one. The next save tries
+      // again.
+      onState("error", "Couldn't load the new version");
+      toast(errorText(e), "error");
+    } finally {
+      if (!saver.closed) editor.setEditable(canEdit, false);
+    }
+  }
+  useEffect(() => {
+    reloadRef.current = reload;
+  });
+
+  useEffect(() => {
+    if (!canEdit) return;
+    let on = true;
+    void (async () => {
+      const yes = await visualAgentOn(sb, workspaceId);
+      if (!on) return;
+      setAgentOn(yes);
+      if (yes && (await runGoing()) && on) follow();
+    })();
+    return () => {
+      on = false;
+    };
+  }, [canEdit, sb, workspaceId, runGoing, follow]);
+  const checking = useRef(false);
+  usePoll(visuals === "running", VISUALS_POLL_MS, async () => {
+    if (checking.current) return;
+    checking.current = true;
+    try {
+      const s = await visualsStatus(authRef.current, doc.id);
+      // A reload already going (a save found the run's copy) finishes first; the next poll takes it from there.
+      if (s.status === "running" || saver.reloading) return;
+      following.current = false;
+      setVisuals("idle");
+      if (s.status !== "none") await reload(s);
+    } catch {
+      // Asked again on the next poll.
+    } finally {
+      checking.current = false;
+    }
+  });
+
+  async function addVisuals() {
+    if (!editor || visuals !== "idle") return;
+    setVisuals("starting");
+    // The run reads the article as saved, so what's typed goes first.
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    await write(editor);
+    if (saver.dirty || saver.reloading) {
+      setVisuals("idle");
+      toast("The article isn't saved yet, so visuals didn't start. Try again in a moment.", "error");
+      return;
+    }
+    try {
+      await post<{ runId: string; started: boolean }>(authRef.current, "/api/visuals", { docId: doc.id });
+      follow();
+    } catch (e) {
+      setVisuals("idle");
+      toast(errorText(e), "error");
+    }
+  }
+
+  /** Upload pictures to the article's folder and put them in. Alt text starts empty: pick the image to write it. */
   async function upload(files: File[], at?: number) {
     if (!editor || !canEdit) return;
     for (const f of files) {
@@ -181,11 +388,10 @@ export function PlainEditor({
         continue;
       }
       const src = sb.storage.from("doc-images").getPublicUrl(path).data.publicUrl;
-      const alt = f.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ");
       editor
         .chain()
         .focus()
-        .insertContentAt(at ?? editor.state.selection.to, { type: "image", attrs: { src, alt } })
+        .insertContentAt(at ?? editor.state.selection.to, { type: "image", attrs: { src, alt: "" } })
         .run();
     }
   }
@@ -257,11 +463,28 @@ export function PlainEditor({
     }
   }
 
+  const sel = editor?.state.selection;
+  const picked = canEdit && sel instanceof NodeSelection && sel.node.type.name === "image" ? sel.node : null;
+
   return (
     <section className="aw-frame flex min-w-0 flex-col">
       <div className="sticky top-[57px] z-20 flex flex-wrap items-center gap-2 border-b border-rule bg-white px-3 py-2">
         {editor && canEdit ? <PlainToolbar editor={editor} onImage={() => fileInput.current?.click()} onComment={onComment} /> : <span className="flex-1" />}
         {editor && !canEdit && onComment ? <CommentButton editor={editor} onComment={onComment} /> : null}
+        {editor && canEdit && agentOn ? (
+          <button
+            type="button"
+            className="aw-btn aw-btn--secondary aw-btn--sm ml-auto"
+            title="Screenshots, charts and diagrams where they help the reader"
+            disabled={visuals !== "idle"}
+            aria-busy={visuals !== "idle" || undefined}
+            onClick={() => void addVisuals()}
+          >
+            {visuals === "idle" ? null : <span className="aw-spin" aria-hidden="true" />}
+            {visuals === "idle" ? "Add visuals" : "Adding visuals..."}
+          </button>
+        ) : null}
+        {editor && picked ? <ImagePanel editor={editor} alt={String(picked.attrs.alt ?? "")} caption={String(picked.attrs.caption ?? "")} /> : null}
       </div>
       <input
         ref={fileInput}
@@ -319,6 +542,32 @@ const ICON = {
     </>,
   ),
 };
+
+/** The picked image's alt text and caption, written into it as they're typed, and Remove. */
+function ImagePanel({ editor, alt, caption }: { editor: Editor; alt: string; caption: string }) {
+  const id = useId();
+  const set = (attrs: { alt: string } | { caption: string }) => editor.chain().updateAttributes("image", attrs).run();
+  const input = "aw-input h-8! min-w-0 flex-1 py-0! text-[13px]!";
+  return (
+    <div className="aw-props w-full border-t border-rule-faint" role="group" aria-label="Image">
+      <div className="aw-props__row">
+        <label htmlFor={`${id}-alt`} className="aw-props__label">
+          Alt text
+        </label>
+        <input id={`${id}-alt`} className={input} value={alt} placeholder="What the image shows, in one sentence" onChange={(e) => set({ alt: e.target.value })} />
+      </div>
+      <div className="aw-props__row">
+        <label htmlFor={`${id}-caption`} className="aw-props__label">
+          Caption
+        </label>
+        <input id={`${id}-caption`} className={input} value={caption} placeholder="Shown under the image" onChange={(e) => set({ caption: e.target.value })} />
+        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" aria-label="Remove image" onClick={() => editor.chain().focus().deleteSelection().run()}>
+          Remove
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /** Formatting buttons. A link opens a small field in the bar instead of the browser's prompt. */
 /** The selected text, trimmed and on one line, for a comment's quote. */

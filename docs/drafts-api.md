@@ -40,17 +40,18 @@ A keyword that already has a draft is refused with that draft's id (409), so not
 
 ## MCP tools
 
-Every tool takes `brand` first, so a brand key only reaches its own brand's drafts. Each call uses 1 task, like every MCP call.
+Every tool takes `brand` first, so a brand key only reaches its own brand's drafts. Each call uses 1 task, like every MCP call, except `add_visuals` (30).
 
 | Tool | Does |
 |---|---|
 | `get_brand_voice` | Tone, words to use and avoid, reader, writer persona, guidelines, house rules, banned words and a sample. |
 | `get_brief` | A piece's brief as Markdown, by draft, piece id or keyword. |
 | `list_drafts` | The brand's drafts, newest change first. |
-| `get_draft` | One draft as Markdown or HTML, with its meta. |
+| `get_draft` | One draft as Markdown or HTML, with its meta and a `visuals` field: `none`, `running`, `done` or `failed`, with how many visuals went in and how many notes were left. |
 | `create_draft` | Push a new draft in Markdown. `external_id` makes it an upsert. |
 | `update_draft` | Replace the text, title or meta. |
 | `score_draft` | The score, what's missing and what to fix first. |
+| `add_visuals` | Adds screenshots, charts and diagrams to a draft where they help, and a featured image when it has none. Takes `brand` and `draft`. Runs in the background for a few minutes and only fills parts that have no visual yet. The old text is kept in Version history. Uses 30 tasks, and none when visuals are already going in. Refused with "Visuals aren't turned on for this workspace yet." when visuals aren't turned on for the workspace. |
 | `publish_draft` | Send to the brand's connected site, as a draft there or live. |
 
 The `write_draft_in_my_voice` prompt chains them: voice, brief, write, push, score, fix until 85 or more.

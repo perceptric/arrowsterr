@@ -47,6 +47,8 @@ export const DRAFTS_PER_BRAND = 10;
 
 /** Pricing v8: one Agentic Writer article takes this many tasks (research, outline and writing), instead of a monthly article count. */
 export const ARTICLE_TASKS = 200;
+/** Add visuals on an article on its own (visuals/server.ts). A run that Write draft starts costs nothing extra. */
+const VISUALS_TASKS = 30;
 
 // Pricing v8 (docs/pricing-v8.md). Small plans that grow with the prompts and tasks steppers. Prices are US dollars a
 // month for both toolsets; MIX_PRICES has the one-toolset prices.
@@ -132,6 +134,7 @@ export const TASK_COST = {
   guideline: 10, // reading a site for its brand guideline
   article: ARTICLE_TASKS, // pricing v8: one Agentic Writer article
   refresh: 100, // a refresh of a live page from its Search Console searches (Analytics, pageRefreshServer.ts)
+  visuals: VISUALS_TASKS, // Add visuals on an article
 } as const;
 
 /**

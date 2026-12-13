@@ -22,6 +22,7 @@ import type { Brief } from "../briefTypes";
 import type { AgentResult } from "../research";
 import { articleResearchJob } from "../articleResearchServer";
 import { writerBriefJob, writerDraftJob } from "../writerServer";
+import { agentRunJob } from "../visuals/server";
 import { wpPublishJob } from "../wpSyncServer";
 import { queueReportSends } from "../scheduleServer";
 import { runAutopilots } from "../zippieWriter";
@@ -335,6 +336,8 @@ export const article_research = articleResearchJob;
 // ─────────────── Agentic Writer: the brief and the draft (supabase/050_agentic_writer.sql) ───────────────
 export const writer_brief = writerBriefJob;
 export const writer_draft = writerDraftJob;
+// ─────────────── agent_run: one job-turn of the visual agent on an article (visuals/server.ts) ───────────────
+export const agent_run = agentRunJob;
 // ─────────────── wp_publish: publish a scheduled article on its date (wpSync.ts) ───────────────
 // Idempotent: it updates the article's one post, never makes a second.
 export const wp_publish = wpPublishJob;

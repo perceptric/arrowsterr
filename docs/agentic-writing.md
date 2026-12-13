@@ -80,15 +80,26 @@ The outline is the writer's full set of instructions, so the draft never has to 
 
 The outline prompt (`briefPrompt`) gets the house rules, the examples rules and the image kinds, and `cleanBrief` checks every example URL is a real web address and every chart number points to a source.
 
-## 5. Branded images
+## 5. Visuals
 
-All images are made on the worker (VPS) with the Chromium it already runs, then saved to the `doc-images` bucket at `<workspace>/<draft>/<version>/<n>.webp`. The same path every time, so a retried job overwrites and never stores twice.
+The visual agent adds screenshots, charts and diagrams to a finished article. The design and the reasons are in `docs/draft-visuals-design.md`; this is what runs.
 
-**Screenshots** (`screenshot` job kind, `scripts/worker.mjs`): our capture method from the blogs.
-- 1440 by 900 window, waits for the page to settle, accepts cookie prompts, hides consent banners, chat bubbles and sticky bars (shadow DOM too), and scrolls to the part the article talks about when the outline names one.
-- 20 seconds a page, robots.txt respected, private addresses refused (`netCheck.ts`), no logins.
-- A page that blocks the bot, comes back blank (checked by pixel spread) or times out keeps an image note with the URL. The draft still finishes, and the note shows "Add screenshot" so a person can upload one.
-- Shown in a browser frame with the page address in the bar, like the blog's `pc-shot`.
+Everything is behind `ai_settings.visualAgent` (off by default). With it off, Write draft keeps the old images step (step 7 in section 6), the Add visuals button is hidden, Zippie isn't offered `add_visuals`, and the MCP `add_visuals` tool refuses with "Visuals aren't turned on for this workspace yet." The Visual planning skill is the agent's own (`JOB_SKILLS` in `src/lib/skills/format.ts`), so it is never in Zippie's skill list or the / menu, and the skill builder doesn't offer the agent's tools.
+
+**How it runs.** A run is a Claude tool loop inside `agent_run` jobs (`src/lib/agent/`, tools in `src/lib/visuals/`). It reads a map of the article (one line per H2, H3 and H4 part, each cut at 1,500 characters, the whole map at 60,000), decides where a picture helps, makes it, looks at it and places it. It follows the Visual planning System skill (`src/lib/skills/defs/writing.ts`); a workspace can edit its own copy. When the agent needs the worker it pauses, and the next job picks up from the saved transcript, so a crash repeats no tool call. Limits for a run are in `src/lib/agent/limits.ts`: 40 turns, 30 renders, 3 takes of one URL, 15 minutes, $2 of model cost, 4 minutes to wait for one worker job. When a limit is hit, the runtime tells the model once to call `finish`, then ends the run itself; the placements made so far are kept, with no note. When the model fails 3 times in a row, or refuses (`stop_reason` "refusal"), the run fails: the placements made so far are kept and a note says to run Add visuals again. Each request caches the system prompt, the tools and the transcript up to its last block, so a turn pays full price only for what is new.
+
+**Starting a run.**
+- Write draft starts one after it saves the article, at no extra cost. Autopilot holds its publish while that run goes and publishes when it ends, done or failed, so the post carries the visuals.
+- **Add visuals** (editor toolbar), Zippie's `add_visuals` and the MCP `add_visuals` tool run it on any article. It costs `TASK_COST.visuals` (30 tasks), given back when a run is already going.
+- `POST /api/visuals { workspaceId, docId }` returns `{ runId, started }`. `GET /api/visuals?workspaceId=&docId=` returns `{ status: none|running|done|failed, placed?, notes? }`. MCP `get_draft` returns the same as its `visuals` field.
+- One run per article at a time. A run quiet for longer than `STALE_MS` (`RUN_MS + RENDER_WAIT_MS` plus 5 minutes, in `limits.ts`) has lost its job: it reads as failed in `GET /api/visuals`, `get_draft` and the Library, and it is closed when visuals are started again or by the worker's hourly sweep (`closeStaleRuns`). Closing it sends a publish Autopilot held for it.
+
+**Screenshots** (`screenshot` job kind, `scripts/worker.mjs`):
+- 1440 by 900 window, waits for the page to settle, accepts cookie prompts, hides consent banners, chat bubbles and sticky bars (shadow DOM too).
+- With focus words, the worker scrolls to the first visible element that has them and clips around it: full width, 80 pixels above, at most 1,400 pixels tall. If they aren't found it takes the top of the page and says so.
+- Saved as WebP (quality 86, JPEG when the browser can't), in a browser frame with the page address in the bar. The frame is 1440 pixels wide and as tall as the shot, so a tall focus clip keeps its shape.
+- Cached 60 days per URL, focus words and frame look (the brand's frame without its address), so one brand's framed shot is never another's (`page_shots`). A shot from the cache is copied into the run's own folder, so a later take of the page never changes an article.
+- 20 seconds a page, robots.txt respected, private addresses refused (`netCheck.ts`), no logins. The agent looks at every shot and takes it again, or leaves a note, when a pop-up covers the page, it asks for a login, or it shows an error.
 
 **Diagrams and charts** (`render_image` job kind): Claude never draws free HTML for these. It fills a small JSON spec, and the worker renders a fixed template in the Brand Kit's colors, fonts, corners and logo:
 - `steps`: numbered steps in a row or a column
@@ -98,9 +109,11 @@ All images are made on the worker (VPS) with the Chromium it already runs, then 
 - `bars`: a bar chart, one accent color and the rest gray, every number with its source under the chart
 - `featured`: 1600 by 840, the logo, the title and shapes that hint at the topic
 
-Templates live in `src/lib/imageTemplates.ts` (pure HTML from a spec, so tests run offline). Text is at least 30px in the 1600px file, so it reads at 760px wide. A spec that fails its checks (text too long, a number with no source) is fixed once, then dropped to a note.
+Templates live in `src/lib/imageTemplates.ts` (pure HTML from a spec, so tests run offline). Text is at least 30px in the 1600px file, so it reads at 760px wide. A chart number must appear in the article (`unsupportedNumbers`). The featured image is made by code at the start of every run when the article has none, and its alt text is the H1.
 
-**On Publish** the images go into the site's own media library (WordPress media, Webflow assets, Shopify files, HubSpot files, Ghost images) and the post points there, so nothing loads from Arrowsterr. The featured image becomes the post's featured image.
+**Placing.** The agent only records placements. Part ids mean the parts of the map the agent read, for the whole run. When the run ends, the placements are applied to the latest copy of the article, by heading text and the headings above it (then at any level, then by position), so a person's edits stay. Of several headings with the same text, like each tool's Pricing in a list, the one nearest the place the agent saw wins. The copy before is saved in `doc_versions`, once per run however many times the save is tried again. Two images never sit side by side. A visual whose heading is gone, or that has no room there away from another image, goes in a yellow visual note at the end. A retried job never adds a visual twice (`visualId`). The editor and Zippie's Apply (revise and refresh cards) check their saves against the server copy, so neither overwrites a finished run.
+
+**In the editor and on Publish.** Each visual is a figure with alt text and a caption (a screenshot's names the page and the month). Export writes `<figure><img><figcaption>`, with `width`, `height` and `loading="lazy"`. On Publish the images go into the site's own media library (WordPress media, Webflow assets, Shopify files, HubSpot files, Ghost images) and the post points there, so nothing loads from Arrowsterr. WordPress file names come from the alt text, like `intercom-pricing-page.webp`. The featured image becomes the post's featured image. Checks has a Visuals group: how many, open notes, missing alt text and the featured image.
 
 ## 6. The draft: write, review, check, images
 
@@ -116,11 +129,11 @@ The `write_article` steps become:
 | 4b. Score round | The draft's score and its information gain over the top pages; below the bar, the sections they name are revised once (section 11) | Opus 5.5 for the gain, Sonnet 5.5 for the revise |
 | 5. Claim check | The judge reads the source pages at length. A line they don't support is repaired from the pages when it can be, and cut when it can't. Links checked, then the lint runs again | Opus 5.5 (the judge) |
 | 6. Proofread | Code: a title's number matches the count of items ("11 Best" and 11 H2s), dates match their weekdays, no leftover markers, no repeated paragraphs | none |
-| 7. Images | Screenshots, then the image specs (one call) and renders, then each image goes in where the outline put it | Sonnet 5.5 for specs |
+| 7. Images | With `visualAgent` off: screenshots, then the image specs (one call) and renders, then each image goes in where the outline put it. With it on this step is skipped and the visual agent starts after step 9 (section 5) | Sonnet 5.5 for specs, or the agent |
 | 8. Modules | As today | Sonnet 5.5 |
 | 9. Save | Into the doc, Status Ready, with the FAQ as FAQPage structured data in the doc's meta | none |
 
-Each step saves its output before the next, as today, so a killed job starts where it stopped and pays once. The Library's draft view shows a **Review notes** panel: lines the style fix could not clear, facts in `checks`, and screenshots that need a person.
+Each step saves its output before the next, as today, so a killed job starts where it stopped and pays once. The Library's draft view shows a **Review notes** panel: lines the style fix could not clear, facts in `checks`, and visuals that need a person.
 
 The writing skills we used on the blogs live in `skills/` (MIT licensed, each with its LICENSE): humanizer, anti-ai-writing, writing-enforcer with its AI pattern catalog, and proofread go into the style review and fixes as one system prompt (`STYLE_SYSTEM` in `writerStyle.ts`), cached once and shared by every article; claim-boundary-checker goes into the claim check. `node scripts/skills.mjs` rebuilds `src/lib/skillText.ts` from them.
 
