@@ -40,5 +40,6 @@ test("skillSystem is the skill's text plus the house rules", async () => {
   const s = (await workspaceSkill(fakeDb() as never, "w", "visual-planning"))!;
   const text = skillSystem(s);
   assert.ok(text.includes("<skill>"));
+  assert.ok(text.includes("| The part... | Kind |"));
   assert.ok(text.endsWith(rulesText()));
 });

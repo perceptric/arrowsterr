@@ -45,8 +45,8 @@ test("visual-planning carries the spec's steps, table and skip list", () => {
   const spec = readFileSync(new URL("../docs/draft-visuals-design.md", import.meta.url), "utf8");
   const sec = spec.slice(spec.indexOf("## 9. The skill"), spec.indexOf("## 10."));
   const text = Object.values(SYSTEM_SKILLS.find((x) => x.slug === "visual-planning")!.files).join("\n");
-  const lines = sec.split("\n").filter((l) => /^\d\. |^\| |^- /.test(l));
-  assert.ok(lines.length >= 19);
+  const lines = sec.split("\n").filter((l) => /^\d\. |^\| |^- |^Skip:$/.test(l));
+  assert.ok(lines.length >= 20);
   for (const l of lines) assert.ok(text.includes(l.replace(/^\d\. /, "")), l);
 });
 

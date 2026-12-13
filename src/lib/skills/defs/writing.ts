@@ -264,7 +264,7 @@ export const WRITING: Def[] = [
     result: "Visuals in the article",
     tools: ["read_part", "find_pages", "screenshot", "draw", "place", "remove", "note", "finish"],
     description: 'Reads a finished article and decides where a screenshot, chart or diagram helps the reader, then makes each one, checks it and places it with alt text and a caption. Use it when someone says "add visuals", "add screenshots", "add images to this article", "plan the visuals" or "where do charts help".',
-    intro: "The rules the visual agent follows for an article: which parts get a picture, which kind, and what counts as a good one. Kinds.md has the table of kinds.",
+    intro: "The rules the visual agent follows for an article: which parts get a picture, which kind, and what counts as a good one. Kinds.md has the table of kinds and the list of what to skip.",
     use: ["A finished article that has no visuals yet, or only some."],
     notFor: ["Writing or rewriting the article text: use Write draft."],
     steps: [
@@ -276,14 +276,6 @@ export const WRITING: Def[] = [
       "Call `finish` with one line on what you added and what you left as notes.",
     ],
     output: ["One line on what was added and what was left as notes."],
-    rules: [
-      "Skip these:",
-      "the intro, definitions, opinions, the FAQ and the conclusion, unless a row above fits",
-      "parts under 80 words",
-      "stock photos, faces and decoration",
-      "pages behind a login",
-      "a second visual in a part, except a part that covers more than one tool",
-    ],
     files: { "kinds.md": `# When to use which kind\n\n| The part... | Kind |
 |---|---|
 | names a product, tool or site the reader may try | screenshot of the page that fits the article |
@@ -292,6 +284,6 @@ export const WRITING: Def[] = [
 | explains a process with 3 or more steps | steps |
 | compares 2 or 3 options on the same traits | comparison |
 | lists things to check or do | checklist |
-| explains the parts of a page or a thing | anatomy |` },
+| explains the parts of a page or a thing | anatomy |\n\nSkip:\n- the intro, definitions, opinions, the FAQ and the conclusion, unless a row above fits\n- parts under 80 words\n- stock photos, faces and decoration\n- pages behind a login\n- a second visual in a part, except a part that covers more than one tool` },
   }),
 ];
