@@ -116,14 +116,6 @@ export async function saveImage(db: SupabaseClient, worker: string, id: number, 
   if (error) throw new Error(error.message);
   const title = meta.title?.slice(0, META_TEXT);
   const finalUrl = meta.finalUrl?.slice(0, META_TEXT);
-  if (row.run_id && row.cache_key) {
-    const cached = shotPath(row.cache_key);
-    const up = await db.storage.from(BUCKET).upload(cached, bytes, { contentType, upsert: true });
-    if (up.error) throw new Error(up.error.message);
-    must(
-      await db.from("page_shots").upsert({ key: row.cache_key, url: row.url, focus: row.focus ?? "", path: cached, width, height, page_title: title ?? null, final_url: finalUrl ?? null, focus_found: meta.focusFound ?? null, taken_at: stamp() }),
-    );
-  }
   const publicUrl = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
   must(
     await db
@@ -133,6 +125,19 @@ export async function saveImage(db: SupabaseClient, worker: string, id: number, 
       .eq("locked_by", worker)
       .eq("status", "working"),
   );
+  if (row.run_id && row.cache_key) {
+    // The cache only saves a later render, so a failure here must not undo a saved image.
+    try {
+      const cached = shotPath(row.cache_key, ext);
+      const up = await db.storage.from(BUCKET).upload(cached, bytes, { contentType, upsert: true });
+      if (up.error) throw new Error(up.error.message);
+      must(
+        await db.from("page_shots").upsert({ key: row.cache_key, url: row.url, focus: row.focus ?? "", path: cached, width, height, page_title: title ?? null, final_url: finalUrl ?? null, focus_found: meta.focusFound ?? null, taken_at: stamp() }),
+      );
+    } catch (e) {
+      console.error("Screenshot cache write failed:", e instanceof Error ? e.message : e);
+    }
+  }
   return { ok: true };
 }
 

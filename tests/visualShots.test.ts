@@ -15,8 +15,9 @@ test("shotKey ignores www, case, hash, trailing slash and utm, and keeps focus",
   assert.match(shotKey("https://a.com", ""), /^[0-9a-f]{32}$/);
 });
 
-test("shotPath is a webp under shots/", () => {
-  assert.equal(shotPath("abc"), "shots/abc.webp");
+test("shotPath keeps the file's own extension under shots/", () => {
+  assert.equal(shotPath("abc", "webp"), "shots/abc.webp");
+  assert.equal(shotPath("abc", "png"), "shots/abc.png");
 });
 
 test("fresh: 59 days yes, 61 days no", () => {

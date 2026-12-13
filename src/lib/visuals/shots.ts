@@ -25,7 +25,7 @@ export function shotKey(url: string, focus: string): string {
   return createHash("sha256").update(`${normalizeUrl(url)}\n${focus.trim().toLowerCase()}`).digest("hex").slice(0, KEY_CHARS);
 }
 
-export const shotPath = (key: string) => `shots/${key}.webp`;
+export const shotPath = (key: string, ext: "png" | "jpg" | "webp") => `shots/${key}.${ext}`;
 
 /** True when the picture was taken less than SHOT_CACHE_DAYS ago. */
 export function fresh(takenAt: string, now: number): boolean {
