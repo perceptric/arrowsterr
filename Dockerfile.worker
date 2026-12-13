@@ -4,6 +4,6 @@ FROM mcr.microsoft.com/playwright:v1.56.1-noble
 ENV NODE_ENV=production
 WORKDIR /app
 RUN npm init -y >/dev/null && npm install --no-audit --no-fund playwright-core@1.56.1
-COPY scripts/worker.mjs ./worker.mjs
+COPY scripts/worker.mjs scripts/shotFocus.mjs ./
 USER pwuser
 CMD ["node", "worker.mjs"]
