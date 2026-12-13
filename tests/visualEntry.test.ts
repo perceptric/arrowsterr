@@ -310,6 +310,14 @@ test("Zippie's add_visuals is for editors and finds the draft on screen", async 
   }
 });
 
+// ─────────────── saves that meet the visuals going in ───────────────
+test("Zippie's Apply saves only over the copy it read, so it never writes over visuals that went in meanwhile", () => {
+  const card = readFileSync(new URL("../src/components/zippie/WriterCards.tsx", import.meta.url), "utf8");
+  const apply = card.slice(card.indexOf("async function apply()"), card.indexOf("const list = "));
+  assert.ok(apply.includes("saveDocIf(sb, docId, { title: doc.title, content, words: wordsIn(content) }, doc.updated_at)"), "a save that checks the stamp it read");
+  assert.ok(!apply.includes("await saveDoc("), "never a plain save");
+});
+
 // ─────────────── Adding visuals, where the draft shows ───────────────
 const draftLite = { id: "d1", item_id: ITEM, brief_id: "b1", doc_id: DOC, status: "ready", step: "done", error: null, version: 1, words: WORDS, ready_at: "2026-12-13T10:00:00.000Z", updated_at: "2026-12-13T10:00:00.000Z", workspace_id: WS, site_id: SITE };
 const STALE_AT = "2026-01-01T00:00:00.000Z"; // long before now: the run's job was lost
