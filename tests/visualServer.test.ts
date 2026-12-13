@@ -34,6 +34,7 @@ const DRAW_URL = "https://img/run/1.webp";
 const DRAW_W = 1600;
 const DRAW_H = 900;
 const FAILED_NOTE = "Visuals couldn't be finished. Run Add visuals again.";
+const CHANGED = "The article changed while the visuals were going in. Trying again.";
 const RULES_NOTE = "Add a screenshot of the rules page: it needs a login.";
 const SUMMARY = "Nothing to picture: a how-to with no tools.";
 const MAX_TOKENS = 16_000;
@@ -206,6 +207,31 @@ test("a retried finish adds no visual or note twice", async () => {
   assert.equal(notesWith(db, RULES_NOTE).length, 1);
   assert.equal(notesWith(db, FAILED_NOTE).length, 1);
   assert.equal(runOf(db).status, "failed");
+  assert.equal(db.tables.doc_versions.length, 1, "one History copy");
+});
+
+test("a finish tried again after the article changed keeps one History copy", async () => {
+  const db = world({ image: OLD_IMAGE });
+  await start(db, fakeEnv().env);
+  runOf(db).state.placements.push(placed("p1"));
+  // A person saves the article just as the visuals go in: the first try meets their save, and the job tries again.
+  const touched = { saved: false };
+  const personSaves = {
+    ...db,
+    from: (table: string) => {
+      if (table === "doc_versions" && !touched.saved) {
+        touched.saved = true;
+        docOf(db).updated_at = new Date().toISOString();
+      }
+      return db.from(table);
+    },
+  };
+  await assert.rejects(finishVisuals(personSaves as never, runOf(db) as never, "done"), { message: CHANGED });
+  await finishVisuals(db as never, runOf(db) as never, "done");
+
+  assert.equal(images(db).length, 1);
+  assert.equal(runOf(db).status, "done");
+  assert.equal(db.tables.doc_versions.length, 1, "one History copy");
 });
 
 test("a how-to with no tools finishes with zero screenshots and a featured image", async () => {

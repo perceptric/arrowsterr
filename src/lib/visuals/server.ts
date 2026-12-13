@@ -43,6 +43,7 @@ const PAGE_TIMEOUT_MS = 15_000;
 const PAGE_MAX_BYTES = 2_000_000;
 const FAILED_NOTE = "Visuals couldn't be finished. Run Add visuals again.";
 const VERSION_LABEL = "Before visuals were added";
+const VERSION_REASON = "visuals";
 const DELETED = "This article was deleted.";
 const STOPPED = "This run stopped answering and was closed.";
 const EMPTY = "This article has no text yet. Write it first, then add visuals.";
@@ -354,9 +355,20 @@ async function sendHeld(db: SupabaseClient, run: { draft_id: string | null }) {
   }
 }
 
-/** Keeps the article as it was in doc_versions, then saves the new one, only if no one saved it in between. */
-async function saveDoc(db: SupabaseClient, doc: DocRow, content: PmNode, meta: Record<string, unknown>) {
-  must(await db.from("doc_versions").insert({ workspace_id: doc.workspace_id, doc_id: doc.id, title: doc.title, content: doc.content, words: doc.words, reason: "visuals", label: VERSION_LABEL, created_by: null }));
+/** True when the run already kept the article's copy: a finish tried again (the article changed, or the job died) keeps one. */
+async function versionKept(db: SupabaseClient, doc: DocRow, since: string): Promise<boolean> {
+  const kept = must(await db.from("doc_versions").select("id").eq("doc_id", doc.id).eq("reason", VERSION_REASON).gte("created_at", since).limit(1)) as { id: string }[] | null;
+  return Boolean(kept?.length);
+}
+
+/**
+ * Keeps the article as it was in doc_versions, once per run (`since` is when the run started), then saves the new
+ * one, only if no one saved it in between.
+ */
+async function saveDoc(db: SupabaseClient, doc: DocRow, content: PmNode, meta: Record<string, unknown>, since: string) {
+  if (!(await versionKept(db, doc, since))) {
+    must(await db.from("doc_versions").insert({ workspace_id: doc.workspace_id, doc_id: doc.id, title: doc.title, content: doc.content, words: doc.words, reason: VERSION_REASON, label: VERSION_LABEL, created_by: null }));
+  }
   const update = db.from("docs").update({ content, words: docWords(content), meta, updated_at: stamp() }).eq("id", doc.id);
   const saved = must(await (doc.updated_at ? update.eq("updated_at", doc.updated_at) : update).select("id")) as { id: string }[] | null;
   if (!saved?.length) throw new Error(CHANGED);
@@ -364,9 +376,9 @@ async function saveDoc(db: SupabaseClient, doc: DocRow, content: PmNode, meta: R
 
 /**
  * Puts the run's visuals and notes into the latest copy of the article and closes the run. The article as it was is
- * kept in doc_versions first. A failed run keeps what it placed and adds a note to run Add visuals again. Then a
- * draft that started the run is sent on, if Autopilot held it. Safe to call twice: a closed run is left alone, and a
- * visual or note already in the article is not added again.
+ * kept in doc_versions first, once per run. A failed run keeps what it placed and adds a note to run Add visuals
+ * again. Then a draft that started the run is sent on, if Autopilot held it. Safe to call twice: a closed run only
+ * tries the held publish again, and a visual or note already in the article is not added again.
  */
 export async function finishVisuals(db: SupabaseClient, run: RunRow, why: EndReason): Promise<void> {
   const row = await loadRun(db, run.id);
@@ -386,7 +398,7 @@ export async function finishVisuals(db: SupabaseClient, run: RunRow, why: EndRea
   // Ids are made unique per run, so a later run's v1 is not taken for this one's.
   const placements = state.placements.map((pl) => ({ ...pl, visual: { ...pl.visual, id: `${run.id}-${pl.visual.id}` } }));
   const applied = applyVisuals(before, placements, newNotes(before, state.notes, state.headingCount), state.headingCount);
-  await saveDoc(db, doc, failed ? withFailedNote(applied.doc) : applied.doc, await withFeatured(db, run.id, doc));
+  await saveDoc(db, doc, failed ? withFailedNote(applied.doc) : applied.doc, await withFeatured(db, run.id, doc), row.created_at);
   await closeRun(db, run.id, failed ? "failed" : "done", { placed: applied.placed, unplaced: applied.unplaced, ...counts });
   await sendHeld(db, row);
 }
