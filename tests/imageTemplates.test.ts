@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanSpec, DRAWN_KINDS, FEATURED_HEIGHT, numberOf, renderFrame, renderImage, SHOT_SLOT, WIDTH, type ImageSpec } from "../src/lib/imageTemplates.ts";
+import { cleanSpec, DRAWN_KINDS, FEATURED_HEIGHT, numberOf, renderFrame, renderImage, SHOT, SHOT_SLOT, WIDTH, type ImageSpec } from "../src/lib/imageTemplates.ts";
 import { DEFAULT_KIT } from "../src/lib/brandKit.ts";
 
 const spec = (o: Partial<ImageSpec> & { kind: ImageSpec["kind"] }): Record<string, unknown> => ({ title: "A title", subtitle: "", source: "", items: [], columns: [], highlight: "", ...o });
@@ -92,4 +92,12 @@ test("the frame holds the screenshot slot and the page's address", () => {
   assert.ok(html.includes(SHOT_SLOT));
   assert.ok(html.includes("zapier.com/blog/&lt;x&gt;"));
   assert.ok(!html.includes("www.zapier"));
+});
+
+test("the frame's slot takes the shot's own height, so a tall focused clip is not squashed", () => {
+  const html = renderFrame("https://zapier.com/pricing", DEFAULT_KIT);
+  const img = html.slice(html.indexOf('<img class="shot"'), html.indexOf(">", html.indexOf('<img class="shot"')) + 1);
+  assert.ok(img.includes(`width="${SHOT.width}"`), "full width");
+  assert.ok(!img.includes("height="), "no fixed height on the picture");
+  assert.ok(html.includes(`.shot{display:block;width:${SHOT.width}px;height:auto}`));
 });
