@@ -202,12 +202,18 @@ test("domain_overview's plan errors are PlanErrors, so a brand key gets the plai
 });
 
 test("add_prompts at the prompt limit: a brand key hears the limit, never 'upgrade'; a workspace key is unchanged", async () => {
-  const full = Array.from({ length: 50 }, (_, i) => `prompt ${i}`);
-  const mine = await callTool(brandKey(world({ prompts: full })), "add_prompts", { topic: "Main", prompts: ["one more"] });
-  assert.equal(mine.isError, true);
-  assert.equal(mine.content[0].text, "No more prompts fit. This account's prompt limit is reached.");
-  const own = await callTool(wsKey(world({ prompts: full })), "add_prompts", { brand: A.name, topic: "Main", prompts: ["one more"] });
-  assert.match(own.content[0].text, /upgrade/);
+  // The every-tool test above uses up the brand key's 60 calls a minute, so this one runs a minute later.
+  mock.timers.enable({ apis: ["Date"], now: Date.now() + 61_000 });
+  try {
+    const full = Array.from({ length: 50 }, (_, i) => `prompt ${i}`);
+    const mine = await callTool(brandKey(world({ prompts: full })), "add_prompts", { topic: "Main", prompts: ["one more"] });
+    assert.equal(mine.isError, true);
+    assert.equal(mine.content[0].text, "No more prompts fit. This account's prompt limit is reached.");
+    const own = await callTool(wsKey(world({ prompts: full })), "add_prompts", { brand: A.name, topic: "Main", prompts: ["one more"] });
+    assert.match(own.content[0].text, /upgrade/);
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test("brandKeyError: plan errors get their plain line, branded or unexpected errors one neutral line, the rest pass", async () => {

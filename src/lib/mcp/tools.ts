@@ -16,6 +16,7 @@ import { brandRows, promptsInUse, type KeyScope } from "../keyScope";
 import { isPartnerBrand } from "../partnerBrand";
 import { cleanDomain, keywordLimit, lookupDomain, MAX_KEYWORDS } from "./domain";
 import { draftTools } from "./draftTools";
+import { googleTools } from "./googleTools";
 import { planError, PlanError, ToolError, textResult, type Schema, type ToolResult } from "./protocol";
 
 /** Who is calling: the workspace the API key belongs to, and for a brand key (aw_brand_…) its one brand. */
@@ -679,6 +680,7 @@ export const TOOLS: Tool[] = [
       );
     },
   },
+  ...googleTools(pickBrand),
   ...draftTools(pickBrand),
 ];
 

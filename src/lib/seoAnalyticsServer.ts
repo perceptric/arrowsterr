@@ -11,6 +11,7 @@ import {
   gscWindows,
   GSC_LAG,
   NO_TOTALS,
+  OPP_LABEL,
   pagePath,
   resultWindows,
   type Chance,
@@ -347,6 +348,54 @@ export async function analyticsOverview(db: SupabaseClient, brandId: string, day
     queries: queries.map((q) => ({ ...q, ctr: q.impressions ? q.clicks / q.impressions : 0, chance: chanceOf(q), page: pageOf.get(q.query) ?? null })),
     pages,
     opportunities: ((opps.data ?? []) as (Opportunity & { computed_at: string })[]).map((o) => ({ ...o, gain_signups: o.gain_signups === null ? null : N(o.gain_signups) })),
+  };
+}
+
+/**
+ * A brand's own Google numbers for Zippie's and the MCP server's get_site_analytics: the Analytics page's overview
+ * for the last `days` days against the period before, the pages that moved most, recent articles and what to
+ * refresh. "no_google" when the brand has no Google sign-in, "no_property" when no property is picked yet.
+ */
+export async function siteSummary(db: SupabaseClient, brand: { id: string; name: string }, days: number) {
+  const g = await googleFor(db, brand.id);
+  if (!g?.conn) return "no_google" as const;
+  if (!g.brand.gsc_property && !g.brand.ga4_property) return "no_property" as const;
+  const o = await analyticsOverview(db, brand.id, days, g.state);
+  const [prev, articles] = await Promise.all([pagesIn(db, brand.id, addDays(o.from, -days), addDays(o.from, -1), 500), articleResults(db, brand.id, g.state, { limit: 10 })]);
+  const before = new Map(prev.map((p) => [p.page, p]));
+  const moves = o.pages
+    .map((p) => ({ page: p.page, clicks: p.clicks, clicks_before: before.get(p.page)?.clicks ?? 0, position: p.position, position_before: before.get(p.page)?.position ?? null, sessions: p.sessions, conversions: p.conversions }))
+    .concat(prev.filter((p) => !o.pages.some((x) => x.page === p.page)).map((p) => ({ page: p.page, clicks: 0, clicks_before: p.clicks, position: null, position_before: p.position, sessions: 0, conversions: 0 })))
+    .map((p) => ({ ...p, change: p.clicks - p.clicks_before }));
+  const change = (pair: [number | null, number | null]) => ({ now: pair[0], before: pair[1] });
+  return {
+    brand: brand.name,
+    search_console: g.brand.gsc_property,
+    ga4: g.brand.ga4_property_name ?? g.brand.ga4_property,
+    period: { from: o.from, to: o.to, compared_with_the_same_length_before: true },
+    last_sync: g.state?.synced_at ?? null,
+    totals: { clicks: change(o.kpis.clicks), impressions: change(o.kpis.impressions), avg_position: change(o.kpis.position), sessions: change(o.kpis.sessions), key_events: change(o.kpis.conversions), visits_from_ai: change(o.kpis.ai) },
+    visits_from_ai: o.ai,
+    top_queries: o.queries.slice(0, 25).map((q) => ({ query: q.query, clicks: q.clicks, impressions: q.impressions, ctr: Math.round(q.ctr * 1000) / 10, position: Math.round(q.position * 10) / 10, tag: q.chance })),
+    pages_losing_clicks: [...moves].sort((a, b) => a.change - b.change).filter((p) => p.change < 0).slice(0, 10),
+    pages_gaining_clicks: [...moves].sort((a, b) => b.change - a.change).filter((p) => p.change > 0).slice(0, 10),
+    opportunities: o.opportunities.map((x) => ({ type: OPP_LABEL[x.kind], title: x.title, page: x.page, query: x.query, extra_clicks_a_month: x.gain_clicks, signups_a_month: x.gain_signups, why: x.why })),
+    recent_articles: articles.map((a) => ({
+      keyword: a.keyword,
+      url: a.url,
+      went_live: a.event === "refreshed" ? `refreshed ${a.at.slice(0, 10)}` : `published ${a.at.slice(0, 10)}`,
+      days_since: a.days,
+      compared_with: a.result ? `the ${a.days} days before against the ${a.days} since` : "no data since it went live yet",
+      clicks: a.result?.clicks ?? null,
+      avg_position: a.result?.position ?? null,
+      sessions: a.result?.sessions ?? null,
+      key_events: a.result?.conversions ?? null,
+      visits_from_ai: a.result?.ai_sessions ?? null,
+    })),
+    refresh_candidates: [
+      ...o.opportunities.filter((x) => (x.kind === "losing" || x.kind === "page2" || x.kind === "cannibal") && x.page).map((x) => ({ page: x.page, why: `${OPP_LABEL[x.kind]}: ${x.why}` })),
+      ...articles.filter((a) => (a.result?.clicks.change ?? 0) <= -0.25 && a.full).map((a) => ({ page: a.page, why: `Clicks ${Math.round((a.result!.clicks.change ?? 0) * 100)}% since it went live.` })),
+    ].slice(0, 10),
   };
 }
 
