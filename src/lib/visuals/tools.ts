@@ -6,7 +6,7 @@
 import { MAX_RENDERS, MAX_TAKES_PER_URL } from "../agent/limits.ts";
 import type { Tool, ToolResult, WorkerRow } from "../agent/types.ts";
 import { cleanSpec, DRAWN_KINDS, IMAGE_SPEC_SCHEMA, LIMITS, SHOT, WIDTH, type DrawnKind, type ImageSpec } from "../imageTemplates.ts";
-import { unsupportedNumbers } from "../writerImages.ts";
+import { numbers, unsupportedNumbers } from "../writerImages.ts";
 import type { Part, PartRef, Placement, Visual, VisualNote, Where } from "./types.ts";
 
 const ALT_MAX = 160;
@@ -217,9 +217,10 @@ const NO_KIND = `kind must be one of ${DRAW_KINDS.join(", ")}.`;
 
 /** Every text of a spec, so a number can be shown the way the spec wrote it. */
 const specTexts = (s: ImageSpec) => [...s.items.flatMap((i) => [i.value, i.label, i.text]), s.title, s.subtitle, ...s.columns.flatMap((c) => [c.title, ...c.points])];
+/** The bare number, then the spec text holding that whole number: 49 (in "$49"), never the "$149" that has its digits. */
 const shownAs = (n: string, s: ImageSpec) => {
-  const text = specTexts(s).find((t) => t.includes(n));
-  return text ? `"${text}"` : n;
+  const text = specTexts(s).find((t) => numbers(t).includes(n));
+  return text ? `${n} (in "${text}")` : n;
 };
 
 const draw: Tool<VisualCtx> = {

@@ -76,7 +76,10 @@ Rules:
 - source is empty unless the image shows numbers.`;
 }
 
-const numbers = (s: string) => [...s.replace(/(\d),(?=\d{3}\b)/g, "$1").matchAll(/\d+(?:\.\d+)?/g)].map((m) => m[0].replace(/\.0+$/, ""));
+// The whole numbers in a text, the way unsupportedNumbers reads them. Thousands commas go first, then each number is
+// matched: "$1,490/mo" gives "1490", "2.0x" gives "2", and "no digits" gives none.
+// https://regex101.com/?flavor=javascript&regex=%5Cd%2B(%3F%3A%5C.%5Cd%2B)%3F&flags=g&testString=%241490%2Fmo%0A2.0x%0Ano%20digits
+export const numbers = (s: string) => [...s.replace(/(\d),(?=\d{3}\b)/g, "$1").matchAll(/\d+(?:\.\d+)?/g)].map((m) => m[0].replace(/\.0+$/, ""));
 
 /**
  * The numbers a spec shows that the article text doesn't have. Chart values are checked always; in other text,

@@ -279,6 +279,19 @@ test("draw refuses numbers the article doesn't have and says which", async () =>
   assert.deepEqual(h.calls.draws, []);
   assert.equal(h.ctx.state.renders, 0);
 });
+test("draw names the wrong number, not a right one that contains its digits", async () => {
+  const h = harness();
+  Object.assign(h.ctx, { articleText: "Pro costs $149 a month. Team costs $19." });
+  const pro = await h.run("draw", { kind: "chart", spec: chart([["Pro", "$149"], ["Team", "$49"]]) });
+  assert.ok(isError(pro));
+  assert.ok(textOf(pro).includes("\"$49\""));
+  assert.ok(!textOf(pro).includes("\"$149\""));
+  const team = await h.run("draw", { kind: "chart", spec: chart([["Team", "$19"], ["Solo", "$9"]]) });
+  assert.ok(isError(team));
+  assert.ok(textOf(team).includes("\"$9\""));
+  assert.ok(!textOf(team).includes("\"$19\""));
+  assert.deepEqual(h.calls.draws, []);
+});
 test("draw refuses a spec cleanSpec rejects, with its reason", async () => {
   const h = harness();
   const out = await h.run("draw", { kind: "chart", spec: chart([["Intercom", "$39"]]) });
