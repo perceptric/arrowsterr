@@ -32,6 +32,7 @@ export function SectionPanel({
   notes,
   canEdit,
   onSave,
+  onKeep,
   onMove,
   canBack,
   canNext,
@@ -47,7 +48,13 @@ export function SectionPanel({
   nodes: PmNode[];
   notes: SectionNotes | null;
   canEdit: boolean;
-  onSave: (nodes: PmNode[]) => Promise<void>;
+  /**
+   * Save the section. base is the section as this copy began. Returns null when saved, or the article's own section
+   * when someone else changed it since (the visual agent), for the panel to load instead.
+   */
+  onSave: (nodes: PmNode[], base: PmNode[]) => Promise<PmNode[] | null>;
+  /** Keep the section's text in History. */
+  onKeep: (nodes: PmNode[]) => Promise<void>;
   onMove: (step: -1 | 1) => void;
   canBack: boolean;
   canNext: boolean;
@@ -61,20 +68,57 @@ export function SectionPanel({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const saveRef = useRef(onSave);
+  const keepRef = useRef(onKeep);
   useEffect(() => {
     saveRef.current = onSave;
+    keepRef.current = onKeep;
   });
+  // The section as this copy began, then as last saved: a save checks the article's own section is still this.
+  const base = useRef(nodes);
+  // Saves run one after another, each from the one before.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const inTurn = (run: () => Promise<void>) => {
+    const before = queue.current;
+    queue.current = (async () => {
+      await before;
+      await run();
+    })();
+    return queue.current;
+  };
 
   const nodesOf = (ed: Editor) => ((ed.getJSON() as PmNode).content ?? []) as PmNode[];
-  const flush = async (ed: Editor) => {
+  const flush = (ed: Editor) => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     setState({ s: "saving" });
+    return inTurn(async () => {
+      const mine = nodesOf(ed);
+      try {
+        const theirs = await saveRef.current(mine, base.current);
+        if (theirs) return await takeTheirs(ed, theirs);
+        base.current = mine;
+        setState({ s: "saved" });
+      } catch (e) {
+        setState({ s: "error", note: errorText(e) });
+      }
+    });
+  };
+  // The article's own section changed while this was written (visuals went in): it loads here, and what was typed
+  // goes to History first, so nothing is written over and nothing is lost.
+  const takeTheirs = async (ed: Editor, theirs: PmNode[]) => {
+    ed.setEditable(false, false);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
     try {
-      await saveRef.current(nodesOf(ed));
-      setState({ s: "saved" });
-    } catch (e) {
-      setState({ s: "error", note: errorText(e) });
+      await keepRef.current(nodesOf(ed));
+      ed.chain()
+        .setMeta("addToHistory", false)
+        .setContent({ type: "doc", content: theirs.length ? theirs : [{ type: "paragraph" }] }, false)
+        .run();
+      base.current = theirs;
+      setState({ s: "saved", note: "This section changed while you wrote, so it loaded again. Your text is in History." });
+    } finally {
+      if (!ed.isDestroyed) ed.setEditable(canEdit, false);
     }
   };
 
@@ -101,13 +145,20 @@ export function SectionPanel({
       timer.current = setTimeout(() => void flush(ed), 1000);
     },
   });
-  // Save what's pending when the panel closes or moves to another section.
+  // Save what's pending when the panel closes or moves to another section, after any save already going. When the
+  // article's own section changed meanwhile, the text goes to History instead.
   useEffect(
     () => () => {
-      if (timer.current && editor) {
-        clearTimeout(timer.current);
-        void saveRef.current(nodesOf(editor)).catch(() => {});
-      }
+      if (!timer.current || !editor) return;
+      clearTimeout(timer.current);
+      const mine = nodesOf(editor);
+      void inTurn(async () => {
+        try {
+          if (await saveRef.current(mine, base.current)) await keepRef.current(mine);
+        } catch {
+          // The panel is gone. What was typed before the last pause is saved.
+        }
+      });
     },
     [editor],
   );

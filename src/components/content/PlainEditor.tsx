@@ -11,8 +11,10 @@ import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { visualAgentOn } from "@/lib/aiSettings";
 import { getDoc, saveDoc, saveDocIf, type Doc, type DocMeta } from "@/lib/db";
 import { saveVersion } from "@/lib/docCollab";
+import { DocSaver, KEPT_LABEL, type DocCopy } from "@/lib/docSaver";
 import type { RunAuth } from "@/lib/runner";
 import { BLOCK_INFO, BLOCK_KINDS, readBlock, type BlockKind, type BlockSpec } from "@/lib/blockTemplates";
 import { BlockDialog, useBlockKit } from "./BlockDialog";
@@ -53,8 +55,6 @@ const CARET_ROOM = { top: 120, bottom: 160, left: 0, right: 0 };
 const SAVE_DELAY_MS = 1200;
 /** How often the editor asks how a visuals run is going. */
 const VISUALS_POLL_MS = 5000;
-/** The History name for edits that were not saved yet when a newer copy of the article loaded in their place. */
-const KEPT_LABEL = "Your edits before the article loaded again";
 const KEPT_NOTE = "What you typed meanwhile is in History.";
 
 /** The article's latest visual agent run (api/visuals). */
@@ -118,63 +118,49 @@ export function PlainEditor({
   const [block, setBlock] = useState<{ kind: BlockKind; initial?: BlockSpec[BlockKind]; pos?: number; at?: number } | null>(null);
   const kit = useBlockKit(sb, workspaceId, doc.site_id);
 
-  // Saving beside the visual agent: a run's finish writes the article on the server (visuals/server.ts). The first
-  // save of a visit, and every save while a run is going, lands only on the copy this editor last loaded or saved
-  // (stamp). When the article changed in between, the editor loads the newer copy instead of writing over it, and keeps
-  // its own unsaved edits in History (reload). Saves run one after another, so two never race.
-  const stamp = useRef(doc.updated_at);
-  const guarded = useRef(true);
+  // Saving beside other writers (docSaver.ts): a visuals run's finish writes the article on the server
+  // (visuals/server.ts), and so can another tab or the Drafts grid. Every save lands only on the copy this editor last
+  // loaded or saved. When the article changed in between, the editor loads the newer copy instead of writing over it,
+  // and keeps its own unsaved edits in History (reload). Saves run one after another, so two never race.
+  const [saver] = useState(
+    () =>
+      new DocSaver<Doc>(
+        {
+          saveIf: (d, since) => saveDocIf(sb, doc.id, d, since),
+          save: (d) => saveDoc(sb, doc.id, d),
+          load: () => getDoc(sb, doc.id),
+          keep: async (d) => void (await saveVersion(sb, { workspaceId, docId: doc.id, ...d, label: KEPT_LABEL, me: null })),
+        },
+        doc.updated_at || null,
+      ),
+  );
   const following = useRef(false); // a visuals run is going on this article
-  const dirty = useRef(false); // edits not saved yet
   const kept = useRef(false); // edits went to History on a reload, and the person hasn't been told yet
-  const reloading = useRef(false);
-  const live = useRef(true);
-  const queue = useRef<Promise<void>>(Promise.resolve());
   const reloadRef = useRef<() => Promise<void>>(async () => {});
-  useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, []);
+  const copyOf = (ed: Editor): DocCopy => ({ title: titleRef.current || "Untitled", content: ed.getJSON() as Record<string, unknown>, words: countWords(ed) });
 
   /** Write the editor's copy now, after any save already going. */
   const write = useCallback(
-    (ed: Editor) => {
-      const run = async () => {
-        if (!dirty.current || reloading.current || !live.current) return;
-        dirty.current = false;
-        const name = titleRef.current || "Untitled";
-        const words = countWords(ed);
-        const d = { title: name, content: ed.getJSON() as Record<string, unknown>, words };
-        try {
-          const at = guarded.current && stamp.current ? await saveDocIf(sb, doc.id, d, stamp.current) : await saveDoc(sb, doc.id, d);
-          if (at === null) {
-            // A newer copy is on the server (the visual agent's, most likely): load it rather than write over it.
-            dirty.current = true;
-            void reloadRef.current();
-            return;
-          }
-          stamp.current = at;
-          guarded.current = following.current;
-          onState("saved");
-          onSaved({ id: doc.id, site_id: doc.site_id, calendar_item_id: doc.calendar_item_id, title: name, words, updated_at: at });
-        } catch {
-          dirty.current = true;
-          onState("error");
-        }
-      };
-      queue.current = queue.current.then(run);
-      return queue.current;
+    async (ed: Editor) => {
+      try {
+        const out = await saver.write(() => copyOf(ed));
+        // A newer copy is on the server (the visual agent's, another tab's): load it rather than write over it.
+        if (out.kind === "missed") return void reloadRef.current();
+        if (out.kind !== "saved") return;
+        onState("saved");
+        onSaved({ id: doc.id, site_id: doc.site_id, calendar_item_id: doc.calendar_item_id, title: out.copy.title, words: out.copy.words, updated_at: out.at });
+      } catch {
+        onState("error");
+      }
     },
-    [sb, doc.id, doc.site_id, doc.calendar_item_id, onSaved, onState],
+    [saver, doc.id, doc.site_id, doc.calendar_item_id, onSaved, onState],
   );
 
   // The same save path as the Agentic Writer: the whole draft, a moment after typing stops.
   const save = useCallback(
     (ed: Editor) => {
-      if (!canEdit || reloading.current) return;
-      dirty.current = true;
+      if (!canEdit || saver.reloading) return;
+      saver.edit();
       if (timer.current) clearTimeout(timer.current);
       onState("saving");
       timer.current = setTimeout(() => {
@@ -182,7 +168,7 @@ export function PlainEditor({
         void write(ed);
       }, SAVE_DELAY_MS);
     },
-    [canEdit, onState, write],
+    [canEdit, onState, write, saver],
   );
 
   const editor = useEditor({
@@ -236,109 +222,115 @@ export function PlainEditor({
     onEditor(editor);
     return () => onEditor(null);
   }, [editor, onEditor]);
-  // Save what's pending when the article closes, after any save already going. While guarded, a copy that is no
-  // longer the latest goes to History rather than over the newer one.
-  useEffect(
-    () => () => {
-      if (!timer.current || !editor) return;
-      clearTimeout(timer.current);
+  // Save what's pending when the article closes, after any save already going. A copy that is no longer the latest
+  // goes to History rather than over the newer one.
+  useEffect(() => {
+    if (!editor) return;
+    saver.open();
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      let d: DocCopy | null = null;
       try {
-        const d = { title: titleRef.current || "Untitled", content: editor.getJSON() as Record<string, unknown>, words: countWords(editor) };
-        void queue.current
-          .then(async () => {
-            if (!guarded.current || !stamp.current) return void (await saveDoc(sb, doc.id, d));
-            if (!(await saveDocIf(sb, doc.id, d, stamp.current))) await saveVersion(sb, { workspaceId, docId: doc.id, ...d, label: KEPT_LABEL, me: null });
-          })
-          .catch(() => {});
+        d = copyOf(editor);
       } catch {
         // The editor is already gone. What was typed before the last pause is saved.
       }
-    },
-    [editor, sb, doc.id, workspaceId],
-  );
+      void saver.close(d);
+    };
+  }, [editor, saver]);
 
+  // Add visuals (api/visuals), when the workspace has the visual agent (ai_settings.visualAgent): the agent works on
+  // the saved article in the background. The editor follows a run it started, one already going when it opened
+  // (Write draft, Zippie or MCP started it), or one a save ran into, and loads the article again when the run is done.
+  const authRef = useRef(auth);
+  useEffect(() => {
+    authRef.current = auth;
+  });
+  const [agentOn, setAgentOn] = useState(false);
+  const [visuals, setVisuals] = useState<"idle" | "starting" | "running">("idle");
+  const follow = useCallback(() => {
+    following.current = true;
+    setVisuals("running");
+  }, []);
+  /** True when a visuals run is going on this article now. */
+  const runGoing = useCallback(async () => {
+    try {
+      return (await visualsStatus(authRef.current, doc.id)).status === "running";
+    } catch {
+      return false;
+    }
+  }, [doc.id]);
   /**
    * Load the article as the server has it now, in place of this copy: when a visuals run is done (done says how it
    * went), or when a save found a newer copy. Typing pauses while it loads, and edits not saved yet are kept in History
    * first, so nothing is written over and nothing is lost. Says what happened in a note.
    */
   async function reload(done?: VisualsStatus): Promise<void> {
-    if (!editor || reloading.current || !live.current) return;
-    reloading.current = true;
+    if (!editor || saver.reloading || saver.closed) return;
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
     }
     editor.setEditable(false, false);
     try {
-      await queue.current;
-      const fresh = await getDoc(sb, doc.id);
-      if (!live.current) return;
-      if (dirty.current) {
-        await saveVersion(sb, { workspaceId, docId: doc.id, title: titleRef.current || "Untitled", content: editor.getJSON() as Record<string, unknown>, words: countWords(editor), label: KEPT_LABEL, me: null });
-        kept.current = true;
-      }
-      // Not an undo step: undo can't bring the old copy back over the new one. The cursor goes to the top, so no
-      // image is left picked by chance.
-      editor
-        .chain()
-        .setMeta("addToHistory", false)
-        .setContent(fresh.content && Object.keys(fresh.content).length ? fresh.content : "", false)
-        .command(({ tr }) => {
-          tr.setSelection(Selection.findFrom(tr.doc.resolve(0), 1, true) ?? Selection.atStart(tr.doc));
-          return true;
-        })
-        .run();
-      stamp.current = fresh.updated_at;
-      dirty.current = false;
-      guarded.current = following.current;
-      titleRef.current = fresh.title;
-      setTitle(fresh.title);
-      setHasH1(leadH1(fresh.content) !== null);
+      const out = await saver.reload(
+        () => copyOf(editor),
+        (fresh) => {
+          // Not an undo step: undo can't bring the old copy back over the new one. The cursor goes to the top, so no
+          // image is left picked by chance.
+          editor
+            .chain()
+            .setMeta("addToHistory", false)
+            .setContent(fresh.content && Object.keys(fresh.content).length ? fresh.content : "", false)
+            .command(({ tr }) => {
+              tr.setSelection(Selection.findFrom(tr.doc.resolve(0), 1, true) ?? Selection.atStart(tr.doc));
+              return true;
+            })
+            .run();
+          titleRef.current = fresh.title;
+          setTitle(fresh.title);
+          setHasH1(leadH1(fresh.content) !== null);
+          onSaved({ id: fresh.id, site_id: fresh.site_id, calendar_item_id: fresh.calendar_item_id, title: fresh.title, words: fresh.words, updated_at: fresh.updated_at });
+        },
+      );
+      if (!out) return;
+      if (out.kept) kept.current = true;
       onState("saved");
-      onSaved({ id: fresh.id, site_id: fresh.site_id, calendar_item_id: fresh.calendar_item_id, title: fresh.title, words: fresh.words, updated_at: fresh.updated_at });
       onReloaded?.();
+      // A save found a newer copy: when a visuals run is going (Zippie, MCP or another tab started it), follow it.
+      if (!done && !following.current && agentOn && (await runGoing())) follow();
       // While a run is going, its own note comes when it's done, and says where the edits went.
       if (!done && following.current) return;
       const note = done ? visualsNote(done) : "A newer copy of the article was saved, so it loaded here.";
       toast(`${note}${kept.current ? ` ${KEPT_NOTE}` : ""}`, done?.status === "failed" ? "error" : "ok");
       kept.current = false;
     } catch (e) {
-      // This copy stays, still guarded, so it can't write over the newer one. The next save tries again.
+      // This copy stays, and its stamp is still the old one, so it can't write over the newer one. The next save tries
+      // again.
       onState("error", "Couldn't load the new version");
       toast(errorText(e), "error");
     } finally {
-      reloading.current = false;
-      if (live.current) editor.setEditable(canEdit, false);
+      if (!saver.closed) editor.setEditable(canEdit, false);
     }
   }
   useEffect(() => {
     reloadRef.current = reload;
   });
 
-  // Add visuals (api/visuals): the visual agent works on the saved article in the background. The editor follows a
-  // run it started, or one already going when it opened (Write draft, Zippie or MCP started it), and loads the
-  // article again when the run is done.
-  const authRef = useRef(auth);
-  useEffect(() => {
-    authRef.current = auth;
-  });
-  const [visuals, setVisuals] = useState<"idle" | "starting" | "running">("idle");
-  const follow = useCallback(() => {
-    following.current = true;
-    guarded.current = true;
-    setVisuals("running");
-  }, []);
   useEffect(() => {
     if (!canEdit) return;
     let on = true;
-    visualsStatus(authRef.current, doc.id)
-      .then((s) => on && s.status === "running" && follow())
-      .catch(() => {});
+    void (async () => {
+      const yes = await visualAgentOn(sb, workspaceId);
+      if (!on) return;
+      setAgentOn(yes);
+      if (yes && (await runGoing()) && on) follow();
+    })();
     return () => {
       on = false;
     };
-  }, [canEdit, doc.id, follow]);
+  }, [canEdit, sb, workspaceId, runGoing, follow]);
   const checking = useRef(false);
   usePoll(visuals === "running", VISUALS_POLL_MS, async () => {
     if (checking.current) return;
@@ -346,7 +338,7 @@ export function PlainEditor({
     try {
       const s = await visualsStatus(authRef.current, doc.id);
       // A reload already going (a save found the run's copy) finishes first; the next poll takes it from there.
-      if (s.status === "running" || reloading.current) return;
+      if (s.status === "running" || saver.reloading) return;
       following.current = false;
       setVisuals("idle");
       if (s.status !== "none") await reload(s);
@@ -366,12 +358,11 @@ export function PlainEditor({
       timer.current = null;
     }
     await write(editor);
-    if (dirty.current || reloading.current) {
+    if (saver.dirty || saver.reloading) {
       setVisuals("idle");
       toast("The article isn't saved yet, so visuals didn't start. Try again in a moment.", "error");
       return;
     }
-    guarded.current = true;
     try {
       await post<{ runId: string; started: boolean }>(authRef.current, "/api/visuals", { docId: doc.id });
       follow();
@@ -480,7 +471,7 @@ export function PlainEditor({
       <div className="sticky top-[57px] z-20 flex flex-wrap items-center gap-2 border-b border-rule bg-white px-3 py-2">
         {editor && canEdit ? <PlainToolbar editor={editor} onImage={() => fileInput.current?.click()} onComment={onComment} /> : <span className="flex-1" />}
         {editor && !canEdit && onComment ? <CommentButton editor={editor} onComment={onComment} /> : null}
-        {editor && canEdit ? (
+        {editor && canEdit && agentOn ? (
           <button
             type="button"
             className="aw-btn aw-btn--secondary aw-btn--sm ml-auto"

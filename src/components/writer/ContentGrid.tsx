@@ -3,10 +3,12 @@
 import { track } from "@/lib/analytics";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { contentPairs, docToText, notesFor, pairCount, partNodes, partOfPair, replacePart, type CellSummary, type Pair } from "@/lib/articleGrid";
+import { contentPairs, docToText, docWords, notesFor, pairCount, partNodes, partOfPair, replacePart, type CellSummary, type Pair } from "@/lib/articleGrid";
 import type { PmNode } from "@/lib/docHtml";
 import { updateCalendarItem, type Site } from "@/lib/db";
-import { listGrid, saveGridDoc, saveGridMeta, startDoc, type GridRow } from "@/lib/gridData";
+import { saveVersion } from "@/lib/docCollab";
+import { KEPT_LABEL, saveSectionInto } from "@/lib/docSaver";
+import { getGridDoc, listGrid, saveGridDoc, saveGridMeta, startDoc, type GridRow } from "@/lib/gridData";
 import { statusChoice, statusPatch } from "@/lib/library";
 import { nextMonday } from "@/lib/research";
 import type { RunAuth } from "@/lib/runner";
@@ -200,14 +202,26 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
     }
   }
 
-  /** Save one section from the panel into the latest copy of its doc. */
-  async function saveSection(itemId: string, pair: number, nodes: PmNode[]) {
+  /**
+   * Save one section into the latest copy of its doc, never over someone else's newer copy (docSaver.ts). base is the
+   * section as the panel's copy began: when the article's own section changed since (visuals went in), nothing is
+   * written and the article's section comes back for the panel to load. Generate leaves base out.
+   */
+  async function saveSection(itemId: string, pair: number, nodes: PmNode[], base?: PmNode[]): Promise<PmNode[] | null> {
     const r = rowOf(itemId);
-    if (!r?.doc) return;
-    const content = replacePart(r.doc.content, partOfPair(pair), nodes);
-    patchRow(itemId, (x) => (x.doc ? { ...x, doc: { ...x.doc, content } } : x));
-    const words = await saveGridDoc(sb, r.doc.id, content);
-    patchRow(itemId, (x) => (x.doc ? { ...x, doc: { ...x.doc, words } } : x));
+    if (!r?.doc) return null;
+    const id = r.doc.id;
+    const out = await saveSectionInto({ load: () => getGridDoc(sb, id), saveIf: (content, since) => saveGridDoc(sb, id, content, since) }, r.doc, partOfPair(pair), nodes, base);
+    patchRow(itemId, (x) => ({ ...x, doc: out.doc }));
+    return out.saved ? null : out.nodes;
+  }
+
+  /** Keep a section's text in History, in the article as it is now, when the article's own section took its place. */
+  async function keepSection(itemId: string, pair: number, nodes: PmNode[]) {
+    const d = rowOf(itemId)?.doc;
+    if (!d) return;
+    const content = replacePart(d.content, partOfPair(pair), nodes);
+    await saveVersion(sb, { workspaceId: auth.workspaceId, docId: d.id, title: d.title, content: content as Record<string, unknown>, words: docWords(content), label: KEPT_LABEL, me: null });
   }
 
   if (!rows) return <Thinking text="Opening Drafts..." />;
@@ -532,7 +546,8 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
           nodes={partNodes(panelRow.doc.content, partOfPair(panel.pair))}
           notes={notesFor(panelRow.plan, partOfPair(panel.pair), panelPair?.heading ?? "")}
           canEdit={canEdit}
-          onSave={(nodes) => saveSection(panel.itemId, panel.pair, nodes)}
+          onSave={(nodes, base) => saveSection(panel.itemId, panel.pair, nodes, base)}
+          onKeep={(nodes) => keepSection(panel.itemId, panel.pair, nodes)}
           onMove={(step) => setPanel({ itemId: panel.itemId, pair: panel.pair + step })}
           canBack={panel.pair > 0}
           canNext={panel.pair < panelPairs.length - 1}

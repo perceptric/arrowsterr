@@ -53,12 +53,24 @@ export async function startDoc(sb: SupabaseClient, r: { workspaceId: string; sit
   return { ...(made.data as GridDoc), meta: (made.data as GridDoc).meta ?? meta };
 }
 
-/** Save the article's text, with its word count. */
-export async function saveGridDoc(sb: SupabaseClient, id: string, content: PmNode) {
-  const words = docWords(content);
-  const { error } = await sb.from("docs").update({ content, words, updated_at: new Date().toISOString() }).eq("id", id);
+/** The article's doc as saved now. */
+export async function getGridDoc(sb: SupabaseClient, id: string): Promise<GridDoc> {
+  const { data, error } = await sb.from("docs").select(DOC_COLS).eq("id", id).single();
   if (error) throw new Error(error.message);
-  return words;
+  return { ...(data as GridDoc), meta: (data as GridDoc).meta ?? {} };
+}
+
+/**
+ * Save the article's text, with its word count, only if no one saved it since `since` (its updated_at as the grid
+ * read it), so the grid never writes over a newer copy (the visual agent's, the full editor's). Returns the new
+ * updated_at and word count, or null when someone did save it in between (docSaver.ts saveSectionInto).
+ */
+export async function saveGridDoc(sb: SupabaseClient, id: string, content: PmNode, since: string): Promise<{ words: number; updated_at: string } | null> {
+  const words = docWords(content);
+  const at = new Date().toISOString();
+  const { data, error } = await sb.from("docs").update({ content, words, updated_at: at }).eq("id", id).eq("updated_at", since).select("id");
+  if (error) throw new Error(error.message);
+  return data?.length ? { words, updated_at: at } : null;
 }
 
 /** Save a doc's publishing details: meta title, meta description and slug, which Publish reads. */
