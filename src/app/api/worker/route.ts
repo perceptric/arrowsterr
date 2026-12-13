@@ -7,6 +7,7 @@ import { sendNudges } from "@/lib/nudges";
 import { sendWeekly } from "@/lib/notify";
 import { adminClient } from "@/lib/serverAuth";
 import { reportSend } from "@/lib/scheduleServer";
+import { closeStaleRuns } from "@/lib/visuals/server";
 import { apply, article_research, brief, check, clean_brands, link_check, perception, perception_probe, plan, play, rollup, schedule, writer_brief, writer_draft, wp_publish, cms_publish, shop_detect, shop_catalog_sync, shop_match, shop_lookup, shop_runs_post, shop_runs_collect, analytics_sync, draft_sync, agent_run } from "@/lib/worker/handlers";
 import { errorResponse } from "@/lib/errorsServer";
 import { rawText } from "@/lib/errors";
@@ -42,10 +43,11 @@ export async function POST(request: Request) {
     const window = Math.floor(Date.now() / 600_000);
     await enqueue("schedule", {}, { key: `schedule:${window}`, maxAttempts: 2 });
     if (window % 36 === 0) await prune();
-    // About once an hour: emails for tasks running low and trials ending.
+    // About once an hour: emails for tasks running low and trials ending, and visuals runs that lost their job.
     if (window % 6 === 0) {
       await sendNudges(db).catch((e) => console.error("Nudges failed:", e instanceof Error ? e.message : e));
       await sendWeekly(db).catch((e) => console.error("Weekly emails failed:", e instanceof Error ? e.message : e));
+      await closeStaleRuns(db).catch((e) => console.error("Closing stale visuals runs failed:", e instanceof Error ? e.message : e));
     }
 
     // A 15-minute lease: a brief or a plan can take several minutes, and must not be picked up twice.

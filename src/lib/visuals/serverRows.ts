@@ -71,7 +71,7 @@ export const loadDoc = async (db: SupabaseClient, id: string) => must(await db.f
 
 /** The article's running run of this kind, or null. */
 export const openRun = async (db: SupabaseClient, docId: string, kind: string) =>
-  must(await db.from("agent_runs").select("id, updated_at").eq("doc_id", docId).eq("kind", kind).eq("status", "running").limit(1).maybeSingle()) as { id: string; updated_at: string | null } | null;
+  must(await db.from("agent_runs").select("id, updated_at, draft_id").eq("doc_id", docId).eq("kind", kind).eq("status", "running").limit(1).maybeSingle()) as { id: string; updated_at: string | null; draft_id: string | null } | null;
 
 /** Closes a run that is still running. A run already closed is left as it is. */
 export async function closeRun(db: SupabaseClient, id: string, status: "done" | "failed", result: RunResult) {

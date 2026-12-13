@@ -4,7 +4,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { MAX_RENDERS, MAX_TAKES_PER_URL, RENDER_WAIT_MS, RUN_MS, WAIT_S } from "../agent/limits";
+import { isStale, MAX_RENDERS, MAX_TAKES_PER_URL, RENDER_WAIT_MS, STALE_MS, WAIT_S } from "../agent/limits";
 import { runAgentTurn } from "../agent/run";
 import type { AgentDeps, Block, Message, ModelReply, RunRow, Tool } from "../agent/types";
 import { docWords } from "../articleGrid";
@@ -20,8 +20,7 @@ import { skillSystem, workspaceSkill } from "../skills/load";
 import { drive, type Outcome, type Queue } from "../writerBrief";
 import { imageTasks, planRenders } from "../writerImages";
 import { vetDeps } from "../writerImagesServer";
-import { publishAfterDraft } from "../writerPublish";
-import { writerModel } from "../writerServer";
+import { autopilotAfterDraft, writerModel } from "../writerServer";
 import { pageFacts } from "../zippieCrawl";
 import { articleMap, docParts, INTRO_LEVEL, refOf } from "./parts";
 import { applyVisuals, findPart, liveParts, noteNode, visualNoteText } from "./place";
@@ -52,9 +51,6 @@ const CUT_OFF = "The reply hit the token limit before it was complete.";
 const WAITING = "Waiting for images";
 const FEATURED_WAIT = "Waiting for the featured image";
 const EMPTY_DOC: PmNode = { type: "doc", content: [] };
-const STALE_MARGIN_MS = 300_000; // 5 minutes
-// A run saves at least every RENDER_WAIT_MS and ends by RUN_MS; one quiet for longer than both has lost its job.
-const STALE_MS = RUN_MS + RENDER_WAIT_MS + STALE_MARGIN_MS;
 
 const TOOL_RULES = `How this run works:
 - The first message maps the article: a line per part (p0, p1, ...), then each part's text. read_part gives a part that was cut.
@@ -113,7 +109,7 @@ type StartArgs = { workspaceId: string; docId: string; draftId?: string; by?: st
 /** Why a run can't start, in words for the person. Any other error is the server's own and is not shown as it is. */
 export class StartError extends Error {}
 
-/** Closes a run as failed, logging instead of throwing: a run left open is closed later as stale (liveRun). */
+/** Closes a run as failed, logging instead of throwing: a run left open is closed later as stale (startVisuals, closeStaleRuns). */
 async function closeQuietly(db: SupabaseClient, id: string, summary = "") {
   try {
     await closeRun(db, id, "failed", { ...NO_RESULT, summary });
@@ -122,13 +118,22 @@ async function closeQuietly(db: SupabaseClient, id: string, summary = "") {
   }
 }
 
-/** The article's running run, unless it has been quiet longer than a run can last (its job was lost): that one is closed. */
-async function liveRun(db: SupabaseClient, docId: string, now: number): Promise<string | null> {
-  const open = await openRun(db, docId, KIND);
-  const quiet = now - Date.parse(open?.updated_at ?? ""); // NaN with no updated_at, so that run counts as live
-  if (!open || !(quiet > STALE_MS)) return open?.id ?? null;
-  await closeQuietly(db, open.id, STOPPED);
-  return null;
+/** Closes a run that lost its job, and sends the publish Autopilot held for it. */
+async function closeStale(db: SupabaseClient, run: { id: string; draft_id: string | null }) {
+  await closeQuietly(db, run.id, STOPPED);
+  await sendHeld(db, run);
+}
+
+/**
+ * Closes the visuals runs that have been quiet longer than a run can last (their job was lost), so their articles
+ * stop showing Adding visuals and a publish Autopilot held for them goes out. The worker runs it about once an hour.
+ * Returns how many it closed.
+ */
+export async function closeStaleRuns(db: SupabaseClient, now = Date.now()): Promise<number> {
+  const before = new Date(now - STALE_MS).toISOString();
+  const runs = (must(await db.from("agent_runs").select("id, draft_id").eq("kind", KIND).eq("status", "running").lt("updated_at", before)) ?? []) as { id: string; draft_id: string | null }[];
+  await Promise.all(runs.map((run) => closeStale(db, run)));
+  return runs.length;
 }
 
 /** Queues the run's featured image (when the article has none) and its first job-turn. */
@@ -142,8 +147,20 @@ async function queueRun(db: SupabaseClient, runId: string, p: StartArgs, doc: Do
  * is now; a featured image is made alongside when the article has none.
  */
 export async function startVisuals(db: SupabaseClient, p: StartArgs, env: VisualsEnv = LIVE): Promise<{ runId: string; started: boolean }> {
-  const running = await liveRun(db, p.docId, env.now());
-  if (running) return { runId: running, started: false };
+  const open = await openRun(db, p.docId, KIND);
+  if (open && !isStale(open.updated_at, env.now())) return { runId: open.id, started: false };
+  if (!open) return newRun(db, p, env);
+  // A run quiet longer than a run can last has lost its job: it is closed and a new one starts. Its held publish is
+  // sent after that, so a run Write draft starts again for the same draft keeps holding it.
+  await closeQuietly(db, open.id, STOPPED);
+  try {
+    return await newRun(db, p, env);
+  } finally {
+    await sendHeld(db, open);
+  }
+}
+
+async function newRun(db: SupabaseClient, p: StartArgs, env: VisualsEnv): Promise<{ runId: string; started: boolean }> {
   const doc = await loadDoc(db, p.docId);
   if (!doc || doc.workspace_id !== p.workspaceId) throw new StartError(DELETED);
   const parts = docParts(doc.content ?? EMPTY_DOC);
@@ -264,7 +281,12 @@ export async function agentRunJob(db: SupabaseClient, job: Job, env: VisualsEnv 
   const runId = String(job.payload.runId ?? "");
   const step = async (): Promise<Outcome> => {
     const run = await loadRun(db, runId);
-    if (run?.status !== "running") return { state: "done" };
+    if (!run) return { state: "done" };
+    if (run.status !== "running") {
+      // Closed, maybe before its held publish went out (the process stopped): sending again is safe.
+      await sendHeld(db, run);
+      return { state: "done" };
+    }
     const doc = await loadDoc(db, run.doc_id);
     if (!doc) {
       await finishVisuals(db, run, "failed");
@@ -306,10 +328,11 @@ async function withFeatured(db: SupabaseClient, runId: string, doc: DocRow): Pro
  * Autopilot's publish for the draft that started the run, held while the run went (writerServer.ts
  * autopilotAfterDraft): sent when the run ends, done or failed, so the post carries the visuals. Never fails the run.
  */
-async function sendHeld(db: SupabaseClient, run: VisualRun) {
+async function sendHeld(db: SupabaseClient, run: { draft_id: string | null }) {
   if (!run.draft_id) return;
   try {
-    await publishAfterDraft(db, run.draft_id);
+    // Sent once: the mark is cleared when it goes. Held still while another run on the draft is going.
+    await autopilotAfterDraft(db, run.draft_id);
   } catch (e) {
     console.error("Autopilot publish failed:", messageOf(e));
   }
@@ -331,7 +354,9 @@ async function saveDoc(db: SupabaseClient, doc: DocRow, content: PmNode, meta: R
  */
 export async function finishVisuals(db: SupabaseClient, run: RunRow, why: EndReason): Promise<void> {
   const row = await loadRun(db, run.id);
-  if (row?.status !== "running") return;
+  if (!row) return;
+  // A run already closed may have stopped before its held publish went out.
+  if (row.status !== "running") return sendHeld(db, row);
   const state = run.state as VisualState;
   const failed = why === "failed";
   const counts = { notes: state.notes.length, summary: state.summary ?? "" };
@@ -350,13 +375,18 @@ export async function finishVisuals(db: SupabaseClient, run: RunRow, why: EndRea
   await sendHeld(db, row);
 }
 
-/** The article's latest visuals run: none, running, or finished with how many visuals went in and how many notes. */
-export async function visualsOf(db: SupabaseClient, docId: string): Promise<{ status: "none" | "running" | "done" | "failed"; placed?: number; notes?: number }> {
-  const run = must(await db.from("agent_runs").select("status, result").eq("doc_id", docId).eq("kind", KIND).order("created_at", { ascending: false }).limit(1).maybeSingle()) as {
+/**
+ * The article's latest visuals run: none, running, or finished with how many visuals went in and how many notes. A
+ * run quiet longer than a run can last has lost its job, so it reads as failed.
+ */
+export async function visualsOf(db: SupabaseClient, docId: string, now = Date.now()): Promise<{ status: "none" | "running" | "done" | "failed"; placed?: number; notes?: number }> {
+  const run = must(await db.from("agent_runs").select("status, result, updated_at").eq("doc_id", docId).eq("kind", KIND).order("created_at", { ascending: false }).limit(1).maybeSingle()) as {
     status: RunRow["status"];
     result: Partial<RunResult> | null;
+    updated_at: string | null;
   } | null;
   if (!run) return { status: "none" };
+  if (run.status === "running" && isStale(run.updated_at, now)) return { status: "failed", placed: 0, notes: 0 };
   if (run.status === "running") return { status: "running" };
   return { status: run.status, placed: run.result?.placed ?? 0, notes: run.result?.notes ?? 0 };
 }

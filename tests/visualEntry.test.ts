@@ -312,7 +312,14 @@ test("Zippie's add_visuals is for editors and finds the draft on screen", async 
 
 // ─────────────── Adding visuals, where the draft shows ───────────────
 const draftLite = { id: "d1", item_id: ITEM, brief_id: "b1", doc_id: DOC, status: "ready", step: "done", error: null, version: 1, words: WORDS, ready_at: "2026-12-13T10:00:00.000Z", updated_at: "2026-12-13T10:00:00.000Z", workspace_id: WS, site_id: SITE };
+const STALE_AT = "2026-01-01T00:00:00.000Z"; // long before now: the run's job was lost
 const running = { id: "run-1", workspace_id: WS, kind: "visuals", doc_id: DOC, status: "running", result: null, created_at: "2026-12-13T11:00:00.000Z" };
+
+test("a draft whose visuals run went quiet longer than a run can last no longer reads as Adding visuals", async () => {
+  const lost = fakeDb({ writer_briefs: [], writer_drafts: [draftLite], agent_runs: [{ ...running, updated_at: STALE_AT }] });
+  assert.equal((await writerStates(lost as never, SITE)).get(ITEM)?.draft?.visuals, undefined);
+  assert.equal((await writerStateFor(lost as never, ITEM)).draft?.visuals, undefined);
+});
 
 test("a draft whose visuals are going in reads as Adding visuals in the Write column and in Zippie", async () => {
   const db = fakeDb({ writer_briefs: [], writer_drafts: [draftLite], agent_runs: [running] });

@@ -14,7 +14,7 @@ import { withStorage } from "./fakeStorage.ts";
 ["SUPABASE_SECRET_KEY", "APP_URL"].forEach((k) => delete process.env[k]);
 globalThis.fetch = (() => Promise.reject(new Error("no network in tests"))) as typeof fetch;
 register(new URL("./fixtures/loader/hooks.mjs", import.meta.url));
-const { agentRunJob, finishVisuals, shotQueue, startVisuals, visualRequest, visualsOf } = await import("../src/lib/visuals/server.ts");
+const { agentRunJob, closeStaleRuns, finishVisuals, shotQueue, startVisuals, visualRequest, visualsOf } = await import("../src/lib/visuals/server.ts");
 const { visualTools } = await import("../src/lib/visuals/tools.ts");
 const { WAIT_S } = await import("../src/lib/agent/limits.ts");
 
@@ -493,4 +493,59 @@ test("a run Write draft started sends Autopilot's held publish when it ends, don
   await startFor(own, fakeEnv().env);
   await finishVisuals(own as never, runOf(own) as never, "done");
   assert.deepEqual(sendState(own), ["draft", 0]);
+});
+
+// ─────────────── a run that lost its job ───────────────
+/** The run as a lost job leaves it: still running, and quiet for longer than a run can last. */
+const goQuiet = (db: FakeDb) => Object.assign(runOf(db), { created_at: LONG_AGO, updated_at: LONG_AGO });
+
+test("a run quiet longer than a run can last reads as failed, not as still adding visuals", async () => {
+  const db = world({ image: OLD_IMAGE });
+  await start(db, fakeEnv().env);
+  assert.deepEqual(await visualsOf(db as never, DOC), { status: "running" });
+  goQuiet(db);
+  assert.deepEqual(await visualsOf(db as never, DOC), { status: "failed", placed: 0, notes: 0 });
+});
+
+test("closing a stale run sends Autopilot's held publish, unless Write draft starts the draft's run again", async () => {
+  const pressed = autopilot();
+  await startFor(pressed, fakeEnv().env, DRAFT);
+  goQuiet(pressed);
+  await startFor(pressed, fakeEnv().env); // a person presses Add visuals
+  assert.equal(runOf(pressed).status, "failed");
+  assert.deepEqual(sendState(pressed), [null, 1]);
+
+  const rewritten = autopilot();
+  await startFor(rewritten, fakeEnv().env, DRAFT);
+  goQuiet(rewritten);
+  await startFor(rewritten, fakeEnv().env, DRAFT);
+  assert.deepEqual(sendState(rewritten), ["draft", 0], "the new run holds the publish until it ends");
+});
+
+test("a run already closed still sends a held publish when it is finished or its job comes back", async () => {
+  const finished = autopilot();
+  await startFor(finished, fakeEnv().env, DRAFT);
+  runOf(finished).status = "failed"; // closed, then the process stopped before the draft was sent
+  await finishVisuals(finished as never, runOf(finished) as never, "failed");
+  assert.deepEqual(sendState(finished), [null, 1]);
+
+  const turned = autopilot();
+  const { env } = fakeEnv();
+  const { runId } = await startFor(turned, env, DRAFT);
+  runOf(turned).status = "done";
+  await turn(turned, runId, env);
+  assert.deepEqual(sendState(turned), [null, 1]);
+});
+
+test("the worker's sweep closes runs that lost their job and sends their held publish", async () => {
+  const db = autopilot();
+  await startFor(db, fakeEnv().env, DRAFT);
+  assert.equal(await closeStaleRuns(db as never, Date.now()), 0);
+  assert.equal(runOf(db).status, "running");
+  goQuiet(db);
+  assert.equal(await closeStaleRuns(db as never, Date.now()), 1);
+  assert.equal(runOf(db).status, "failed");
+  assert.deepEqual(sendState(db), [null, 1]);
+  const worker = readFileSync(new URL("../src/app/api/worker/route.ts", import.meta.url), "utf8");
+  assert.ok(worker.includes("closeStaleRuns("), "the worker sweeps about once an hour");
 });
