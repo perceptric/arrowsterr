@@ -2,6 +2,7 @@ import { entitlement } from "@/lib/entitlements";
 import { CODE_TTL, sha256, token } from "@/lib/oauth";
 import { adminClient, requireRole } from "@/lib/serverAuth";
 import { errorResponse } from "@/lib/errorsServer";
+import { originOf } from "@/lib/mcp/server";
 
 // The person approved an app for one workspace. Admins only, the same as making an API key.
 // Returns where to send the browser: back to the app with a one-time code.
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
     back.searchParams.set("code", code);
   }
   if (state) back.searchParams.set("state", state);
-  back.searchParams.set("iss", new URL(request.url).origin);
+  // Must match the issuer in /.well-known/oauth-authorization-server, or clients stop the sign-in.
+  back.searchParams.set("iss", originOf(request));
   return Response.json({ redirect: back.toString() });
 }

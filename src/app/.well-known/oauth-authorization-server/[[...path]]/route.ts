@@ -2,7 +2,11 @@ import { originOf } from "@/lib/mcp/server";
 import { OAUTH_CORS, SCOPE } from "@/lib/oauth";
 
 // OAuth server details for MCP clients: where to register, sign in and get tokens.
-export function GET(request: Request) {
+// Served only at the bare path. A copy at /.well-known/oauth-authorization-server/<path> would claim
+// the wrong issuer (RFC 8414 says that address belongs to issuer <origin>/<path>), so it is a 404.
+export async function GET(request: Request, { params }: { params: Promise<{ path?: string[] }> }) {
+  const { path } = await params;
+  if (path?.length) return new Response("Not found.", { status: 404, headers: OAUTH_CORS });
   const origin = originOf(request);
   return Response.json(
     {
