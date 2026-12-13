@@ -4,7 +4,8 @@
 // the Library grid and the Keyword Deep Dive all read it here, so they always show the same button. Pure.
 
 type Brief = { id: string; status: "generating" | "ready" | "approved" | "failed"; step: string; error: string | null };
-type Draft = { id: string; brief_id: string; doc_id: string | null; status: "generating" | "ready" | "failed"; step: string; error: string | null };
+/** visuals: how the doc's visual agent run stands (visuals/server.ts visualsOf), when the screen read it. */
+type Draft = { id: string; brief_id: string; doc_id: string | null; status: "generating" | "ready" | "failed"; step: string; error: string | null; visuals?: string };
 
 export type WriteState =
   | { kind: "outline" }
@@ -16,7 +17,8 @@ export type WriteState =
   | { kind: "retry"; target: "outline" | "draft"; error: string; briefId: string | null };
 
 const BRIEF_STEP: Record<string, string> = { research: "Researching", writing: "Outlining", done: "Outlining" };
-const DRAFT_STEP: Record<string, string> = { sections: "Writing", style: "Reviewing", check: "Checking", images: "Images", modules: "Building modules", save: "Saving", done: "Saving" };
+// visuals is not a step of the draft's job: the draft is ready, and the visual agent works on its saved doc.
+const DRAFT_STEP: Record<string, string> = { sections: "Writing", style: "Reviewing", check: "Checking", images: "Images", modules: "Building modules", save: "Saving", done: "Saving", visuals: "Adding visuals" };
 
 /** The busy tag for a brief or draft step. */
 export const stepLabel = (kind: "brief" | "draft", step: string) => (kind === "brief" ? BRIEF_STEP[step] : DRAFT_STEP[step]) ?? (kind === "brief" ? "Outlining" : "Writing");
@@ -30,7 +32,10 @@ export function writeState({ item, brief, draft, docId }: { item: { status: stri
   if (item.status === "published" && item.url) return { kind: "view", url: item.url, docId: draft?.doc_id ?? null };
   if (draft) {
     if (draft.status === "generating") return { kind: "busy", label: stepLabel("draft", draft.step) };
-    if (draft.status === "ready") return draft.doc_id ? { kind: "publish", docId: draft.doc_id, draftId: draft.id, briefId: draft.brief_id } : { kind: "busy", label: "Saving" };
+    if (draft.status === "ready" && !draft.doc_id) return { kind: "busy", label: "Saving" };
+    // The draft shows Adding visuals until the visual agent is done with it (docs/draft-visuals-design.md, section 3).
+    if (draft.status === "ready" && draft.visuals === "running") return { kind: "busy", label: stepLabel("draft", "visuals") };
+    if (draft.status === "ready" && draft.doc_id) return { kind: "publish", docId: draft.doc_id, draftId: draft.id, briefId: draft.brief_id };
     return { kind: "retry", target: "draft", error: draft.error || "The draft stopped.", briefId: draft.brief_id };
   }
   if (brief) {

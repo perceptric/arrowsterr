@@ -45,7 +45,8 @@ import { errorText } from "@/lib/errors";
 // page that follows it from the outline to the article (PieceView). An article opens in the plain editor with its
 // interactive modules running in sandboxed frames, its HTML, Markdown and Text views, Export and Publish.
 
-const making = (t: Topic) => t.brief?.status === "generating" || t.draft?.status === "generating";
+// A draft the visual agent is still working on counts too: it says Adding visuals until it's done.
+const making = (t: Topic) => t.brief?.status === "generating" || t.draft?.status === "generating" || t.draft?.visuals === "running";
 
 export function LibraryPage({ view, auth, canEdit, onCalendar }: { view: View; auth: RunAuth; canEdit: boolean; onCalendar?: () => void }) {
   const [sb] = useState(() => currentSupabase());

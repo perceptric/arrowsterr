@@ -14,6 +14,7 @@ import { addSections, applyEdits, wordsIn, type DraftEdit } from "@/lib/draftEdi
 import { currentSupabase } from "@/lib/supa";
 import type { RunAuth } from "@/lib/runner";
 import { getBrief } from "@/lib/writerLibrary";
+import { stepLabel } from "@/lib/writeFlow";
 import { PublishPanel } from "../research/PublishPanel";
 import { post } from "../research/shared";
 import { brandTables } from "../research/Writer";
@@ -154,6 +155,8 @@ export function PieceCard({ itemId, keyword, api, auth, canEdit, onSend, publish
         </div>
       </div>
     );
+  // The text is done and in Drafts; the visual agent is adding screenshots, charts and diagrams to it.
+  if (d?.busy && d.status === stepLabel("draft", "visuals")) return working(`Adding visuals to “${title}”`, "Screenshots, charts and diagrams go in where they help. The draft is in Drafts already.");
   if (d?.busy) return working(`Writing “${title}”`, `${d.status}. Then Zippie checks every fact against the sources and builds the blocks.`);
   if (d && d.status === "failed") return failed("draft", d.error, () => onSend(`Write the draft for “${keyword}” again`, WRITE_ARTICLE));
   if (!o || o.busy) return working(o ? `${o.status} “${keyword}”` : `Researching “${keyword}”`, "Reading Google's top pages, AI answers and what people search. The outline shows here in a few minutes.");

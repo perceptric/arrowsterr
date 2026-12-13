@@ -126,6 +126,11 @@ export type DraftDeps = {
   spec?: (prefix: string, prompt: string, schema: Record<string, unknown>) => Promise<unknown>;
   /** The image step (writerImagesServer.ts). Without it, images stay notes. */
   images?: (a: { draft: DraftRow; brief: WriterBrief; sections: Section[]; ctx: WriterContext; prefix: string }) => Promise<ImagesOut>;
+  /**
+   * The visual agent (visuals/server.ts), for a workspace with ai_settings.visualAgent on: the image step is skipped,
+   * and a run starts on the saved doc. Its tasks are part of the article's.
+   */
+  visuals?: { on: (workspaceId: string) => Promise<boolean>; start: (p: { workspaceId: string; docId: string; draftId: string }) => Promise<void> };
   validate?: (html: string) => Validation;
   model: string;
   now?: () => number;
@@ -135,6 +140,8 @@ export type DraftDeps = {
 export const BUDGET_MS = 90_000; // a turn plus one long call stays under the worker route's 300 seconds
 export const JUDGE_START_MS = 20_000; // the judge's long calls start only this early in a turn, so they fit in it too
 export const MODULE_TRIES = 2; // the first build and one retry
+/** The image step's output when the visual agent makes the visuals instead: no images, no notes for them. */
+const NO_IMAGES: NonNullable<DraftRow["images"]> = { placed: [], missing: [], featured: null };
 const FAQ = "Frequently asked questions";
 
 // ─────────────── the plan ───────────────
@@ -628,6 +635,10 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
     d = { ...d!, ...patch };
     saved = true;
   };
+  // Read once a turn, and only when the images or the doc are reached.
+  const workspaceId = d.workspace_id;
+  const agent: { on?: Promise<boolean> } = {};
+  const visualAgent = () => (agent.on ??= deps.visuals ? deps.visuals.on(workspaceId) : Promise.resolve(false));
 
   // Step 1: sections, one call each, saved one by one.
   const sections = [...d.sections];
@@ -803,7 +814,9 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   }
   const final = d.checked!.sections;
 
-  // Step 4: images. The worker takes the screenshots and draws the rest; this waits for it without paying.
+  // Step 4: images. The worker takes the screenshots and draws the rest; this waits for it without paying. With the
+  // visual agent on, the step is skipped: the agent works on the saved doc (below).
+  if (!d.images && (await visualAgent())) await save({ images: NO_IMAGES, step: "modules" });
   if (!d.images && deps.images) {
     const out = await deps.images({ draft: d, brief, sections: final, ctx, prefix });
     if (out.state === "wait") return { state: "wait", seconds: 15, why: out.why };
@@ -850,6 +863,8 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   const doc = buildDoc(brief, final, built, d.images ?? null, d.styled?.title ?? null, dropped);
   const at = new Date(now()).toISOString();
   const docId = await store.saveDoc(d, doc, at);
+  // Before the draft is ready, so a job that dies here starts it on its retry (a run already going is reused).
+  if (deps.visuals && (await visualAgent())) await deps.visuals.start({ workspaceId: d.workspace_id, docId, draftId: d.id });
   await save({ doc_id: docId, status: "ready", step: "done", words: doc.words, ready_at: at, error: null });
   return { state: "done" };
 }

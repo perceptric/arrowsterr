@@ -39,7 +39,8 @@ const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 type Filter = "all" | "outlines" | "drafts" | "published";
 const stateOf = (r: GridRow): WriteState => writeState({ item: { status: r.topic.status, url: r.topic.url }, brief: r.topic.brief, draft: r.topic.draft, docId: r.doc?.id ?? null });
 
-const making = (r: GridRow) => r.topic.brief?.status === "generating" || r.topic.draft?.status === "generating";
+// A draft the visual agent is still working on counts too: its Write cell says Adding visuals until it's done.
+const making = (r: GridRow) => r.topic.brief?.status === "generating" || r.topic.draft?.status === "generating" || r.topic.draft?.visuals === "running";
 
 /** What the writer is doing on a row right now, if anything, or why it stopped. */
 function jobOf(r: GridRow): { label: string; tone: string; error?: string } | null {

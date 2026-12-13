@@ -21,6 +21,7 @@ import { safeFetch } from "./safeFetch";
 import { POLISH_SCHEMA, POLISH_SYSTEM } from "./writerPolish";
 import { REVIEW_SCHEMA, STYLE_SYSTEM } from "./writerStyle";
 import { draftImages } from "./writerImagesServer";
+import { visualAgentOn } from "./aiSettings";
 
 // The database and paid calls behind the Agentic Writer (writerBrief.ts, writerDraft.ts) and its two jobs:
 // writer_brief (waits for the article research, then writes the brief) and writer_draft (sections, check, modules, doc).
@@ -239,6 +240,20 @@ const draftDeps = (db: SupabaseClient): DraftDeps => ({
   spec: (prefix, prompt, schema) => askJson(prompt, schema, { prefix, model: writerModel(), maxTokens: 3000 }),
   // Screenshots and branded images, made by the worker (writerImagesServer.ts, 057_writer_images.sql).
   images: draftImages(db, writerModel()),
+  // Or, with ai_settings.visualAgent on, the visual agent on the saved doc, at no extra tasks. Loaded when used, as
+  // visuals/server.ts reads writerModel from here.
+  visuals: {
+    on: (workspaceId) => visualAgentOn(db, workspaceId),
+    async start(p) {
+      const { startVisuals } = await import("./visuals/server");
+      try {
+        await startVisuals(db, p);
+      } catch (e) {
+        // The text is done either way: the article stays as written, and Add visuals can run on it later.
+        console.error("Visual agent: the run after the draft didn't start:", e instanceof Error ? e.message : e);
+      }
+    },
+  },
   model: writerModel(),
 });
 

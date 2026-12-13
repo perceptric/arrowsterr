@@ -110,6 +110,8 @@ const LIVE: VisualsEnv = { model: askModel, enqueue, queue: { finish, retry }, n
 const featuredHtml = (title: string, kit: BrandKit | null) => planRenders(imageTasks({ h1: title, images: [] }), null, { title, sections: [] }, kit).renders[0]?.html ?? "";
 
 type StartArgs = { workspaceId: string; docId: string; draftId?: string; by?: string };
+/** Why a run can't start, in words for the person. Any other error is the server's own and is not shown as it is. */
+export class StartError extends Error {}
 
 /** Closes a run as failed, logging instead of throwing: a run left open is closed later as stale (liveRun). */
 async function closeQuietly(db: SupabaseClient, id: string, summary = "") {
@@ -143,9 +145,9 @@ export async function startVisuals(db: SupabaseClient, p: StartArgs, env: Visual
   const running = await liveRun(db, p.docId, env.now());
   if (running) return { runId: running, started: false };
   const doc = await loadDoc(db, p.docId);
-  if (!doc || doc.workspace_id !== p.workspaceId) throw new Error(DELETED);
+  if (!doc || doc.workspace_id !== p.workspaceId) throw new StartError(DELETED);
   const parts = docParts(doc.content ?? EMPTY_DOC);
-  if (!parts.length) throw new Error(EMPTY);
+  if (!parts.length) throw new StartError(EMPTY);
 
   const state: VisualState = { placements: [], notes: [], renders: 0, takes: {}, visuals: {}, headingCount: parts.filter((x) => x.level !== INTRO_LEVEL).length };
   const first: Message = { role: "user", content: articleMap(parts, await mapExtra(db, doc)) };

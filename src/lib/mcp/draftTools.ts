@@ -2,6 +2,9 @@ import "server-only";
 import type { Brand } from "../db";
 import { brandVoiceText, DraftError, getBrief, getDraft, listDrafts, publishDraft, saveDraft, scoreOf, type DraftScope, type DraftSummary } from "../drafts";
 import { requireTrack } from "../entitlements";
+import { TASK_COST } from "../plans";
+import { addVisuals } from "../visuals/add";
+import { visualsOf } from "../visuals/server";
 import { planError, textResult, ToolError, type ToolResult } from "./protocol";
 import type { Ctx, Tool } from "./tools";
 
@@ -24,6 +27,15 @@ async function needSeo(ctx: Ctx) {
   const locked = await requireTrack(ctx.ws, "seo");
   if (locked) throw await planError(locked, "locked");
 }
+
+/** How the draft's visuals stand (visuals/server.ts). A draft no run has touched, or a server without runs yet, has none. */
+const visualsFor = async (ctx: Ctx, docId: string) => {
+  try {
+    return await visualsOf(ctx.db, docId);
+  } catch {
+    return { status: "none" as const };
+  }
+};
 
 /** The service's errors as tool errors, so the person sees the message. */
 async function run<T>(f: () => Promise<T>): Promise<T> {
@@ -103,14 +115,14 @@ export function draftTools(pickBrand: PickBrand): Tool[] {
     {
       name: "get_draft",
       title: "Read a draft",
-      description: "One draft's text as Markdown (or HTML), with its title, keyword, status and meta title, description and slug.",
+      description: "One draft's text as Markdown (or HTML), with its title, keyword, status and meta title, description and slug, and how its visuals stand (add_visuals): none, running, done or failed, with how many went in and how many notes were left.",
       inputSchema: { type: "object", properties: { brand: brandArg, draft: draftArg, format: { type: "string", enum: ["markdown", "html", "both"], description: "Default markdown." } }, required: ["draft"] },
       annotations: { readOnlyHint: true, openWorldHint: false },
       async run(ctx, args) {
         const { s } = await scope(ctx, args, true);
         const format = (["markdown", "html", "both"] as const).find((f) => f === args.format) ?? "markdown";
         const d = await run(() => getDraft(s, str(args.draft), format));
-        return textResult(shown(ctx, d) as unknown as Record<string, unknown>);
+        return textResult({ ...(shown(ctx, d) as unknown as Record<string, unknown>), visuals: await visualsFor(ctx, d.id) });
       },
     },
     {
@@ -181,6 +193,24 @@ export function draftTools(pickBrand: PickBrand): Tool[] {
         const { s } = await scope(ctx, args, true);
         const r = await run(() => scoreOf(s, str(args.draft)));
         return textResult({ draft: shown(ctx, r.draft), ...r.score }, `Score ${r.score.score}/100.${r.score.fixes.length ? ` Fix first: ${r.score.fixes[0]}` : ""}`);
+      },
+    },
+    {
+      name: "add_visuals",
+      title: "Add visuals",
+      description: `Add screenshots, charts and diagrams to a draft where they help the reader, and a featured image when it has none. Runs in the background for a few minutes and only fills parts that have no visual yet; the old text is kept in the draft's version history. get_draft shows how the visuals stand. Uses ${TASK_COST.visuals} tasks, and none when visuals are already going in.`,
+      inputSchema: { type: "object", properties: { brand: brandArg, draft: draftArg }, required: ["draft"] },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      tasks: TASK_COST.visuals,
+      async run(ctx, args) {
+        const { s } = await scope(ctx, args, true);
+        await needSeo(ctx);
+        const d = await run(() => getDraft(s, str(args.draft)));
+        const out = await addVisuals(ctx.db, { workspaceId: ctx.ws, docId: d.id });
+        if ("refused" in out) throw await planError(out.refused);
+        if (!out.ok) throw new ToolError(out.error);
+        const said = out.started ? "The visuals go in over the next few minutes." : "Visuals are already going in, so nothing new started.";
+        return textResult({ draft: { id: d.id, title: d.title }, run_id: out.runId, started: out.started }, `"${d.title}": ${said} Call get_draft to see when they're done.`);
       },
     },
     {

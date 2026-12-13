@@ -17,7 +17,8 @@ export function inWriterAt(extra: Record<string, unknown> | null | undefined): s
 }
 
 export type BriefLite = { id: string; item_id: string; status: BriefStatus; step: "research" | "writing" | "done"; error: string | null; version: number; research_run_id: string | null; title: string | null; updated_at: string };
-export type DraftLite = { id: string; item_id: string; brief_id: string; doc_id: string | null; status: DraftStatus; step: string; error: string | null; version: number; words: number; ready_at: string | null; updated_at: string };
+/** visuals: "running" while the visual agent works on the draft's doc (withVisuals). */
+export type DraftLite = { id: string; item_id: string; brief_id: string; doc_id: string | null; status: DraftStatus; step: string; error: string | null; version: number; words: number; ready_at: string | null; updated_at: string; visuals?: "running" };
 export type Topic = {
   id: string;
   keyword: string;
@@ -35,13 +36,25 @@ const BRIEF_COLS = "id, item_id, status, step, error, version, research_run_id, 
 const DRAFT_COLS = "id, item_id, brief_id, doc_id, status, step, error, version, words, ready_at, updated_at";
 
 /**
+ * Marks the ready drafts whose doc has a visual agent run going (108_visual_agent.sql), so the screens show Adding
+ * visuals and keep asking until it's done. The running runs are few, so they're read whole. Before 108, none are.
+ */
+async function withVisuals(sb: SupabaseClient, drafts: DraftLite[]): Promise<DraftLite[]> {
+  if (!drafts.some((d) => d.status === "ready" && d.doc_id)) return drafts;
+  const { data, error } = await sb.from("agent_runs").select("doc_id").eq("kind", "visuals").eq("status", "running");
+  if (error) return drafts;
+  const running = new Set(((data ?? []) as { doc_id: string }[]).map((r) => r.doc_id));
+  return drafts.map((d) => (d.status === "ready" && d.doc_id && running.has(d.doc_id) ? { ...d, visuals: "running" } : d));
+}
+
+/**
  * The Library's topics, newest first, with their brief and draft: every piece imported from the Editorial Calendar,
  * and every piece that has a brief or draft even if it was taken out, so nothing written goes missing.
  */
 export async function listTopics(sb: SupabaseClient, siteId: string): Promise<Topic[]> {
   const [briefs, drafts] = await Promise.all([sb.from("writer_briefs").select(BRIEF_COLS).eq("site_id", siteId), sb.from("writer_drafts").select(DRAFT_COLS).eq("site_id", siteId)]);
   const b = (check(briefs) ?? []) as unknown as BriefLite[];
-  const d = (check(drafts) ?? []) as unknown as DraftLite[];
+  const d = await withVisuals(sb, (check(drafts) ?? []) as unknown as DraftLite[]);
   const written = [...new Set([...b, ...d].map((x) => x.item_id))];
   const cols = "id, keyword, stage, due_date, status, url, extra";
   const [imported, withDocs] = await Promise.all([
@@ -66,7 +79,8 @@ export async function writerStates(sb: SupabaseClient, siteId: string): Promise<
   const [briefs, drafts] = await Promise.all([sb.from("writer_briefs").select(BRIEF_COLS).eq("site_id", siteId), sb.from("writer_drafts").select(DRAFT_COLS).eq("site_id", siteId)]);
   const out = new Map<string, { brief: BriefLite | null; draft: DraftLite | null }>();
   for (const b of (check(briefs) ?? []) as unknown as BriefLite[]) out.set(b.item_id, { brief: b, draft: out.get(b.item_id)?.draft ?? null });
-  for (const d of (check(drafts) ?? []) as unknown as DraftLite[]) out.set(d.item_id, { brief: out.get(d.item_id)?.brief ?? null, draft: d });
+  const d = await withVisuals(sb, (check(drafts) ?? []) as unknown as DraftLite[]);
+  d.forEach((x) => out.set(x.item_id, { brief: out.get(x.item_id)?.brief ?? null, draft: x }));
   return out;
 }
 
@@ -74,7 +88,7 @@ export async function writerStates(sb: SupabaseClient, siteId: string): Promise<
 export async function writerStateFor(sb: SupabaseClient, itemId: string): Promise<{ brief: BriefLite | null; draft: DraftLite | null }> {
   const [briefs, drafts] = await Promise.all([sb.from("writer_briefs").select(BRIEF_COLS).eq("item_id", itemId).limit(1), sb.from("writer_drafts").select(DRAFT_COLS).eq("item_id", itemId).limit(1)]);
   const b = (check(briefs) ?? []) as unknown as BriefLite[];
-  const d = (check(drafts) ?? []) as unknown as DraftLite[];
+  const d = await withVisuals(sb, (check(drafts) ?? []) as unknown as DraftLite[]);
   return { brief: b[0] ?? null, draft: d[0] ?? null };
 }
 
