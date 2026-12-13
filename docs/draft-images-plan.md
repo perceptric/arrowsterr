@@ -1,100 +1,159 @@
-# Draft images: the algorithm
+# Draft images: an image skill the agent follows
 
-## Where this comes from
+## The idea
 
-The blog posts on arrowsterr.com and tryomniscient.com were made by Claude in coding sessions, and their images look good. Both use the same recipe:
+The agent decides where an image helps the reader, and which kind, while it writes the outline. The rules for that decision live in a skill, so they can be changed without touching code:
 
-- One homepage screenshot under every tool heading (H3), in a browser frame with the domain in the bar.
-- Alt text "{Tool} homepage". Caption "{Tool} homepage, {Month Year}".
-- One WebP file per domain, used again across posts (`/assets/blog/tools/hubspot.com.webp` on Omniscient).
-- A small logo next to each tool in the comparison table.
-- One pricing chart drawn from the numbers in the post.
-- A featured image with the title.
+- **Image planning**, a System skill that ships with the app. It holds the default rules.
+- A workspace can copy it on the Skills page and edit it ("never screenshot competitors", "use our product shots", "a chart in every pricing post"). The writer uses the workspace's copy when there is one.
+- On the outline screen, a person can still edit or remove any planned image (this already works).
 
-The in-app writer doesn't follow this recipe. It plans images in the outline and places them by exact H2 text, so a list with tools under H3s (the Momos draft) gets none. The fix is to run the same recipe inside the app, on the finished draft.
+A second short pass after the draft is written re-checks the plan against the final text, using the same skill.
+
+## How it fits today's code
+
+| Piece | Today | Change |
+|---|---|---|
+| Skills | `src/lib/skills/` holds System skills. `skillsOf` in `src/lib/ask.ts` loads workspace and personal skills from `ask_skills`. The writer already uses writing skills as a cached system prompt (`STYLE_SYSTEM`). | Add an `image-planning` System skill. The writer loads it the same way. |
+| Outline | `briefPrompt` in `writerBrief.ts` has one fixed image rule (line 401). | Replace that rule with the skill, sent as the outline call's system prompt. |
+| Placement | Images match an H2 by exact text. Tools under H3s get nothing, and a renamed H2 loses its images. | Images point at an outline part by id, and say where in it they go. |
+| Making images | The worker takes screenshots and draws charts and diagrams (`scripts/worker.mjs`, `writerImagesServer.ts`). | Add focus and page choice to screenshots, plus a screenshot cache. |
+
+## The skill
+
+`src/lib/skills/defs/writing.ts` gets one new entry. Its SKILL.md says:
+
+```md
+---
+name: image-planning
+description: Decides where an image helps the reader of an article, which kind, and what it shows. The writer reads it when it plans the outline and when it checks the finished draft.
+---
+
+# Image planning
+
+For each part of the outline, ask: would the reader understand this part faster,
+or trust it more, with a picture? Add an image only when the answer is yes, and
+say why in one line. A part with no good reason gets no image.
+
+## When an image makes sense
+
+| The part... | Use | Shows |
+|---|---|---|
+| names a product, tool or site the reader may try | screenshot | the page that matches the article: the pricing page in a pricing article, the feature page in a feature article, the homepage in a "best tools" list |
+| walks through a public screen or page | screenshot | that screen, focused on the part the text talks about |
+| compares 3 or more numbers (prices, scores, counts) | chart | the numbers from the text, with their source |
+| explains a process with 3 or more steps | steps | the steps in order |
+| compares 2 or 3 options on the same traits | comparison | the options side by side |
+| gives things to check or do | checklist | the items |
+| explains the parts of a page or a thing | anatomy | the parts, labeled |
+| shows the brand's own product doing the thing | brand shot | a screen from the brand's media in Knowledge |
+| has a comparison table of tools | logos | each tool's logo in its row |
+
+## When it doesn't
+
+- The intro, definitions, opinions, FAQs and the conclusion, unless a row above fits.
+- A part that is only a few sentences long.
+- Decoration, stock photos and people's faces.
+- A page behind a login.
+- Two images in a row. At most one per part, except one screenshot per tool in a tool list.
+
+## For each image, give
+
+- part: the outline part's id
+- where: "top" (right under the heading), "after: <words from a paragraph>", or "end"
+- kind, why (one line), shows, alt (one plain sentence), caption
+- screenshot: url and focus (words on the page to center on, or empty for the top)
+- chart: each number with its label, and the source it comes from
+```
+
+A workspace's edited copy can change any of these rules. The code still enforces the safety limits in the next section, whatever the skill says.
+
+## The rules code enforces
+
+The skill decides. Code only blocks what must never ship:
+
+- Every chart number must appear in the article text (`unsupportedNumbers`, today).
+- A screenshot URL must pass `vetPage`: public address, robots.txt allowed (today).
+- At most 32 images a draft (today).
+- An image with no `why`, or with a kind the skill doesn't list, is dropped from the outline.
 
 ## The algorithm
 
-Input: a finished draft (any source), its brand and workspace.
-
 ```
-addImages(draft):
-  tools = findTools(draft)                      // step 1
-  for each tool in tools, 3 at a time:
-    shot = cachedShot(tool.domain)              // step 2
-           ?? takeShot(tool.domain)
-    if shot: place it under tool.heading        // step 3
-    else:    put a note under tool.heading
-  addLogos(draft, tools)                        // step 4
-  addPriceChart(draft, tools)                   // step 5
-  addFeaturedImage(draft)                       // step 6
-  save draft
+outline(brief):
+  skill = workspaceCopy("image-planning") ?? systemSkill("image-planning")
+  plan  = claude(system = skill + house rules, prompt = briefPrompt(...))
+  plan.images = clean(plan.images)               // limits above, parts must exist
+
+draft(brief):
+  ... write sections, flow, style, score (today) ...
+  images = recheck(skill, finalText, plan.images)   // step A
+  rows   = queue(images)                            // step B
+  wait for rows (up to 4 min + 30 s per image)
+  doc    = place(doc, rows)                         // step C
 ```
 
-### Step 1. Find the tools
+### Step A. Recheck against the final text
 
-1. Take every H2 and H3 heading.
-2. A heading is a tool when it names a product: "1. HubSpot", "HubSpot CRM", "Intercom Fin". When the draft has a brief, its `examples` list gives the names and URLs.
-3. Get each tool's domain, first hit wins:
-   - the brief's example URL
-   - the first outside link in that section
-   - one Claude call for all names that are left: "name → official domain, or null"
-4. Skip a heading that already has an image under it.
+One short Claude call with the same skill. Input: the final draft and the planned images. It may:
 
-### Step 2. Get the screenshot
+- **keep** an image
+- **move** it, when its part was merged or split
+- **drop** it, when its part was cut or no longer needs it
+- **add** one, when the draft gained a part that fits a rule (for example a tool the outline didn't have)
 
-1. **Cache.** Look for `shots/{domain}/{YYYY-MM}.webp` in the `doc-images` bucket. If one exists from the last 60 days, use it. Most tools show up in many posts, so most shots come from here and cost nothing.
-2. **Take it.** This is the current worker code (`scripts/worker.mjs`):
-   - open `https://{domain}` at 1440 × 900
-   - accept the cookie prompt, press Escape, hide banners and chat bubbles
-   - wait for the page to settle, shoot the top of the page
-3. **Check it.** Reject a blank page or a bot wall (current checks). On a reject, try `https://www.{domain}` once.
-4. **Save it** as WebP at `shots/{domain}/{YYYY-MM}.webp` and record the date.
-5. Give up after 2 tries and leave a note: "Add screenshot: {Tool} ({domain})".
+It returns the final list in the same shape. The code limits apply again.
 
-### Step 3. Place it
+### Step B. Make each image
 
-- Right under the tool heading, before its first paragraph, the same spot as on both blogs.
-- Browser frame with the domain in the bar (the frame the worker already draws).
-- Alt: "{Tool} homepage". Caption: "{Tool} homepage, {Month Year}".
+**Screenshots**
 
-### Step 4. Logos
+1. If the skill gave a homepage URL but the article wants another page (pricing, a feature), read the homepage links and pick the one whose path or text matches (`/pricing`, "Pricing"). Fall back to the URL given.
+2. Look in the cache: `shots/{host}{path}/{YYYY-MM}.webp`. Use a copy from the last 60 days.
+3. If there is none, the worker opens the page at 1440 × 900, accepts cookies and hides pop-ups (today). If the image has a `focus`, it scrolls to the first visible element with those words and clips the shot around it. If the words aren't found, it uses the top of the page.
+4. Reject a blank page, a bot wall, a login wall or a 404 page. Try the homepage once, then give up.
+5. Save as WebP in the cache.
 
-If the draft has a comparison table with one row per tool, put the tool's logo before its name. Logo source: `https://www.google.com/s2/favicons?domain={domain}&sz=64`, copied into the bucket so the post never loads it from Google.
+**Charts and diagrams**: one Claude call writes the specs and the worker draws them (today).
 
-### Step 5. Price chart
+**Brand shots**: pick the image from the brand's Knowledge media whose name or description best matches `shows`.
 
-If two or more tools have a starting price written in the draft, draw one bar chart of those prices with the existing chart template. Every number must appear in the draft text (the current `unsupportedNumbers` check). Place it under the comparison table, or under the first H2 when there is no table. Caption: "Starting price per month, from each tool's pricing page".
+**Logos**: the tool's favicon at 64 px, copied into the bucket.
 
-### Step 6. Featured image
+### Step C. Place each image
 
-Keep the current branded title image (`renderFrame` with the title). Show it in the editor above the H1 and count it in Checks.
+1. Find the outline part by id, at any heading level.
+2. Put the image at `where`: under the heading, after the paragraph with those words, or at the end of the part.
+3. If the part or the words can't be found, put the image in an "Images to place" note at the end of the article. Nothing is dropped without a note.
+4. A failed image becomes a note in its spot: "Add screenshot: Intercom pricing page".
+5. Alt text and caption come from the plan. Screenshot captions get the capture month: "Intercom pricing page, December 2026".
 
-## When it runs
+## Drafts without an outline
 
-- At the end of every draft, from every path: Write draft, the Library grid, Zippie `refresh_page`, MCP `create_draft`.
-- From an **Add images** button in the editor, for any old draft (Momos included).
-- Running it twice changes nothing, because step 1 skips headings that already have an image.
+The Library grid, Zippie `refresh_page`, MCP drafts and imports have no outline. For them, an **Add images** button runs Step A on the draft as it is, with an empty plan, then steps B and C. It skips parts that already have an image, so running it twice adds nothing. This also fixes old drafts like Momos.
 
 ## Checks panel
 
-One line: "Screenshots: 12 of 12 tools", with a warning when any are missing and a link to the first note.
+One Images line: how many images, how many failed, and a warning for any open "Add screenshot" note or "Images to place" note.
 
-## What changes in the code
+## Code changes
 
 | Change | File |
 |---|---|
-| New `addImages(draft)`: steps 1, 3, 4, 5, 6 on the finished doc | new `src/lib/draftImages.ts` |
-| Screenshot cache by domain and month, WebP save | `src/lib/writerImagesServer.ts`, `/api/writer/image-done` |
-| Call `addImages` at the end of every writing path | `writerDraft.ts`, grid writer, `zippieTools.ts`, `mcp/draftTools.ts` |
-| Remove the outline's image planning and the H2 text matching | `writerBrief.ts` (`withExampleShots`, image rule), `writerDraft.ts` (`buildDoc` image placement) |
-| Add images button and the Checks line | editor toolbar, `ArticleReview.tsx` |
-
-The worker, the browser frame, the chart templates, the `writer_images` queue and the publish upload all stay as they are.
+| `image-planning` System skill | `src/lib/skills/defs/writing.ts` |
+| Load the workspace copy or the System skill for the writer | `src/lib/writerServer.ts` (reuse `skillsOf` from `ask.ts`) |
+| Outline call uses the skill as its system prompt; drop the fixed image rule; add `part`, `where`, `why`, `caption`, `focus` to `BriefImage` | `writerBrief.ts`, `writerImageTypes.ts` |
+| Step A recheck call | `writerImages.ts`, `writerDraft.ts` step "images" |
+| Page choice, focus, cache, WebP | `writerImagesServer.ts`, `scripts/worker.mjs`, `/api/writer/image-done` |
+| Place by part id with the "Images to place" fallback | `writerImages.ts` (`imageNodes`), `writerDraft.ts` (`buildDoc`) |
+| Add images button and Checks line | editor toolbar, `ArticleReview.tsx` |
+| Remove `withExampleShots` and H2 text matching | `writerBrief.ts`, `writerDraft.ts` |
 
 ## Tests
 
-- `findTools`: tools under H3s, under H2s, numbered headings, names with no link.
-- Placement: shot lands under the right heading; running twice adds nothing.
-- Cache: a fresh shot is reused; one older than 60 days is taken again.
-- The Momos draft's HTML gets 12 screenshots under its 12 tool headings.
+- The outline uses the workspace's copy of the skill when it exists, else the System one.
+- `clean`: drops an image with no `why`, an unknown kind, or a missing part.
+- Step C: places under H2, H3 and H4 parts; "after" finds the paragraph; a missing part goes to "Images to place".
+- Page choice: a pricing article picks `/pricing` from the homepage links.
+- Cache: a shot from this month is reused; one older than 60 days is taken again.
+- The Momos draft through Add images gets a screenshot under each of its 12 tools.
