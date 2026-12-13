@@ -6,7 +6,8 @@ import { askJson, claudeModel } from "./claude";
 import { UA, safeFetch } from "./safeFetch";
 import type { DraftDeps } from "./writerDraft";
 import { sectionPlain } from "./writerDraft";
-import { imagePath, imageTasks, imagesResult, planRenders, specPrompt, SPECS_SCHEMA, isDrawn, type ImageRow } from "./writerImages";
+import { imagePath, imageTasks, imagesResult, planRenders, specPrompt, SPECS_SCHEMA, isDrawn, sniff, type ImageRow } from "./writerImages";
+import { shotPath } from "./visuals/shots";
 import type { ImagesOut } from "./writerImageTypes";
 import { NOT_READY } from "@/lib/errors";
 
@@ -80,45 +81,54 @@ export function draftImages(db: SupabaseClient, model = process.env.WRITER_MODEL
 }
 
 // ─────────────── the worker ───────────────
-/** The next image for a worker to make, leased for 90 seconds, or null when none is waiting. */
-export async function leaseNextImage(db: SupabaseClient, worker: string): Promise<{ id: number; kind: string; url: string | null; html: string; width: number } | null> {
-  const rows = must(await db.rpc("lease_writer_image", { p_worker: worker, p_lease_seconds: LEASE_S })) as { id: number; kind: string; url: string | null; html: string | null }[] | null;
+/** The next image for a worker to make, leased for 90 seconds, or null when none is waiting. A run's screenshot row also carries its focus. */
+export async function leaseNextImage(db: SupabaseClient, worker: string): Promise<{ id: number; kind: string; url: string | null; html: string; width: number; focus?: string } | null> {
+  const rows = must(await db.rpc("lease_writer_image", { p_worker: worker, p_lease_seconds: LEASE_S })) as { id: number; kind: string; url: string | null; html: string | null; run_id: string | null; focus: string | null }[] | null;
   const r = rows?.[0];
   if (!r) return null;
-  return { id: r.id, kind: r.kind, url: r.url, html: r.html ?? "", width: 1600 };
+  return { id: r.id, kind: r.kind, url: r.url, html: r.html ?? "", width: 1600, ...(r.run_id && r.focus ? { focus: r.focus } : {}) };
 }
 
-type Leased = { id: number; workspace_id: string; draft_id: string; version: number; n: number; status: string; locked_by: string | null; attempts: number };
+type Leased = { id: number; workspace_id: string; draft_id: string | null; run_id: string | null; url: string | null; focus: string | null; cache_key: string | null; version: number; n: number; status: string; locked_by: string | null; attempts: number };
 async function leased(db: SupabaseClient, worker: string, id: number) {
-  const r = must(await db.from("writer_images").select("id, workspace_id, draft_id, version, n, status, locked_by, attempts").eq("id", id).maybeSingle()) as Leased | null;
+  const r = must(await db.from("writer_images").select("id, workspace_id, draft_id, run_id, url, focus, cache_key, version, n, status, locked_by, attempts").eq("id", id).maybeSingle()) as Leased | null;
   return r && r.status === "working" && r.locked_by === worker ? r : null;
 }
 
-/** The file's real type from its first bytes. Only PNG and JPEG come from the worker. */
-export function sniff(b: Uint8Array): "png" | "jpg" | null {
-  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
-  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
-  return null;
-}
+/** What the worker saw on a screenshot's page. */
+export type ImageMeta = { title?: string; finalUrl?: string; focusFound?: boolean };
+const META_TEXT = 500;
+const CONTENT_TYPE = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" } as const;
 
 /** The picture the worker made: saved at the image's own path (a retry overwrites it) and the row marked done. */
-export async function saveImage(db: SupabaseClient, worker: string, id: number, bytes: Uint8Array, size: { width: number; height: number }): Promise<{ ok: boolean; error?: string }> {
+export async function saveImage(db: SupabaseClient, worker: string, id: number, bytes: Uint8Array, size: { width: number; height: number }, meta: ImageMeta = {}): Promise<{ ok: boolean; error?: string }> {
   const row = await leased(db, worker, id);
   if (!row) return { ok: false, error: "This image is not leased to this worker." };
   const ext = sniff(bytes);
-  if (!ext) return { ok: false, error: "Send a PNG or a JPEG." };
+  if (!ext) return { ok: false, error: "Send a PNG, a JPEG or a WebP." };
   if (bytes.length > MAX_BYTES) return { ok: false, error: "The image is too big." };
   const width = Math.round(size.width);
   const height = Math.round(size.height);
   if (!(width > 0 && width <= 4000 && height > 0 && height <= 8000)) return { ok: false, error: "Send the image's width and height." };
-  const path = imagePath(row.workspace_id, row.draft_id, row.version, row.n, ext);
-  const { error } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: ext === "png" ? "image/png" : "image/jpeg", upsert: true });
+  const path = imagePath(row.workspace_id, row.draft_id ?? row.run_id ?? "", row.version, row.n, ext);
+  const contentType = CONTENT_TYPE[ext];
+  const { error } = await db.storage.from(BUCKET).upload(path, bytes, { contentType, upsert: true });
   if (error) throw new Error(error.message);
+  const title = meta.title?.slice(0, META_TEXT);
+  const finalUrl = meta.finalUrl?.slice(0, META_TEXT);
+  if (row.run_id && row.cache_key) {
+    const cached = shotPath(row.cache_key);
+    const up = await db.storage.from(BUCKET).upload(cached, bytes, { contentType, upsert: true });
+    if (up.error) throw new Error(up.error.message);
+    must(
+      await db.from("page_shots").upsert({ key: row.cache_key, url: row.url, focus: row.focus ?? "", path: cached, width, height, page_title: title ?? null, final_url: finalUrl ?? null, focus_found: meta.focusFound ?? null, taken_at: stamp() }),
+    );
+  }
   const publicUrl = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
   must(
     await db
       .from("writer_images")
-      .update({ status: "done", path, public_url: publicUrl, width, height, error: null, locked_until: null, updated_at: stamp() })
+      .update({ status: "done", path, public_url: publicUrl, width, height, page_title: title ?? null, final_url: finalUrl ?? null, focus_found: meta.focusFound ?? null, error: null, locked_until: null, updated_at: stamp() })
       .eq("id", id)
       .eq("locked_by", worker)
       .eq("status", "working"),

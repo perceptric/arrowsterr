@@ -183,5 +183,17 @@ export const missingNote = (m: MissingImage) => ({
 });
 
 /** A file name for an image: the same for the same draft version and n, so a retry overwrites it. */
-export const imagePath = (workspaceId: string, draftId: string, version: number, n: number, ext: "png" | "jpg") => `${workspaceId}/${draftId}/${version}/${n}.${ext}`;
+export const imagePath = (workspaceId: string, draftId: string, version: number, n: number, ext: "png" | "jpg" | "webp") => `${workspaceId}/${draftId}/${version}/${n}.${ext}`;
 
+
+const hasAscii = (b: Uint8Array, at: number, text: string) => [...text].every((c, i) => b[at + i] === c.charCodeAt(0));
+const WEBP_HEAD = 12; // "RIFF", four size bytes, "WEBP"
+const WEBP_TAG_AT = 8;
+
+/** The file's real type from its first bytes: PNG, JPEG or WebP. */
+export function sniff(b: Uint8Array): "png" | "jpg" | "webp" | null {
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
+  if (b.length >= WEBP_HEAD && hasAscii(b, 0, "RIFF") && hasAscii(b, WEBP_TAG_AT, "WEBP")) return "webp";
+  return null;
+}
