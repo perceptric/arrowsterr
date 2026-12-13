@@ -23,8 +23,8 @@ import { BUCKET, vetDeps } from "../writerImagesServer";
 import { publishAfterDraft } from "../writerPublish";
 import { writerModel } from "../writerServer";
 import { pageFacts } from "../zippieCrawl";
-import { articleMap, docParts } from "./parts";
-import { applyVisuals, findPart } from "./place";
+import { articleMap, docParts, INTRO_LEVEL } from "./parts";
+import { applyVisuals, findPart, noteNode, visualNoteText } from "./place";
 import { addImageRow, cachedShot, closeRun, FEATURED_N, featuredRow, kitOf, loadDoc, loadRun, mapExtra, must, openRun, runStatus, stamp, UNIQUE_VIOLATION, workerRows, type DocRow, type RunResult, type VisualRun } from "./serverRows";
 import { fresh, shotKey } from "./shots";
 import { visualTools, type VisualCtx, type VisualState } from "./tools";
@@ -42,7 +42,6 @@ const CACHE_WRITE_WEIGHT = 1.25;
 const CACHE = { type: "ephemeral" } as const;
 const PAGE_TIMEOUT_MS = 15_000;
 const PAGE_MAX_BYTES = 2_000_000;
-const INTRO_LEVEL = 0;
 const FAILED_NOTE = "Visuals couldn't be finished. Run Add visuals again.";
 const VERSION_LABEL = "Before visuals were added";
 const DELETED = "This article was deleted.";
@@ -264,10 +263,6 @@ export async function agentRunJob(db: SupabaseClient, job: Job, env: VisualsEnv 
 }
 
 // ─────────────── finishing ───────────────
-const noteNode = (text: string): PmNode => ({ type: "note", attrs: { kind: "visual" }, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
-const visualNoteText = (b: PmNode) =>
-  b.type === "note" && b.attrs?.kind === "visual" ? (b.content ?? []).flatMap((c) => c.content ?? []).map((t) => t.text ?? "").join("").trim() : null;
-
 /** The notes not already in their part: a retried finish must not add them twice. A note whose part is gone is looked for anywhere. */
 function newNotes(doc: PmNode, notes: VisualNote[], headingCount: number): VisualNote[] {
   const blocks = doc.content ?? [];

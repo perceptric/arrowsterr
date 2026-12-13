@@ -37,11 +37,14 @@ function plain(n: PmNode): string {
   return (n.content ?? []).map(plain).join(n.type === "paragraph" ? "" : "\n");
 }
 
-const noteNode = (text: string): PmNode => ({
-  type: "note",
-  attrs: { kind: "visual" },
-  content: [{ type: "paragraph", content: [{ type: "text", text }] }],
-});
+const VISUAL_NOTE = "visual";
+
+/** A note the visual agent leaves for a person. The note node holds inline text (writerNodes.ts Note: content "inline*"). */
+export const noteNode = (text: string): PmNode => ({ type: "note", attrs: { kind: VISUAL_NOTE }, content: [{ type: "text", text }] });
+
+/** A visual note's text, or null for any other block. */
+export const visualNoteText = (b: PmNode): string | null =>
+  b.type === "note" && b.attrs?.kind === VISUAL_NOTE ? (b.content ?? []).map((t) => t.text ?? "").join("").trim() : null;
 
 const imageNode = (pl: Placement): PmNode => ({
   type: "image",

@@ -173,8 +173,8 @@ test("visual notes go at the top of their part with kind visual", () => {
   const note = blocks(out.doc)[1];
   assert.equal(note.type, "note");
   assert.deepEqual(note.attrs, { kind: "visual" });
-  assert.equal(note.content?.[0].type, "paragraph");
-  assert.ok(textOf(out.doc).includes("Add a chart here."));
+  // The note node holds inline text (writerNodes.ts Note: content "inline*"), never a paragraph.
+  assert.deepEqual(note.content, [{ type: "text", text: "Add a chart here." }]);
 });
 
 // ─────────────── repeated headings ───────────────

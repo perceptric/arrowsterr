@@ -36,6 +36,7 @@ const RULES_NOTE = "Add a screenshot of the rules page: it needs a login.";
 const SUMMARY = "Nothing to picture: a how-to with no tools.";
 const MAX_TOKENS = 16_000;
 const LONG_AGO = "2026-01-01T00:00:00.000Z";
+const RULES_HEADING = 5; // "Write the rules" once a person added a section above it
 
 const p = (text: string): PmNode => ({ type: "paragraph", content: [{ type: "text", text }] });
 const h = (level: number, text: string): PmNode => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
@@ -56,7 +57,8 @@ const runOf = (db: FakeDb) => db.tables.agent_runs[0] as Row & { id: string; sta
 const blocks = (db: FakeDb) => docOf(db).content.content ?? [];
 const types = (db: FakeDb) => blocks(db).map((b) => b.type);
 const images = (db: FakeDb) => blocks(db).filter((b) => b.type === "image");
-const noteText = (b: PmNode) => (b.content ?? []).flatMap((x) => x.content ?? []).map((x) => x.text).join("");
+/** A visual note's text: the note node holds inline text (writerNodes.ts Note: content "inline*"). */
+const noteText = (b: PmNode) => (b.content ?? []).map((x) => x.text).join("");
 const notesWith = (db: FakeDb, text: string) => blocks(db).filter((b) => b.type === "note" && noteText(b) === text);
 
 const call = (id: string, name: string, input: Row): Block => ({ type: "tool_use", id, name, input });
@@ -175,7 +177,7 @@ test("finishVisuals keeps a person's edit made during the run", async () => {
   await finishVisuals(db as never, runOf(db) as never, "done");
 
   assert.deepEqual(types(db), ["paragraph", "heading", "paragraph", "heading", "paragraph", "heading", "image", "paragraph"]);
-  assert.equal(noteText({ type: "x", content: [blocks(db)[5]] }), "Write the rules");
+  assert.equal(noteText(blocks(db)[RULES_HEADING]), "Write the rules");
   assert.ok(JSON.stringify(docOf(db).content).includes("You need an Intercom plan."));
   assert.ok(JSON.stringify(docOf(db).content).includes("refunds and returns"));
   assert.ok(JSON.stringify(db.tables.doc_versions[0].content).includes("refunds and returns"));
