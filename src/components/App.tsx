@@ -102,7 +102,7 @@ const PDF_OF: Partial<Record<Page, PdfPage>> = { prompts: "prompts", competitors
 /** Pages with Share, a frozen link anyone can open (docs/reports.md, section 32.7). */
 const SHARE_OF: Partial<Record<Page, "prompts" | "competitors">> = { prompts: "prompts", competitors: "competitors" };
 
-/** Each page's address. "/" opens Prompts. */
+/** Each page's address. "/" opens Analytics. */
 const SLUGS: Record<Page, string> = {
   prompts: "/prompts",
   competitors: "/competitors",
@@ -168,7 +168,7 @@ const ALIASES: Record<string, Page> = {
 const isSettings = (p: Page): p is SettingsTab => SETTINGS_TABS.some((t) => t.id === p);
 const pageFromPath = (path: string): Page => {
   const p = path.replace(/\/+$/, "") || "/";
-  return (Object.entries(SLUGS).find(([, slug]) => slug === p)?.[0] as Page | undefined) ?? ALIASES[p] ?? "prompts";
+  return (Object.entries(SLUGS).find(([, slug]) => slug === p)?.[0] as Page | undefined) ?? ALIASES[p] ?? "traffic";
 };
 const PENDING_BRAND = "arrowsterr.brand.pending";
 /** Adding a brand has its own address. */
@@ -731,8 +731,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
         onDone={onboard}
         onExit={() => {
           setAdding(false);
-          // A plan with SEO Research only lands on the Calendar; everyone else on their prompts.
-          go(plan && !plan.open.visibility ? "calendar" : "prompts");
+          // A plan with SEO Research only lands on the Calendar; everyone else on Analytics.
+          go(plan && !plan.open.visibility ? "calendar" : "traffic");
         }}
         engines={engines ?? []}
         checkEvery={plan?.limits.checkEvery ?? 1}
@@ -783,7 +783,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           setWsId(id);
           setBrands(null);
           setTopic("All");
-          go("prompts");
+          go("traffic");
         }}
         onNewWorkspace={async (name) => {
           const id = await createWorkspace(sb, name);
@@ -1118,7 +1118,7 @@ const ROLE_LABEL = { owner: "Owner", admin: "Admin", editor: "Editor", viewer: "
 
 /** The toolset a page belongs to. Starter opens one of them. */
 const trackOf = (page: Page): Track | null =>
-  ["prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "gap", "calendar", "writer", "library"].includes(page) ? "seo" : null;
+  ["traffic", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "gap", "calendar", "writer", "library"].includes(page) ? "seo" : null;
 
 /** The big modules of the app. Each opens to its own pages. */
 const NAV: { group: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
@@ -1225,7 +1225,7 @@ function Sidebar({
   const wsMenu = useAnchoredPop();
   const z = useZippie();
   // Home and Zippie, the two tabs on top (Lightfield style). Home goes back to the last app page.
-  const [lastHome, setLastHome] = useState<Page>(isZippie(page) ? "prompts" : page);
+  const [lastHome, setLastHome] = useState<Page>(isZippie(page) ? "traffic" : page);
   if (!isZippie(page) && page !== lastHome) setLastHome(page);
   const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
   // On a phone the pages fold into a menu button, so the page comes first.
