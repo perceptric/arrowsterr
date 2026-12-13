@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DocSaver, sameJson, saveSectionInto, type DocCopy } from "../src/lib/docSaver.ts";
+import { partNodes, type Part } from "../src/lib/articleGrid.ts";
 import type { PmNode } from "../src/lib/docHtml.ts";
 
 // The server's article, as a fake: updated_at moves on every write, and a write with an old updated_at is refused.
@@ -212,4 +213,48 @@ test("JSON from the database counts as the same whatever order its keys come bac
   assert.equal(sameJson([p("a")], [p("b")]), false);
   assert.equal(sameJson({ a: 1 }, { a: 1, b: null }), false);
   assert.equal(sameJson(["a", "b"], ["b", "a"]), false);
+});
+
+// The panel as SectionPanel runs it: base starts as the section it opened with, then is what each save says the
+// article now holds. The article may not keep a section exactly as typed (replacePart puts the H2 back on top and
+// splits off an H2 typed inside), so base must be the section as written, not as sent.
+const H3 = 3;
+const h3 = (text: string): PmNode => ({ type: "heading", attrs: { level: H3 }, content: [t(text)] });
+async function panelSaves(s: ReturnType<typeof gridServer>, part: Part, edits: PmNode[][]) {
+  let doc: GDoc = s.row;
+  let base = partNodes(doc.content, part);
+  const results: string[] = [];
+  for (const mine of edits) {
+    const out = await saveSectionInto(s.io, doc, part, mine, base);
+    assert.ok(Array.isArray(out.nodes), "every save says what the article now holds");
+    doc = out.doc;
+    base = out.nodes;
+    results.push(out.saved ? "saved" : "conflict");
+  }
+  return results;
+}
+const opened = (): GDoc => ({ content: article(p("Intro"), h2("HubSpot"), p("Old"), h2("Pipedrive"), p("Pipe")), updated_at: START, words: 0 });
+
+test("a section whose H2 became an H3 saves again and again, with no one else writing", async () => {
+  const s = gridServer(opened());
+  assert.deepEqual(await panelSaves(s, 0, [[h3("HubSpot"), p("Old a")], [h3("HubSpot"), p("Old ab")]]), ["saved", "saved"]);
+  assert.deepEqual(partNodes(s.row.content, 0), [h2("HubSpot"), h3("HubSpot"), p("Old ab")]);
+});
+
+test("a section whose heading was deleted saves again and again, with no one else writing", async () => {
+  const s = gridServer(opened());
+  assert.deepEqual(await panelSaves(s, 0, [[p("Old a")], [p("Old ab")]]), ["saved", "saved"]);
+  assert.deepEqual(partNodes(s.row.content, 0), [h2("HubSpot"), p("Old ab")]);
+});
+
+test("an intro with an H2 typed into it saves again and again, with no one else writing", async () => {
+  const s = gridServer(opened());
+  assert.deepEqual(await panelSaves(s, "intro", [[p("Intro"), h2("New")], [p("Intro a"), h2("New")]]), ["saved", "saved"]);
+  assert.deepEqual(partNodes(s.row.content, "intro"), [p("Intro a")]);
+});
+
+test("a saved section comes back as the article now holds it", async () => {
+  const s = gridServer(opened());
+  const out = await saveSectionInto(s.io, s.row, 0, [p("No heading")], [h2("HubSpot"), p("Old")]);
+  assert.deepEqual(out, { saved: true, doc: s.row, nodes: [h2("HubSpot"), p("No heading")] });
 });

@@ -205,15 +205,17 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
   /**
    * Save one section into the latest copy of its doc, never over someone else's newer copy (docSaver.ts). base is the
    * section as the panel's copy began: when the article's own section changed since (visuals went in), nothing is
-   * written and the article's section comes back for the panel to load. Generate leaves base out.
+   * written. Either way the section comes back as the article now holds it. Generate leaves base out.
    */
-  async function saveSection(itemId: string, pair: number, nodes: PmNode[], base?: PmNode[]): Promise<PmNode[] | null> {
+  async function saveSection(itemId: string, pair: number, nodes: PmNode[], base?: PmNode[]): Promise<{ saved: boolean; nodes: PmNode[] }> {
     const r = rowOf(itemId);
-    if (!r?.doc) return null;
+    if (!r?.doc) return { saved: true, nodes };
     const id = r.doc.id;
     const out = await saveSectionInto({ load: () => getGridDoc(sb, id), saveIf: (content, since) => saveGridDoc(sb, id, content, since) }, r.doc, partOfPair(pair), nodes, base);
-    patchRow(itemId, (x) => ({ ...x, doc: out.doc }));
-    return out.saved ? null : out.nodes;
+    // Only the text: a meta edit made while this saved stays.
+    const { content, words, updated_at } = out.doc;
+    patchRow(itemId, (x) => (x.doc ? { ...x, doc: { ...x.doc, content, words, updated_at } } : x));
+    return { saved: out.saved, nodes: out.nodes };
   }
 
   /** Keep a section's text in History, in the article as it is now, when the article's own section took its place. */

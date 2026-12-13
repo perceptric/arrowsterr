@@ -49,10 +49,11 @@ export function SectionPanel({
   notes: SectionNotes | null;
   canEdit: boolean;
   /**
-   * Save the section. base is the section as this copy began. Returns null when saved, or the article's own section
-   * when someone else changed it since (the visual agent), for the panel to load instead.
+   * Save the section. base is the section as this copy began. nodes comes back as the article now holds the section:
+   * as written when saved (the article can keep its H2 on top or split off an H2 typed inside), or, when someone else
+   * changed it since (the visual agent), their section for the panel to load instead.
    */
-  onSave: (nodes: PmNode[], base: PmNode[]) => Promise<PmNode[] | null>;
+  onSave: (nodes: PmNode[], base: PmNode[]) => Promise<{ saved: boolean; nodes: PmNode[] }>;
   /** Keep the section's text in History. */
   onKeep: (nodes: PmNode[]) => Promise<void>;
   onMove: (step: -1 | 1) => void;
@@ -73,7 +74,8 @@ export function SectionPanel({
     saveRef.current = onSave;
     keepRef.current = onKeep;
   });
-  // The section as this copy began, then as last saved: a save checks the article's own section is still this.
+  // The section as this copy began, then as the article holds it after each save: a save checks the article's own
+  // section is still this.
   const base = useRef(nodes);
   // Saves run one after another, each from the one before.
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -94,9 +96,9 @@ export function SectionPanel({
     return inTurn(async () => {
       const mine = nodesOf(ed);
       try {
-        const theirs = await saveRef.current(mine, base.current);
-        if (theirs) return await takeTheirs(ed, theirs);
-        base.current = mine;
+        const out = await saveRef.current(mine, base.current);
+        if (!out.saved) return await takeTheirs(ed, out.nodes);
+        base.current = out.nodes;
         setState({ s: "saved" });
       } catch (e) {
         setState({ s: "error", note: errorText(e) });
@@ -154,7 +156,7 @@ export function SectionPanel({
       const mine = nodesOf(editor);
       void inTurn(async () => {
         try {
-          if (await saveRef.current(mine, base.current)) await keepRef.current(mine);
+          if (!(await saveRef.current(mine, base.current)).saved) await keepRef.current(mine);
         } catch {
           // The panel is gone. What was typed before the last pause is saved.
         }

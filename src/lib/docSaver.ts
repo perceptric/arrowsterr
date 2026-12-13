@@ -152,8 +152,13 @@ export type SectionIo<D extends SectionDoc> = {
   /** Write the content only if the article's updated_at is still `since`: what was written, or null when it isn't. */
   saveIf: (content: PmNode, since: string) => Promise<{ updated_at: string; words: number } | null>;
 };
-/** saved: the article as written. Not saved: the article's own section (nodes) changed, for the panel to load. */
-export type SectionResult<D> = { saved: true; doc: D } | { saved: false; doc: D; nodes: PmNode[] };
+/**
+ * doc: the article as written, or as read when not saved. nodes: the section as the article now holds it. Saved, that
+ * is the section as written, which is not always as sent (replacePart puts the H2 back on top and splits off an H2
+ * typed inside), so it is the panel's next base. Not saved, it is the section someone else changed, for the panel to
+ * load.
+ */
+export type SectionResult<D> = { saved: boolean; doc: D; nodes: PmNode[] };
 
 /** How many times a section save reads the article again when it keeps changing underneath. */
 const SECTION_TRIES = 3;
@@ -174,7 +179,7 @@ export async function saveSectionInto<D extends SectionDoc>(io: SectionIo<D>, do
     } else {
       const content = replacePart(d.content, part, nodes);
       const wrote = await io.saveIf(content, d.updated_at);
-      if (wrote) return { saved: true, doc: { ...d, content, ...wrote } };
+      if (wrote) return { saved: true, doc: { ...d, content, ...wrote }, nodes: partNodes(content, part) };
     }
     return attempt(await io.load(), true, left - 1);
   };
