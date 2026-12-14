@@ -1,11 +1,15 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cardsFrom, visualsOf, type SectionCard, type VisualChip } from "@/lib/articleNotes";
 import type { RunAuth } from "@/lib/runner";
 import type { WriterBrief } from "@/lib/writerBrief";
 import { getBrief, type FullBrief } from "@/lib/writerLibrary";
+import { briefMarkdown } from "@/lib/briefDoc";
+import { answered, countTerm, type DocSection } from "@/lib/draftTerms";
+import { relevance } from "@/lib/promptCoverage";
+import { askConfirm } from "../Dialogs";
 import { Modal } from "../reports/Dialog";
 import { post } from "../research/shared";
 import { ErrorNote, Thinking } from "../ui";
@@ -18,10 +22,15 @@ import { errorText } from "@/lib/errors";
 // the Google preview (Edit opens the title, URL and description), then the outline as headings with their H3s. A
 // section opens in place under its heading: its heading, goal, the searches it answers, its H3s, what it covers and
 // its visuals, each a card with a sketch drawn from the brief's data. J and K move between sections, Esc closes one.
+// Above the outline: the plan (searcher intent, format, length against the top pages) and the title options, one in
+// use. Sections and their H3s can be added and removed. Under the outline, Coverage says which of the brief's terms and
+// the searchers' questions the outline holds, with Add as H2 for a question it misses. Export brief downloads Markdown.
 // Write asks once, then starts the draft.
-// Every edit saves through the agentic-writer "edit" action (editBrief).
+// Every edit saves through the agentic-writer "edit" action (editBrief); sections through its sections list (editSections).
 
 type Patch = Record<string, unknown>;
+/** One H2 for editSections: the old section it keeps (null for a new one), its heading and its H3 titles. */
+type SectionRow = { from: number | null; h2: string; h3: string[] };
 type Live = { h1: string; slug: string; meta: string };
 
 const svg = (d: React.ReactNode, size = 16) => (
@@ -140,6 +149,11 @@ export function OutlineView({
         {row ? <StateTag status={row.status} /> : null}
       </span>
       <span className="flex items-center gap-3">
+        {b ? (
+          <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => download(`${fileName(b.slug || row?.keyword || "brief")}-brief.md`, briefMarkdown(row?.keyword ?? "", b))}>
+            Export brief
+          </button>
+        ) : null}
         {b && canEdit ? (
           <span className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-muted" aria-live="polite">
             <i className={`inline-block h-1.5 w-1.5 rounded-full ${saving ? "bg-warn" : "bg-pos"}`} aria-hidden="true" />
@@ -176,6 +190,16 @@ export function OutlineView({
   const monthly = [...new Set(b.outline.flatMap((p) => p.searches ?? []))].reduce((n, q) => n + (volumes.get(q) ?? 0), 0);
   const h2s = cards.filter((c) => c.key !== "intro").length;
   const facts = [row.keyword, plural(h2s, "section"), `~${words.toLocaleString("en-US")} words`, ...(monthly ? [`${compact(monthly)} searches a month`] : [])].filter(Boolean);
+
+  // Sections for editSections: each kept by its index, with its H3 titles.
+  const rows: SectionRow[] = b.outline.map((o, i) => ({ from: i, h2: o.h2, h3: o.h3.map((h) => h.title) }));
+  const addH2 = (h2: string) => void save({ sections: [...rows, { from: null, h2, h3: [] }] });
+  const setH3s = (i: number, h3: string[]) => void save({ sections: rows.map((r, k) => (k === i ? { ...r, h3 } : r)) });
+  const removeH2 = async (i: number) => {
+    const ok = await askConfirm({ title: `Remove “${b.outline[i]?.h2 ?? "this section"}”?`, text: "Its points and the visuals planned under it go too.", action: "Remove" });
+    if (ok) await save({ sections: rows.filter((_, k) => k !== i) });
+  };
+  const indexOf = (c: SectionCard) => (c.key === "intro" ? -1 : Number(c.key.slice(H2_KEY.length)));
 
   const commands = (): Command[] => [
     ...cards.map((c, i) => ({ group: "Sections", label: c.key === "intro" ? "Intro" : `${i}. ${sectionName(c)}`, run: () => setSel(c.key) })),
@@ -216,6 +240,9 @@ export function OutlineView({
         </p>
       </header>
 
+      <Plan brief={b} words={words} />
+      <Titles brief={b} disabled={!editable} onUse={(h1) => void save({ h1 })} />
+
       <SearchListing key={`${b.h1}|${b.slug}|${b.metaDescription}`} brief={b} keyword={row.keyword} domain={domain} disabled={!editable} onSave={save} />
 
       <section className="flex flex-col gap-3" aria-label="Outline">
@@ -235,10 +262,19 @@ export function OutlineView({
               onToggle={() => setSel((s) => (s === c.key ? null : c.key))}
               onSave={(patch) => save({ cards: [{ key: c.key, ...patch }] })}
               onVisual={(v, edit) => save(edit ? { visuals: [{ kind: v.kind, id: v.id, ...edit }] } : v.kind === "image" ? { removeImages: [v.id] } : { removeModules: [v.id] })}
+              onH3s={editable && indexOf(c) >= 0 ? (h3) => setH3s(indexOf(c), h3) : undefined}
+              onRemove={editable && indexOf(c) >= 0 && rows.length > 1 ? () => void removeH2(indexOf(c)) : undefined}
             />
           ))}
+          {editable ? (
+            <li className="border-t border-rule-faint px-6 py-4 pl-15">
+              <AddLine label="Add H2" placeholder="New section heading" onAdd={addH2} />
+            </li>
+          ) : null}
         </ol>
       </section>
+
+      <Coverage brief={b} cards={cards} onAdd={editable ? addH2 : undefined} />
 
       {asking ? (
         <WriteDialog
@@ -272,6 +308,8 @@ function Section({
   onToggle,
   onSave,
   onVisual,
+  onH3s,
+  onRemove,
 }: {
   card: SectionCard;
   n: number;
@@ -286,6 +324,10 @@ function Section({
   onToggle: () => void;
   onSave: (patch: Patch) => void;
   onVisual: OnVisual;
+  /** Change the section's H3s. Leave out when they can't change. */
+  onH3s?: (h3: string[]) => void;
+  /** Remove the section. Leave out when it can't go. */
+  onRemove?: () => void;
 }) {
   const intro = card.key === "intro";
   const volume = searches.reduce((v, q) => v + q.volume, 0);
@@ -328,7 +370,7 @@ function Section({
           {chevron}
         </button>
       )}
-      {open ? <SectionDetail key={card.key} card={card} searches={searches} h3s={h3s} visuals={visuals} disabled={disabled} fixed={fixed} onSave={onSave} onVisual={onVisual} /> : null}
+      {open ? <SectionDetail key={card.key} card={card} searches={searches} h3s={h3s} visuals={visuals} disabled={disabled} fixed={fixed} onSave={onSave} onVisual={onVisual} onH3s={onH3s} onRemove={onRemove} /> : null}
     </li>
   );
 }
@@ -447,6 +489,8 @@ function SectionDetail({
   fixed,
   onSave,
   onVisual,
+  onH3s,
+  onRemove,
 }: {
   card: SectionCard;
   searches: Searched[];
@@ -456,6 +500,8 @@ function SectionDetail({
   fixed: boolean;
   onSave: (patch: Patch) => void;
   onVisual: OnVisual;
+  onH3s?: (h3: string[]) => void;
+  onRemove?: () => void;
 }) {
   const block = (label: string, body: React.ReactNode) => (
     <div className="flex flex-col gap-2.5">
@@ -481,18 +527,7 @@ function SectionDetail({
           )
         : null}
 
-      {h3s.length
-        ? block(
-            "Subheadings",
-            <ul className="flex flex-col gap-1.5">
-              {h3s.map((h) => (
-                <li key={h} className="text-[15px] text-ink">
-                  {h}
-                </li>
-              ))}
-            </ul>,
-          )
-        : null}
+      {h3s.length || onH3s ? block("Subheadings", <SubHeadings h3s={h3s} onChange={onH3s} />) : null}
 
       <Points key={card.points.join("\n")} points={card.points} disabled={disabled} onSave={(points) => onSave({ points })} />
 
@@ -506,6 +541,12 @@ function SectionDetail({
             </div>,
           )
         : null}
+
+      {onRemove ? (
+        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm self-start" onClick={onRemove}>
+          Remove section
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -706,5 +747,219 @@ function WriteDialog({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** A section card's key is "h2-" and the section's index. */
+const H2_KEY = "h2-";
+// Runs of characters that don't belong in a file name: matches " & " in "crm & sales", rejects "crm-sales".
+// https://regex101.com/?regex=%5CW%2B&testString=crm%20%26%20sales&flags=g
+const NOT_FILE = /\W+/g;
+const fileName = (s: string) => s.replace(NOT_FILE, "-").toLowerCase();
+
+/** Save a file from the browser. */
+function download(file: string, body: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([body], { type: "text/markdown" }));
+  a.download = file;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+const num = (x: number) => x.toLocaleString("en-US");
+
+/** What the piece is for and how it's built: the searchers' intent, the format the top pages use, and the length. */
+function Plan({ brief, words }: { brief: WriterBrief; words: number }) {
+  const shape = brief.shape;
+  const typical = brief.bar?.words;
+  return (
+    <section className="aw-props rounded-aw-lg border border-rule bg-white" aria-label="Plan">
+      {brief.searchIntent ? (
+        <div className="aw-props__row py-2">
+          <span className="aw-props__label self-start pt-0.5">Searcher intent</span>
+          <span className="min-w-0 flex-1 self-start text-[14px] leading-relaxed text-ink">{brief.searchIntent}</span>
+        </div>
+      ) : null}
+      {shape?.picked ? (
+        <div className="aw-props__row py-2">
+          <span className="aw-props__label self-start pt-0.5">Format</span>
+          <span className="flex min-w-0 flex-1 self-start flex-col gap-1 text-[14px] text-ink">
+            <span className="flex flex-wrap items-center gap-2">
+              {shape.picked}
+              {shape.picked === shape.usual ? <span className="aw-status aw-status--ranked">Best match</span> : <span className="text-[13px] text-muted">Most top pages: {shape.usual}</span>}
+            </span>
+            {shape.why ? <span className="text-[13px] leading-relaxed text-muted">{shape.why}</span> : null}
+          </span>
+        </div>
+      ) : null}
+      <div className="aw-props__row py-2">
+        <span className="aw-props__label">Length</span>
+        <span className="aw-num min-w-0 flex-1 text-[14px] text-ink">
+          About {num(words)} words
+          {typical ? (
+            <span className="text-muted">
+              {" "}
+              · Top pages run {num(typical.low)}–{num(typical.high)}
+            </span>
+          ) : null}
+        </span>
+      </div>
+      {brief.reader ? (
+        <div className="aw-props__row py-2">
+          <span className="aw-props__label self-start pt-0.5">Reader</span>
+          <span className="min-w-0 flex-1 self-start text-[14px] leading-relaxed text-ink">{brief.reader}</span>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** The brief's title options: the one in use, and Use on the others to make it the H1. */
+function Titles({ brief, disabled, onUse }: { brief: WriterBrief; disabled: boolean; onUse: (h1: string) => void }) {
+  const titles = [...new Set(brief.titles.map((t) => t.trim()).filter(Boolean))];
+  if (titles.length <= 1 && titles[0] === brief.h1) return null;
+  return (
+    <section className="flex flex-col gap-3" aria-label="Titles">
+      <h2 className="aw-micro">Titles</h2>
+      <ul className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-white">
+        {titles.map((t) => (
+          <li key={t} className="flex items-center justify-between gap-3 px-6 py-3 not-first:border-t not-first:border-rule-faint">
+            <span className="min-w-0 text-[15px] text-ink [overflow-wrap:anywhere]">{t}</span>
+            {t === brief.h1 ? <span className="aw-status aw-status--ranked shrink-0">In use</span> : null}
+            {t !== brief.h1 && !disabled ? (
+              <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm shrink-0" onClick={() => onUse(t)}>
+                Use
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** A section's H3s, each with Remove when they can change, and Add H3. */
+function SubHeadings({ h3s, onChange }: { h3s: string[]; onChange?: (h3: string[]) => void }) {
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {h3s.map((h, i) => (
+        <li key={`${i}:${h}`} className="flex items-center gap-2 text-[15px] text-ink">
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{h}</span>
+          {onChange ? (
+            <button type="button" className="aw-icon-btn flex h-7 w-7 shrink-0 items-center justify-center text-muted" aria-label={`Remove “${h}”`} title="Remove" onClick={() => onChange(h3s.filter((_, k) => k !== i))}>
+              <I.x />
+            </button>
+          ) : null}
+        </li>
+      ))}
+      {onChange ? (
+        <li>
+          <AddLine label="Add H3" placeholder="New subheading" onAdd={(t) => onChange([...h3s, t])} />
+        </li>
+      ) : null}
+    </ul>
+  );
+}
+
+/** A link that opens one line to type a heading into. Enter or leaving adds it; Esc drops it. */
+function AddLine({ label, placeholder, onAdd }: { label: string; placeholder: string; onAdd: (text: string) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const drop = useRef(false);
+  if (text === null)
+    return (
+      <button type="button" className="aw-text-link inline-flex items-center gap-1.5 text-[13px]" onClick={() => setText("")}>
+        <I.plus />
+        {label}
+      </button>
+    );
+  return (
+    <input
+      autoFocus
+      aria-label={label}
+      value={text}
+      placeholder={placeholder}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => {
+        const t = text.trim();
+        setText(null);
+        if (t && !drop.current) onAdd(t);
+        drop.current = false;
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          drop.current = true;
+          e.currentTarget.blur();
+        }
+      }}
+      className="aw-input h-9 w-full max-w-md text-[14px]"
+    />
+  );
+}
+
+/** A heading this close to a question asks the same thing. */
+const SAME_QUESTION = 0.6;
+
+/** Which of the brief's terms and the searchers' questions the outline holds, with Add as H2 for a missed question. */
+function Coverage({ brief, cards, onAdd }: { brief: WriterBrief; cards: SectionCard[]; onAdd?: (h2: string) => void }) {
+  const parts: DocSection[] = brief.outline.flatMap((o) => [{ heading: o.h2, text: o.points.join(" ") }, ...o.h3.map((h) => ({ heading: h.title, text: h.points.join(" ") }))]);
+  const text = [brief.h1, ...parts.map((x) => `${x.heading}. ${x.text}`), ...cards.flatMap((c) => c.points)].join(". ");
+  const terms = (brief.bar?.terms.length ? brief.bar.terms.map((t) => t.term) : brief.entities).map((t) => ({ t, ok: countTerm(text, t) > 0 }));
+  const faqs = brief.faqs.map((f) => f.question);
+  const asked = [...new Set(brief.research.questions.map((q) => q.trim()).filter(Boolean))];
+  const questions = asked.map((q) => ({ q, ok: answered(q, parts) || faqs.some((f) => relevance(q, f) >= SAME_QUESTION) }));
+  if (!terms.length && !questions.length) return null;
+  const missingTerms = terms.filter((x) => !x.ok);
+  const missingQs = questions.filter((x) => !x.ok);
+  return (
+    <section className="flex flex-col gap-3" aria-label="Coverage">
+      <h2 className="aw-micro">Coverage</h2>
+      <div className="flex flex-col rounded-aw-lg border border-rule bg-white">
+        {terms.length ? (
+          <div className="flex flex-col gap-2.5 px-6 py-4">
+            <p className="text-[14px] text-ink">
+              <span className="aw-num font-semibold">
+                {terms.length - missingTerms.length} of {terms.length}
+              </span>{" "}
+              terms in the outline
+            </p>
+            {missingTerms.length ? (
+              <span className="flex flex-wrap gap-2">
+                {missingTerms.map((x) => (
+                  <span key={x.t} className="rounded-full border border-rule px-3 py-1 text-[13px] text-muted">
+                    {x.t}
+                  </span>
+                ))}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        {questions.length ? (
+          <div className="flex flex-col gap-2.5 border-t border-rule-faint px-6 py-4 first:border-t-0">
+            <p className="text-[14px] text-ink">
+              <span className="aw-num font-semibold">
+                {questions.length - missingQs.length} of {questions.length}
+              </span>{" "}
+              searcher questions answered
+            </p>
+            {missingQs.length ? (
+              <ul className="flex flex-col">
+                {missingQs.map((x) => (
+                  <li key={x.q} className="flex items-center justify-between gap-3 py-2 not-first:border-t not-first:border-rule-faint">
+                    <span className="min-w-0 text-[14px] text-body [overflow-wrap:anywhere]">{x.q}</span>
+                    {onAdd ? (
+                      <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm shrink-0" onClick={() => onAdd(x.q)}>
+                        Add as H2
+                      </button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </section>
   );
 }

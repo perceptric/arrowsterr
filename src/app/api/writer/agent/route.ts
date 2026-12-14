@@ -13,6 +13,7 @@ import { normalizeSite } from "@/lib/site";
 import { knowledgeText, type AgentTask } from "@/lib/writerAgent";
 import type { Profile } from "@/lib/db";
 import { errorResponse } from "@/lib/errorsServer";
+import type { WriterBrief } from "@/lib/writerBrief";
 
 const TASKS: AgentTask[] = ["write", "table", "widget", "stats", "links", "faq", "meta", "custom", "rewrite", "paragraph", "alt"];
 const str = (v: unknown, n: number) => String(v ?? "").slice(0, n);
@@ -43,6 +44,8 @@ async function handle(request: Request) {
     if (guideline) await auth.sb.from("sites").update({ guideline, guideline_at: guideline.at }).eq("id", site.id);
   }
   let brief: Brief | null = null;
+  // A draft from Drafts has the Agentic Writer's outline instead of the Calendar's older brief.
+  let outline: WriterBrief | null = null;
   let keyword = "";
   if (body.docId) {
     const { data: doc } = await auth.sb.from("docs").select("calendar_item_id").eq("id", body.docId).maybeSingle();
@@ -50,6 +53,10 @@ async function handle(request: Request) {
       const { data: item } = await auth.sb.from("calendar_items").select("keyword, brief").eq("id", doc.calendar_item_id).maybeSingle();
       brief = (item?.brief as Brief | null) ?? null;
       keyword = item?.keyword ?? "";
+      if (!brief) {
+        const { data: wb } = await auth.sb.from("writer_briefs").select("brief").eq("item_id", doc.calendar_item_id).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+        outline = (wb?.brief as WriterBrief | null) ?? null;
+      }
     }
   }
   const limited = await takeAnswer(auth.sb, body.workspaceId);
@@ -62,6 +69,10 @@ async function handle(request: Request) {
   const docText = str(body.docText, 14000);
   const head = `You are an agent inside Arrowsterr working on a draft for ${site.name} (${site.domain})${keyword ? `, target keyword "${keyword}"` : ""}. A human writes the article. You do one job around it and answer with JSON only, no other text. Never invent facts, numbers, customers or quotes.`;
 
+  const briefLine = brief
+    ? `Content brief: intent: ${brief.analysis.intent}. Format: ${brief.analysis.format}. Must cover: ${brief.analysis.mustCover.join("; ")}. Terms to use: ${brief.brief.terms.join(", ")}. Make it yours: ${brief.brief.makeItYours.join("; ")}.`
+    : "";
+  const outlineLine = outline ? `Content brief: intent: ${outline.searchIntent}. Reader: ${outline.reader}. Angle: ${outline.angle}. Terms to use: ${outline.entities.join(", ")}.` : "";
   const brand = guidelineText(guideline);
   const notes = await aiContext(auth.sb, body.workspaceId);
   const know = knowledgeText(site.profile as Profile | null);
@@ -69,11 +80,7 @@ async function handle(request: Request) {
 ${brand}
 ${notes ? `\n${notes}\n` : ""}
 ${know ? `What we know about ${site.name} (use it, never contradict it):\n${know}\n` : ""}
-${
-  brief
-    ? `Content brief: intent: ${brief.analysis.intent}. Format: ${brief.analysis.format}. Must cover: ${brief.analysis.mustCover.join("; ")}. Terms to use: ${brief.brief.terms.join(", ")}. Make it yours: ${brief.brief.makeItYours.join("; ")}.`
-    : ""
-}
+${briefLine || outlineLine}
 
 The whole draft so far (for context, may be cut short):
 ${docText.slice(0, 9000) || "(empty)"}

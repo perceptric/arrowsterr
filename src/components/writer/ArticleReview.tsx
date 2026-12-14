@@ -8,7 +8,8 @@ import type { PmNode } from "@/lib/docHtml";
 import { docWords } from "@/lib/articleGrid";
 import { visualChecks, type Check } from "@/lib/visuals/checks";
 import { citations, coverage, promptsFor } from "@/lib/promptCoverage";
-import { ErrorNote, Seg } from "../ui";
+import { BusyButton, ErrorNote, Seg } from "../ui";
+import { MAX_PROMPTS } from "@/lib/onboarding";
 import { errorText } from "@/lib/errors";
 
 // The review panel beside a draft in Drafts, read from the live editor as it changes:
@@ -22,10 +23,10 @@ import { errorText } from "@/lib/errors";
 export type ReviewInput = { keyword?: string; wordTarget?: number; meta?: string; image?: string; domain: string; links?: { url: string; anchor: string }[] };
 type Head = { level: number; title: string; words: number; intro?: true };
 
-const textOf = (n: PmNode): string => (n.text ?? "") + (n.content ?? []).map(textOf).join(n.type === "paragraph" || n.type === "heading" ? "" : " ");
+export const textOf = (n: PmNode): string => (n.text ?? "") + (n.content ?? []).map(textOf).join(n.type === "paragraph" || n.type === "heading" ? "" : " ");
 const wordCount = (t: string) => t.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;
 
-function walk(n: PmNode, fn: (n: PmNode) => void) {
+export function walk(n: PmNode, fn: (n: PmNode) => void) {
   fn(n);
   for (const c of n.content ?? []) walk(c, fn);
 }
@@ -39,7 +40,7 @@ function syllables(word: string) {
 }
 
 /** The Flesch-Kincaid grade of the article's paragraphs and list items. */
-function grade(doc: PmNode) {
+export function grade(doc: PmNode) {
   const blocks: string[] = [];
   walk(doc, (n) => {
     if (n.type === "paragraph" || n.type === "heading") {
@@ -121,7 +122,7 @@ const MARK = { ok: icon("M20 6 9 17l-5-5"), warn: icon("M12 4v10M12 20h.01"), in
 const TONE = { ok: "bg-pos-bg text-pos", warn: "bg-warn-bg text-warn", info: "bg-brand-bg text-brand" };
 
 /** Reads the live editor and follows its changes a moment after typing stops. */
-function useDoc(editor: Editor | null) {
+export function useDoc(editor: Editor | null) {
   const [doc, setDoc] = useState<PmNode | null>(() => (editor ? (editor.getJSON() as PmNode) : null));
   useEffect(() => {
     if (!editor) return;
@@ -171,7 +172,7 @@ export function ArticleReview({ sb, brandId, editor, title, input }: { sb: Supab
         ]}
       />
       {tab === "ai" ? (
-        <AiAnswers sb={sb} brandId={brandId} topic={[input.keyword ?? "", title, ...heads.filter((h) => !h.intro).map((h) => h.title)].join(". ")} text={`${title} ${textOf(doc)}`} />
+        <AiAnswers sb={sb} brandId={brandId} keyword={input.keyword ?? ""} canEdit={Boolean(editor?.isEditable)} topic={[input.keyword ?? "", title, ...heads.filter((h) => !h.intro).map((h) => h.title)].join(". ")} text={`${title} ${textOf(doc)}`} />
       ) : tab === "links" ? (
         <Links editor={editor} doc={doc} links={input.links ?? []} />
       ) : tab === "checks" ? (
@@ -210,9 +211,10 @@ export function ArticleReview({ sb, brandId, editor, title, input }: { sb: Supab
 type BrandRow = { name: string; domain: string; prompts: string[] };
 
 /** The brand's tracked prompts about this article: coverage from the text, citations from the latest run. */
-function AiAnswers({ sb, brandId, topic, text }: { sb: SupabaseClient; brandId: string; topic: string; text: string }) {
+function AiAnswers({ sb, brandId, keyword, canEdit, topic, text }: { sb: SupabaseClient; brandId: string; keyword: string; canEdit: boolean; topic: string; text: string }) {
   const [data, setData] = useState<{ brand: BrandRow | null; runs: SavedRun[] } | null>(null);
   const [error, setError] = useState("");
+  const [stamp, setStamp] = useState(0);
   useEffect(() => {
     let live = true;
     Promise.all([sb.from("brands").select("name, domain, prompts").eq("id", brandId).maybeSingle(), listRuns(sb, brandId, 60)])
@@ -221,18 +223,44 @@ function AiAnswers({ sb, brandId, topic, text }: { sb: SupabaseClient; brandId: 
     return () => {
       live = false;
     };
-  }, [sb, brandId]);
+  }, [sb, brandId, stamp]);
   if (error) return <ErrorNote error={error} className="text-[13px]" />;
   if (!data) return <p className="text-[13px] text-muted">Reading your tracked prompts...</p>;
   const brand = data.brand;
   const tracked = brand?.prompts ?? [];
-  if (!brand || !tracked.length) return <p className="text-[13px] text-muted">This brand tracks no prompts yet. Add them in Prompts to see which ones this article answers.</p>;
+  // Tracking the article's keyword as a prompt: the next run asks the AI engines about it, and it shows here.
+  const want = keyword.trim();
+  const track =
+    canEdit && brand && want && tracked.length < MAX_PROMPTS && !tracked.some((p) => p.trim().toLowerCase() === want.toLowerCase()) ? (
+      <BusyButton
+        className="aw-btn aw-btn--secondary aw-btn--sm self-start"
+        done="Tracked ✓"
+        onClick={async () => {
+          const { error: e } = await sb
+            .from("brands")
+            .update({ prompts: [...tracked, want] })
+            .eq("id", brandId);
+          if (e) throw new Error(e.message);
+          setStamp((x) => x + 1);
+        }}
+      >
+        Track “{want}”
+      </BusyButton>
+    ) : null;
+  if (!brand || !tracked.length)
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-[13px] text-muted">This brand tracks no prompts yet. Track this article&apos;s keyword to see what AI answers say about it.</p>
+        {track}
+      </div>
+    );
   const related = promptsFor(tracked, topic);
   if (!related.length)
     return (
-      <p className="text-[13px] text-muted">
-        None of the {tracked.length} prompts this brand tracks are about this article&apos;s topic. Add the questions buyers ask about it in Prompts.
-      </p>
+      <div className="flex flex-col gap-3">
+        <p className="text-[13px] text-muted">None of the {tracked.length} prompts this brand tracks are about this article&apos;s topic. Track its keyword to see what AI answers say about it.</p>
+        {track}
+      </div>
     );
   const rows = related.map((r) => ({ ...r, cov: coverage(r.prompt, text), cit: citations(data.runs, r.prompt, brand) }));
   const covered = rows.filter((r) => r.cov.state === "answered").length;

@@ -29,6 +29,8 @@ import { ErrorNote, Seg, SidePanel, Thinking } from "../ui";
 import { BLOCK_INFO, BLOCK_KINDS } from "@/lib/blockTemplates";
 import { NEW_BLOCK_EVENT } from "../content/PlainEditor";
 import { ArticleReview, type ReviewInput } from "./ArticleReview";
+import { CompetitorsTable, ScorePanel, useBar, type ScoreInput } from "./ScorePanel";
+import { useAiAssist } from "../content/AiAssist";
 import { CommandMenu, modKey, type Command } from "./CommandMenu";
 import { quoteFound, showComments } from "../content/commentHighlight";
 import { AUTO_EVERY_MS, listComments, listVersions, saveVersion, whoAmI, type DocComment, type Me } from "@/lib/docCollab";
@@ -36,6 +38,7 @@ import { DocComments } from "./DocComments";
 import { DocHistory } from "./DocHistory";
 import { ContentGrid } from "./ContentGrid";
 import { AddContent } from "./AddContent";
+import { NewDraft } from "./NewDraft";
 import { OutlineView } from "./OutlineView";
 import { BriefProgress, DraftProgress, libraryKey, RegenerateDialog, SourceTag, StateTag, useBrandSite, usePoll, useWide, type LibraryOpen } from "./parts";
 import { errorText } from "@/lib/errors";
@@ -128,6 +131,7 @@ export function LibraryPage({ view, auth, canEdit, onCalendar }: { view: View; a
                   Open the Editorial Calendar
                 </button>
               ) : null}
+              <NewDraft auth={auth} siteId={site.id} canEdit={canEdit} onStarted={(id) => setOpen({ kind: "piece", id })} />
               <AddContent auth={auth} brandId={brand.id} canEdit={canEdit} onAdded={(id) => (id ? setOpen({ kind: "doc", id }) : void load())} />
             </span>
           }
@@ -246,6 +250,17 @@ function PieceView({ sb, auth, site, brandId, id, canEdit, onBack }: { sb: Supab
             meta: brief.brief?.metaDescription,
             links: [...(brief.brief?.internalLinks ?? []), ...(brief.brief?.cards ?? []).flatMap((c) => c.links)],
           }}
+          score={
+            brief.brief
+              ? {
+                  briefId: brief.id,
+                  bar: brief.brief.bar ?? null,
+                  entities: brief.brief.entities,
+                  questions: [...brief.brief.research.questions, ...brief.brief.faqs.map((f) => f.question)],
+                  sources: brief.brief.research.sources,
+                }
+              : undefined
+          }
           banner={<ArticleResults itemId={brief.item_id} brandId={brandId} auth={auth} />}
           extra={
             <>
@@ -337,13 +352,36 @@ function Stage({ onBack, title, status, note, children }: { onBack: () => void; 
   );
 }
 
+const PERCENT = 100;
+// Words in a run of text: matches "crm" and "it's", rejects "—" and "2".
+// https://regex101.com/?regex=%5Cb%5Ba-z%5D%5Ba-z'%5D*%5Cb&testString=it's%20a%20crm%20%E2%80%94%202&flags=gi
+const WORD = /\b[a-z][a-z']*\b/gi;
+const countText = (t: string) => t.match(WORD)?.length ?? 0;
+
 /** The draft being written: the intro and each heading, done, being written or waiting, then the steps after them. */
 function Writing({ title, brief, draft, onBack }: { title: string; brief: FullBrief; draft: FullDraft; onBack: () => void }) {
   const heads = ["Intro", ...(brief.brief?.outline ?? []).map((o) => o.h2)];
   const sections = draft.sections ?? [];
   const next = draft.step === "sections" ? heads.findIndex((_, i) => !sections[i]) : -1;
+  const doneCount = draft.step === "sections" ? heads.filter((_, i) => Boolean(sections[i])).length : heads.length;
+  const sofar = sections.reduce((sum, x) => sum + (x ? x.blocks.reduce((w, bl) => w + countText([bl.text, ...bl.items, ...bl.rows.flat()].join(" ")), 0) : 0), 0);
+  const share = heads.length ? Math.round((PERCENT * doneCount) / heads.length) : 0;
   return (
     <Stage onBack={onBack} title={title} status="generating" note="Zippie is writing the draft. The sections fill in here as they're done, then it checks the facts and builds the blocks.">
+      <div className="flex flex-col gap-2">
+        <span className="flex flex-wrap items-baseline justify-between gap-3 text-[13px] text-muted">
+          <span>
+            <span className="aw-num font-medium text-ink">
+              {doneCount} of {heads.length}
+            </span>{" "}
+            sections written
+          </span>
+          <span className="aw-num">{sofar.toLocaleString("en-US")} words so far</span>
+        </span>
+        <div className="h-2 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Sections written" aria-valuenow={share} aria-valuemin={0} aria-valuemax={PERCENT}>
+          <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${share}%` }} />
+        </div>
+      </div>
       <ol className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-white" aria-live="polite">
         {heads.map((h, i) => {
           const done = Boolean(sections[i]) || (draft.step !== "sections" && i < heads.length);
@@ -402,6 +440,7 @@ function ArticleView({
   extra,
   banner,
   review,
+  score,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -415,6 +454,8 @@ function ArticleView({
   banner?: React.ReactNode;
   /** What the brief knows, for the checks: the keyword, the word target and the meta description. */
   review?: Omit<ReviewInput, "domain">;
+  /** The brief's terms, questions and sources, for the Score panel and Competitors. A doc with no brief has none. */
+  score?: ScoreInput;
 }) {
   const wide = useWide();
   const [reviewOpen, setReviewOpen] = useState<boolean | null>(null);
@@ -426,15 +467,17 @@ function ArticleView({
   const [words, setWords] = useState(() => docWords(doc.content));
   const [publishing, setPublishing] = useState(false);
   const [exportAt, setExportAt] = useState<DOMRect | null>(null);
-  const [view, setView] = useState<"edit" | "html" | "md" | "text">("edit");
+  const [view, setView] = useState<"edit" | "html" | "md" | "text" | "competitors">("edit");
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   const [sync, setSync] = useState<{ s: "idle" | "syncing" | "done"; url?: string | null }>({ s: "idle" });
   const [connecting, setConnecting] = useState(false);
 
-  // The panel beside the article: the review, comment threads and saved versions (docCollab.ts).
-  type PanelTab = "review" | "comments" | "history";
-  const [panelTab, setPanelTab] = useState<PanelTab>("review");
+  // The panel beside the article: the score against the top pages, the review, comment threads and saved versions (docCollab.ts).
+  type PanelTab = "score" | "review" | "comments" | "history";
+  const [panelTab, setPanelTab] = useState<PanelTab>(score ? "score" : "review");
+  const assist = useAiAssist(editor, auth, site.id, doc.id);
+  const bar = useBar(auth, score);
   const [me, setMe] = useState<Me | null>(null);
   const [comments, setComments] = useState<DocComment[] | null>(null);
   const [commentsError, setCommentsError] = useState("");
@@ -640,6 +683,7 @@ function ArticleView({
       { group: "Versions", label: "Version history", run: () => openPanel("history") },
       ...exports.map((x) => ({ group: "Export", label: `Download ${x.label}`, run: x.run })),
       ...(["edit", "html", "md", "text"] as const).map((v) => ({ group: "View", label: { edit: "Edit", html: "HTML", md: "Markdown", text: "Text" }[v], run: () => setView(v) })),
+      ...(score ? [{ group: "View", label: "Competitors", run: () => setView("competitors") }] : []),
       ...(canEdit
         ? BLOCK_KINDS.map((k) => ({
             group: "Insert block",
@@ -656,24 +700,24 @@ function ArticleView({
 
   const panelTabs = (
     <span className="flex min-w-0 items-center gap-1" role="tablist" aria-label="Panel">
-      {(["review", "comments", "history"] as const).map((t) => (
+      {(score ? (["score", "review", "comments", "history"] as const) : (["review", "comments", "history"] as const)).map((t) => (
         <button
           key={t}
           type="button"
           role="tab"
           aria-selected={panelTab === t}
           onClick={() => setPanelTab(t)}
-          className={`border-b-2 px-2 py-1.5 text-[13px] whitespace-nowrap ${panelTab === t ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
+          className={`border-b-2 px-1.5 py-1.5 text-[13px] whitespace-nowrap ${panelTab === t ? "border-brand font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
         >
-          {t === "review" ? "Review" : t === "comments" ? `Comments${openCount ? ` ${openCount}` : ""}` : "History"}
+          {{ score: "Score", review: score ? "Checks" : "Review", comments: `Comments${openCount ? ` ${openCount}` : ""}`, history: "History" }[t]}
         </button>
       ))}
     </span>
   );
-  const panelBody =
-    panelTab === "review" ? (
-      <ArticleReview sb={sb} brandId={brandId} editor={editor} title={title} input={{ ...review, image: featured, domain: site.domain }} />
-    ) : panelTab === "comments" ? (
+  const panels: Record<PanelTab, () => React.ReactNode> = {
+    score: () => (score ? <ScorePanel editor={editor} input={score} bar={bar} canEdit={canEdit} onWork={canEdit ? (t) => assist.run("term", t) : undefined} /> : null),
+    review: () => <ArticleReview sb={sb} brandId={brandId} editor={editor} title={title} input={{ ...review, image: featured, domain: site.domain }} />,
+    comments: () => (
       <DocComments
         sb={sb}
         workspaceId={auth.workspaceId}
@@ -689,9 +733,10 @@ function ArticleView({
         onDraftDone={() => setDraftQuote(null)}
         onPick={pickComment}
       />
-    ) : (
-      <DocHistory sb={sb} workspaceId={auth.workspaceId} docId={doc.id} editor={editor} title={title} words={words} me={me} canEdit={canEdit} stamp={versionStamp} />
-    );
+    ),
+    history: () => <DocHistory sb={sb} workspaceId={auth.workspaceId} docId={doc.id} editor={editor} title={title} words={words} me={me} canEdit={canEdit} stamp={versionStamp} />,
+  };
+  const panelBody = panels[panelTab]();
 
   return (
     <div className="flex flex-col gap-4">
@@ -765,14 +810,16 @@ function ArticleView({
           { id: "html", label: "HTML" },
           { id: "md", label: "Markdown" },
           { id: "text", label: "Text" },
+          ...(score ? [{ id: "competitors" as const, label: "Competitors" }] : []),
         ]}
       />
       <div className={wide && showReview ? "grid grid-cols-[minmax(0,1fr)_320px] items-start gap-6" : ""}>
         <div className="min-w-0">
           <div className={view === "edit" ? "" : "hidden"}>
-            <PlainEditor sb={sb} auth={auth} doc={doc} canEdit={canEdit} onSaved={saved} onEditor={setEditor} onState={onState} onComment={startComment} onReloaded={reloaded} />
+            <PlainEditor sb={sb} auth={auth} doc={doc} canEdit={canEdit} onSaved={saved} onEditor={setEditor} onState={onState} onComment={startComment} onReloaded={reloaded} assist={canEdit ? assist : undefined} />
           </div>
-          {view !== "edit" && editor ? (
+          {view === "competitors" && score ? <CompetitorsTable editor={editor} input={score} bar={bar} /> : null}
+          {view !== "edit" && view !== "competitors" && editor ? (
             <Source
               text={view === "html" ? html() : view === "md" ? docToMarkdown(editor.getJSON()) : docToText(editor.getJSON())}
               copied={copied}
@@ -783,7 +830,7 @@ function ArticleView({
         {wide && showReview ? (
           <aside className="sticky top-4 flex max-h-[calc(100vh-2rem)] min-w-0 flex-col rounded-aw-lg border border-rule bg-white" aria-label="Review, comments and versions">
             <div className="flex items-center justify-between gap-2 border-b border-rule-faint py-1 pr-2 pl-2">
-              {panelTabs}
+              <div className="min-w-0 overflow-x-auto">{panelTabs}</div>
               <button type="button" className="aw-icon-btn flex h-8 w-8 shrink-0 items-center justify-center" aria-label="Close the panel" title="Close" onClick={() => setReviewOpen(false)}>
                 <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" />
@@ -795,8 +842,8 @@ function ArticleView({
         ) : null}
       </div>
       {!wide && showReview ? (
-        <SidePanel title={panelTab === "review" ? "Review" : panelTab === "comments" ? "Comments" : "Versions"} onClose={() => setReviewOpen(false)}>
-          <div className="border-b border-rule-faint px-2 py-1">{panelTabs}</div>
+        <SidePanel title={{ score: "Score", review: score ? "Checks" : "Review", comments: "Comments", history: "Versions" }[panelTab]} onClose={() => setReviewOpen(false)}>
+          <div className="overflow-x-auto border-b border-rule-faint px-2 py-1">{panelTabs}</div>
           {panelBody}
         </SidePanel>
       ) : null}

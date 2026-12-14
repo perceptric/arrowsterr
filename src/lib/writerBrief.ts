@@ -16,6 +16,7 @@ import { domainOf } from "./sources.ts";
 import { knowledgeText } from "./writerAgent.ts";
 import { cleanCards, cleanNotes, notesPrompt, notesText, type FactNote, type SectionCard, type Shape } from "./articleNotes.ts";
 import { groupSearches, offSearchHeadings, searchesText, type Search, type SearchGroup } from "./searchGroups.ts";
+import { barOf, type DraftBar } from "./draftTerms.ts";
 
 // ─────────────── shapes ───────────────
 export type Outcome = { state: "done" } | { state: "failed"; error: string } | { state: "wait"; seconds: number; why: string };
@@ -79,6 +80,9 @@ export type WriterBrief = {
   leadingWord?: string;
   shape?: Shape;
   cards?: SectionCard[];
+  /** How Google's top pages use the brief's terms and how long they run, for the editor's score (draftTerms.ts).
+   * Older briefs have none until the editor asks for it. */
+  bar?: DraftBar;
   research: BriefResearch;
   model: string;
   at: string;
@@ -338,6 +342,8 @@ export const BRIEF_NOTES_SCHEMA = {
 
 /** The longest article a brief asks for: a full list of options at a few hundred words each fits. */
 export const MAX_WORDS = 12_000;
+/** The title options a brief offers on the outline screen. */
+export const MAX_TITLES = 5;
 /** The most H2s an outline keeps: a listicle's options plus its fixed sections. */
 export const MAX_H2S = MAX_OPTIONS + 5;
 
@@ -370,7 +376,7 @@ ${b.notes ? `\nThe editor's notes:\n${b.notes}\n` : ""}${b.note ? `\nThe editor 
 ${links.length ? `The brand's own pages (internal links must come from this list):\n${links.join("\n")}\n` : "The brand's sitemap is not known: leave internalLinks empty.\n"}
 ${searches ? `${searches}\n` : ""}${bar ? `${bar}\n` : ""}
 Rules:
-- titles: 3 title options, under 65 characters, with the keyword or close to it. h1 is the one you'd pick.
+- titles: 5 title options, under 65 characters, with the keyword or close to it. h1 is the one you'd pick.
 - metaDescription: under 155 characters. slug: short, lowercase, hyphens.
 ${isListicle(b.keyword, c.stage) ? `${listicleRules(b.keyword, new Date().getFullYear(), c.brand.name, listSize(b.keyword, sources))}\n` : ""}
 - searchIntent: what the searcher wants and the format that serves it, in 1 or 2 sentences.
@@ -486,7 +492,7 @@ export function cleanBrief(x: unknown, research: Omit<BriefResearch, "topPages" 
     }))
     .filter((e) => e.name && e.url)
     .slice(0, 25);
-  const titles = strs(o.titles, 120, 3);
+  const titles = strs(o.titles, 120, MAX_TITLES);
   const h1 = str(o.h1, 160) || titles[0] || meta.keyword;
   const target = Math.round(Number(o.wordTarget));
   return {
@@ -639,6 +645,7 @@ export async function runBrief(store: BriefStore, deps: BriefDeps, id: string, v
   }
   if (!brief.outline.length) return fail("The brief came back without an outline. Regenerate it.");
   if (deps.readPage && brief.examples?.length) Object.assign(brief, await readExamples(brief, deps.readPage));
+  brief.bar = barOf(brief.entities, pack.pages, brief.research.sources, pack.answers, new Date(now()));
   await store.update(id, { brief, status: "ready", step: "done", error: null });
   return { state: "done" };
 }

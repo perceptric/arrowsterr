@@ -26,10 +26,11 @@ import { post } from "../research/shared";
 import { usePoll } from "../writer/parts";
 import { toast } from "../ui";
 import { VisualImage } from "./VisualImage";
+import { AssistButtons, AssistCard, type Assist } from "./AiAssist";
 import { NOT_READY, errorText, httpError } from "@/lib/errors";
 
-// The plain editor in Content: a page editor with no AI in it.
-// Text, headings, lists, links, images, tables and interactive blocks. It saves as you type.
+// The plain editor in Content: a page editor. Text, headings, lists, links, images, tables and interactive blocks.
+// It saves as you type. Its only AI is what the page hands it: Add visuals, and in Drafts the paragraph actions (AiAssist.tsx).
 
 // The interactive blocks (blockTemplates.ts) come after the text choices: /calc, /faq, /chart and so on.
 const PLAIN_SLASH = [
@@ -90,6 +91,7 @@ export function PlainEditor({
   onState,
   onComment,
   onReloaded,
+  assist,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -102,6 +104,8 @@ export function PlainEditor({
   onComment?: (quote: string) => void;
   /** The article loaded again from the server (after visuals went in): anything else holding a copy reads it again. */
   onReloaded?: () => void;
+  /** The AI paragraph actions (useAiAssist). Leave out for an editor with none. */
+  assist?: Assist;
 }) {
   const workspaceId = auth.workspaceId;
   const [title, setTitle] = useState(doc.title);
@@ -471,6 +475,7 @@ export function PlainEditor({
       <div className="sticky top-[57px] z-20 flex flex-wrap items-center gap-2 border-b border-rule bg-white px-3 py-2">
         {editor && canEdit ? <PlainToolbar editor={editor} onImage={() => fileInput.current?.click()} onComment={onComment} /> : <span className="flex-1" />}
         {editor && !canEdit && onComment ? <CommentButton editor={editor} onComment={onComment} /> : null}
+        {editor && canEdit && assist ? <AssistButtons editor={editor} assist={assist} /> : null}
         {editor && canEdit && agentOn ? (
           <button
             type="button"
@@ -517,6 +522,7 @@ export function PlainEditor({
         <EditorContent editor={editor} />
         {editor && canEdit ? <SlashMenu editor={editor} canvas={canvas} keysRef={slashKeys} onPick={slash} items={PLAIN_SLASH} /> : null}
         {block ? <BlockDialog kind={block.kind} initial={block.initial} kit={kit} onDone={placeBlock} onClose={() => setBlock(null)} /> : null}
+        {editor && canEdit && assist ? <AssistCard editor={editor} canvas={canvas} assist={assist} /> : null}
       </div>
     </section>
   );

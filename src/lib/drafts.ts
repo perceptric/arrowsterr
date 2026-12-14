@@ -13,6 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { articleStatus, docToMarkdown } from "./articles";
 import { loadBrandContext } from "./brandContext";
 import { voiceText } from "./brandVoice";
+import { briefMarkdown } from "./briefDoc";
 import { docToHtml, type PmNode } from "./docHtml";
 import { htmlToDoc, markdownToDoc, type Converted } from "./draftConvert";
 import { errorResponse } from "./errorsServer";
@@ -326,35 +327,6 @@ export async function publishDraft(s: DraftScope, ref: string, live: boolean): P
   const result = await autoPublish(s.db, s.ws, row.id, live);
   const again = await mustFind(s, row.id);
   return { draft: summary(again.row, again.site.brand_id), result };
-}
-
-/** A piece's brief as Markdown an AI can write from. */
-export function briefMarkdown(keyword: string, b: WriterBrief): string {
-  const lines: string[] = [`# Brief: ${keyword}`, "", `H1: ${b.h1}`];
-  if (b.titles?.length) lines.push(`Title options: ${b.titles.join(" | ")}`);
-  if (b.metaDescription) lines.push(`Meta description: ${b.metaDescription}`);
-  if (b.slug) lines.push(`Slug: ${b.slug}`);
-  if (b.wordTarget) lines.push(`Word target: about ${b.wordTarget}`);
-  if (b.reader) lines.push(`Reader: ${b.reader}`);
-  if (b.searchIntent) lines.push(`Search intent: ${b.searchIntent}`);
-  if (b.angle) lines.push(`Angle: ${b.angle}`);
-  if (b.job) lines.push(`The piece's job: ${b.job}`);
-  lines.push("", "## Outline");
-  for (const o of b.outline ?? []) {
-    lines.push(`### ${o.h2}`);
-    for (const p of o.points ?? []) lines.push(`- ${p}`);
-    for (const h of o.h3 ?? []) lines.push(`- H3: ${h.title}${h.points?.length ? ` (${h.points.join("; ")})` : ""}`);
-  }
-  if (b.entities?.length) lines.push("", "## Names and terms to use", b.entities.join(", "));
-  if (b.gaps?.length) lines.push("", "## What the top pages miss", ...b.gaps.map((g) => `- ${g}`));
-  if (b.faqs?.length) lines.push("", "## FAQ", ...b.faqs.map((f) => `- ${f.question}`));
-  if (b.internalLinks?.length) lines.push("", "## Internal links", ...b.internalLinks.map((l) => `- [${l.anchor}](${l.url}) in ${l.where}`));
-  if (b.cta?.text) lines.push("", `## Call to action`, `${b.cta.text} (${b.cta.where})`);
-  if (b.examples?.length) lines.push("", "## Examples to feature", ...b.examples.map((e) => `- ${e.name} (${e.url}): ${e.opener}`));
-  if (b.checks?.length) lines.push("", "## Facts to check before stating them", ...b.checks.map((c) => `- ${c}`));
-  const sources = (b.research?.sources ?? []).slice(0, 15);
-  if (sources.length) lines.push("", "## Sources the research read", ...sources.map((x) => `${x.n}. ${x.title || x.domain}: ${x.url}`));
-  return lines.join("\n");
 }
 
 /** A piece's brief by draft id or external_id, Content Plan piece id, or keyword. */

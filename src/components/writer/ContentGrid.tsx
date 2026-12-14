@@ -20,6 +20,7 @@ import { ErrorNote, Seg, Thinking } from "../ui";
 import { SourceTag, usePoll, type LibraryOpen } from "./parts";
 import { ConnectWizard } from "../ConnectWizard";
 import { AddContent } from "./AddContent";
+import { NewDraft } from "./NewDraft";
 import { GenerateDialog } from "./GenerateDialog";
 import { SectionPanel } from "./SectionPanel";
 import { useWriteActions, WriteButton } from "./WriteButton";
@@ -333,6 +334,7 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
             ]}
           />
         </span>
+        <NewDraft auth={auth} siteId={site.id} canEdit={canEdit} onStarted={(id) => onOpen({ kind: "piece", id })} />
         <AddContent auth={auth} brandId={brandId} siteId={site.id} canEdit={canEdit} onAdded={(id) => (id ? onOpen({ kind: "doc", id }) : void load())} />
         {canEdit && picked.length ? (
           <>
