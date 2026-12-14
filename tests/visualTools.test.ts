@@ -27,7 +27,7 @@ const ARTICLE = "Intercom Fin costs $39 a month. Zendesk costs $55 a month. Fin 
 const TOOL_NAMES = ["read_part", "find_pages", "screenshot", "draw", "place", "remove", "note", "finish"];
 
 const part = (over: Partial<Part> & Pick<Part, "id" | "level" | "text" | "index">): Part => ({
-  parents: [], start: 0, end: 0, words: 0, links: [], visuals: [], body: "", ...over,
+  parents: [], start: 0, end: 0, words: 0, links: [], visuals: [], seen: [], body: "", ...over,
 });
 const PARTS: Part[] = [
   part({ id: "p0", level: 0, text: "intro", index: -1, body: "Support tools compared." }),
@@ -533,4 +533,46 @@ test("place leaves chart captions alone", async () => {
   const h = harness();
   const v1 = await drawOne(h);
   assert.ok(!isError(await h.run("place", { visual: v1, part: "p1", where: "top", alt: "Prices", caption: "Source: pricing pages" })));
+});
+
+// ─────────────── place: no repeat numbers ───────────────
+const NEW_ALT = "Bar chart of per-resolution prices: Intercom $0.99, Parahelp $1.00, Kayako $1.00, Zendesk $1.50, Aissist $0.60 cap.";
+const OLD_ALT = "Bar chart of published prices for one AI-resolved issue: Aissist cap $0.60, Intercom $0.99, Parahelp $1, Kayako $1, Zendesk $1.50 to $2.00.";
+const OTHER_ALT = "Bar chart of seat counts: Acme 12, Beta 40, Gamma 75, Delta 120.";
+
+/** Puts a visual of `kind` straight into the run's state and returns its id. */
+const addVisualTo = (h: ReturnType<typeof harness>, kind: Visual["kind"], src: string): string => {
+  const id = `v${Object.keys(h.ctx.state.visuals).length + 1}`;
+  Object.assign(h.ctx.state.visuals, { [id]: { id, kind, src, width: DRAW_W, height: DRAW_H } });
+  return id;
+};
+const withSeen = (h: ReturnType<typeof harness>, alt: string) => {
+  h.ctx.parts[1].seen = [{ src: "https://img/old-chart.webp", alt, caption: "" }];
+};
+const placeIn = (h: ReturnType<typeof harness>, visual: string, alt: string, part = "p0") =>
+  h.run("place", { visual, part, where: "end", alt, caption: "Pricing page, December 2026" });
+
+test("place refuses a chart whose numbers an article image already has", async () => {
+  const h = harness();
+  withSeen(h, OLD_ALT);
+  const out = await placeIn(h, addVisualTo(h, "chart", "https://img/n.webp"), NEW_ALT);
+  assert.ok(isError(out));
+  assert.equal(
+    textOf(out),
+    `p1 already has a picture with these numbers: "${OLD_ALT}". Don't add the same numbers twice. Place something else, or skip it.`,
+  );
+  assert.deepEqual(h.ctx.state.placements, []);
+});
+test("place refuses a chart that repeats another placement of this run", async () => {
+  const h = harness();
+  assert.ok(!isError(await placeIn(h, addVisualTo(h, "chart", "https://img/a.webp"), OLD_ALT, "p1")));
+  const out = await placeIn(h, addVisualTo(h, "chart", "https://img/b.webp"), NEW_ALT, "p0");
+  assert.ok(isError(out) && textOf(out).startsWith("p1 already has a picture with these numbers"));
+});
+test("place allows a chart with other numbers, a screenshot and a chart with under 3 numbers", async () => {
+  const h = harness();
+  withSeen(h, OLD_ALT);
+  assert.ok(!isError(await placeIn(h, addVisualTo(h, "chart", "https://img/o.webp"), OTHER_ALT)));
+  assert.ok(!isError(await placeIn(h, addVisualTo(h, "screenshot", "https://img/s.webp"), NEW_ALT.replace("Bar chart", "Pricing page"))));
+  assert.ok(!isError(await placeIn(h, addVisualTo(h, "chart", "https://img/f.webp"), "Prices of $0.99 and $1.00")));
 });

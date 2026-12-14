@@ -10,3 +10,26 @@ export function focusClip(box, page) {
   const y = Math.max(0, Math.min(box.y - FOCUS_TOP_PAD, page.height - height));
   return { x: 0, y, width: page.width, height };
 }
+
+export const SHOT_TIMEZONE = "America/New_York";
+export const SHOT_LANGUAGE = "en-US,en;q=0.9";
+
+/** The browser context options for a screenshot: a US visitor, through the proxy when one is set. Pure. */
+export function shotContextOptions(proxy) {
+  return {
+    viewport: { width: 1440, height: 900 },
+    locale: "en-US",
+    timezoneId: SHOT_TIMEZONE,
+    extraHTTPHeaders: { "Accept-Language": SHOT_LANGUAGE },
+    serviceWorkers: "block",
+    acceptDownloads: false,
+    ...(proxy ? { proxy: { server: proxy } } : {}),
+  };
+}
+
+// A browser error that says the proxy failed: matches "net::ERR_PROXY_CONNECTION_FAILED", not "net::ERR_NAME_NOT_RESOLVED".
+// Tester: https://regex101.com/?regex=ERR_(%3F%3APROXY%7CTUNNEL_CONNECTION_FAILED%7CNO_SUPPORTED_PROXIES)&testString=net%3A%3AERR_PROXY_CONNECTION_FAILED
+const PROXY_ERROR = /ERR_(?:PROXY|TUNNEL_CONNECTION_FAILED|NO_SUPPORTED_PROXIES)/;
+
+/** True when a goto failed because the proxy did. */
+export const isProxyError = (error) => error instanceof Error && PROXY_ERROR.test(error.message);

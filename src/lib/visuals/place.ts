@@ -40,7 +40,7 @@ export function liveParts(refs: PartRef[], doc: PmNode, headingCount: number): P
   const now = docParts(doc);
   return refs.map((ref) => {
     const part = findPart(now, ref, headingCount);
-    return part ? { ...part, ...ref } : { ...ref, start: -1, end: -1, words: 0, links: [], visuals: [], body: "" };
+    return part ? { ...part, ...ref } : { ...ref, start: -1, end: -1, words: 0, links: [], visuals: [], seen: [], body: "" };
   });
 }
 
