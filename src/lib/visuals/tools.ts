@@ -27,7 +27,10 @@ export type VisualState = {
   headingCount: number;
   parts: PartRef[]; // the parts as the map named them at the start: part ids mean these for the whole run
   summary?: string; // finish's one line
+  finishChecked?: boolean; // finish has looked for tool parts without a screenshot once: it never pushes back twice
+  skipped?: SkippedPart[]; // parts finish was told to leave out on purpose, with why
 };
+export type SkippedPart = { part: string; why: string };
 export type VisualCtx = {
   parts: Part[]; // state.parts, each with its text and visuals from the latest copy of the article
   articleText: string;
@@ -368,18 +371,68 @@ const note: Tool<VisualCtx> = {
   },
 };
 
+const FINISHED = "Finished.";
+const SCREENSHOT_KIND = "screenshot";
+const MISSED_INTRO =
+  "These parts sit in the same list as a tool you took a screenshot of and have no visual yet:";
+const MISSED_ADVICE = [
+  "In a list of tools, each tool's part gets a screenshot of its own page (the page that fits the article).",
+  "When a part has no link to the tool's site, use find_pages on the tool's homepage domain.",
+  "If a part isn't a tool, or its page is behind a login, name it in skip with the reason, or leave a note.",
+  "Then call finish again.",
+].join(" ");
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isSkipped = (v: unknown): v is SkippedPart => isRecord(v) && typeof v.part === "string" && typeof v.why === "string";
+const skipsIn = (v: unknown): SkippedPart[] =>
+  (Array.isArray(v) ? v : []).filter(isSkipped).map((e) => ({ part: e.part.trim(), why: e.why.trim() })).filter((e) => e.part);
+const sameParents = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
+
+/** Parts in the same list as a part that got a screenshot this run, with nothing yet: no placement, article visual, note or skip. */
+function missedParts(ctx: VisualCtx): Part[] {
+  const { placements, notes, skipped = [] } = ctx.state;
+  const anchors = ctx.parts.filter((p) => placements.some((pl) => pl.part.id === p.id && pl.visual.kind === SCREENSHOT_KIND));
+  const sibling = (p: Part) => anchors.some((a) => a.id !== p.id && a.level === p.level && sameParents(a.parents, p.parents));
+  const handled = (p: Part) =>
+    p.visuals.length > 0 || placements.some((pl) => pl.part.id === p.id) || notes.some((n) => n.part.id === p.id) || skipped.some((s) => s.part === p.id);
+  return ctx.parts.filter((p) => sibling(p) && !handled(p));
+}
+
 const finish: Tool<VisualCtx> = {
   name: "finish",
-  description: "End the run once every visual is placed or noted. The visuals you placed go into the article then. Returns ok.",
+  description:
+    "End the run once every visual is placed or noted. The visuals you placed go into the article then. The first time you call it, it may answer with tool parts that sit in a list with a screenshot but have none yet: take them, or name them in skip (parts left out on purpose, with why), then call finish again. Returns ok.",
   input_schema: {
     type: "object",
     additionalProperties: false,
     required: ["summary"],
-    properties: { summary: { type: "string", description: "One line on what you added and what you left as notes." } },
+    properties: {
+      summary: { type: "string", description: "One line on what you added and what you left as notes." },
+      skip: {
+        type: "array",
+        description: "Parts you leave without a visual on purpose, like a part that isn't a tool or whose page is behind a login.",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["part", "why"],
+          properties: {
+            part: { type: "string", description: "The part's id from the map, like p6." },
+            why: { type: "string", description: "A short reason." },
+          },
+        },
+      },
+    },
   },
   run: async (input, ctx) => {
-    Object.assign(ctx.state, { summary: str(input.summary) });
-    return ok("Finished.");
+    const { state } = ctx;
+    const skip = skipsIn(input.skip);
+    if (skip.length) Object.assign(state, { skipped: [...(state.skipped ?? []), ...skip] });
+    const checking = !state.finishChecked;
+    Object.assign(state, { finishChecked: true });
+    const missed = checking ? missedParts(ctx) : [];
+    if (missed.length) return refuse([MISSED_INTRO, ...missed.map((p) => `${p.id} "${p.text}"`), MISSED_ADVICE].join("\n"));
+    Object.assign(state, { summary: str(input.summary) });
+    return ok(FINISHED);
   },
 };
 

@@ -47,6 +47,7 @@ function harness(script: (ModelReply | Error)[], over: Partial<RunRow> = {}) {
     saves: [] as Partial<RunRow>[],
     ran: [] as string[],
     resumed: [] as Resumed[],
+    finishRefusals: 0, // how many finish calls the tool refuses before it accepts
   };
   const instant = (name: string): Tool<Ctx> => ({
     name,
@@ -56,6 +57,10 @@ function harness(script: (ModelReply | Error)[], over: Partial<RunRow> = {}) {
       h.ran.push(name);
       const placed = ctx.state.placed;
       if (name === "place" && Array.isArray(placed)) placed.push(input.part);
+      if (name === "finish" && h.finishRefusals > 0) {
+        h.finishRefusals -= 1;
+        return { content: "finish refused", isError: true };
+      }
       return { content: `${name} ok` };
     },
   });
@@ -128,6 +133,22 @@ test("a reply with no tool calls ends the run as done", async () => {
   assert.deepEqual(h.ran, []);
 });
 
+test("a finish the tool refuses doesn't end the run: the model is asked again, and an accepted finish ends it", async () => {
+  const { h, turn } = harness([reply(call("u1", "finish", { summary: "a" })), reply(call("u2", "finish", { summary: "b" }))]);
+  h.finishRefusals = 1;
+  assert.deepEqual(await turn(), { done: true });
+  assert.deepEqual(h.ran, ["finish", "finish"]);
+  assert.equal(h.modelCalls.length, TWO_REPLIES);
+  assert.deepEqual(h.finished.map((f) => f.why), ["done"]);
+  assert.deepEqual(resultIds(h.row.messages.at(-1)), ["u2"]);
+});
+test("a refused finish alone leaves the run going", async () => {
+  const { h, turn } = harness([reply(call("u1", "finish", { summary: "a" })), new Error("stop")]);
+  h.finishRefusals = 1;
+  await turn();
+  assert.deepEqual(h.finished, []);
+  assert.equal(h.row.status, "running");
+});
 test("finish runs the other tools of its reply first and saves their results", async () => {
   const { h, turn } = harness([reply(call("u1", "place", { part: "p2" }), call("u2", "finish"))]);
   assert.deepEqual(await turn(), { done: true });

@@ -4,6 +4,7 @@ import { MAX_RENDERS, MAX_TAKES_PER_URL } from "../src/lib/agent/limits.ts";
 import type { Block, ToolOut, ToolResult, WorkerRow } from "../src/lib/agent/types.ts";
 import { IMAGE_SPEC_SCHEMA, type ImageSpec } from "../src/lib/imageTemplates.ts";
 import { altProblem, visualTools, type VisualCtx, type VisualState } from "../src/lib/visuals/tools.ts";
+import { refOf } from "../src/lib/visuals/parts.ts";
 import type { Part, Visual } from "../src/lib/visuals/types.ts";
 
 const SHOT_W = 1440;
@@ -410,6 +411,83 @@ test("finish stores the summary", async () => {
   const out = await h.run("finish", { summary: "Added 2 screenshots and a chart." });
   assert.ok(!isError(out));
   assert.equal(h.ctx.state.summary, "Added 2 screenshots and a chart.");
+});
+
+// ─────────────── finish checks the tool list once ───────────────
+const LIST_PARTS: Part[] = [
+  part({ id: "p5", level: H2, text: "Tools", index: 0 }),
+  part({ id: "p6", level: H3, text: "Momos", index: 1, parents: ["Tools"] }),
+  part({ id: "p7", level: H3, text: "Fin", index: 2, parents: ["Tools"] }),
+  part({ id: "p8", level: H3, text: "Zendesk", index: 3, parents: ["Tools"] }),
+  part({ id: "p9", level: H3, text: "Gorgias", index: 4, parents: ["Tools"] }),
+  part({ id: "p10", level: H3, text: "Other list", index: 5, parents: ["Other"] }),
+];
+const SHOT_VISUAL: Visual = { id: "v1", kind: "screenshot", src: SHOT_SRC, width: SHOT_W, height: SHOT_H };
+const CHART_VISUAL: Visual = { id: "v2", kind: "chart", src: "https://img/chart.webp", width: DRAW_W, height: DRAW_H };
+const FIRST_SUMMARY = "Added one screenshot.";
+
+/** A harness whose parts are a list of tools, with a placement of `visual` in p8. */
+function listHarness(visual: Visual = SHOT_VISUAL) {
+  const h = harness();
+  h.ctx.parts = structuredClone(LIST_PARTS);
+  h.ctx.state.placements.push({ visual, part: refOf(LIST_PARTS[3]), where: { at: "end" }, alt: "Zendesk", caption: "Zendesk" });
+  return h;
+}
+const finishOnce = (h: ReturnType<typeof harness>, extra: Record<string, unknown> = {}) => h.run("finish", { summary: FIRST_SUMMARY, ...extra });
+
+test("finish lists the parts of a list with no visual next to a screenshot, and doesn't save the summary", async () => {
+  const h = listHarness();
+  const out = await finishOnce(h);
+  assert.ok(isError(out));
+  const lines = textOf(out).split("\n");
+  assert.ok(lines.includes('p6 "Momos"') && lines.includes('p7 "Fin"') && lines.includes('p9 "Gorgias"'));
+  assert.ok(!lines.some((l) => l.startsWith("p8 ") || l.startsWith("p10 ")));
+  assert.equal(h.ctx.state.summary, undefined);
+  assert.equal(h.ctx.state.finishChecked, true);
+});
+test("the second finish call ends the run and saves the summary", async () => {
+  const h = listHarness();
+  assert.ok(isError(await finishOnce(h)));
+  const out = await finishOnce(h);
+  assert.ok(!isError(out));
+  assert.equal(textOf(out), "Finished.");
+  assert.equal(h.ctx.state.summary, FIRST_SUMMARY);
+});
+test("finish passes at once when the siblings have a placement, a note, an article visual or a skip", async () => {
+  const h = listHarness();
+  h.ctx.parts[1].visuals = [OLD_SRC];
+  h.ctx.state.placements.push({ ...h.ctx.state.placements[0], visual: CHART_VISUAL, part: { ...h.ctx.state.placements[0].part, id: "p7", text: "Fin" } });
+  assert.ok(!isError(await h.run("note", { part: "p9", text: "Add Gorgias." })));
+  assert.ok(!isError(await finishOnce(h)));
+  assert.equal(h.ctx.state.summary, FIRST_SUMMARY);
+
+  const skipped = listHarness();
+  const out = await finishOnce(skipped, { skip: [{ part: "p6", why: "not a tool" }, { part: "p7", why: "login" }, { part: "p9", why: "login" }] });
+  assert.ok(!isError(out));
+  assert.deepEqual(skipped.ctx.state.skipped?.map((s) => s.part), ["p6", "p7", "p9"]);
+});
+test("a skip saved on the refused call counts on the later one, and finish with only a chart passes", async () => {
+  const h = listHarness();
+  assert.ok(isError(await finishOnce(h, { skip: [{ part: "p6", why: "not a tool" }] })));
+  assert.deepEqual(h.ctx.state.skipped, [{ part: "p6", why: "not a tool" }]);
+  assert.ok(!isError(await finishOnce(h)));
+  const chartOnly = listHarness(CHART_VISUAL);
+  assert.ok(!isError(await finishOnce(chartOnly)));
+  assert.equal(chartOnly.ctx.state.summary, FIRST_SUMMARY);
+});
+test("a refused finish keeps a skip saved earlier out of the list", async () => {
+  const h = listHarness();
+  h.ctx.state.skipped = [{ part: "p6", why: "not a tool" }];
+  const out = await finishOnce(h);
+  assert.ok(isError(out));
+  assert.ok(!textOf(out).includes("p6 "));
+});
+test("finish's schema takes skip as part and why, and nothing else", () => {
+  const schema = harness().tool("finish").input_schema as { required: string[]; additionalProperties: boolean; properties: { skip: { items: { additionalProperties: boolean; required: string[] } } } };
+  assert.deepEqual(schema.required, ["summary"]);
+  assert.equal(schema.additionalProperties, false);
+  assert.equal(schema.properties.skip.items.additionalProperties, false);
+  assert.deepEqual(schema.properties.skip.items.required, ["part", "why"]);
 });
 
 // ─────────────── live-run fixes ───────────────

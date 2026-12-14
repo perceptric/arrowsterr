@@ -78,7 +78,7 @@ The system prompt is the Visual planning skill (the workspace's copy or the Syst
 | `place` | visual id, part id, where, alt, caption | ok, or why not: the part doesn't exist, the part already has this visual, it would sit right after another visual, the alt text is empty, over 160 characters or starts with "Image of" | no |
 | `remove` | visual id | ok. It only removes visuals this agent made. | no |
 | `note` | part id, text | ok. Leaves a yellow note for a person. | no |
-| `finish` | one-line summary | ends the run | no |
+| `finish` | one-line summary, `skip` (optional: parts left out on purpose, each with a reason) | ends the run. The first call may refuse once, listing parts that sit in the same list as a screenshot and have no visual, note or skip. The next call always ends the run. | no |
 
 Claude can call several tools in one turn. The runtime runs them all, and pauses once if any of them need the worker.
 
@@ -100,6 +100,8 @@ Claude can call several tools in one turn. The runtime runs them all, and pauses
 
 When a limit is hit, the runtime tells Claude once to call `finish`. If it doesn't, the runtime finishes the run itself. Either way, the visuals placed so far are kept.
 
+The run ends when a `finish` call is accepted, not when Claude calls it. `finish` checks the tool list once (`finishChecked` in the run state): a part with the same level and the same parent headings as a part that got a screenshot, and with no placement, article visual, note or skip, is listed in a refusal and the summary is not saved. Claude then takes it, notes it or names it in `skip`, and calls `finish` again. The second call always ends the run, so there is one push-back per run.
+
 ### The featured image
 
 Code makes it at the start of every run when the article has none. It is the current title template, with no choice by the agent. Its alt text is the H1 and it is saved as `meta.imageAlt`.
@@ -119,6 +121,7 @@ agentRunJob(run):
     reply = Claude(system, tools, run.messages)          // cached system and tools
     save reply; charge its cost
     if reply has no tool calls: finish
+    (a finish call ends the run only when its result is not an error)
     run every tool call in the reply
     if any tool queued worker rows:
       save run.waiting_on = row ids; return wait 10 s

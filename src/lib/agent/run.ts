@@ -29,7 +29,14 @@ function toolUses(m: Message | undefined): ToolUse[] {
 }
 
 const lastReply = (messages: Message[]) => [...messages].reverse().find((m) => m.role === "assistant");
-const callsFinish = (uses: ToolUse[]) => uses.some((u) => u.name === FINISH_TOOL);
+/** True when the reply called finish and the latest results show that call was accepted (a refused finish has is_error). */
+function finishAccepted(messages: Message[]): boolean {
+  const finishIds = toolUses(lastReply(messages)).filter((u) => u.name === FINISH_TOOL).map((u) => u.id);
+  const results = messages.at(-1);
+  if (!finishIds.length || results?.role !== "user" || typeof results.content === "string") return false;
+  const refused = results.content.some((b) => b.type === "tool_result" && finishIds.includes(String(b.tool_use_id)) && b.is_error === true);
+  return !refused;
+}
 
 const resultBlock = (toolUseId: string, r: ToolResult): Block => ({
   type: "tool_result",
@@ -124,7 +131,7 @@ async function answerReply<C>(t: Turn<C>): Promise<TurnOut | null> {
     if (!uses.length) return end(t, "done");
     if ((await runReply(t, uses)) === "paused") return { wait: WAIT_S };
   }
-  return callsFinish(toolUses(lastReply(t.live.messages))) ? end(t, "done") : null;
+  return finishAccepted(t.live.messages) ? end(t, "done") : null;
 }
 
 async function ask<C>(t: Turn<C>): Promise<ModelReply | null> {
