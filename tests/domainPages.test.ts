@@ -124,6 +124,15 @@ test("picked pages go to the Content Plan by their top keyword; pages with none 
   });
 });
 
+test("a picked page goes to the Content Plan with its own row of its top keyword, when the keyword leads to more than one page", () => {
+  const home = keywords.find((k) => k.keyword === "chatbase" && k.url === HOME)!;
+  const pricing = { ...home, url: "https://www.chatbase.co/pricing", etv: 1 };
+  const page = { url: pricing.url, keywords: 1, traffic: 1, top: "chatbase", volume: CHATBASE_SEARCHES };
+  assert.equal(pageKeywords([page], [home, pricing]).rows[0], pricing, "the row for this page, not the first one by name");
+  // With no row for this page, the keyword's row for another page still gives its difficulty and intent.
+  assert.equal(pageKeywords([page], [home]).rows[0], home);
+});
+
 // ---------- domainReport ----------
 
 const calls: { path: string; body: Record<string, unknown> }[] = [];

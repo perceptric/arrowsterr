@@ -1027,135 +1027,135 @@ export function Sheet<T>({
   return (
     <div className="flex flex-col">
       {hasBar ? (
-      <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-[12px] text-muted">
-        {toolbar}
-        {counts ? <span className="aw-num">{sorted.length === rows.length ? `${rows.length} rows` : `${sorted.length} of ${rows.length} rows`}</span> : null}
-        {box && manyCells ? <span className="aw-num text-ink">{(box.r1 - box.r0 + 1) * (box.c1 - box.c0 + 1)} cells selected</span> : null}
-        {active.length ? (
-          <button
-            type="button"
-            className="aw-text-link text-[12px]"
-            onClick={() => {
-              setFilters({});
-              setPage(0);
-            }}
-          >
-            Clear {active.length} {active.length === 1 ? "filter" : "filters"}
-          </button>
-        ) : null}
-        {flash ? (
-          <span className="aw-sheet__flash" role="status">
-            {flash}
-          </span>
-        ) : null}
-        {tools ? (
-        <span className="ml-auto flex items-center gap-2">
-          <div className="relative">
+        <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-[12px] text-muted">
+          {toolbar}
+          {counts ? <span className="aw-num">{sorted.length === rows.length ? `${rows.length} rows` : `${sorted.length} of ${rows.length} rows`}</span> : null}
+          {box && manyCells ? <span className="aw-num text-ink">{(box.r1 - box.r0 + 1) * (box.c1 - box.c0 + 1)} cells selected</span> : null}
+          {active.length ? (
             <button
-              ref={keysBtn}
               type="button"
-              className={`aw-chip aw-chip--btn ${keysMenu.anchor ? "is-on" : ""}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                keysMenu.toggle(e.currentTarget);
+              className="aw-text-link text-[12px]"
+              onClick={() => {
+                setFilters({});
+                setPage(0);
               }}
-              onMouseDown={(e) => e.stopPropagation()}
-              aria-expanded={Boolean(keysMenu.anchor)}
-              title="Keyboard shortcuts (Ctrl /)"
             >
-              ⌨ Shortcuts
-            </button>
-            {keysMenu.anchor ? (
-              <Pop anchor={keysMenu.anchor} onClose={keysMenu.close} width={288} label="Keyboard shortcuts">
-                <div className="p-3 text-[12px] text-ink" onMouseLeave={keysMenu.close}>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
-                  {[
-                    ["Click", "Edit the cell"],
-                    ["Drag, Shift + click", "Select a range"],
-                    ["↑ ↓ ← →", "Move"],
-                    ["Shift + arrows", "Select a range"],
-                    ["Ctrl + arrows", "Jump to the edge"],
-                    ["Tab, Shift + Tab", "Next, previous cell"],
-                    ["Enter or type", "Edit the cell"],
-                    ["Ctrl + Enter", "Open the keyword"],
-                    ["Home, End", "Start, end of the row"],
-                    ["Page Up, Down", "Move 15 rows"],
-                    ["Ctrl + C, X, V", "Copy, cut, paste"],
-                    ["Ctrl + Z", "Undo"],
-                    ["Ctrl + Shift + Z", "Redo"],
-                    ["Ctrl + A", "Select all"],
-                    ["Shift + Space", "Pick the rows"],
-                    ["Delete", "Clear cells, or delete picked rows"],
-                    ["Esc", "Clear the selection"],
-                  ].map(([a, b]) => (
-                    <Fragment key={a}>
-                      <dt className="aw-num whitespace-nowrap text-muted">{a}</dt>
-                      <dd>{b}</dd>
-                    </Fragment>
-                  ))}
-                </dl>
-                <p className="mt-2 text-muted">On a Mac, use Cmd in place of Ctrl.</p>
-                </div>
-              </Pop>
-            ) : null}
-          </div>
-          {onAddColumn ? (
-            <button type="button" className="aw-chip aw-chip--btn" onClick={onAddColumn}>
-              + Column
+              Clear {active.length} {active.length === 1 ? "filter" : "filters"}
             </button>
           ) : null}
-          <div className="relative">
-            <button
-              type="button"
-              className={`aw-chip aw-chip--btn ${menu.anchor ? "is-on" : ""}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                menu.toggle(e.currentTarget);
-              }}
-              onMouseDown={(e) => e.stopPropagation()}
-              aria-expanded={Boolean(menu.anchor)}
-            >
-              Columns
-              {layout.hidden.length ? ` · ${layout.hidden.length} hidden` : ""}
-            </button>
-            {menu.anchor ? (
-              <Pop anchor={menu.anchor} onClose={menu.close} width={256} label="Columns">
-                <div className="flex max-h-96 flex-col overflow-y-auto py-1">
-                {ordered.map((c, i) => (
-                  <div key={c.id} className="flex items-center gap-2 px-3 py-1.5 text-[13px] text-ink hover:bg-surface-2">
-                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-                      <input type="checkbox" checked={!layout.hidden.includes(c.id)} onChange={() => toggle(c.id)} className="h-3.5 w-3.5" />
-                      <span className="truncate">{c.label}</span>
-                    </label>
-                    <button type="button" aria-label={`Move ${c.label} left`} disabled={!i} onClick={() => move(c.id, -1)} className="px-1 text-muted hover:text-ink disabled:opacity-30">
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Move ${c.label} right`}
-                      disabled={i === ordered.length - 1}
-                      onClick={() => move(c.id, 1)}
-                      className="px-1 text-muted hover:text-ink disabled:opacity-30"
-                    >
-                      ↓
-                    </button>
-                    {c.onRemove ? (
-                      <button type="button" aria-label={`Delete column ${c.label}`} onClick={c.onRemove} className="px-1 text-muted hover:text-neg">
-                        ×
-                      </button>
-                    ) : null}
+          {flash ? (
+            <span className="aw-sheet__flash" role="status">
+              {flash}
+            </span>
+          ) : null}
+          {tools ? (
+          <span className="ml-auto flex items-center gap-2">
+            <div className="relative">
+              <button
+                ref={keysBtn}
+                type="button"
+                className={`aw-chip aw-chip--btn ${keysMenu.anchor ? "is-on" : ""}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  keysMenu.toggle(e.currentTarget);
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                aria-expanded={Boolean(keysMenu.anchor)}
+                title="Keyboard shortcuts (Ctrl /)"
+              >
+                ⌨ Shortcuts
+              </button>
+              {keysMenu.anchor ? (
+                <Pop anchor={keysMenu.anchor} onClose={keysMenu.close} width={288} label="Keyboard shortcuts">
+                  <div className="p-3 text-[12px] text-ink" onMouseLeave={keysMenu.close}>
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
+                    {[
+                      ["Click", "Edit the cell"],
+                      ["Drag, Shift + click", "Select a range"],
+                      ["↑ ↓ ← →", "Move"],
+                      ["Shift + arrows", "Select a range"],
+                      ["Ctrl + arrows", "Jump to the edge"],
+                      ["Tab, Shift + Tab", "Next, previous cell"],
+                      ["Enter or type", "Edit the cell"],
+                      ["Ctrl + Enter", "Open the keyword"],
+                      ["Home, End", "Start, end of the row"],
+                      ["Page Up, Down", "Move 15 rows"],
+                      ["Ctrl + C, X, V", "Copy, cut, paste"],
+                      ["Ctrl + Z", "Undo"],
+                      ["Ctrl + Shift + Z", "Redo"],
+                      ["Ctrl + A", "Select all"],
+                      ["Shift + Space", "Pick the rows"],
+                      ["Delete", "Clear cells, or delete picked rows"],
+                      ["Esc", "Clear the selection"],
+                    ].map(([a, b]) => (
+                      <Fragment key={a}>
+                        <dt className="aw-num whitespace-nowrap text-muted">{a}</dt>
+                        <dd>{b}</dd>
+                      </Fragment>
+                    ))}
+                  </dl>
+                  <p className="mt-2 text-muted">On a Mac, use Cmd in place of Ctrl.</p>
                   </div>
-                ))}
-                <button type="button" className="aw-text-link px-3 py-2 text-left text-[12px]" onClick={() => setLayout(EMPTY)}>
-                  Reset layout
-                </button>
-                </div>
-              </Pop>
+                </Pop>
+              ) : null}
+            </div>
+            {onAddColumn ? (
+              <button type="button" className="aw-chip aw-chip--btn" onClick={onAddColumn}>
+                + Column
+              </button>
             ) : null}
-          </div>
-        </span>
-        ) : null}
-      </div>
+            <div className="relative">
+              <button
+                type="button"
+                className={`aw-chip aw-chip--btn ${menu.anchor ? "is-on" : ""}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  menu.toggle(e.currentTarget);
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                aria-expanded={Boolean(menu.anchor)}
+              >
+                Columns
+                {layout.hidden.length ? ` · ${layout.hidden.length} hidden` : ""}
+              </button>
+              {menu.anchor ? (
+                <Pop anchor={menu.anchor} onClose={menu.close} width={256} label="Columns">
+                  <div className="flex max-h-96 flex-col overflow-y-auto py-1">
+                  {ordered.map((c, i) => (
+                    <div key={c.id} className="flex items-center gap-2 px-3 py-1.5 text-[13px] text-ink hover:bg-surface-2">
+                      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                        <input type="checkbox" checked={!layout.hidden.includes(c.id)} onChange={() => toggle(c.id)} className="h-3.5 w-3.5" />
+                        <span className="truncate">{c.label}</span>
+                      </label>
+                      <button type="button" aria-label={`Move ${c.label} left`} disabled={!i} onClick={() => move(c.id, -1)} className="px-1 text-muted hover:text-ink disabled:opacity-30">
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Move ${c.label} right`}
+                        disabled={i === ordered.length - 1}
+                        onClick={() => move(c.id, 1)}
+                        className="px-1 text-muted hover:text-ink disabled:opacity-30"
+                      >
+                        ↓
+                      </button>
+                      {c.onRemove ? (
+                        <button type="button" aria-label={`Delete column ${c.label}`} onClick={c.onRemove} className="px-1 text-muted hover:text-neg">
+                          ×
+                        </button>
+                      ) : null}
+                    </div>
+                  ))}
+                  <button type="button" className="aw-text-link px-3 py-2 text-left text-[12px]" onClick={() => setLayout(EMPTY)}>
+                    Reset layout
+                  </button>
+                  </div>
+                </Pop>
+              ) : null}
+            </div>
+          </span>
+          ) : null}
+        </div>
       ) : null}
       <div
         ref={wrapRef}

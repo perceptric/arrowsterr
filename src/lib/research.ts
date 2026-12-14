@@ -494,13 +494,15 @@ export const siteVisits = (pages: DomainPage[], overview: { traffic: number } | 
 export const shareOf = (visits: number, total: number) => (total ? Number(((visits / total) * PERCENT).toFixed(1)) : null);
 
 /**
- * Pages to add to the Content Plan, as their top keywords: the loaded keyword's own row when there is one,
- * else a row built from the page. skipped counts the pages with no top keyword.
+ * Pages to add to the Content Plan, as their top keywords: the loaded keyword's row for that page when there is one,
+ * then its row for any page, else a row built from the page. skipped counts the pages with no top keyword.
  */
 export function pageKeywords(pages: DomainPage[], keywords: Keyword[]): { rows: Keyword[]; skipped: number } {
   const led = pages.filter((p) => p.top);
   const rows = led.map(
-    (p): Keyword => keywords.find((k) => k.keyword === p.top) ?? { keyword: p.top, volume: p.volume ?? null, kd: null, cpc: null, intent: null, trend: [], serp: [], rank: null, url: p.url, etv: null },
+    (p): Keyword =>
+      keywords.find((k) => k.keyword === p.top && k.url === p.url) ??
+      keywords.find((k) => k.keyword === p.top) ?? { keyword: p.top, volume: p.volume ?? null, kd: null, cpc: null, intent: null, trend: [], serp: [], rank: null, url: p.url, etv: null },
   );
   return { rows: [...new Map(rows.map((k) => [k.keyword, k])).values()], skipped: pages.length - led.length };
 }

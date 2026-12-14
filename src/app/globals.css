@@ -431,11 +431,15 @@ body { background: var(--v10-canvas); }
   .aw .zp-slash { grid-template-columns: 1fr; }
   .aw .zp-slash__prev { display: none; }
 }
-/* The wrap keeps the composer's height in the page, so the end of every page scrolls clear of it. */
-.aw .zp-dock-wrap { position: sticky; bottom: 0; z-index: 30; padding: 0 16px max(12px, env(safe-area-inset-bottom, 0px)); pointer-events: none; }
-.aw .zp-dock-in { position: relative; margin: 0 auto; max-width: 880px; pointer-events: auto; }
+/* --zp-dock is the room the dock keeps while it shows: the slim composer (44px) and the gap under it. The wrap takes that much of
+   the page, so the end of every page scrolls clear of the composer, and window-tall pages (.zp-split) take it off their height. */
+.aw div:has(> .zp-dock-wrap) { --zp-dock: calc(44px + max(12px, env(safe-area-inset-bottom, 0px))); }
+.aw .zp-dock-wrap { position: sticky; bottom: 0; z-index: 30; height: var(--zp-dock); pointer-events: none; }
+.aw .zp-dock-in {
+  position: absolute; bottom: max(12px, env(safe-area-inset-bottom, 0px)); left: 16px; right: 16px; margin: 0 auto; max-width: 880px; pointer-events: auto;
+}
 @media (min-width: 768px) {
-  .aw .zp-dock-wrap { padding-left: calc(24px + var(--zp-offset, 0px)); padding-right: 24px; }
+  .aw .zp-dock-in { left: calc(24px + var(--zp-offset, 0px)); right: 24px; }
 }
 .aw .zp-sugg { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 8px; }
 .aw .zp-sugg--left { justify-content: flex-start; }
@@ -482,7 +486,7 @@ body { background: var(--v10-canvas); }
 .aw .zp-full__foot > * { max-width: 780px; margin: 0 auto; }
 .aw .zp-split { display: flex; flex: 1; min-height: 0; }
 @media (min-width: 768px) {
-  .aw .zp-split { flex: none; height: calc(100dvh - 85px); min-height: 360px; overflow: hidden; }
+  .aw .zp-split { flex: none; height: calc(100dvh - 85px - var(--zp-dock, 0px)); min-height: 360px; overflow: hidden; }
   .aw .zp-split > .zp-pane, .aw .zp-split > .zp-tree { height: 100%; overscroll-behavior: contain; }
 }
 @media (max-width: 767px) {
@@ -1752,7 +1756,6 @@ body { background: var(--v10-canvas); }
 .aw .aw-sheet td.is-num { text-align: right; color: var(--aw-ink); font-variant-numeric: tabular-nums; }
 .aw .aw-sheet__n {
   width: 36px; min-width: 36px; text-align: right; font-family: var(--aw-font); font-size: 11px; color: var(--aw-faint); background: var(--v10-soft); position: sticky; left: 0; z-index: 1;
-  font-variant-numeric: tabular-nums;
 }
 .aw .aw-sheet thead .aw-sheet__n { z-index: 3; }
 .aw .aw-sheet__pick { width: 32px; min-width: 32px; text-align: center; position: sticky; left: 36px; z-index: 1; background: var(--aw-surface); }
@@ -1781,6 +1784,7 @@ body { background: var(--v10-canvas); }
 .aw .aw-sheet__flash { padding: 2px 8px; border-radius: var(--aw-r-xs); color: #fff; font-size: 12px; background: var(--accent-3); }
 .aw .aw-sheet td.aw-sheet__n, .aw .aw-sheet th.aw-sheet__n {
   position: sticky; left: 0; z-index: 2; min-width: 36px; max-width: 36px; width: 32px; background: var(--bg-primary); color: var(--text-tertiary); font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .aw .aw-sheet td.aw-sheet__pick, .aw .aw-sheet th.aw-sheet__pick {
   position: sticky; left: 36px; z-index: 2; width: 32px; min-width: 32px; max-width: 32px; background: #fff;
@@ -1804,6 +1808,10 @@ body { background: var(--v10-canvas); }
 .aw .aw-sheet__openbtn:hover { border-color: var(--aw-brand); }
 .aw .aw-sheet__filter {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; color: var(--aw-muted); opacity: 0; cursor: pointer; border-radius: var(--aw-r-md); corner-shape: squircle;
+}
+/* A touch screen has no hover to reveal the filter button, so it stays faintly in view there. The sort arrow stays hidden. */
+@media (hover: none) {
+  .aw .aw-sheet__filter { opacity: .45; }
 }
 .aw .aw-sheet thead th:hover :is(.aw-sort__arrow, .aw-sheet__filter), .aw .aw-sheet thead th:has(:focus-visible) :is(.aw-sort__arrow, .aw-sheet__filter) { opacity: 1; }
 .aw .aw-sheet__filter.is-open, .aw .aw-sheet__filter:hover { opacity: 1; color: var(--aw-ink); background: var(--v10-soft); }

@@ -31,7 +31,11 @@ const KEYWORDS_FIRST = 100; // keywords a report loads before "Load up to 500"
 const PAGE_COL = 240; // px, the narrowest the Page column gets
 /** Countries a sentence names with "the": "in the United States". */
 const WITH_THE = new Set(["United States", "United Kingdom", "Netherlands", "Philippines", "United Arab Emirates"]);
-const placeName = (country: string) => (WITH_THE.has(country) ? `the ${country}` : country);
+/** Where a domain's pages rank: "on Google in the United States". Global reads the United States results, so it names no place. */
+const onGoogle = (country: string) => {
+  if (country === "Global") return "on Google";
+  return `on Google in ${WITH_THE.has(country) ? "the " : ""}${country}`;
+};
 
 /** A link's path, or the link itself when it can't be read. */
 const path = (u: string) => {
@@ -513,8 +517,8 @@ function PagesTab({
       <p className="border-b border-rule-faint px-5 py-2.5 text-[13px] text-muted">
         {all ? (
           <>
-            <b className="font-semibold text-ink">{report.pages.length >= PAGES_MAX ? `The top ${count} pages` : `All ${count} pages`}</b> that rank on Google in{" "}
-            {placeName(report.country)}, with all their keywords. Visits are monthly estimates.
+            <b className="font-semibold text-ink">{report.pages.length >= PAGES_MAX ? `The top ${count} pages` : `All ${count} pages`}</b> that rank{" "}
+            {onGoogle(report.country)}, with all their keywords. Visits are monthly estimates.
           </>
         ) : (
           <>

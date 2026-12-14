@@ -759,7 +759,7 @@ function DomainBody({ d }: { d: DomainPdf }) {
                   <td className="pdf-url strong">{path(p.url)}</td>
                   <td className="r num">{num(p.keywords)}</td>
                   <td className="r num">{num(p.traffic)}</td>
-                  <td>{p.top}</td>
+                  <td>{p.top || "–"}</td>
                 </tr>
               ))}
             </tbody>
