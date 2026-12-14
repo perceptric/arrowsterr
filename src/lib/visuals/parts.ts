@@ -3,7 +3,7 @@
 import { docWords } from "../articleGrid.ts";
 import type { PmNode } from "../docHtml.ts";
 import { domainOf } from "../sources.ts";
-import type { Part, PartRef, SeenImage } from "./types.ts";
+import type { Part, PartRef } from "./types.ts";
 
 export const PART_CHARS = 1500;
 export const MAP_CHARS = 60_000;
@@ -35,13 +35,10 @@ function plain(n: PmNode): string {
   return kids.map(plain).filter(Boolean).join("\n");
 }
 
-const text = (v: unknown) => (typeof v === "string" ? v : "");
-
-/** The link hosts and the images (address, alt, caption) in a node and everything inside it, in order. */
-function found(n: PmNode): { hosts: string[]; images: SeenImage[] } {
+/** The link hosts and image addresses in a node and everything inside it, in order. */
+function found(n: PmNode): { hosts: string[]; images: string[] } {
   const hosts = (n.marks ?? []).filter((m) => m.type === "link").map((m) => domainOf(String(m.attrs?.href ?? "")));
-  const images: SeenImage[] =
-    n.type === "image" && typeof n.attrs?.src === "string" ? [{ src: n.attrs.src, alt: text(n.attrs.alt), caption: text(n.attrs.caption) }] : [];
+  const images = n.type === "image" && typeof n.attrs?.src === "string" ? [n.attrs.src] : [];
   const inner = (n.content ?? []).map(found);
   return { hosts: [...hosts, ...inner.flatMap((x) => x.hosts)].filter(Boolean), images: [...images, ...inner.flatMap((x) => x.images)] };
 }
@@ -51,7 +48,7 @@ type Head = Pick<Part, "level" | "text" | "index" | "parents" | "start">;
 function build(blocks: PmNode[], id: string, head: Head, end: number): Part {
   const all = blocks.map(found);
   const body = blocks.map(plain).filter(Boolean).join("\n");
-  return { id, ...head, end, words: docWords({ type: "doc", content: blocks }), links: [...new Set(all.flatMap((x) => x.hosts))], visuals: all.flatMap((x) => x.images).map((i) => i.src), seen: all.flatMap((x) => x.images), body };
+  return { id, ...head, end, words: docWords({ type: "doc", content: blocks }), links: [...new Set(all.flatMap((x) => x.hosts))], visuals: all.flatMap((x) => x.images), body };
 }
 
 /** What finds a part again in a later copy of the article: its id in the map, level, text, position and the headings above it. */
@@ -88,13 +85,6 @@ const cut = (s: string, max: number, id: string) => (s.length > max ? `${s.slice
 const label = (p: Part) => (p.level === INTRO_LEVEL ? "intro" : `H${p.level} "${p.text}"`);
 const line = (p: Part) => `${p.id}  ${label(p)}  ${p.words} words  links: ${p.links.join(", ") || "none"}  visuals: ${p.visuals.length}`;
 
-const SEEN_ALT_MAX = 200;
-/** "Already in the article:" and a line per image, or nothing when the article has none. */
-const seenBlock = (parts: Part[]): string => {
-  const lines = parts.flatMap((p) => p.seen.map((i) => `${p.id}  "${i.alt.slice(0, SEEN_ALT_MAX)}"  caption: ${i.caption}`));
-  return lines.length ? `Already in the article:\n${lines.join("\n")}` : "";
-};
-
 export type MapExtra = { keyword?: string; intent?: string; examples?: { name: string; url: string }[] };
 
 /** The text the agent reads first: a line per part, then each part's body (cut long). */
@@ -103,7 +93,7 @@ export function articleMap(parts: Part[], extra: MapExtra): string {
   if (extra.keyword) head.push(`Keyword: ${extra.keyword}`);
   if (extra.intent) head.push(`Intent: ${extra.intent}`);
   if (extra.examples?.length) head.push(`Examples:\n${extra.examples.map((e) => `- ${e.name} ${e.url}`).join("\n")}`);
-  const out = [...head, parts.map(line).join("\n"), seenBlock(parts)].filter(Boolean).join("\n\n");
+  const out = [...head, parts.map(line).join("\n")].filter(Boolean).join("\n\n");
   // Each part's body in turn, until the map is full: the part that doesn't fit is cut with a read_part pointer.
   return parts.reduce(
     (acc, p) => {

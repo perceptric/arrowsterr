@@ -293,29 +293,6 @@ const draw: Tool<VisualCtx> = {
 };
 
 // ─────────────── place, remove, note, finish ───────────────
-const MIN_NUMBERS = 3;
-const SAME_SHARE = 0.6;
-// A number in alt text: matches "$0.99" as 0.99, "1,499" as 1,499 and "$1" as 1; skips the words around them.
-// Tester: https://regex101.com/?regex=%5Cd%5B%5Cd%2C%5D*(%3F%3A%5C.%5Cd%2B)%3F&testString=Intercom%20%240.99%2C%20Zendesk%20%241%2C499
-const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
-
-/** The distinct values of the numbers in a text: "$1" and "$1.00" are the same, so are "1,499" and "1499". */
-const numbersIn = (text: string): Set<number> => new Set([...text.matchAll(NUMBER)].map((m) => Number(m[0].replaceAll(",", ""))));
-
-/** A picture of this article or this run whose alt holds most of a new chart's numbers: its part and alt. Null when none, or the chart has too few numbers. */
-function repeatOf(ctx: VisualCtx, alt: string): { part: string; alt: string } | null {
-  const mine = [...numbersIn(alt)];
-  if (mine.length < MIN_NUMBERS) return null;
-  const others = [
-    ...ctx.parts.flatMap((p) => p.seen.map((i) => ({ part: p.id, alt: i.alt }))),
-    ...ctx.state.placements.map((pl) => ({ part: pl.part.id, alt: pl.alt })),
-  ];
-  return others.find((o) => {
-    const theirs = numbersIn(o.alt);
-    return mine.filter((n) => theirs.has(n)).length >= mine.length * SAME_SHARE;
-  }) ?? null;
-}
-
 const place: Tool<VisualCtx> = {
   name: "place",
   description: `Put a visual you made with screenshot or draw into a part of the article. It goes in when you finish. Returns ok, or why not: the part or visual doesn't exist, the part already has that picture, the visual is placed already, or the alt text is empty, over ${ALT_MAX} characters or starts with "Image of".`,
@@ -344,8 +321,6 @@ const place: Tool<VisualCtx> = {
     if (problem) return refuse(problem);
     const caption = str(input.caption);
     if (visual.kind === "screenshot" && !hasMonth(caption)) return refuse(`A screenshot's caption names the page and the month, like "Intercom pricing page, ${monthNow(ctx)}". Add the month and place it again.`);
-    const repeat = visual.kind === "screenshot" ? null : repeatOf(ctx, alt);
-    if (repeat) return refuse(`${repeat.part} already has a picture with these numbers: "${repeat.alt}". Don't add the same numbers twice. Place something else, or skip it.`);
     const placed = state.placements.find((pl) => pl.visual.id === visual.id);
     if (placed) return refuse(`${visual.id} is placed in ${placed.part.id} already. To move it, remove it first.`);
     const inPart = part.visuals.includes(visual.src) || state.placements.some((pl) => pl.part.id === part.id && pl.visual.src === visual.src);

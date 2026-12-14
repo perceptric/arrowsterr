@@ -59,20 +59,3 @@ test("map: the whole map is cut at MAP_CHARS and the cut part says so", () => {
   assert.ok(m.length <= MAP_CHARS);
   assert.ok(lastLine(m).startsWith(CUT) && m.endsWith("]"), lastLine(m));
 });
-test("parts: seen collects each image's src, alt and caption, empty when missing", () => {
-  const withAll: PmNode = { type: "image", attrs: { src: "https://x/a.webp", alt: "Chart A", caption: "Source A" } };
-  const parts = docParts(doc([h(H2, "A"), withAll, img("https://x/b.webp"), p("x")]));
-  assert.deepEqual(parts[0].seen, [
-    { src: "https://x/a.webp", alt: "Chart A", caption: "Source A" },
-    { src: "https://x/b.webp", alt: "", caption: "" },
-  ]);
-  assert.deepEqual(parts[0].visuals, ["https://x/a.webp", "https://x/b.webp"]);
-});
-test("map: lists images already in the article before the bodies, and only when there are some", () => {
-  const withImg: PmNode = { type: "image", attrs: { src: "https://x/a.webp", alt: "A".repeat(250), caption: "Source A" } };
-  const m = articleMap(docParts(doc([h(H2, "A"), withImg, p("Body.")])), {});
-  assert.ok(m.includes(`Already in the article:\np0  "${"A".repeat(200)}"  caption: Source A`), m);
-  assert.ok(!m.includes("A".repeat(201)));
-  assert.ok(m.indexOf("Already in the article:") < m.indexOf("## p0"));
-  assert.ok(!articleMap(docParts(doc([h(H2, "A"), p("Body.")])), {}).includes("Already in the article"));
-});
