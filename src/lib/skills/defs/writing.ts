@@ -270,7 +270,7 @@ export const WRITING: Def[] = [
     steps: [
       "Read the map. For each part, decide whether a reader would understand it faster, or trust it more, with a picture. Write down why. A part with no good reason gets nothing.",
       "Use the table below to pick the kind.",
-      "For a screenshot, pick the page that matches the article. Use `find_pages` on the homepage when the brief gives only a domain. A pricing article shows the pricing page, a feature article shows the feature page and a \"best tools\" list shows the homepage. Use focus words when the part talks about one spot on the page.",
+      "For a screenshot, pick the page that matches the article. Use `find_pages` on the homepage when the brief gives only a domain. A pricing article shows the pricing page and a feature article shows the feature page. In a list of tools or products, every tool's own part gets a screenshot of that tool's page (the page that fits the article), even when the part is short. When the part has no link to the tool's own site, run `find_pages` on the tool's homepage domain: guess the domain from the name, and use the brief's links to check it. Use focus words when the part talks about one spot on the page.",
       "Look at every image you get back. Take it again, with other focus words or another page, when something covers the page, it asks for a login, it shows an error or it's the wrong page. After 2 bad takes, leave a note instead.",
       "Place each good visual with alt text (one plain sentence saying what it shows, with its numbers) and a caption. Screenshot captions name the page and the month: \"Intercom pricing page, December 2026\". Chart captions name the source.",
       "Call `finish` with one line on what you added and what you left as notes.",
@@ -284,6 +284,6 @@ export const WRITING: Def[] = [
 | explains a process with 3 or more steps | steps |
 | compares 2 or 3 options on the same traits | comparison |
 | lists things to check or do | checklist |
-| explains the parts of a page or a thing | anatomy |\n\nSkip:\n- the intro, definitions, opinions, the FAQ and the conclusion, unless a row above fits\n- parts under 80 words\n- stock photos, faces and decoration\n- pages behind a login\n- a second visual in a part, except a part that covers more than one tool` },
+| explains the parts of a page or a thing | anatomy |\n\nSkip:\n- the intro, definitions, opinions, the FAQ and the conclusion, unless a row above fits\n- parts under 80 words, except a tool's own part in a list\n- stock photos, faces and decoration\n- pages behind a login\n- a second visual in a part, except a part that covers more than one tool` },
   }),
 ];

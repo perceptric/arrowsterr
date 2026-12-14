@@ -18,6 +18,7 @@ const MAX_LINKS = 40;
 const LINKS_ON_PAGE = 50;
 const LINKS_CHECKED = 200;
 const LINKS_HUGE = 500;
+const DEC_2026 = Date.UTC(2026, 11, 14);
 const PRICING = "https://intercom.com/pricing";
 const SHOT_SRC = "https://img/shots/abc.webp";
 const OLD_SRC = "https://img/old.webp";
@@ -58,6 +59,7 @@ function harness(over: { blocked?: (url: string) => string | null; shot?: (n: nu
       calls.shots.push({ url, focus });
       return over.shot?.(calls.shots.length) ?? { rowId: `r${calls.shots.length}` };
     },
+    now: () => DEC_2026,
     queueDraw: async (spec) => {
       calls.draws.push(spec);
       return { rowId: `d${calls.draws.length}` };
@@ -408,4 +410,49 @@ test("finish stores the summary", async () => {
   const out = await h.run("finish", { summary: "Added 2 screenshots and a chart." });
   assert.ok(!isError(out));
   assert.equal(h.ctx.state.summary, "Added 2 screenshots and a chart.");
+});
+
+// ─────────────── live-run fixes ───────────────
+test("draw reads a spec sent as a JSON string", async () => {
+  const h = harness();
+  const out = await h.run("draw", { kind: "chart", spec: JSON.stringify(chart([["Intercom", "$39"], ["Zendesk", "$55"]])) });
+  assert.ok("waitFor" in out);
+  assert.equal(h.calls.draws.length, 1);
+});
+test("draw says a broken JSON string isn't JSON, with the parse error", async () => {
+  const h = harness();
+  const broken = JSON.stringify(chart([["Intercom", "$39"], ["Zendesk", "$55"]])).replace(/}$/, ",}");
+  const out = await h.run("draw", { kind: "chart", spec: broken });
+  assert.ok(isError(out));
+  const text = textOf(out);
+  assert.ok(text.includes("isn't valid JSON") && text.includes("Send spec as an object"), text);
+  assert.ok(!text.includes("no title"));
+  assert.deepEqual(h.calls.draws, []);
+});
+test("screenshot suggests a caption with the month and year of the run's clock", async () => {
+  const h = harness({ shot: () => cachedShot() });
+  const text = textOf(await h.run("screenshot", { url: PRICING, why: "pricing" }));
+  assert.ok(text.includes("Caption to use: Pricing | Intercom, December 2026"), text);
+});
+test("a resumed screenshot suggests the caption too", async () => {
+  const h = harness();
+  const input = { url: PRICING, why: "pricing" };
+  await h.run("screenshot", input);
+  const back = await h.resume("screenshot", input, [doneRow("r1", SHOT_SRC, { title: "Pricing" })]);
+  assert.ok(textOf(back).includes("Caption to use: Pricing, December 2026"));
+});
+test("place refuses a screenshot caption with no month, and takes one with a month", async () => {
+  const h = harness({ shot: () => cachedShot() });
+  await h.run("screenshot", { url: PRICING, why: "pricing" });
+  const put = (caption: string) => h.run("place", { visual: "v1", part: "p1", where: "top", alt: "Intercom pricing page", caption });
+  const out = await put("Intercom pricing page, 2026");
+  assert.ok(isError(out));
+  assert.ok(textOf(out).includes("December 2026"));
+  assert.deepEqual(h.ctx.state.placements, []);
+  assert.ok(!isError(await put("Intercom pricing page, December 2026")));
+});
+test("place leaves chart captions alone", async () => {
+  const h = harness();
+  const v1 = await drawOne(h);
+  assert.ok(!isError(await h.run("place", { visual: v1, part: "p1", where: "top", alt: "Prices", caption: "Source: pricing pages" })));
 });

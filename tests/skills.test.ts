@@ -79,6 +79,14 @@ test("visual-planning carries the spec's steps, table and skip list", () => {
   for (const l of lines) assert.ok(text.includes(l.replace(/^\d\. /, "")), l);
 });
 
+test("visual-planning gives every tool in a list a screenshot, and the skip list spares a tool's own part", () => {
+  const files = SYSTEM_SKILLS.find((x) => x.slug === "visual-planning")!.files;
+  const text = Object.values(files).join("\n");
+  assert.ok(text.includes("every tool's own part gets a screenshot"));
+  assert.ok(text.includes("find_pages"));
+  assert.ok(text.includes("parts under 80 words, except a tool's own part in a list"));
+});
+
 test("the writing skills carry the real methods as files", () => {
   const files = (slug: string) => Object.keys(SYSTEM_SKILLS.find((s) => s.slug === slug)!.files);
   assert.ok(files("anti-ai-review").includes("anti-ai-writing.md"));

@@ -16,6 +16,7 @@ const MAX_LINKS = 40; // links find_pages returns
 const LINKS_CHECKED = 200; // links find_pages vets at most, so a page with thousands stays quick
 const AFTER = "after:";
 const NO_IMAGE = "the image wasn't made";
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export type VisualState = {
   placements: Placement[];
@@ -36,6 +37,8 @@ export type VisualCtx = {
   /** A cached shot comes back at once; its id is replaced by the run's next one. */
   queueShot: (url: string, focus: string) => Promise<{ cached: Visual & { title: string; focusFound: boolean } } | { rowId: string }>;
   queueDraw: (spec: ImageSpec) => Promise<{ rowId: string }>;
+  /** The run's clock, for the month in a screenshot's caption. Defaults to the system clock. */
+  now?: () => number;
 };
 /** What resume reads from a done worker row's meta: the image size, and what the worker saw on a screenshot's page. */
 export type RowMeta = { width?: number; height?: number; title?: string; finalUrl?: string; focusFound?: boolean };
@@ -53,6 +56,14 @@ const positive = (v: unknown, fallback: number) => (typeof v === "number" && v >
 const imageResult = (src: string, text: string): ToolResult => ({
   content: [{ type: "image", source: { type: "url", url: src } }, { type: "text", text }],
 });
+
+/** "December 2026": the month the run is in, as a screenshot caption names it. */
+const monthOf = (now: number) => {
+  const date = new Date(now);
+  return `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+};
+const hasMonth = (caption: string) => MONTHS.some((m) => new RegExp(`\\b${m}\\b`, "i").test(caption));
+const monthNow = (ctx: VisualCtx) => monthOf((ctx.now ?? Date.now)());
 
 /** Why alt text won't do, or null when it is fine: it must say something, fit in 160 characters and not open with "Image of". */
 export function altProblem(alt: string): string | null {
@@ -158,9 +169,10 @@ const findPages: Tool<VisualCtx> = {
 };
 
 // ─────────────── screenshot ───────────────
-function shotText(id: string, facts: { title: string; focus: string; focusFound: boolean; cached: boolean }): string {
+function shotText(id: string, facts: { title: string; url: string; focus: string; focusFound: boolean; cached: boolean; month: string }): string {
   const focus = facts.focusFound ? "Focus found: yes." : "Focus found: no, so this is the top of the page.";
-  return [`Visual ${id}.`, `Page title: ${facts.title || "none"}.`, facts.focus ? focus : "", facts.cached ? "From the cache." : ""].filter(Boolean).join(" ");
+  const page = facts.title || new URL(facts.url).hostname;
+  return [`Visual ${id}.`, `Page title: ${facts.title || "none"}.`, facts.focus ? focus : "", facts.cached ? "From the cache." : "", `Caption to use: ${page}, ${facts.month}`].filter(Boolean).join(" ");
 }
 
 const screenshot: Tool<VisualCtx> = {
@@ -193,7 +205,7 @@ const screenshot: Tool<VisualCtx> = {
     if ("rowId" in got) return { waitFor: [got.rowId] };
     const shot = got.cached;
     const visual = addVisual(state, { kind: "screenshot", src: shot.src, width: shot.width, height: shot.height, url: shot.url ?? url });
-    return imageResult(shot.src, shotText(visual.id, { title: shot.title, focus, focusFound: shot.focusFound, cached: true }));
+    return imageResult(shot.src, shotText(visual.id, { title: shot.title, url: visual.url ?? url, focus, focusFound: shot.focusFound, cached: true, month: monthNow(ctx) }));
   },
   resume: async (input, rows, ctx) => {
     const got = rowImage(rows);
@@ -202,7 +214,7 @@ const screenshot: Tool<VisualCtx> = {
     const url = typeof meta.finalUrl === "string" && meta.finalUrl ? meta.finalUrl : str(input.url);
     const visual = addVisual(ctx.state, { kind: "screenshot", src: got.src, ...sizeOf(meta), url });
     const title = typeof meta.title === "string" ? meta.title : "";
-    return imageResult(got.src, shotText(visual.id, { title, focus: str(input.focus), focusFound: meta.focusFound === true, cached: false }));
+    return imageResult(got.src, shotText(visual.id, { title, url, focus: str(input.focus), focusFound: meta.focusFound === true, cached: false, month: monthNow(ctx) }));
   },
 };
 
@@ -223,6 +235,16 @@ const shownAs = (n: string, s: ImageSpec) => {
   const text = specTexts(s).find((t) => numbers(t).includes(n));
   return text ? `${n} (in "${text}")` : n;
 };
+
+/** The spec as an object. A model may send it as a JSON string; one that doesn't parse is told so, not "no title". */
+function specOf(raw: unknown): { spec: unknown } | { error: string } {
+  if (typeof raw !== "string") return { spec: raw };
+  try {
+    return { spec: JSON.parse(raw) };
+  } catch (e) {
+    return { error: `The spec isn't valid JSON (${e instanceof Error ? e.message : "parse error"}). Send spec as an object, not a string.` };
+  }
+}
 
 const draw: Tool<VisualCtx> = {
   name: "draw",
@@ -247,7 +269,9 @@ const draw: Tool<VisualCtx> = {
     const { kind } = input;
     if (!isDrawKind(kind)) return refuse(NO_KIND);
     if (ctx.state.renders >= MAX_RENDERS) return refuse(RENDERS_FULL);
-    const clean = cleanSpec(input.spec, kind);
+    const given = specOf(input.spec);
+    if ("error" in given) return refuse(given.error);
+    const clean = cleanSpec(given.spec, kind);
     if (!clean.ok) return refuse(`The ${kind} can't be drawn: ${clean.error} Fix the spec and call draw again.`);
     const bad = unsupportedNumbers(clean.spec, ctx.articleText);
     if (bad.length) return refuse(`These numbers aren't in the article: ${bad.map((n) => shownAs(n, clean.spec)).join(", ")}. Use only numbers the article gives.`);
@@ -292,11 +316,13 @@ const place: Tool<VisualCtx> = {
     const alt = str(input.alt);
     const problem = altProblem(alt);
     if (problem) return refuse(problem);
+    const caption = str(input.caption);
+    if (visual.kind === "screenshot" && !hasMonth(caption)) return refuse(`A screenshot's caption names the page and the month, like "Intercom pricing page, ${monthNow(ctx)}". Add the month and place it again.`);
     const placed = state.placements.find((pl) => pl.visual.id === visual.id);
     if (placed) return refuse(`${visual.id} is placed in ${placed.part.id} already. To move it, remove it first.`);
     const inPart = part.visuals.includes(visual.src) || state.placements.some((pl) => pl.part.id === part.id && pl.visual.src === visual.src);
     if (inPart) return refuse(`${part.id} already has this picture.`);
-    state.placements.push({ visual, part: refOf(part), where, alt, caption: str(input.caption) });
+    state.placements.push({ visual, part: refOf(part), where, alt, caption });
     return ok(`Placed ${visual.id} in ${part.id}.`);
   },
 };

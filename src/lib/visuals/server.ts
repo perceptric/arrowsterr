@@ -256,7 +256,7 @@ function ctxFor(db: SupabaseClient, run: VisualRun, doc: DocRow, env: VisualsEnv
   const queueShot = shotQueue(db, run, kit, env.now);
   const queueDraw = async (spec: ImageSpec) => ({ rowId: await addImageRow(db, run, { kind: spec.kind, html: renderImage(spec, await kit()) }) });
   const articleText = [doc.title, ...docParts(content).map((x) => `${x.text}\n${x.body}`)].join("\n");
-  return { parts: liveParts(state.parts, content, state.headingCount), articleText, state, vet, links, queueShot, queueDraw };
+  return { parts: liveParts(state.parts, content, state.headingCount), articleText, state, vet, links, queueShot, queueDraw, now: env.now };
 }
 
 /** True while the featured image is still being made and the run hasn't waited RENDER_WAIT_MS for it. */
