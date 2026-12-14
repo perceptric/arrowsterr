@@ -87,6 +87,7 @@ test("domain report: top 50 keywords by visits, top 20 pages, top 10 competitors
     overview: { keywords: 900, traffic: 12000, top3: 40, top10: 120, top20: 200, top100: 900, newKw: 12, lostKw: 4 },
     keywords,
     pages: pagesOf(keywords),
+    pagesFrom: "keywords",
     competitors: Array.from({ length: 15 }, (_, i) => ({ domain: `r${i}.com`, shared: 10, keywords: 100, traffic: 1000 })),
     cost: 0,
     cached: true,

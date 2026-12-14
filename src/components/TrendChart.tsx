@@ -66,7 +66,14 @@ export function TrendChart({ points, lines, metric, mode, wide = false }: { poin
         ))}
         {points.map((pt, i) =>
           n <= 8 || i % Math.ceil(n / 8) === 0 || i === n - 1 ? (
-            <text key={pt.at} x={mode === "bar" ? PAD.l + slot * i + slot / 2 : x(i)} y={H - 8} textAnchor="middle" className="aw-chart-label">
+            // On a line the last point sits at the right edge, so its label ends there instead of running past it.
+            <text
+              key={pt.at}
+              x={mode === "bar" ? PAD.l + slot * i + slot / 2 : x(i)}
+              y={H - 8}
+              textAnchor={mode === "line" && n > 1 && i === n - 1 ? "end" : "middle"}
+              className="aw-chart-label"
+            >
               {pt.label}
             </text>
           ) : null,

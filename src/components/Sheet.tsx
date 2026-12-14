@@ -1020,13 +1020,17 @@ export function Sheet<T>({
   };
 
   const menuCol = colMenu ? allCols.find((c) => c.id === colMenu.id) : null;
+  const manyCells = Boolean(box && (box.r1 > box.r0 || box.c1 > box.c0));
+  // The bar above the sheet shows only when it has something in it, so no empty strip is left.
+  const hasBar = Boolean(toolbar) || counts || manyCells || active.length > 0 || Boolean(flash) || tools;
 
   return (
     <div className="flex flex-col">
+      {hasBar ? (
       <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-[12px] text-muted">
         {toolbar}
         {counts ? <span className="aw-num">{sorted.length === rows.length ? `${rows.length} rows` : `${sorted.length} of ${rows.length} rows`}</span> : null}
-        {box && (box.r1 > box.r0 || box.c1 > box.c0) ? <span className="aw-num text-ink">{(box.r1 - box.r0 + 1) * (box.c1 - box.c0 + 1)} cells selected</span> : null}
+        {box && manyCells ? <span className="aw-num text-ink">{(box.r1 - box.r0 + 1) * (box.c1 - box.c0 + 1)} cells selected</span> : null}
         {active.length ? (
           <button
             type="button"
@@ -1152,6 +1156,7 @@ export function Sheet<T>({
         </span>
         ) : null}
       </div>
+      ) : null}
       <div
         ref={wrapRef}
         className="aw-sheet-wrap"

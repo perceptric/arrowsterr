@@ -4,14 +4,14 @@ import { Dropdown } from "../Pickers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState } from "react";
 import { addCalendarItems, type Site } from "@/lib/db";
-import { MARKETS, stageFromIntent, type DomainMonth, type DomainReport, type Keyword } from "@/lib/research";
+import { MARKETS, pageKeywords, PAGES_MAX, shareOf, siteVisits, stageFromIntent, type DomainMonth, type DomainPage, type DomainReport, type Keyword } from "@/lib/research";
 import type { RunAuth } from "@/lib/runner";
 import { countryOf, dbOf, setUrl, urlParams } from "@/lib/researchUrl";
 import { scopeOf } from "@/lib/scope";
 import { peek, useStash } from "@/lib/stash";
 import { BrandLogo } from "../BrandLogo";
 import { TrendChart } from "../TrendChart";
-import { Sheet } from "../Sheet";
+import { Sheet, type Col } from "../Sheet";
 import { EmptyScreen } from "../Drawing";
 import { BusyButton, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking } from "../ui";
 import { BulkDomains } from "./Bulk";
@@ -26,6 +26,21 @@ const SCOPES: { id: Scope; label: string; hint: string }[] = [
   { id: "subfolder", label: "Subfolder", hint: "competitor.com/blog" },
   { id: "url", label: "Exact URL", hint: "competitor.com/pricing" },
 ];
+type Tab = "keywords" | "pages" | "competitors";
+const KEYWORDS_FIRST = 100; // keywords a report loads before "Load up to 500"
+const PAGE_COL = 240; // px, the narrowest the Page column gets
+/** Countries a sentence names with "the": "in the United States". */
+const WITH_THE = new Set(["United States", "United Kingdom", "Netherlands", "Philippines", "United Arab Emirates"]);
+const placeName = (country: string) => (WITH_THE.has(country) ? `the ${country}` : country);
+
+/** A link's path, or the link itself when it can't be read. */
+const path = (u: string) => {
+  try {
+    return new URL(u).pathname || "/";
+  } catch {
+    return u;
+  }
+};
 
 /** Any website on Google: how big it is, what it ranks for, its best pages and its competitors. */
 export type SeoStart = { target: string; scope: Scope };
@@ -36,9 +51,15 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
   const [scope, setScope] = useStash<Scope>(k("scope"), "domain");
   const [country, setCountry] = useStash(k("country"), site.profile.country && MARKETS[site.profile.country] ? site.profile.country : "United States");
   const [report, setReport] = useStash<DomainReport | null>(k("report"), null);
-  const [tab, setTab] = useStash<"keywords" | "pages" | "competitors">(k("tab"), "keywords");
+  const [tab, setTab] = useStash<Tab>(k("tab"), "keywords");
   const [mode, setMode] = useStash<"single" | "bulk">(k("mode"), "single");
+  // Picked keywords and picked pages (by url), each for its own tab.
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [pickedPages, setPickedPages] = useState<Set<string>>(new Set());
+  const clearPicks = () => {
+    setPicked(new Set());
+    setPickedPages(new Set());
+  };
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -73,7 +94,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
     setBusy(`Reading ${d} on Google...`);
     setError("");
     setNotice("");
-    setPicked(new Set());
+    clearPicks();
     try {
       setReport(await post<DomainReport>(auth, "/api/research/domain", { domain: d, scope: as, country: c }));
     } catch (e) {
@@ -142,7 +163,8 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
   }
 
   const own = (report?.scope ?? "domain") === "domain" && report?.domain === site.domain.replace(/^www\./, "");
-  async function addToCalendar(rows: Keyword[]) {
+  /** Add keywords to the Content Plan. skipped: picked pages left out for having no top keyword. */
+  async function addToCalendar(rows: Keyword[], skipped = 0) {
     setError("");
     try {
       const n = await addCalendarItems(
@@ -163,21 +185,23 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
           ...(own ? { action: "update" as const, current_url: r.url ?? null, current_rank: r.rank ?? null } : {}),
         })),
       );
-      setNotice(`${n} added to the Content Plan.${n < rows.length ? ` ${rows.length - n} were already in it.` : ""}`);
-      setPicked(new Set());
+      const already = n < rows.length ? ` ${rows.length - n} were already in it.` : "";
+      const left = skipped === 1 ? " 1 page has no top keyword, so it was skipped." : "";
+      const leftMany = skipped > 1 ? ` ${skipped} pages have no top keyword, so they were skipped.` : "";
+      setNotice(`${n} added to the Content Plan.${already}${left}${leftMany}`);
+      clearPicks();
     } catch (e) {
       setError(errorText(e));
     }
   }
 
   const o = report?.overview;
-  const path = (u: string) => {
-    try {
-      return new URL(u).pathname || "/";
-    } catch {
-      return u;
-    }
-  };
+  const loadLink =
+    report && !report.more && report.keywords.length >= KEYWORDS_FIRST && canEdit ? (
+      <BusyButton className="aw-text-link" onClick={loadMore} done={null}>
+        Load up to 500
+      </BusyButton>
+    ) : null;
 
   const modeBar = (
     <div className="flex">
@@ -279,7 +303,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
                 value={tab}
                 onChange={(v) => {
                   setTab(v);
-                  setPicked(new Set());
+                  clearPicks();
                 }}
                 options={[
                   { id: "keywords", label: `Keywords ${report.keywords.length}` },
@@ -289,17 +313,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
               />
             }
             action={
-              <button
-                type="button"
-                className="aw-btn aw-btn--secondary aw-btn--sm"
-                onClick={() =>
-                  tab === "keywords"
-                    ? downloadCsv(`${report.domain}-keywords.csv`, ["keyword", "position", "volume", "kd", "traffic", "url"], report.keywords.map((r) => [r.keyword, r.rank, r.volume, r.kd, r.etv, r.url]))
-                    : tab === "pages"
-                      ? downloadCsv(`${report.domain}-pages.csv`, ["url", "keywords", "traffic", "top keyword"], report.pages.map((p) => [p.url, p.keywords, p.traffic, p.top]))
-                      : downloadCsv(`${report.domain}-competitors.csv`, ["domain", "shared keywords", "keywords", "traffic"], report.competitors.map((c) => [c.domain, c.shared, c.keywords, c.traffic]))
-                }
-              >
+              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => exportCsv(report, tab)}>
                 Export CSV
               </button>
             }
@@ -307,16 +321,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
             {tab === "keywords" ? (
               <>
                 {picked.size && canEdit ? (
-                  <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint bg-brand-pale px-5 py-2.5">
-                    <span className="text-[13px] font-medium text-ink">{picked.size} selected</span>
-                    <BusyButton className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => addToCalendar(report.keywords.filter((r) => picked.has(r.keyword)))} done={null}>
-                      <CalendarIcon />
-                      {own ? "Add to calendar as page updates" : "Add to calendar"}
-                    </BusyButton>
-                    <button type="button" className="aw-text-link text-[13px]" onClick={() => setPicked(new Set())}>
-                      Clear
-                    </button>
-                  </div>
+                  <PickedBar count={picked.size} own={own} onAdd={() => addToCalendar(report.keywords.filter((r) => picked.has(r.keyword)))} onClear={clearPicks} />
                 ) : null}
                 <Sheet<Keyword>
                   key="kw"
@@ -328,6 +333,8 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
                   onSelect={canEdit ? setPicked : undefined}
                   pageSize={100}
                   height="none"
+                  tools={false}
+                  counts={false}
                   cols={[
                     { id: "keyword", label: "Keyword", type: "text", value: (r) => r.keyword, cell: (r) => <KeywordLink keyword={r.keyword} />, width: 220 },
                     { id: "rank", label: "Position", type: "number", value: (r) => r.rank },
@@ -352,34 +359,19 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
                   ]}
                 />
               </>
-            ) : tab === "pages" ? (
-              <Sheet
-                key="pages"
-                label="Pages"
-                rows={report.pages}
-                rowKey={(p) => p.url}
-                sort={{ key: "traffic", desc: true }}
-                pageSize={100}
-                height="none"
-                cols={[
-                  {
-                    id: "url",
-                    label: "Page",
-                    type: "text",
-                    value: (p) => path(p.url),
-                    width: 280,
-                    cell: (p) => (
-                      <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="block max-w-96 truncate" title={p.url}>
-                        {path(p.url)}
-                      </a>
-                    ),
-                  },
-                  { id: "traffic", label: "Visits / mo", type: "number", value: (p) => p.traffic },
-                  { id: "keywords", label: "Keywords", type: "number", value: (p) => p.keywords },
-                  { id: "top", label: "Top keyword", type: "text", value: (p) => p.top, cell: (p) => <KeywordLink keyword={p.top} /> },
-                ]}
+            ) : null}
+            {tab === "pages" ? (
+              <PagesTab
+                report={report}
+                own={own}
+                picked={canEdit ? pickedPages : undefined}
+                onPick={setPickedPages}
+                onAdd={addToCalendar}
+                onClear={clearPicks}
+                loadLink={loadLink}
               />
-            ) : (
+            ) : null}
+            {tab === "competitors" ? (
               <Sheet
                 key="comp"
                 label="Competitors"
@@ -387,6 +379,8 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
                 rowKey={(c) => c.domain}
                 sort={{ key: "shared", desc: true }}
                 onOpen={(c) => analyze(c.domain, "domain")}
+                tools={false}
+                counts={false}
                 cols={[
                   {
                     id: "domain",
@@ -405,16 +399,13 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
                   { id: "traffic", label: "Visits / mo", type: "number", value: (c) => c.traffic },
                 ]}
               />
-            )}
-          </Card>
-          <p className="aw-small">
-            Shows the top {report.keywords.length} keywords by search volume. Visits are estimates from Google rankings and search volume.{" "}
-            {!report.more && report.keywords.length >= 100 && canEdit ? (
-              <BusyButton className="aw-text-link" onClick={loadMore} done={null}>
-                Load up to 500
-              </BusyButton>
             ) : null}
-          </p>
+          </Card>
+          {tab === "pages" ? null : (
+            <p className="aw-small">
+              Shows the top {report.keywords.length} keywords by search volume. Visits are estimates from Google rankings and search volume. {loadLink}
+            </p>
+          )}
         </>
       ) : null}
 
@@ -425,6 +416,152 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
       ) : null}
     </div>
   );
+}
+
+/** The bar over a table with picked rows: how many, Add to calendar and Clear. */
+function PickedBar({ count, own, onAdd, onClear }: { count: number; own: boolean; onAdd: () => Promise<void>; onClear: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint bg-brand-pale px-5 py-2.5">
+      <span className="text-[13px] font-medium text-ink">{count} selected</span>
+      <BusyButton className="aw-btn aw-btn--primary aw-btn--sm" onClick={onAdd} done={null}>
+        <CalendarIcon />
+        {own ? "Add to calendar as page updates" : "Add to calendar"}
+      </BusyButton>
+      <button type="button" className="aw-text-link text-[13px]" onClick={onClear}>
+        Clear
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The Pages tab: every page that ranks with its own totals, or (for a folder or a page) the pages the loaded
+ * keywords rank on. A bar shows which pages bring the visits. picked turns on the tick boxes.
+ */
+function PagesTab({
+  report,
+  own,
+  picked,
+  onPick,
+  onAdd,
+  onClear,
+  loadLink,
+}: {
+  report: DomainReport;
+  own: boolean;
+  picked?: Set<string>;
+  onPick: (urls: Set<string>) => void;
+  onAdd: (rows: Keyword[], skipped: number) => Promise<void>;
+  onClear: () => void;
+  loadLink: React.ReactNode;
+}) {
+  const all = report.pagesFrom === "all";
+  const total = siteVisits(report.pages, report.overview);
+  const most = Math.max(1, ...report.pages.map((p) => p.traffic));
+  const count = report.pages.length.toLocaleString("en-US");
+  const cols: Col<DomainPage>[] = [
+    {
+      id: "url",
+      label: "Page",
+      type: "text",
+      value: (p) => path(p.url),
+      width: PAGE_COL,
+      cell: (p) => (
+        <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="block max-w-60 truncate 2xl:max-w-72" title={p.url}>
+          {path(p.url)}
+        </a>
+      ),
+    },
+    {
+      id: "traffic",
+      label: "Visits / mo",
+      type: "number",
+      value: (p) => p.traffic,
+      cell: (p) => (
+        <span className="flex items-center justify-end gap-2">
+          <span className="aw-meter h-1.5 w-16 shrink-0" aria-hidden="true">
+            <span className={`block h-full bg-brand ${p.traffic ? "min-w-1.5" : ""}`} style={{ width: `${shareOf(p.traffic, most) ?? 0}%` }} />
+          </span>
+          <span className="min-w-12">{p.traffic.toLocaleString("en-US")}</span>
+        </span>
+      ),
+    },
+    {
+      id: "share",
+      label: "Share",
+      type: "number",
+      value: (p) => shareOf(p.traffic, total),
+      cell: (p) => {
+        const share = shareOf(p.traffic, total);
+        return share === null ? <span className="text-muted">–</span> : `${share.toFixed(1)}%`;
+      },
+    },
+    { id: "keywords", label: "Keywords", type: "number", value: (p) => p.keywords },
+    { id: "top10", label: "In top 10", type: "number", value: (p) => p.top10 },
+    { id: "top", label: "Top keyword", type: "text", value: (p) => p.top || null, cell: (p) => (p.top ? <KeywordLink keyword={p.top} /> : <span className="text-muted">–</span>) },
+    { id: "volume", label: "Searches / mo", type: "number", value: (p) => p.volume },
+  ];
+  const add = () => {
+    const { rows, skipped } = pageKeywords(
+      report.pages.filter((p) => picked?.has(p.url)),
+      report.keywords,
+    );
+    return onAdd(rows, skipped);
+  };
+  return (
+    <>
+      <p className="border-b border-rule-faint px-5 py-2.5 text-[13px] text-muted">
+        {all ? (
+          <>
+            <b className="font-semibold text-ink">{report.pages.length >= PAGES_MAX ? `The top ${count} pages` : `All ${count} pages`}</b> that rank on Google in{" "}
+            {placeName(report.country)}, with all their keywords. Visits are monthly estimates.
+          </>
+        ) : (
+          <>
+            Pages that rank for <b className="font-semibold text-ink">the top {report.keywords.length} keywords</b>. Visits count those keywords only. {loadLink}
+          </>
+        )}
+      </p>
+      {picked?.size ? <PickedBar count={picked.size} own={own} onAdd={add} onClear={onClear} /> : null}
+      <Sheet<DomainPage>
+        key="pages"
+        label="Pages"
+        rows={report.pages}
+        rowKey={(p) => p.url}
+        sort={{ key: "traffic", desc: true }}
+        selected={picked}
+        onSelect={picked ? onPick : undefined}
+        pageSize={100}
+        height="none"
+        tools={false}
+        counts={false}
+        cols={all ? cols : cols.filter((c) => c.id !== "top10")}
+      />
+    </>
+  );
+}
+
+/** Download the open tab as a CSV file. Pages get the same columns as their table. */
+function exportCsv(r: DomainReport, tab: Tab) {
+  const total = siteVisits(r.pages, r.overview);
+  const all = r.pagesFrom === "all";
+  const share = (p: DomainPage) => {
+    const s = shareOf(p.traffic, total);
+    return s === null ? null : `${s.toFixed(1)}%`;
+  };
+  const files: Record<Tab, () => void> = {
+    keywords: () =>
+      downloadCsv(`${r.domain}-keywords.csv`, ["keyword", "position", "volume", "kd", "traffic", "url"], r.keywords.map((k) => [k.keyword, k.rank, k.volume, k.kd, k.etv, k.url])),
+    pages: () =>
+      downloadCsv(
+        `${r.domain}-pages.csv`,
+        ["url", "visits", "share", "keywords", ...(all ? ["in top 10"] : []), "top keyword", "searches"],
+        r.pages.map((p) => [p.url, p.traffic, share(p), p.keywords, ...(all ? [p.top10] : []), p.top, p.volume]),
+      ),
+    competitors: () =>
+      downloadCsv(`${r.domain}-competitors.csv`, ["domain", "shared keywords", "keywords", "traffic"], r.competitors.map((c) => [c.domain, c.shared, c.keywords, c.traffic])),
+  };
+  files[tab]();
 }
 
 const MONTH = new Intl.DateTimeFormat("en-US", { month: "short", year: "2-digit", timeZone: "UTC" });

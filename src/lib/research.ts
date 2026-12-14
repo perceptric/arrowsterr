@@ -437,7 +437,9 @@ export type DomainReport = {
   overview: { keywords: number; traffic: number; top3: number; top10: number; top20: number; top100: number; newKw: number; lostKw: number } | null;
   keywords: Keyword[];
   more?: boolean;
-  pages: { url: string; keywords: number; traffic: number; top: string }[];
+  pages: DomainPage[];
+  /** "all": every page that ranks, with all its keywords. "keywords": the pages the loaded keywords rank on, counting those keywords only. */
+  pagesFrom: "all" | "keywords";
   competitors: { domain: string; shared: number; keywords: number; traffic: number }[];
   /** The last 12 months on Google, oldest first. Whole domains only. */
   history?: DomainMonth[];
@@ -445,18 +447,62 @@ export type DomainReport = {
   cached: boolean;
 };
 
+/**
+ * One page of a domain on Google. top is the loaded keyword that brings it the most visits ("" when none of them
+ * leads there) and volume that keyword's monthly searches. top10 (its keywords in Google's top 10) comes with
+ * a page's own totals only.
+ */
+export type DomainPage = { url: string; keywords: number; traffic: number; top: string; top10?: number; volume?: number | null };
+
+/** The most ranking pages one Domain Research report lists. */
+export const PAGES_MAX = 500;
+
+/** Most visits first, then most searches. */
+const byVisits = (a: Keyword, b: Keyword) => (b.etv ?? 0) - (a.etv ?? 0) || (b.volume ?? 0) - (a.volume ?? 0);
+
 /** Group a domain's ranking keywords by page, most traffic first. */
-export function pagesOf(rows: Keyword[]) {
+export function pagesOf(rows: Keyword[]): DomainPage[] {
   const by = new Map<string, Keyword[]>();
   for (const r of rows) if (r.url) by.set(r.url, [...(by.get(r.url) ?? []), r]);
   return [...by.entries()]
-    .map(([url, ks]) => ({
-      url,
-      keywords: ks.length,
-      traffic: Math.round(ks.reduce((n, k) => n + (k.etv ?? 0), 0)),
-      top: [...ks].sort((a, b) => (b.etv ?? 0) - (a.etv ?? 0))[0].keyword,
-    }))
+    .map(([url, ks]) => {
+      const top = [...ks].sort(byVisits)[0];
+      return { url, keywords: ks.length, traffic: Math.round(ks.reduce((n, k) => n + (k.etv ?? 0), 0)), top: top.keyword, volume: top.volume };
+    })
     .sort((a, b) => b.traffic - a.traffic || b.keywords - a.keywords);
+}
+
+/**
+ * Every page that ranks, with its own totals (all its keywords, not only the loaded ones), in the order given.
+ * Each page gets its top keyword from the loaded keywords that lead to it.
+ */
+export function pageRows(all: { url: string; traffic: number; keywords: number; top10: number }[], keywords: Keyword[]): DomainPage[] {
+  const best = keywords.reduce((tops, k) => {
+    const now = k.url ? tops.get(k.url) : undefined;
+    return k.url && (!now || byVisits(k, now) < 0) ? tops.set(k.url, k) : tops;
+  }, new Map<string, Keyword>());
+  return all.map((p) => {
+    const top = best.get(p.url);
+    return { url: p.url, traffic: p.traffic, keywords: p.keywords, top10: p.top10, top: top?.keyword ?? "", volume: top?.volume ?? null };
+  });
+}
+
+const PERCENT = 100;
+/** A site's monthly visits, for page shares: Google's size of the site, or its pages' own sum when there is none. */
+export const siteVisits = (pages: DomainPage[], overview: { traffic: number } | null | undefined) => overview?.traffic || pages.reduce((n, p) => n + p.traffic, 0);
+/** visits as a percent of total, with one decimal: 2026 of 2836 is 71.4. Null without a total. */
+export const shareOf = (visits: number, total: number) => (total ? Number(((visits / total) * PERCENT).toFixed(1)) : null);
+
+/**
+ * Pages to add to the Content Plan, as their top keywords: the loaded keyword's own row when there is one,
+ * else a row built from the page. skipped counts the pages with no top keyword.
+ */
+export function pageKeywords(pages: DomainPage[], keywords: Keyword[]): { rows: Keyword[]; skipped: number } {
+  const led = pages.filter((p) => p.top);
+  const rows = led.map(
+    (p): Keyword => keywords.find((k) => k.keyword === p.top) ?? { keyword: p.top, volume: p.volume ?? null, kd: null, cpc: null, intent: null, trend: [], serp: [], rank: null, url: p.url, etv: null },
+  );
+  return { rows: [...new Map(rows.map((k) => [k.keyword, k])).values()], skipped: pages.length - led.length };
 }
 
 /** One page of the brand's website and how it does on Google now. */
