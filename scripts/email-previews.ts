@@ -11,9 +11,11 @@ import {
   firstLookEmail,
   freeAlarmEmail,
   helpEmail,
+  lessonPrompt,
   newDeviceEmail,
   noBrandEmail,
   planEmail,
+  playbookEmail,
   promptsEmail,
   securityNoticeEmail,
   tasksEmail,
@@ -26,12 +28,15 @@ import {
   type Footer,
 } from "../src/lib/emails.ts";
 import type { Email } from "../src/lib/emailKit.ts";
+import { LESSONS, askUrl } from "../src/lib/playbookPlan.ts";
 import { reportEmail } from "../src/lib/reportEmail.ts";
 
 const app = "https://app.arrowsterr.com";
 const footer: Footer = { text: "You get the weekly summary for this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
 const tips: Footer = { text: "You get getting-started tips because you made this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
 const sign = { name: "Sam Reed", role: "Founder, Arrowsterr" };
+const playbook: Footer = { text: "You get playbook lessons for this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
+const lessonSample = { brand: "Northwind", site: "northwind.com", rival: "Fabrikam", topic: "review management software", sign };
 const admin: Footer = { text: "You get this because you're an admin of this workspace.", links: [{ label: "Billing", url: `${app}/settings/billing` }] };
 
 const samples: Record<string, Email | { subject: string; html: string; text: string }> = {
@@ -246,6 +251,11 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
       url: `${app}/prompts`,
     },
     tips,
+  ),
+
+  // Playbook lessons (src/lib/playbook.ts), in the order they go out.
+  ...Object.fromEntries(
+    LESSONS.map((lesson, i) => [`playbook-${i + 1}-${lesson}`, playbookEmail({ ...lessonSample, lesson, url: askUrl(app, "brand-id", lessonPrompt({ ...lessonSample, lesson })) }, playbook)]),
   ),
 };
 

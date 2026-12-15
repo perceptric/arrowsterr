@@ -29,14 +29,17 @@ const DAY = 864e5;
 const WINBACK_EVERY = 90 * DAY;
 
 const start = () => process.env.NURTURE_START?.trim() || "2026-11-19T00:00:00Z";
-const signer = (): Sign | null => {
+export const signer = (): Sign | null => {
   const name = process.env.NURTURE_SIGN_NAME?.trim();
   return name ? { name, role: process.env.NURTURE_SIGN_ROLE?.trim() || "Arrowsterr" } : null;
 };
-const sendExtra = (personal: boolean): EmailExtra => {
+export const sendExtra = (personal: boolean): EmailExtra => {
   const s = signer();
   return { replyTo: process.env.NURTURE_REPLY_TO?.trim() || "support@arrowsterr.com", ...(personal && s ? { fromName: `${s.name} at Arrowsterr` } : {}) };
 };
+
+/** Emails that count toward "one a day": getting-started steps, the trial email and playbook lessons. */
+export const isLifecycle = (kind: string) => kind.startsWith("nurture:") || kind.startsWith("playbook:") || kind === "trial3";
 
 type Ws = { id: string; name: string; plan: PlanId; trial_ends_at: string | null; created_by: string; created_at: string; timezone?: string | null };
 type BrandRow = Pick<Brand, "id" | "name" | "domain" | "prompts" | "topics"> & { profile: Record<string, unknown> | null };
@@ -175,7 +178,7 @@ async function nurtureOne(db: SupabaseClient, w: Ws): Promise<boolean> {
       .filter((r) => r.kind !== "nurture:winback" || now - Date.parse(r.sent_at) < WINBACK_EVERY)
       .map((r) => r.kind.slice("nurture:".length)),
   );
-  const sentRecently = rows.some((r) => (r.kind.startsWith("nurture:") || r.kind === "trial3") && now - Date.parse(r.sent_at) < 20 * HOUR);
+  const sentRecently = rows.some((r) => isLifecycle(r.kind) && now - Date.parse(r.sent_at) < 20 * HOUR);
 
   const { data: brandData } = await db.from("brands").select("id, name, domain, prompts, topics, profile, created_by_key").eq("workspace_id", w.id).order("created_at");
   // A partner's customers' brands are never in these emails (src/lib/partnerBrand.ts).

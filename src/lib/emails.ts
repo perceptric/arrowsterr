@@ -2,6 +2,7 @@
 // The senders (notify.ts, nudges.ts, scheduleServer.ts, freeTools.ts) load the data; scripts/email-previews.ts
 // renders each one with sample data. Look and parts: src/lib/emailKit.ts.
 
+import type { Lesson } from "./playbookPlan.ts";
 import { day, fileSize, num, pct, plainError, ptsTag, renderEmail, STAGE_TAG, type Block, type Email, type EmailParts, type Tag } from "./emailKit.ts";
 
 export type Footer = EmailParts["footer"];
@@ -488,6 +489,131 @@ export function winBackEmail(w: WinBackData, footer: Footer): Email {
     hero: { kicker: "Recap", visual: { k: "change", from: { label: `Week of ${day(w.since)}`, value: pct(w.before) }, to: { label: "This week", value: pct(w.now) }, tag: ptsTag(change) } },
     blocks,
     button: { label: "See what changed →", url: w.url },
+    footer,
+  });
+}
+
+// ─────────────── playbook ───────────────
+// Two short lessons a week after the getting-started run (src/lib/playbookPlan.ts): one idea, one Zippie prompt and a
+// button that opens Zippie and runs it. Written like a note from a person, so they use the calm look with no hero.
+
+export type PlaybookData = {
+  lesson: Lesson;
+  brand: string;
+  site?: string | null;
+  /** A competitor from the brand's profile, if it has one. */
+  rival?: string | null;
+  /** A topic the brand is tracked on, like "guest messaging software". */
+  topic?: string | null;
+  /** Opens Zippie and runs the prompt (askUrl). */
+  url: string;
+  sign?: Sign | null;
+};
+
+type LessonCopy = { kicker: string; subject: string; preview: string; title: string; lines: string[]; prompt: string; ps: string };
+
+function lessonCopy(d: PlaybookData): LessonCopy {
+  const b = d.brand;
+  const rival = d.rival || "a competitor";
+  const site = d.site || "your site";
+  const market = d.topic ? `the best ${d.topic}` : "a pick in your market";
+  switch (d.lesson) {
+    case "buyers":
+      return {
+        kicker: "Prompts",
+        subject: `Nobody asks ChatGPT for ${b} by name`,
+        preview: "They ask what to buy. Track that.",
+        title: "Track the questions buyers ask",
+        lines: [`Nobody types "${b}" into ChatGPT before they know you.`, `They ask for ${market}. Or "${d.rival ? `${d.rival} alternatives` : "alternatives to the big names"}".`, "Those are the answers that send you buyers. If you only track your own name, your score looks great and tells you nothing."],
+        prompt: `Read my prompts and tell me which ones a buyer would never type. Then suggest 10 better ones from my topics and competitors.`,
+        ps: "Add the best ones in Prompts. They start counting in the next daily check.",
+      };
+    case "competitors":
+      return {
+        kicker: "Competitors",
+        subject: `Who ChatGPT recommends instead of ${b}`,
+        preview: "One prompt shows every answer that skips you.",
+        title: "Find the answers that skip you",
+        lines: [`When someone asks ChatGPT for ${market}, it names a handful of brands.`, "If yours is missing, that buyer never sees your site.", "Arrowsterr already has the answers. Zippie can read them for you and point at the gaps."],
+        prompt: `List my top 5 competitors in AI answers. For each one, show the prompts where they get named and ${b} doesn't, and the sources the AI used.`,
+        ps: "Run it again in 2 weeks and see what moved.",
+      };
+    case "sources":
+      return {
+        kicker: "Sources",
+        subject: `Where ChatGPT gets its facts about ${b}`,
+        preview: "Get on these pages and AI starts naming you.",
+        title: "AI copies its homework",
+        lines: ["AI answers come from somewhere.", 'Review sites. Reddit threads. "Best of" lists. Comparison pages.', `If those pages name ${rival} and skip ${b}, the AI does the same.`, "The fastest way into the answer is getting onto the pages AI already trusts."],
+        prompt: `Show the sources AI cites most in my answers. For each one, tell me if it mentions ${b}, and write me a short pitch to get added.`,
+        ps: "Start with the top 3. One yes can put you in dozens of answers.",
+      };
+    case "crawlers":
+      return {
+        kicker: "AI crawlers",
+        subject: `Can ChatGPT even read ${site}?`,
+        preview: "Some sites block AI bots and never find out.",
+        title: "Make sure AI can read your site",
+        lines: ["AI tools send bots to read your pages.", "Some sites block those bots by mistake. One line in robots.txt or one firewall rule is enough.", "If the bot can't read a page, the AI can't quote it."],
+        prompt: `Which AI crawlers visited ${site} in the last 30 days? Read my robots.txt and tell me if I block any of them.`,
+        ps: "This fix is free and takes minutes. Do it first.",
+      };
+    case "engines":
+      return {
+        kicker: "Each AI",
+        subject: `ChatGPT names ${b}. Does Perplexity?`,
+        preview: "Each AI reads different sources.",
+        title: "Check every AI on its own",
+        lines: ["Most people check ChatGPT and stop there.", "Gemini, Perplexity and Claude each read different sources. You can be first in one and missing in another.", "Your weakest AI is the easiest place to grow."],
+        prompt: `Show ${b}'s AI visibility by model for the last 30 days. Where am I weakest, and which sources does that AI use that the others don't?`,
+        ps: "Google AI Overviews count too. Lots of buyers see them before any link.",
+      };
+    case "facts":
+      return {
+        kicker: "Brand facts",
+        subject: `Is AI telling buyers the wrong thing about ${b}?`,
+        preview: "Old prices and dropped features. Check in one prompt.",
+        title: "Fix what AI gets wrong about you",
+        lines: ["AI answers often repeat old facts.", "An old price. A feature you dropped. A plan that no longer exists.", "Buyers believe it, and they never ask you."],
+        prompt: `Check where AI gets its facts about ${b}. What is missing or wrong, and which page should I update to fix each one?`,
+        ps: "Your own About and Pricing pages are often the first fix.",
+      };
+    case "pages":
+      return {
+        kicker: "Content",
+        subject: "The pages AI quotes, and how to write one",
+        preview: "One question per page. Facts AI can lift.",
+        title: "Write the page AI wants to quote",
+        lines: ["AI likes pages that answer one question clearly.", "A short answer at the top. Real numbers. A table when it fits.", `So start with the questions where ${rival} gets named and you don't.`],
+        prompt: `Find 5 prompts where competitors get named and ${b} doesn't. For each one, tell me the page to write: a title and the points it must cover.`,
+        ps: "Want them on your calendar? Ask Zippie to add them to your Content Plan.",
+      };
+    case "monday":
+      return {
+        kicker: "Weekly habit",
+        subject: "The 5-minute Monday check",
+        preview: "What you won, what you lost and who took it.",
+        title: "Run this every Monday",
+        lines: ["AI answers change every week.", "New pages get read. Old ones drop out. Competitors publish.", "Five minutes on Monday tells you where to spend the week."],
+        prompt: `What changed in ${b}'s AI visibility this week? Which prompts did I win, which did I lose, and who took them?`,
+        ps: "Save it as a skill in Zippie and it's one click next week.",
+      };
+  }
+}
+
+/** The prompt a lesson runs, for the Zippie link. */
+export const lessonPrompt = (d: Omit<PlaybookData, "url">) => lessonCopy({ ...d, url: "" }).prompt;
+
+export function playbookEmail(d: PlaybookData, footer: Footer): Email {
+  const c = lessonCopy(d);
+  return renderEmail({
+    subject: c.subject,
+    preview: c.preview,
+    eyebrow: c.kicker,
+    title: c.title,
+    blocks: [...c.lines.map((text): Block => ({ t: "p", text })), { t: "label", text: "Paste this into Zippie" }, { t: "callout", text: c.prompt }],
+    button: { label: "Run the prompt →", url: d.url },
+    after: [...signOff(d.sign), { t: "small", text: `PS: ${c.ps}` }],
     footer,
   });
 }

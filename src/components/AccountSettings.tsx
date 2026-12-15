@@ -532,13 +532,16 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
   );
 }
 
-type Prefs = { weekly: boolean; alerts: boolean; jobs: boolean; tips?: boolean };
+type Prefs = { weekly: boolean; alerts: boolean; jobs: boolean; tips?: boolean; playbook?: boolean };
 const NOTIFY: { id: keyof Prefs; label: string; hint: string }[] = [
   { id: "weekly", label: "Weekly summary", hint: "Monday morning: each brand's AI visibility for the week, against the week before, and the brands AI named most." },
   { id: "alerts", label: "Visibility alerts", hint: "When a brand's AI visibility moves by your alert size, or a competitor overtakes it. Checked after each daily run." },
   { id: "jobs", label: "Content Plan and drafts", hint: "When a Content Plan or a draft you started is ready, or didn't finish." },
   { id: "tips", label: "Getting-started tips", hint: "A few emails in your first weeks, if you made this workspace: your first answers, prompts to add and what your plan includes." },
+  { id: "playbook", label: "Playbook lessons", hint: "Two short lessons a week, each with a Zippie prompt you can run in one click." },
 ];
+/** Columns added after 035_notifications.sql (099_nurture.sql, 109_playbook.sql). Until a column exists, its toggle hides. */
+const LATER = new Set<keyof Prefs>(["tips", "playbook"]);
 
 /** Which emails you get from this workspace. */
 export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }: { sb: SupabaseClient; wsId: string; wsName: string; userId: string; alertsOnPlan: boolean }) {
@@ -547,12 +550,16 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
 
   useEffect(() => {
     const read = (cols: string) => sb.from("notification_prefs").select(cols).eq("workspace_id", wsId).eq("user_id", userId).maybeSingle();
-    // Before 099_nurture.sql there's no tips column, so read without it.
-    read("weekly, alerts, jobs, tips").then(async ({ data, error: err }) => {
-      if (!err) return setPrefs((data as Prefs | null) ?? { weekly: true, alerts: true, jobs: true, tips: true });
-      const old = await read("weekly, alerts, jobs");
-      setPrefs(old.error ? null : ((old.data as Prefs | null) ?? { weekly: true, alerts: true, jobs: true }));
-    });
+    // Before 099_nurture.sql there's no tips column and before 109_playbook.sql no playbook column, so read without them.
+    const tries = [["weekly", "alerts", "jobs", "tips", "playbook"], ["weekly", "alerts", "jobs", "tips"], ["weekly", "alerts", "jobs"]];
+    const attempt = async (i: number): Promise<void> => {
+      const cols = tries[i];
+      if (!cols) return setPrefs(null);
+      const { data, error: err } = await read(cols.join(", "));
+      if (err) return attempt(i + 1);
+      setPrefs((data as Prefs | null) ?? (Object.fromEntries(cols.map((c) => [c, true])) as Prefs));
+    };
+    attempt(0);
   }, [sb, wsId, userId]);
 
   async function set(next: Prefs, was: Prefs) {
@@ -575,7 +582,7 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
       <div className="aw-table-wrap">
         <table className="aw-table">
           <tbody>
-            {NOTIFY.filter((n) => n.id !== "tips" || !prefs || "tips" in prefs).map((n) => (
+            {NOTIFY.filter((n) => !LATER.has(n.id) || !prefs || n.id in prefs).map((n) => (
               <tr key={n.id}>
                 <td>
                   <div className="font-medium text-ink">

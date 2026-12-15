@@ -12,6 +12,7 @@ import {
   helpEmail,
   noBrandEmail,
   planEmail,
+  playbookEmail,
   promptsEmail,
   tasksEmail,
   trialEmail,
@@ -23,6 +24,7 @@ import {
   type Footer,
 } from "../src/lib/emails.ts";
 import { promptMoves } from "../src/lib/metrics.ts";
+import { LESSONS } from "../src/lib/playbookPlan.ts";
 
 const footer: Footer = { text: "You get the weekly summary for this workspace.", links: [{ label: "Unsubscribe", url: "https://app.arrowsterr.com/api/notifications/unsubscribe?u=1" }] };
 const url = "https://app.arrowsterr.com/prompts";
@@ -61,6 +63,8 @@ const all: Record<string, Email> = {
   upgrade: upgradeEmail({ brand: "Acme", visibility: 22.5, prompts: 12, promptLimit: 15, engines: ["ChatGPT", "AI Overview"], missing: ["Claude", "Gemini"], plan: { name: "Starter", price: 49, prompts: 50, competitors: 10 }, url }, footer),
   help: helpEmail({ brand: "Acme", url }, footer),
   winBack: winBackEmail({ brand: "Acme", since: new Date("2026-10-19T12:00:00Z"), before: 22.5, now: 15.8, byEngine: [{ engine: "ChatGPT", visibility: 19 }], top: [{ name: "Rival", visibility: 57 }], url }, footer),
+  ...Object.fromEntries(LESSONS.map((lesson) => [`playbook-${lesson}`, playbookEmail({ lesson, brand: "Acme", site: "acme.com", rival: "Rival", topic: "crm software", url, sign: { name: "Sam", role: "Founder" } }, footer)])),
+  ...Object.fromEntries(LESSONS.map((lesson) => [`playbook-${lesson}-bare`, playbookEmail({ lesson, brand: "Acme", url }, footer)])),
 };
 
 test("every email has a subject, a preview line, a plain-text copy, a footer, the logo and no '·'", () => {

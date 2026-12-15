@@ -15,16 +15,18 @@ import { weekOf, type Metric } from "./visibility";
 //   weekly: a Monday summary of each brand's AI visibility,
 //   alerts: visibility moved by the alert size, or a competitor overtook a brand (Pro and up),
 //   jobs:   a Content Plan or a brief finished or failed, sent to the person who started it,
-//   tips:   getting-started emails in a new workspace's first weeks, to the person who made it (src/lib/nurture.ts).
+//   tips:   getting-started emails in a new workspace's first weeks, to the person who made it (src/lib/nurture.ts),
+//   playbook: two short lessons a week with a Zippie prompt to run, to every member (src/lib/playbook.ts).
 // Every email carries a one-click unsubscribe link for its kind. What each email says: src/lib/emails.ts.
 // A brand a partner made (src/lib/partnerBrand.ts) is in none of them: its customer never sees Arrowsterr.
 
-export type Kind = "weekly" | "alerts" | "jobs" | "tips";
+export type Kind = "weekly" | "alerts" | "jobs" | "tips" | "playbook";
 export const KINDS: Record<Kind, string> = {
   weekly: "the weekly summary",
   alerts: "visibility alerts",
   jobs: "Content Plan and brief updates",
   tips: "getting-started tips",
+  playbook: "playbook lessons",
 };
 
 const app = () => process.env.APP_URL?.trim().replace(/\/+$/, "") || "https://app.arrowsterr.com";
@@ -122,10 +124,20 @@ export async function emailTips(db: SupabaseClient, ws: string, userId: string, 
   return sendEach(people, ws, "tips", build, extra);
 }
 
+/** A playbook lesson to every member who kept playbook lessons on. Returns how many went out. */
+export async function emailPlaybook(db: SupabaseClient, ws: string, build: (footer: Footer) => Email, extra: EmailExtra = {}) {
+  if (!emailReady()) return 0;
+  // Until 109_playbook.sql adds the column, Unsubscribe can't save, so no lesson goes out.
+  const { error } = await db.from("notification_prefs").select("playbook").limit(1);
+  if (error) return 0;
+  const people = await recipients(db, ws, "playbook");
+  return sendEach(people, ws, "playbook", build, extra);
+}
+
 // ─────────────── weekly summary ───────────────
 
 /** The local weekday (0 Sunday), hour and date in a time zone. */
-function localNow(tz: string | null) {
+export function localNow(tz: string | null) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", { timeZone: tz || "UTC", weekday: "short", hour: "numeric", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit" })
       .formatToParts(new Date())
