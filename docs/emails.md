@@ -24,6 +24,7 @@ What each email says lives in `src/lib/emails.ts` (pure builders) and `src/lib/r
 | Content Plan ready or failed | `worker/handlers.ts` `plan` | The person who started it |
 | Trial ending, tasks at 80% | `nudges.ts` | Admins |
 | Getting started (9 emails, below) | `nurture.ts`, run from `nudges.ts` | The person who made the workspace, if they kept tips on |
+| Playbook lessons (8 emails, below) | `playbook.ts`, run from `nudges.ts` | Every member who kept playbook lessons on |
 | Scheduled report | `scheduleServer.ts` | The schedule's list |
 | Free tools paused | `freeTools.ts` | `FREE_ALERT_EMAIL` |
 | Confirm, sign-in link, reset password | The sign-in service | The person signing in |
@@ -55,6 +56,34 @@ Turn on:
 2. Optional settings: `NURTURE_SIGN_NAME` and `NURTURE_SIGN_ROLE` sign the welcome, no-brand and help emails and send them from that person's name. `NURTURE_REPLY_TO` sets where replies go (default support@arrowsterr.com). `NURTURE_START` sets the first workspace date that gets them (default 2026-11-19), so older workspaces never do. `NURTURE_OFF=1` stops them.
 
 Each one opens with a Signal Blue hero (`hero` in `renderEmail`): a kicker, the title in white and one big visual (a number, a you-vs-them face-off, a progress bar, dots, a before and after, or the sender's initials). Below it: one short list and a button. The kit's blocks for them: `steps` (a checklist), `answer` (one AI answer as a chat), `compare` (plans side by side), `engines` (each AI as a chip in its own color) and `sign` (a sign-off). The other emails keep the calm look.
+
+## Playbook
+
+After the first week, every workspace gets two short lessons a week, in the style of a founder's newsletter. Each one teaches one idea and ends with a Zippie prompt in a box and a **Run the prompt** button. The button opens `/zippie?brand=ID&ask=PROMPT`, and Zippie runs the prompt once the brand loads (`src/components/zippie/ZippieContext.tsx`). The `ask` comes off the address, so a reload never runs it twice.
+
+Which lesson goes out when is in `src/lib/playbookPlan.ts` (pure, tested in `tests/playbook.test.ts`). The words are `playbookEmail` in `src/lib/emails.ts`. `src/lib/playbook.ts` loads the data and sends.
+
+| # | Lesson | Subject | Zippie prompt asks for |
+|---|---|---|---|
+| 1 | buyers | Nobody asks ChatGPT for [brand] by name | Weak prompts, and 10 better ones |
+| 2 | competitors | Who ChatGPT recommends instead of [brand] | Top 5 competitors in AI answers and the prompts they win |
+| 3 | sources | Where ChatGPT gets its facts about [brand] | The most cited sources, and a pitch for each |
+| 4 | crawlers | Can ChatGPT even read [site]? | AI crawler visits and robots.txt blocks. Skipped without a website |
+| 5 | engines | ChatGPT names [brand]. Does Perplexity? | Visibility by AI model and the weakest one |
+| 6 | facts | Is AI telling buyers the wrong thing about [brand]? | Missing or wrong brand facts, and the page to fix each |
+| 7 | pages | The pages AI quotes, and how to write one | 5 pages to write where competitors win |
+| 8 | monday | The 5-minute Monday check | Prompts won and lost this week |
+
+Lessons use the brand's own name, website, first topic and first competitor from its profile, and read fine without them.
+
+Rules: Tuesday and Thursday, 9:00 to 18:00 in the workspace's time zone, once the workspace is 7 days old and its first brand has AI answers. Never within 20 hours of another getting-started, trial or playbook email. Read-only workspaces and partner brands get none. Each send is logged in `email_log` as `playbook:<lesson>`.
+
+Turn on:
+
+1. Run `supabase/109_playbook.sql` (adds the Playbook lessons switch to Settings, then Notifications). No lesson goes out before it runs, because Unsubscribe needs its column.
+2. `NURTURE_SIGN_NAME` and `NURTURE_SIGN_ROLE` also sign the lessons and send them from that person's name. `PLAYBOOK_OFF=1` stops them.
+
+To add a lesson, add its id to `LESSONS` in `playbookPlan.ts` and its words to `lessonCopy` in `emails.ts`. Workspaces that finished the run get the new one next.
 
 ## Previews
 

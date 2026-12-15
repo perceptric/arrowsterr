@@ -53,6 +53,8 @@ type Ctx = {
 
 const ZippieCtx = createContext<Ctx | null>(null);
 const PANEL_KEY = "arrowsterr.zippieOpen";
+/** The longest prompt a ?ask= link may carry. */
+const ASK_MAX = 2000;
 const read = (k: string) => {
   try {
     return localStorage.getItem(k);
@@ -216,6 +218,22 @@ export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }:
     },
     [auth, busy, here, lib.skills, loadThreads, onZippiePage, setPanel, threadId],
   );
+  // A link like /zippie?brand=ID&ask=TEXT (the playbook emails, src/lib/playbookPlan.ts askUrl) runs that prompt once,
+  // after the brand has loaded so Zippie answers about the right one. The ask comes off the address so a reload never runs it again.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current || !where.brand) return;
+    const params = new URLSearchParams(window.location.search);
+    const ask = params.get("ask")?.trim().slice(0, ASK_MAX);
+    if (!ask) return;
+    asked.current = true;
+    params.delete("ask");
+    window.history.replaceState(null, "", window.location.pathname + (params.size ? `?${params}` : ""));
+    // Reads the address (outside React) once, then starts the chat.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    send(ask);
+  }, [where.brand, send]);
+
   const retry = useCallback(() => {
     const at = messages.map((m) => m.role).lastIndexOf("user");
     if (at < 0 || busy) return;
