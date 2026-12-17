@@ -1,13 +1,14 @@
 "use client";
 
 // Writing chats on screen (writingChats.ts): the Writer's Recent writing list, the Working on bar at the top of an open
-// writing chat, and the link from an article in Drafts back to the chats about it. The Zippie sidebar's Content writing
-// folder is in App.tsx, next to the other chats.
+// writing chat, and the link from an article in Drafts back to the chats about it. Every chat, writing first, is in
+// ChatsMenu.tsx.
 
 import { useEffect, useState } from "react";
 import { ago } from "@/lib/docCollab";
 import { isAutopilot, splitChats, STATE_DOT, STATE_LABEL, type WritingPiece } from "@/lib/writingChats";
 import { Pop } from "../Pickers";
+import { ChatsMenu } from "./ChatsMenu";
 import { goTo, I, Icon } from "./Cards";
 import { useZippie, useZippieMaybe } from "./ZippieContext";
 import { Button } from "@/components/ui";
@@ -56,9 +57,7 @@ export function RecentWriting() {
     <section aria-label="Recent writing" className="mt-6 flex w-full max-w-2xl flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[15px] font-semibold text-ink">Recent writing</h2>
-        <button type="button" className="aw-text-link text-[13px]" onClick={() => goTo(`/zippie${window.location.search}`)}>
-          All writing chats
-        </button>
+        <ChatsMenu link="All chats" />
       </div>
       <ul className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-white">
         {writing.slice(0, 5).map((t) => {

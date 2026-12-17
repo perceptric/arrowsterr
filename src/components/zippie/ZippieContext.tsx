@@ -9,7 +9,7 @@ import { useApi, type Msg } from "./Cards";
 import { errorText, httpError } from "@/lib/errors";
 
 // Zippie's chat, shared by everything that shows it (docs/zippie-skills-plan.md): the chat bar on every page, the panel
-// that opens on the right and stays open from page to page, the Zippie page, and the Chats list in the sidebar. One
+// that opens on the right and stays open from page to page, the Zippie page, and the Chats menu. One
 // chat at a time; a reply keeps streaming while you move around the app.
 
 export type Thread = { id: string; title: string; updated_at: string; project_id: string | null; created_by?: string | null; kind?: string | null };

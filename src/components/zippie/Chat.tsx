@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { Zippie } from "../Zippie";
 import { I, Icon, Reply } from "./Cards";
 import { Composer } from "./Composer";
+import { ChatsMenu } from "./ChatsMenu";
 import { ConnectNudge } from "./Connections";
 import { WorkingOn } from "./WritingChats";
 import { hereLabel, useZippie } from "./ZippieContext";
-import { ErrorNote } from "../ui";
+import { Button, ErrorNote, IconButton } from "../ui";
 
 // Zippie on every page, the way Lightfield and Omniscient do it: a chat box floating at the bottom of the page names
 // what's on screen; sending opens Zippie as a panel on the right that stays open from page to page. The Zippie page
@@ -151,6 +152,32 @@ export function ZippieDock({ offset = 0 }: { offset?: number }) {
   );
 }
 
+/** Ask Zippie, in each page's header: opens and closes the panel on the right. */
+export function AskZippie() {
+  const z = useZippie();
+  return (
+    <Button variant="secondary" size="sm" className="zp-ask" aria-pressed={z.panel} onClick={() => z.setPanel(!z.panel)}>
+      <span aria-hidden="true" className="flex">
+        <Zippie size={16} mood={z.busy ? "thinking" : "idle"} />
+      </span>
+      Ask Zippie
+    </Button>
+  );
+}
+
+/** Home's header: the Chats menu and New chat. */
+export function HomeChats() {
+  const z = useZippie();
+  return (
+    <span className="ml-auto flex items-center gap-1">
+      <ChatsMenu />
+      <IconButton label="New chat" size="sm" onClick={z.newChat} disabled={!z.threadId}>
+        <Icon d={I.plus} size={15} />
+      </IconButton>
+    </span>
+  );
+}
+
 /** Zippie on the right of the page. It stays open as people move around the app. */
 export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
   const z = useZippie();
@@ -171,7 +198,9 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
     <aside className="zp-panel print:hidden" aria-label="Zippie">
       <header className="zp-panel__head">
         <Zippie size={22} mood={z.busy ? "thinking" : "idle"} />
-        <h2 className="min-w-0 flex-1 text-[13.5px] font-semibold text-ink wrap-break-word">{title}</h2>
+        <h2 className="sr-only">{title}</h2>
+        <ChatsMenu />
+        <span className="flex-1" />
         <button type="button" className="aw-iconbtn" onClick={z.newChat} aria-label="New chat" title="New chat">
           <Icon d={I.plus} size={16} />
         </button>
