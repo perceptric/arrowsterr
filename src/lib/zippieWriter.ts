@@ -61,9 +61,15 @@ async function canWrite(ctx: ToolCtx) {
   if (why) throw new ToolError(why);
 }
 
-/** Put the piece in Drafts (as the Write button does) and, for a whole article, mark it to draft as soon as its outline is done. */
-async function markItem(db: SupabaseClient, item: Item, draftAfter: boolean, more: Record<string, unknown> = {}) {
-  const extra = { ...(item.extra ?? {}), in_writer_at: item.extra?.in_writer_at ?? new Date().toISOString(), ...(draftAfter ? { draft_after_outline: true } : {}), ...more };
+/**
+ * Put the piece in Drafts (as the Write button does). The draft follows its outline on its own; for an outline asked
+ * for on its own (write_outline, Autopilot set to stop at the outline), mark it to stop there (writerServer.ts).
+ */
+async function markItem(db: SupabaseClient, item: Item, outlineOnly: boolean, more: Record<string, unknown> = {}) {
+  const extra: Record<string, unknown> = { ...(item.extra ?? {}), in_writer_at: item.extra?.in_writer_at ?? new Date().toISOString(), ...more };
+  delete extra.draft_after_outline;
+  if (outlineOnly) extra.outline_only = true;
+  else delete extra.outline_only;
   const { error } = await db.from("calendar_items").update({ extra }).eq("id", item.id);
   if (error) throw new Error(error.message);
 }
@@ -78,8 +84,8 @@ async function draftOf(db: SupabaseClient, ws: string, itemId: string) {
   return data as { id: string; status: string; step: string; error: string | null; doc_id: string | null; words: number | null } | null;
 }
 
-async function outline(db: SupabaseClient, ws: string, userId: string | null, item: Item, note: string | null, draftAfter: boolean, more: Record<string, unknown> = {}) {
-  await markItem(db, item, draftAfter, more);
+async function outline(db: SupabaseClient, ws: string, userId: string | null, item: Item, note: string | null, outlineOnly: boolean, more: Record<string, unknown> = {}) {
+  await markItem(db, item, outlineOnly, more);
   const out = await startBrief(db, { workspaceId: ws, item, userId, note });
   if (!out.ok) throw new ToolError(out.error);
   return out.briefId;
@@ -188,7 +194,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
     async run(ctx, args, emit) {
       await canWrite(ctx);
       const item = await findItem(ctx, args);
-      const briefId = await outline(ctx.db, ctx.ws, ctx.userId, item, str(args.note, 300) || null, false);
+      const briefId = await outline(ctx.db, ctx.ws, ctx.userId, item, str(args.note, 300) || null, true);
       return { started: "outline", keyword: item.keyword, item_id: item.id, brief_id: briefId, takes: "about 3 to 6 minutes", writer_card: card(emit, { view: "piece", item_id: item.id, keyword: item.keyword }) };
     },
   },
@@ -221,10 +227,10 @@ export const WRITER_TOOLS: ZippieTool[] = [
         return { started: "draft from the outline", keyword: item.keyword, takes: "about 5 to 10 minutes", writer_card: show() };
       }
       if (b?.status === "generating") {
-        await markItem(ctx.db, item, true);
+        await markItem(ctx.db, item, false);
         return { started: "the draft will follow the outline being written now", keyword: item.keyword, step: stepLabel("brief", b.step), writer_card: show() };
       }
-      const briefId = await outline(ctx.db, ctx.ws, ctx.userId, item, note, true);
+      const briefId = await outline(ctx.db, ctx.ws, ctx.userId, item, note, false);
       return { started: "outline, then the draft right after", keyword: item.keyword, brief_id: briefId, takes: "about 10 to 20 minutes", writer_card: show() };
     },
   },
@@ -425,7 +431,7 @@ async function autopilotRun(db: SupabaseClient, ws: string, siteId: string, bran
     try {
       const { data } = await db.from("calendar_items").select("id, site_id, keyword, status, extra").eq("id", p.item_id).maybeSingle();
       if (!data) continue;
-      await outline(db, ws, a.by, data as Item, null, a.stop === "draft", { ...publish, ...(thread ? { autopilot_thread: thread } : {}) });
+      await outline(db, ws, a.by, data as Item, null, a.stop === "outline", { ...publish, ...(thread ? { autopilot_thread: thread } : {}) });
       if (thread) await linkPiece(db, ws, thread, p.item_id, a.by);
       started.push(p.keyword);
     } catch (e) {

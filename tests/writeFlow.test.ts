@@ -30,10 +30,10 @@ test("a failed outline offers Try again with the reason", () => {
 test("a draft being made shows each step", () => {
   const steps: [string, string][] = [
     ["sections", "Writing"],
-    ["style", "Reviewing"],
-    ["check", "Checking"],
-    ["images", "Images"],
-    ["modules", "Building modules"],
+    ["style", "Editing"],
+    ["check", "Checking facts"],
+    ["images", "Adding images"],
+    ["modules", "Adding blocks"],
     ["save", "Saving"],
   ];
   for (const [step, label] of steps) assert.deepEqual(writeState({ item, brief: brief("approved"), draft: draft("generating", step) }), { kind: "busy", label });
@@ -80,7 +80,7 @@ test("published without a link falls back to the writer's state", () => {
 test("the Library filter groups each state", () => {
   assert.equal(libraryGroup({ kind: "outline" }), "none");
   assert.equal(libraryGroup({ kind: "busy", label: "Researching" }), "outlines");
-  assert.equal(libraryGroup({ kind: "busy", label: "Reviewing" }), "drafts");
+  assert.equal(libraryGroup({ kind: "busy", label: "Editing" }), "drafts");
   assert.equal(libraryGroup({ kind: "draft", briefId: "b" }), "outlines");
   assert.equal(libraryGroup({ kind: "review", briefId: "b" }), "outlines");
   assert.equal(libraryGroup({ kind: "publish", docId: "d", draftId: "x", briefId: "b" }), "drafts");

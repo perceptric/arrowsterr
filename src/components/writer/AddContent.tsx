@@ -217,7 +217,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
               }}
             >
               <UploadIcon />
-              <p className="text-[14px] text-ink">{busy ? "Importing..." : "Drop files here"}</p>
+              <p className="text-[14px] text-ink">{busy ? "Importing" : "Drop files here"}</p>
               <p className="text-[13px] text-muted">Word (.docx), Markdown, HTML or text, up to 8 MB each</p>
               <Button variant="primary" disabled={busy} onClick={() => file.current?.click()}>
                 Choose files
@@ -245,7 +245,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
             {linkField("Google Docs link", "https://docs.google.com/document/d/…")}
             <p className="text-[13px] text-muted">Share the doc as &quot;Anyone with the link can view&quot;, or connect Google Drive in Settings → Integrations to import private docs. Import it again to update the draft.</p>
             <Button variant="primary" className="self-start" disabled={busy || !link.trim()} onClick={() => void run({ action: "gdoc", link })}>
-              {busy ? "Importing..." : "Import doc"}
+              {busy ? "Importing" : "Import doc"}
             </Button>
           </div>
         ) : null}
@@ -255,7 +255,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
             {linkField("Page address", "https://yoursite.com/blog/post")}
             <p className="text-[13px] text-muted">A post or page that&apos;s live, like one on your CMS. Only the article is read, without the menus and footer.</p>
             <Button variant="primary" className="self-start" disabled={busy || !link.trim()} onClick={() => void run({ action: "url", url: link })}>
-              {busy ? "Importing..." : "Import page"}
+              {busy ? "Importing" : "Import page"}
             </Button>
           </div>
         ) : null}
@@ -271,7 +271,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
               <>
                 {linkField("Folder link", "https://drive.google.com/drive/folders/…")}
                 <Button variant="primary" className="self-start" disabled={busy || !link.trim()} onClick={() => void folderCall({ action: "folder_add", link })}>
-                  {busy ? "Syncing..." : "Sync folder"}
+                  {busy ? "Syncing" : "Sync folder"}
                 </Button>
               </>
             )}

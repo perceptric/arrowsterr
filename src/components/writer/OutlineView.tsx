@@ -136,7 +136,7 @@ export function OutlineView({
     }
   }
 
-  if (row === undefined) return <Thinking text="Opening the outline..." />;
+  if (row === undefined) return <Thinking text="Opening the outline" />;
   const head = b?.h1 || row?.keyword || "Outline";
   const canWrite = Boolean(b && canEdit && row && (row.status === "ready" || row.status === "approved"));
   const top = (
@@ -175,7 +175,7 @@ export function OutlineView({
         {top}
         {row.error ? <ErrorNote error={row.error} /> : null}
         {error ? <ErrorNote error={error} /> : null}
-        {row.status === "generating" ? <Thinking text="Writing the outline..." /> : null}
+        {row.status === "generating" ? <Thinking text="Writing the outline" /> : null}
       </div>
     );
 
@@ -741,7 +741,7 @@ function WriteDialog({
             Cancel
           </Button>
           <Button variant="primary" size="sm" disabled={busy} onClick={onWrite}>
-            {busy ? "Starting..." : "Write draft"}
+            {busy ? "Starting" : "Write"}
           </Button>
         </div>
       </div>

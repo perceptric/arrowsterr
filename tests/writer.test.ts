@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drive, runBrief, type BriefDeps, type BriefRow, type BriefStore, type Outcome, type ResearchPack, type WriterBrief, type WriterContext } from "../src/lib/writerBrief.ts";
+import { drive, runBrief, WRITER_ROUNDS, type BriefDeps, type BriefRow, type BriefStore, type Outcome, type ResearchPack, type WriterBrief, type WriterContext } from "../src/lib/writerBrief.ts";
 import { applyCheck, buildDoc, chainDraft, planSections, requestDraft, runDraft, type ChainStore, type DraftDeps, type DraftRef, type DraftRow, type DraftStore, type QuotaStore, type Section } from "../src/lib/writerDraft.ts";
 import { validateModule, wrapModule } from "../src/lib/writerModules.ts";
 
@@ -153,6 +153,24 @@ test("a job that keeps throwing marks the brief failed on its last attempt", asy
   assert.equal(marked, "");
   await drive({ id: 1, attempts: 3, max_attempts: 3 }, q, boom, async (e) => void (marked = e));
   assert.equal(marked, "Claude is down");
+});
+
+test("a writer job waits and tries again in rounds before it marks the piece failed", async () => {
+  let marked = "";
+  const waits: { seconds: number; payload?: Record<string, unknown> }[] = [];
+  const q = { finish: async () => {}, retry: async (_id: number, _why: string, seconds: number, opts: { payload?: Record<string, unknown> }) => void waits.push({ seconds, payload: opts.payload }) };
+  const boom = async (): Promise<Outcome> => {
+    throw new Error("Claude is down");
+  };
+  const last = async (e: string) => void (marked = e);
+  await drive({ id: 1, attempts: 3, max_attempts: 3, payload: { id: "b1" } }, q, boom, last, WRITER_ROUNDS);
+  assert.deepEqual(waits[0], { seconds: 1800, payload: { id: "b1", round: 1 } });
+  await drive({ id: 1, attempts: 3, max_attempts: 3, payload: { id: "b1", round: 1 } }, q, boom, last, WRITER_ROUNDS);
+  assert.deepEqual(waits[1], { seconds: 7200, payload: { id: "b1", round: 2 } });
+  assert.equal(marked, "");
+  await drive({ id: 1, attempts: 3, max_attempts: 3, payload: { id: "b1", round: 2 } }, q, boom, last, WRITER_ROUNDS);
+  assert.equal(marked, "Claude is down");
+  assert.equal(waits.length, 2);
 });
 
 // ─────────────── the draft ───────────────

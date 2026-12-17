@@ -703,21 +703,34 @@ export async function readExamples(b: WriterBrief, read: NonNullable<BriefDeps["
 // ─────────────── the queue ───────────────
 export type Queue = {
   finish(id: number): Promise<void>;
-  retry(id: number, why: string, seconds: number, opts: { count: boolean }): Promise<void>;
+  retry(id: number, why: string, seconds: number, opts: { count: boolean; payload?: Record<string, unknown> }): Promise<void>;
 };
+
+/** The writer's rounds after a job's own tries: wait 30 minutes and try once more, then 2 hours and once more. */
+export const WRITER_ROUNDS = [1800, 7200] as const;
 
 /**
  * Run one step of a writer job and put the job back or finish it. Waiting (research running, the next section)
  * goes back on the queue without using up an attempt. An error is thrown back to the worker, which retries it
- * with a growing wait, until the last attempt: then onLast marks the brief or draft failed.
+ * with a growing wait, until the last attempt. Then each of rounds (seconds) waits and tries once more, so a
+ * provider that is down for an hour doesn't leave the piece stuck. After the last round, onLast marks it failed.
  */
-export async function drive(job: { id: number; attempts: number; max_attempts: number }, q: Queue, step: () => Promise<Outcome>, onLast: (error: string) => Promise<void>) {
+export async function drive(
+  job: { id: number; attempts: number; max_attempts: number; payload?: Record<string, unknown> },
+  q: Queue,
+  step: () => Promise<Outcome>,
+  onLast: (error: string) => Promise<void>,
+  rounds: readonly number[] = [],
+) {
   let out: Outcome;
   try {
     out = await step();
   } catch (e) {
     if (job.attempts < job.max_attempts) throw e;
-    await onLast(e instanceof Error ? e.message : String(e));
+    const why = e instanceof Error ? e.message : String(e);
+    const round = Number(job.payload?.round ?? 0) || 0;
+    if (round < rounds.length) return q.retry(job.id, why, rounds[round], { count: false, payload: { ...job.payload, round: round + 1 } });
+    await onLast(why);
     return q.finish(job.id);
   }
   if (out.state === "wait") return q.retry(job.id, out.why, out.seconds, { count: false });

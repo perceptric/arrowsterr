@@ -36,7 +36,7 @@ export function WriteButton({ state, busy, canEdit, onAct, onOpen }: { state: Wr
   // Row buttons are outlined: a screen with many rows keeps its one primary button for the page's own action.
   const main = (label: string, title?: string) => (
     <Button variant="secondary" size="sm" className="whitespace-nowrap" disabled={busy} title={title} onClick={stop(onAct)}>
-      {busy ? "Starting..." : label}
+      {busy ? "Starting" : label}
     </Button>
   );
   const open = (title: string) => (
@@ -51,7 +51,7 @@ export function WriteButton({ state, busy, canEdit, onAct, onOpen }: { state: Wr
         // The cell names the next step; while the writer works there's none, so it shows progress and the step on hover.
         <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] text-muted" title={s.label} role="status">
           <span className="aw-spin" aria-hidden="true" />
-          Working...
+          Working
         </span>
       ) : s.kind === "view" ? (
         main("View post")

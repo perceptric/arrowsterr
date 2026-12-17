@@ -1,7 +1,7 @@
 // Agentic Writing's one button (docs/agentic-writing.md, section 1, and docs/drafts-plan.md): what a piece's Write
-// cell shows, from its Editorial Calendar status, its outline (writer_briefs, written in the background and never
-// reviewed by default: the draft starts from it once a person presses Write on the outline screen) and its draft (writer_drafts). The Calendar, the Day panel,
-// the Library grid and the Keyword Deep Dive all read it here, so they always show the same button. Pure.
+// cell shows, from its Editorial Calendar status, its outline (writer_briefs, written in the background, and the draft
+// starts from it on its own) and its draft (writer_drafts). The Calendar, the Day panel, the Drafts list and the
+// Keyword Deep Dive all read it here, so they always show the same button. Pure.
 
 type Brief = { id: string; status: "generating" | "ready" | "approved" | "failed"; step: string; error: string | null };
 /** visuals: how the doc's visual agent run stands (visuals/server.ts visualsOf), when the screen read it. */
@@ -18,7 +18,7 @@ export type WriteState =
 
 const BRIEF_STEP: Record<string, string> = { research: "Researching", writing: "Outlining", done: "Outlining" };
 // visuals is not a step of the draft's job: the draft is ready, and the visual agent works on its saved doc.
-const DRAFT_STEP: Record<string, string> = { sections: "Writing", style: "Reviewing", check: "Checking", images: "Images", modules: "Building modules", save: "Saving", done: "Saving", visuals: "Adding visuals" };
+const DRAFT_STEP: Record<string, string> = { sections: "Writing", style: "Editing", check: "Checking facts", images: "Adding images", modules: "Adding blocks", save: "Saving", done: "Saving", visuals: "Adding visuals" };
 
 /** The busy tag for a brief or draft step. */
 export const stepLabel = (kind: "brief" | "draft", step: string) => (kind === "brief" ? BRIEF_STEP[step] : DRAFT_STEP[step]) ?? (kind === "brief" ? "Outlining" : "Writing");
@@ -42,8 +42,8 @@ export function writeState({ item, brief, draft, docId }: { item: { status: stri
     if (brief.status === "generating") return { kind: "busy", label: stepLabel("brief", brief.step) };
     if (brief.status === "failed") return { kind: "retry", target: "outline", error: brief.error || "The draft stopped while researching.", briefId: brief.id };
     if (brief.error) return { kind: "retry", target: "draft", error: brief.error, briefId: brief.id };
-    // A written outline waits for a person to review it on the outline screen (Draft and Write, Phase 1); one that
-    // was approved without a draft (the month was full) offers Write draft again.
+    // A written outline with no draft: one Zippie was asked to stop at, or an older one, waits on its screen; one
+    // that was approved without a draft (the month was full) offers Write draft again.
     return brief.status === "ready" ? { kind: "review", briefId: brief.id } : { kind: "draft", briefId: brief.id };
   }
   // A piece with a doc and nothing from the writer came from outside (an upload, a Google Doc, your AI): it's ready to publish.

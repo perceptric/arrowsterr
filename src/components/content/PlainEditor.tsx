@@ -92,6 +92,7 @@ export function PlainEditor({
   onComment,
   onReloaded,
   assist,
+  page = false,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -106,6 +107,8 @@ export function PlainEditor({
   onReloaded?: () => void;
   /** The AI paragraph actions (useAiAssist). Leave out for an editor with none. */
   assist?: Assist;
+  /** The article as a page (Drafts): no frame and no toolbar. Formatting is by keys and the / menu. */
+  page?: boolean;
 }) {
   const workspaceId = auth.workspaceId;
   const [title, setTitle] = useState(doc.title);
@@ -470,13 +473,14 @@ export function PlainEditor({
   const sel = editor?.state.selection;
   const picked = canEdit && sel instanceof NodeSelection && sel.node.type.name === "image" ? sel.node : null;
 
+  const toolbar = !page || picked;
   return (
-    <section className="aw-frame flex min-w-0 flex-col">
-      <div className="sticky top-[57px] z-20 flex flex-wrap items-center gap-2 border-b border-rule bg-white px-3 py-2">
-        {editor && canEdit ? <PlainToolbar editor={editor} onImage={() => fileInput.current?.click()} onComment={onComment} /> : <span className="flex-1" />}
+    <section className={page ? "flex min-w-0 flex-col" : "aw-frame flex min-w-0 flex-col"}>
+      <div className={toolbar ? "sticky top-[57px] z-20 flex flex-wrap items-center gap-2 border-b border-rule bg-white px-3 py-2" : "hidden"}>
+        {editor && canEdit && !page ? <PlainToolbar editor={editor} onImage={() => fileInput.current?.click()} onComment={onComment} /> : <span className="flex-1" />}
         {editor && !canEdit && onComment ? <CommentButton editor={editor} onComment={onComment} /> : null}
         {editor && canEdit && assist ? <AssistButtons editor={editor} assist={assist} /> : null}
-        {editor && canEdit && agentOn ? (
+        {editor && canEdit && agentOn && !page ? (
           <Button
             variant="secondary" size="sm" className="ml-auto"
             title="Screenshots, charts and diagrams where they help the reader"
@@ -485,7 +489,7 @@ export function PlainEditor({
             onClick={() => void addVisuals()}
           >
             {visuals === "idle" ? null : <span className="aw-spin" aria-hidden="true" />}
-            {visuals === "idle" ? "Add visuals" : "Adding visuals..."}
+            {visuals === "idle" ? "Add visuals" : "Adding visuals"}
           </Button>
         ) : null}
         {editor && picked ? <ImagePanel editor={editor} alt={String(picked.attrs.alt ?? "")} caption={String(picked.attrs.caption ?? "")} /> : null}
@@ -503,7 +507,7 @@ export function PlainEditor({
           if (files.length) upload(files);
         }}
       />
-      <div ref={canvas} className="aw-editor aw-editor--draft relative min-h-[75vh] px-6 py-10 sm:px-14 [&_img]:h-auto [&_img]:max-w-full">
+      <div ref={canvas} className={`aw-editor aw-editor--draft relative min-h-[75vh] [&_img]:h-auto [&_img]:max-w-full ${page ? "py-2" : "px-6 py-10 sm:px-14"}`}>
         {hasH1 ? null : (
         <input
           value={title}
@@ -515,7 +519,7 @@ export function PlainEditor({
           }}
           placeholder="Untitled"
           aria-label="Article title"
-          className="mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 font-mono text-[12px] tracking-[0.08em] text-muted uppercase outline-none placeholder:text-faint"
+          className={page ? "mb-4 block w-full border-0 bg-transparent px-0 text-[34px] leading-tight font-bold tracking-tight text-ink outline-none placeholder:text-faint" : "mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 font-mono text-[12px] tracking-[0.08em] text-muted uppercase outline-none placeholder:text-faint"}
         />
         )}
         <EditorContent editor={editor} />

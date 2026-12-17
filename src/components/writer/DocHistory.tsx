@@ -113,12 +113,12 @@ export function DocHistory({
             <input value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder="Sent to the client" className="aw-input" />
           </label>
           <Button type="submit" variant="secondary" size="sm" disabled={!editor || busy === "save"}>
-            {busy === "save" ? "Saving..." : "Save version"}
+            {busy === "save" ? "Saving" : "Save version"}
           </Button>
         </form>
       ) : null}
       {error ? <p className="text-[13px] text-muted">{errorText(error)}</p> : null}
-      {!rows && !error ? <p className="text-[13px] text-muted">Loading versions...</p> : null}
+      {!rows && !error ? <p className="text-[13px] text-muted">Loading versions</p> : null}
       {rows && !rows.length ? <p className="text-[13px] text-muted">No versions yet. One is saved before your first edit, then every ten minutes while you edit.</p> : null}
       {rows?.length ? (
         <ul className="flex flex-col">

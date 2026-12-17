@@ -123,8 +123,6 @@ export type AiSettings = {
   audience?: string;
   voice?: string;
   avoid?: string;
-  /** Drafts start as soon as the outline is written, with no review. */
-  writeWithoutReview?: boolean;
   /** The visual agent adds the screenshots, charts and diagrams (docs/draft-visuals-design.md). Off until set. */
   visualAgent?: boolean;
 };

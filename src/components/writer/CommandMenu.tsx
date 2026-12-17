@@ -85,7 +85,7 @@ export function CommandMenu({ commands, shortcuts }: { commands: () => Command[]
               aria-expanded="true"
               aria-controls="aw-cmd-list"
               aria-activedescendant={shown.length ? `aw-cmd-${hot}` : undefined}
-              placeholder="Search sections and actions…"
+              placeholder="Search sections and actions"
               aria-label="Search sections and actions"
               onChange={(e) => {
                 setQ(e.target.value);
