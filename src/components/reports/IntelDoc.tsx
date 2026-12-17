@@ -29,7 +29,7 @@ export function IntelDoc({ r }: { r: IntelSnapshot }) {
             </span>
           </div>
         </div>
-        {r.sample ? <span className="aw-status aw-status--warn">Sample report</span> : null}
+        {r.sample ? <span className="aw-tag aw-tag--warn">Sample report</span> : null}
       </header>
 
       {r.sample ? <p className="aw-callout text-[14px]">This is a sample with example numbers. Open Content Intelligence once to load {r.brand.domain}, and this report fills with real pages.</p> : null}

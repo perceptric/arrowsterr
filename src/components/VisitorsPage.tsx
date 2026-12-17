@@ -8,10 +8,10 @@ import { Sheet, type Col } from "./Sheet";
 import { useStash } from "@/lib/stash";
 import { AiCrawlers } from "./AiCrawlers";
 import { EmptyScreen } from "./Drawing";
-import { Card, ErrorNote, Thinking } from "./ui";
+import { Button, Card, ErrorNote, Thinking } from "./ui";
 import { errorText, httpError } from "@/lib/errors";
 
-const LABEL_CLASS: Record<Label, string> = { Hot: "aw-status--missed", Warm: "aw-status--warn", Cold: "aw-status--pending" };
+const LABEL_CLASS: Record<Label, string> = { Hot: "aw-tag--neg", Warm: "aw-tag--warn", Cold: "aw-tag--muted" };
 const KIND: Record<SourceKind, string> = { ai: "AI", search: "Search", social: "Social", referral: "Link", direct: "Direct" };
 const ACTION_ICON: Record<string, string> = { "Form submit": "📝", "Booking click": "📅", "Email click": "✉️", "Phone click": "📞", "CTA click": "👆", "Outbound click": "↗", "Scrolled 50%": "⇣", "Scrolled 90%": "⇊" };
 
@@ -98,16 +98,15 @@ export function VisitorsPage({ view, auth }: { view: View; auth: RunAuth }) {
           drawing="visitors"
           title="Visitor paths"
           action={
-            <button
-              type="button"
-              className="aw-btn aw-btn--primary"
+            <Button
+              variant="primary"
               onClick={() => {
                 window.history.pushState(null, "", "/analytics");
                 window.dispatchEvent(new PopStateEvent("popstate"));
               }}
             >
               Open Analytics
-            </button>
+            </Button>
           }
         >
           Meet every visitor. Connect your site in Traffic to follow each visitor&apos;s path to buying.
@@ -139,7 +138,7 @@ export function VisitorsPage({ view, auth }: { view: View; auth: RunAuth }) {
       value: (v) => v.score,
       cell: (v) => (
         <span className="flex items-center justify-end gap-2" title={v.reasons.join("\n")}>
-          <span className={`aw-status ${LABEL_CLASS[v.label]}`}>{v.label}</span>
+          <span className={`aw-tag ${LABEL_CLASS[v.label]}`}>{v.label}</span>
           <span className="aw-num">{v.score}</span>
         </span>
       ),
@@ -152,7 +151,7 @@ export function VisitorsPage({ view, auth }: { view: View; auth: RunAuth }) {
       cell: (v) => (
         <span className="flex items-center gap-2">
           {v.source}
-          {v.sourceKind === "ai" ? <span className="aw-badge">AI</span> : null}
+          {v.sourceKind === "ai" ? <span className="aw-tag aw-tag--brand">AI</span> : null}
         </span>
       ),
     },
@@ -255,9 +254,9 @@ function Journey({ v, domain, load, onClose }: { v: Visitor; domain: string; loa
               </span>
             </div>
           </div>
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Close
-          </button>
+          </Button>
         </div>
 
         <div className="flex-1 overflow-auto px-6 py-5">
@@ -294,7 +293,7 @@ function Journey({ v, domain, load, onClose }: { v: Visitor; domain: string; loa
                   </span>
                   <span className="flex items-center gap-2 text-[13px] text-body">
                     from {visit.source}
-                    {visit.sourceKind === "ai" ? <span className="aw-badge">AI</span> : null}
+                    {visit.sourceKind === "ai" ? <span className="aw-tag aw-tag--brand">AI</span> : null}
                     <span className="text-muted">· {duration(visit.seconds)}</span>
                   </span>
                 </div>

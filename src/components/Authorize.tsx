@@ -8,7 +8,7 @@ import { getSupabase, type SupaConfig } from "@/lib/supa";
 import { AuthScreen } from "./AuthScreen";
 import { Logo } from "./Logo";
 import { errorText, httpError } from "@/lib/errors";
-import { ErrorNote } from "./ui";
+import { Button, ErrorNote } from "./ui";
 
 const KEY = "aw.oauth.request";
 type Ask = { client_id: string; redirect_uri: string; state: string; code_challenge: string; code_challenge_method: string };
@@ -162,12 +162,12 @@ export function Authorize({ config }: { config: SupaConfig }) {
         </label>
       )}
       <div className="flex gap-2">
-        <button type="button" className="aw-btn aw-btn--primary flex-1" onClick={() => answer(false)} disabled={busy || !app || !spaces?.length || (!app.known && !trust)}>
+        <Button variant="primary" className="flex-1" onClick={() => answer(false)} disabled={busy || !app || !spaces?.length || (!app.known && !trust)}>
           {busy ? "Connecting..." : "Allow"}
-        </button>
-        <button type="button" className="aw-btn aw-btn--secondary" onClick={() => answer(true)} disabled={busy || !app}>
+        </Button>
+        <Button variant="secondary" onClick={() => answer(true)} disabled={busy || !app}>
           Cancel
-        </button>
+        </Button>
       </div>
       <p className="aw-small">
         Signed in as {session.user.email}. You can disconnect it any time in Settings → Integrations.{" "}

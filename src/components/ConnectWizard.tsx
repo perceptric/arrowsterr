@@ -9,7 +9,7 @@ import { authorizeUrl, siteAddress, WP_ANSWER_KEY, type WpAnswer } from "@/lib/w
 import type { RunAuth } from "@/lib/runner";
 import { Modal } from "./reports/Dialog";
 import { errorText, httpError } from "@/lib/errors";
-import { ErrorNote } from "./ui";
+import { Button, ErrorNote } from "./ui";
 
 async function call<T>(auth: RunAuth, body: Record<string, unknown>): Promise<T> {
   const res = await fetch("/api/cms", {
@@ -213,23 +213,23 @@ export function ConnectWizard({
               <li>
                 <span>It carries interactive modules, SEO titles, meta descriptions and schema to your posts. It works with Yoast SEO and Rank Math.</span>
                 <span className="mt-2 flex items-center gap-2">
-                  <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={plugin.checking} onClick={() => void checkPlugin(done.c.id)}>
+                  <Button variant="secondary" size="sm" disabled={plugin.checking} onClick={() => void checkPlugin(done.c.id)}>
                     {plugin.checking ? "Checking..." : "Check plugin"}
-                  </button>
+                  </Button>
                   {plugin.looked ? (
                     plugin.found ? (
-                      <span className={`tw-tag ${plugin.found.current ? "tw-tag--green" : "tw-tag--orange"}`}>{plugin.found.current ? `Plugin on, version ${plugin.found.version}` : `Version ${plugin.found.version}: update it`}</span>
+                      <span className={`aw-tag ${plugin.found.current ? "aw-tag--pos" : "aw-tag--warn"}`}>{plugin.found.current ? `Plugin on, version ${plugin.found.version}` : `Version ${plugin.found.version}: update it`}</span>
                     ) : (
-                      <span className="tw-tag tw-tag--red">Not found yet</span>
+                      <span className="aw-tag aw-tag--neg">Not found yet</span>
                     )
                   ) : null}
                 </span>
               </li>
             </ol>
           ) : null}
-          <button type="button" className="aw-btn aw-btn--primary aw-btn--sm self-end" onClick={onClose}>
+          <Button variant="primary" size="sm" className="self-end" onClick={onClose}>
             Done
-          </button>
+          </Button>
         </div>
       ) : !spec || !guide ? (
         <div className="flex flex-col gap-3">
@@ -258,16 +258,16 @@ export function ConnectWizard({
           </label>
           {error ? <ErrorNote error={error} /> : null}
           <div className="flex items-center justify-between gap-2">
-            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => (platform ? onClose() : setKind(null))}>
+            <Button variant="ghost" size="sm" onClick={() => (platform ? onClose() : setKind(null))}>
               {platform ? "Cancel" : "Back"}
-            </button>
+            </Button>
             <span className="flex items-center gap-2">
               <button type="button" className="aw-text-link text-[12px]" onClick={() => setManual(true)}>
                 Use an application password
               </button>
-              <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={busy || waiting || !(form.siteUrl ?? "").trim()}>
+              <Button type="submit" variant="primary" size="sm" disabled={busy || waiting || !(form.siteUrl ?? "").trim()}>
                 {busy ? "Connecting..." : waiting ? "Waiting for WordPress..." : "Connect with WordPress"}
-              </button>
+              </Button>
             </span>
           </div>
         </form>
@@ -282,16 +282,16 @@ export function ConnectWizard({
           ) : null}
           {error ? <ErrorNote error={error} /> : null}
           <div className="flex items-center justify-between gap-2">
-            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => (platform ? onClose() : setKind(null))}>
+            <Button variant="ghost" size="sm" onClick={() => (platform ? onClose() : setKind(null))}>
               {platform ? "Cancel" : "Back"}
-            </button>
+            </Button>
             <span className="flex items-center gap-2">
               <button type="button" className="aw-text-link text-[12px]" onClick={() => setManual(true)}>
                 {SIGN_IN[spec.id].manual}
               </button>
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={signing === spec.id} onClick={() => void signIn(spec.id as SignIn)}>
+              <Button variant="primary" size="sm" disabled={signing === spec.id} onClick={() => void signIn(spec.id as SignIn)}>
                 {signing === spec.id ? `Waiting for ${SIGN_IN[spec.id].name}...` : SIGN_IN[spec.id].action}
-              </button>
+              </Button>
             </span>
           </div>
         </div>
@@ -327,12 +327,12 @@ export function ConnectWizard({
           ))}
           {error ? <ErrorNote error={error} /> : null}
           <div className="flex justify-between gap-2">
-            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => (platform ? onClose() : setKind(null))}>
+            <Button variant="ghost" size="sm" onClick={() => (platform ? onClose() : setKind(null))}>
               {platform ? "Cancel" : "Back"}
-            </button>
-            <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={busy || missing.length > 0}>
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={busy || missing.length > 0}>
               {busy ? "Testing..." : "Test and connect"}
-            </button>
+            </Button>
           </div>
         </form>
       )}

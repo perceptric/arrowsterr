@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "./reports/Dialog";
+import { Button } from "@/components/ui";
 
 // The app's own questions, in place of the browser's confirm() and prompt(), which look different on every computer.
 // `askConfirm` and `askText` return a promise; <DialogHost /> (in the root layout) draws whichever is open.
@@ -72,9 +73,9 @@ export function DialogHost() {
       >
         {ask.kind === "text" ? <input ref={input} className="aw-input w-full" value={value} placeholder={ask.placeholder} aria-label={ask.title} onChange={(e) => setValue(e.target.value)} /> : null}
         <div className="tw-modal__actions">
-          <button type="button" className="aw-btn aw-btn--secondary" onClick={close}>
+          <Button variant="secondary" onClick={close}>
             Cancel
-          </button>
+          </Button>
           <button type="submit" autoFocus={ask.kind === "confirm"} className={`aw-btn ${ask.kind === "confirm" && ask.danger ? "aw-btn--danger" : "aw-btn--primary"}`} disabled={ask.kind === "text" && !value.trim()}>
             {ask.action}
           </button>

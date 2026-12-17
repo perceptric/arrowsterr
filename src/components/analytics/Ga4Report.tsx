@@ -37,7 +37,7 @@ import type { View } from "@/lib/view";
 import { errorText } from "@/lib/errors";
 import { BrandLogo } from "../BrandLogo";
 import { Dropdown, Pop, useAnchoredPop } from "../Pickers";
-import { Arrow, Chevron, ErrorNote, SidePanel, SkeletonRows, Thinking } from "../ui";
+import { Arrow, Button, Chevron, ErrorNote, SidePanel, SkeletonRows, Thinking } from "../ui";
 import { AI_LOGO, GSC_LOGO, type Call, type Status } from "./google";
 import {
   AddFilter,
@@ -187,9 +187,9 @@ const SEARCH: Partial<Record<Tab, string>> = {
   devices: "Search devices",
 };
 const STATUS_CLASS: Record<ContentStatus, string> = {
-  Growing: "aw-status aw-status--ranked",
-  New: "aw-status",
-  Declining: "aw-status aw-status--warn",
+  Growing: "aw-tag aw-tag--pos",
+  New: "aw-tag",
+  Declining: "aw-tag aw-tag--warn",
 };
 const KEY_EVENTS_HELP = "https://support.google.com/analytics/answer/12844695";
 
@@ -582,9 +582,9 @@ export function Ga4Report({ status, call, view, auth, sb, canEdit, title, onSetu
             ...(compared ? [change("change", "Change", (r) => (r.prev ? (r.s.sessions - r.prev) / r.prev : null))] : []),
             tool("prompts", "Prompts", (r) =>
               r.cited?.length ? (
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setPromptsFor(r.key)}>
+                <Button variant="secondary" size="sm" onClick={() => setPromptsFor(r.key)}>
                   Prompts
-                </button>
+                </Button>
               ) : null,
             ),
           ]
@@ -623,13 +623,12 @@ export function Ga4Report({ status, call, view, auth, sb, canEdit, title, onSetu
                 ...(canEdit
                   ? [
                       tool("refresh", "Refresh", (r) => (
-                        <button
-                          type="button"
-                          className="aw-btn aw-btn--secondary aw-btn--sm"
+                        <Button
+                          variant="secondary" size="sm"
                           onClick={() => actions.refreshPage(r.key, `Its sessions fell from ${whole(r.decline?.prev ?? null)} to ${whole(r.decline?.sessions ?? null)} between ${range.from} and ${range.to}.`, r.decline?.search?.query)}
                         >
                           Refresh
-                        </button>
+                        </Button>
                       )),
                     ]
                   : []),
@@ -769,16 +768,15 @@ export function Ga4Report({ status, call, view, auth, sb, canEdit, title, onSetu
             <b>No key events set up</b>
             <span>Mark sign-ups or purchases as key events in GA4 to see conversions by page and channel.</span>
           </span>
-          <button
-            type="button"
-            className="aw-btn aw-btn--secondary aw-btn--sm"
+          <Button
+            variant="secondary" size="sm"
             onClick={() => {
               setNoteHidden(true);
               write(`${NOTE_KEY}:${view.brand.id}`, "hidden");
             }}
           >
             Dismiss
-          </button>
+          </Button>
           <a className="aw-btn aw-btn--primary aw-btn--sm" href={KEY_EVENTS_HELP} target="_blank" rel="noopener noreferrer">
             Set up
           </a>

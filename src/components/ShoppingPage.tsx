@@ -8,7 +8,7 @@ import { BrandLogo } from "./BrandLogo";
 import { EmptyScreen } from "./Drawing";
 import { Dropdown } from "./Pickers";
 import { post } from "./research/shared";
-import { ErrorNote, favicon, Seg, SidePanel, Thinking } from "./ui";
+import { Button, ErrorNote, favicon, Seg, SidePanel, Thinking } from "./ui";
 import { ShoppingReport } from "./ShoppingReport";
 import { FeedHealth } from "./FeedHealth";
 import { errorText } from "@/lib/errors";
@@ -83,7 +83,7 @@ export function ShoppingSwitch({ auth, brand, canEdit }: { auth: RunAuth; brand:
       <div className="aw-frame flex flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-[15px] font-medium text-ink">AI Shopping</span>
-          <span className={`aw-status ${state.on ? "aw-status--ranked" : ""}`}>{state.on ? "On" : "Off"}</span>
+          <span className={`aw-tag ${state.on ? "aw-tag--pos" : ""}`}>{state.on ? "On" : "Off"}</span>
         </div>
         <p className="aw-small">Product cards in ChatGPT and Google AI Mode.</p>
         <div className={busy || !canEdit ? "pointer-events-none opacity-60" : ""}>
@@ -111,9 +111,8 @@ function Aliases({ saved, canEdit, onSave }: { saved: string[]; canEdit: boolean
       <div className="flex flex-wrap items-center gap-2">
         <input className="aw-input min-w-0 flex-1" value={text} onChange={(e) => setText(e.target.value)} placeholder="Fenty, Fenty by Rihanna" aria-label="Other names" disabled={!canEdit || busy} />
         {canEdit ? (
-          <button
-            type="button"
-            className="aw-btn aw-btn--primary"
+          <Button
+            variant="primary"
             disabled={busy || !changed}
             onClick={async () => {
               setBusy(true);
@@ -128,7 +127,7 @@ function Aliases({ saved, canEdit, onSave }: { saved: string[]; canEdit: boolean
             }}
           >
             Save
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>
@@ -182,15 +181,14 @@ function StoreRules({ retailers, floor, canEdit, onSave }: { retailers: string[]
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <span className="aw-label">Price floor</span>
-          <span className={`aw-status ${pct ? "aw-status--ranked" : ""}`}>{pct ? `${pct}% of your price` : "Off"}</span>
+          <span className={`aw-tag ${pct ? "aw-tag--pos" : ""}`}>{pct ? `${pct}% of your price` : "Off"}</span>
         </div>
         <input type="range" min={0} max={100} step={5} value={pct} disabled={!canEdit} onChange={(e) => setPct(Number(e.target.value))} aria-label="Price floor, percent of your price" className="w-full accent-[var(--color-signal)]" />
       </div>
       {canEdit && changed ? (
         <div className="flex justify-end">
-          <button
-            type="button"
-            className="aw-btn aw-btn--primary aw-btn--sm"
+          <Button
+            variant="primary" size="sm"
             disabled={busy}
             onClick={async () => {
               setBusy(true);
@@ -206,7 +204,7 @@ function StoreRules({ retailers, floor, canEdit, onSave }: { retailers: string[]
             }}
           >
             Save
-          </button>
+          </Button>
         </div>
       ) : null}
     </section>
@@ -270,7 +268,7 @@ function Review({ auth, brand, canEdit, products }: { auth: RunAuth; brand: Bran
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <span className="aw-label">Is this yours?</span>
-        {groups?.length ? <span className="aw-status aw-status--warn">{groups.length}</span> : null}
+        {groups?.length ? <span className="aw-tag aw-tag--warn">{groups.length}</span> : null}
       </div>
       {error ? <ErrorNote error={error} /> : null}
       {(groups ?? []).map((g) => {
@@ -298,9 +296,9 @@ function Review({ auth, brand, canEdit, products }: { auth: RunAuth; brand: Bran
                     <path d="M18 6 6 18M6 6l12 12" />
                   </svg>
                 </button>
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={busy === id || !chosen} onClick={() => answer(g, chosen)}>
+                <Button variant="primary" size="sm" disabled={busy === id || !chosen} onClick={() => answer(g, chosen)}>
                   Yes, ours
-                </button>
+                </Button>
               </div>
             ) : null}
           </div>
@@ -313,10 +311,10 @@ function Review({ auth, brand, canEdit, products }: { auth: RunAuth; brand: Bran
 // ─────────────── The Catalog side panel ───────────────
 
 function SourceStatus({ s }: { s: Source }) {
-  if (s.status === "error") return <span className="aw-status aw-status--missed">Needs attention</span>;
-  if (s.status === "syncing" || (s.status === "new" && s.kind !== "merchant")) return <span className="aw-status aw-status--pending">Reading products</span>;
-  if (s.status === "new") return <span className="aw-status aw-status--pending">Pick an account</span>;
-  return <span className="aw-status aw-status--ranked">{s.products.toLocaleString()} products</span>;
+  if (s.status === "error") return <span className="aw-tag aw-tag--neg">Needs attention</span>;
+  if (s.status === "syncing" || (s.status === "new" && s.kind !== "merchant")) return <span className="aw-tag aw-tag--muted">Reading products</span>;
+  if (s.status === "new") return <span className="aw-tag aw-tag--muted">Pick an account</span>;
+  return <span className="aw-tag aw-tag--pos">{s.products.toLocaleString()} products</span>;
 }
 
 export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, notice }: { auth: RunAuth; brand: BrandRef; canEdit: boolean; onClose: () => void; onPublishing: () => void; notice?: string }) {
@@ -386,9 +384,9 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
           {s ? (
             <>
               {s.kind !== "csv" && s.status !== "syncing" && (s.kind !== "merchant" || s.account) ? (
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy)} onClick={() => run(`sync-${s.id}`, () => act("sync", { sourceId: s.id }))}>
+                <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => run(`sync-${s.id}`, () => act("sync", { sourceId: s.id }))}>
                   Sync now
-                </button>
+                </Button>
               ) : null}
               <button type="button" className="aw-text-link text-[13px]" disabled={Boolean(busy)} onClick={() => remove(s, label)}>
                 Remove
@@ -423,14 +421,14 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
                 {state.shopifyStores.length > 1 ? (
                   <Dropdown label="Shopify store" value={store || state.shopifyStores[0].id} onChange={setStore} className="aw-dropdown--sm" options={state.shopifyStores.map((s) => ({ id: s.id, label: s.name }))} />
                 ) : null}
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={Boolean(busy)} onClick={() => run("shopify", () => act("shopify", { connectionId: store || state.shopifyStores[0].id }))}>
+                <Button variant="primary" size="sm" disabled={Boolean(busy)} onClick={() => run("shopify", () => act("shopify", { connectionId: store || state.shopifyStores[0].id }))}>
                   {state.shopifyStores.length > 1 ? "Use this store" : `Use ${state.shopifyStores[0].name}`}
-                </button>
+                </Button>
               </>
             ) : (
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={onPublishing}>
+              <Button variant="primary" size="sm" onClick={onPublishing}>
                 Connect Shopify
-              </button>
+              </Button>
             ),
             "Shopify",
           )}
@@ -440,9 +438,8 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
             "Google Merchant Center",
             merchant,
             !merchant ? (
-              <button
-                type="button"
-                className="aw-btn aw-btn--primary aw-btn--sm"
+              <Button
+                variant="primary" size="sm"
                 disabled={Boolean(busy) || !state.merchantReady}
                 onClick={() =>
                   run("merchant", async () => {
@@ -452,16 +449,16 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
                 }
               >
                 Connect Merchant Center
-              </button>
+              </Button>
             ) : needsAccount ? (
               accounts === null ? (
                 <Thinking text="Loading accounts..." />
               ) : accounts.length ? (
                 <>
                   <Dropdown label="Merchant Center account" value={account} onChange={setAccount} className="aw-dropdown--sm" options={accounts.map((a) => ({ id: a.id, label: a.name }))} />
-                  <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={Boolean(busy) || !account} onClick={() => run("account", () => act("account", { account }))}>
+                  <Button variant="primary" size="sm" disabled={Boolean(busy) || !account} onClick={() => run("account", () => act("account", { account }))}>
                     Use this account
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <span className="aw-small">No Merchant Center accounts on {merchant.email ?? "this Google account"}.</span>
@@ -523,9 +520,9 @@ export function ShoppingPage({ auth, brand, canEdit, onPublishing }: { auth: Run
           title={reading ? "Product sync" : "AI Shopping"}
           action={
             canEdit ? (
-              <button type="button" className="aw-btn aw-btn--primary" onClick={() => setOpen(true)}>
+              <Button variant="primary" onClick={() => setOpen(true)}>
                 {state.sources.length ? "Open catalog" : "Connect a store"}
-              </button>
+              </Button>
             ) : undefined
           }
         >

@@ -10,7 +10,7 @@ import { getDocMeta } from "@/lib/db";
 import type { RunAuth } from "@/lib/runner";
 import type { DocPublishMeta } from "@/lib/writerAgent";
 import { ConnectWizard } from "../ConnectWizard";
-import { ErrorNote, SidePanel, Thinking } from "../ui";
+import { Button, ErrorNote, SidePanel, Thinking } from "../ui";
 import { post } from "./shared";
 import { errorText } from "@/lib/errors";
 
@@ -45,13 +45,13 @@ type Site = { categories: { id: number; name: string }[]; plugin: { version: str
 export const syncPublished = (auth: RunAuth, docId: string) => post<{ publications: Publication[]; setup?: string }>(auth, "/api/cms", { action: "sync", docId });
 
 const STATE: Record<NonNullable<Publication["status"]>, { label: string; tone: string }> = {
-  publish: { label: "Live", tone: "aw-status--ranked" },
-  future: { label: "Scheduled", tone: "aw-status--warn" },
-  draft: { label: "Draft", tone: "aw-status--pending" },
-  pending: { label: "Pending review", tone: "aw-status--pending" },
-  private: { label: "Private", tone: "aw-status--pending" },
-  trash: { label: "In trash", tone: "aw-status--missed" },
-  deleted: { label: "Deleted in WordPress", tone: "aw-status--missed" },
+  publish: { label: "Live", tone: "aw-tag--pos" },
+  future: { label: "Scheduled", tone: "aw-tag--warn" },
+  draft: { label: "Draft", tone: "aw-tag--muted" },
+  pending: { label: "Pending review", tone: "aw-tag--muted" },
+  private: { label: "Private", tone: "aw-tag--muted" },
+  trash: { label: "In trash", tone: "aw-tag--neg" },
+  deleted: { label: "Deleted in WordPress", tone: "aw-tag--neg" },
 };
 
 /** Send a draft to a connected CMS, as a draft, live or on a date, with its SEO details. WordPress posts stay in sync; other sites schedule with a cms_publish job. */
@@ -263,9 +263,9 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
             <EmptyNote
               drawing="plug"
               action={
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => setConnecting(true)}>
+                <Button variant="primary" size="sm" onClick={() => setConnecting(true)}>
                   Connect a site
-                </button>
+                </Button>
               }
             >
               Drafts publish to this brand&apos;s own sites.
@@ -275,12 +275,12 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
           {wp && pub?.remoteId ? (
             <div className="flex flex-col gap-2 border-y border-rule-faint py-3">
               <span className="flex flex-wrap items-center gap-2">
-                {state ? <span className={`aw-status ${state.tone}`}>{state.label}</span> : null}
+                {state ? <span className={`aw-tag ${state.tone}`}>{state.label}</span> : null}
                 {pub.status === "future" && pub.scheduledFor ? <span className="text-[13px] text-ink">{when(pub.scheduledFor)}</span> : null}
-                {pub.edited && !gone ? <span className="aw-status aw-status--warn">Edited in WordPress</span> : null}
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm ml-auto" disabled={syncing} onClick={() => void sync()}>
+                {pub.edited && !gone ? <span className="aw-tag aw-tag--warn">Edited in WordPress</span> : null}
+                <Button variant="secondary" size="sm" className="ml-auto" disabled={syncing} onClick={() => void sync()}>
                   {syncing ? "Syncing..." : "Sync"}
-                </button>
+                </Button>
               </span>
               {pub.url && !gone ? (
                 <a href={pub.url} target="_blank" rel="noopener noreferrer" className="truncate text-[13px]">
@@ -296,14 +296,14 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
             <div className="flex flex-col gap-2 border-y border-rule-faint py-3">
               <span className="flex flex-wrap items-center gap-2">
                 {before.live ? (
-                  <span className="aw-status aw-status--ranked">Live</span>
+                  <span className="aw-tag aw-tag--pos">Live</span>
                 ) : before.scheduledFor ? (
                   <>
-                    <span className="aw-status aw-status--warn">Scheduled</span>
+                    <span className="aw-tag aw-tag--warn">Scheduled</span>
                     <span className="text-[13px] text-ink">{when(before.scheduledFor)}</span>
                   </>
                 ) : (
-                  <span className="aw-status aw-status--pending">Draft</span>
+                  <span className="aw-tag aw-tag--muted">Draft</span>
                 )}
                 <span className="text-[12px] text-muted">Sent {when(before.at)}</span>
               </span>
@@ -364,9 +364,9 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
                 </div>
               ) : null}
               {late ? <ErrorNote error="That time has passed. It publishes now." /> : null}
-              <button type="button" className="aw-btn aw-btn--primary self-start" disabled={busy || !to || !f.title.trim() || (mode === "schedule" && !day)} onClick={publish}>
+              <Button variant="primary" className="self-start" disabled={busy || !to || !f.title.trim() || (mode === "schedule" && !day)} onClick={publish}>
                 {busy ? "Publishing..." : action}
-              </button>
+              </Button>
             </div>
           ) : null}
           {error ? <ErrorNote error={error} /> : null}

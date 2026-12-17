@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { FeedHealth as Health, MissingKey } from "@/lib/merchantHealth";
 import type { RunAuth } from "@/lib/runner";
 import { post } from "./research/shared";
-import { Card, ErrorNote, StatStrip, Thinking } from "./ui";
+import { Button, Card, ErrorNote, StatStrip, Thinking } from "./ui";
 import { errorText } from "@/lib/errors";
 
 // Merchant Center feed health on the AI Shopping page: items approved, limited or disapproved, the top item
@@ -22,9 +22,9 @@ const MISSING: Record<MissingKey, { label: string; why: string }> = {
   description: { label: "Description", why: "AI reads it to know what the item is for" },
 };
 const SEV: Record<Health["issues"][number]["severity"], { label: string; cls: string }> = {
-  disapproved: { label: "Blocks the item", cls: "aw-status--missed" },
-  demoted: { label: "Shown less", cls: "aw-status--warn" },
-  info: { label: "Tip", cls: "aw-status--pending" },
+  disapproved: { label: "Blocks the item", cls: "aw-tag--neg" },
+  demoted: { label: "Shown less", cls: "aw-tag--warn" },
+  info: { label: "Tip", cls: "aw-tag--muted" },
 };
 const when = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 const share = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : "–");
@@ -77,9 +77,9 @@ export function FeedHealth({ auth, brandId, canEdit, onCatalog }: { auth: RunAut
           <p className="text-[14px] text-body">Connect Google Merchant Center to see which products Google holds back and the missing details that keep items out of AI shopping answers.</p>
           {data.ready === false ? <p className="aw-small">Google sign-in is not set up on the server yet.</p> : null}
           {canEdit ? (
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm self-start" disabled={data.ready === false} onClick={onCatalog}>
+            <Button variant="primary" size="sm" className="self-start" disabled={data.ready === false} onClick={onCatalog}>
               Connect Merchant Center
-            </button>
+            </Button>
           ) : (
             <p className="aw-small">Ask an editor to connect Merchant Center in the catalog.</p>
           )}
@@ -89,9 +89,9 @@ export function FeedHealth({ auth, brandId, canEdit, onCatalog }: { auth: RunAut
 
   const src = data.source!;
   const action = canEdit && src.account ? (
-    <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy || syncing} onClick={sync}>
+    <Button variant="secondary" size="sm" disabled={busy || syncing} onClick={sync}>
       {syncing ? "Syncing..." : "Sync now"}
-    </button>
+    </Button>
   ) : null;
 
   const h = data.health;
@@ -106,9 +106,9 @@ export function FeedHealth({ auth, brandId, canEdit, onCatalog }: { auth: RunAut
             <>
               <p className="aw-small">Pick which Merchant Center account to read.</p>
               {canEdit ? (
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm self-start" onClick={onCatalog}>
+                <Button variant="primary" size="sm" className="self-start" onClick={onCatalog}>
                   Open catalog
-                </button>
+                </Button>
               ) : null}
             </>
           ) : !data.setup && src.status !== "error" ? (
@@ -176,7 +176,7 @@ export function FeedHealth({ auth, brandId, canEdit, onCatalog }: { auth: RunAut
                             </div>
                           </td>
                           <td>
-                            <span className={`aw-status ${SEV[i.severity].cls}`}>{SEV[i.severity].label}</span>
+                            <span className={`aw-tag ${SEV[i.severity].cls}`}>{SEV[i.severity].label}</span>
                           </td>
                           <td className="aw-num text-right">{i.items.toLocaleString("en-US")}</td>
                         </tr>
@@ -194,7 +194,7 @@ export function FeedHealth({ auth, brandId, canEdit, onCatalog }: { auth: RunAut
                   <li key={m.k} className="flex flex-col gap-1 rounded-aw border border-rule-faint bg-surface-2 p-3">
                     <span className="flex items-center justify-between gap-2">
                       <span className="text-[14px] font-medium text-ink">{m.label}</span>
-                      <span className={`aw-status ${m.items ? "aw-status--warn" : "aw-status--ranked"}`}>{m.items ? `${m.items.toLocaleString("en-US")} missing` : "All set"}</span>
+                      <span className={`aw-tag ${m.items ? "aw-tag--warn" : "aw-tag--pos"}`}>{m.items ? `${m.items.toLocaleString("en-US")} missing` : "All set"}</span>
                     </span>
                     <span className="aw-small">{m.why}</span>
                     {m.items && m.examples.length ? <span className="truncate text-[12px] text-muted">{m.examples.map((x) => x.title || x.id).join(", ")}</span> : null}

@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useState } from "react";
 import { addComment, ago, deleteComment, resolveComment, threadsOf, type DocComment, type Me } from "@/lib/docCollab";
-import { ErrorNote, Seg } from "../ui";
+import { Button, ErrorNote, Seg } from "../ui";
 import { errorText } from "@/lib/errors";
 
 // Comment threads on an article in Drafts. A thread starts on a quote from the text (the editor highlights it);
@@ -127,12 +127,12 @@ export function DocComments({
             className="aw-input min-h-20 py-2"
           />
           <span className="flex items-center justify-end gap-2">
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onDraftDone}>
+            <Button variant="secondary" size="sm" onClick={onDraftDone}>
               Cancel
-            </button>
-            <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={!body.trim() || busy === "new" || !me}>
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={!body.trim() || busy === "new" || !me}>
               {busy === "new" ? "Posting..." : "Comment"}
-            </button>
+            </Button>
           </span>
         </form>
       ) : null}
@@ -190,9 +190,9 @@ export function DocComments({
                       }}
                       className="aw-input min-h-9 flex-1 py-1.5"
                     />
-                    <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={!(replies[t.id] ?? "").trim() || busy === t.id || !me} onClick={() => void reply(t)}>
+                    <Button variant="secondary" size="sm" disabled={!(replies[t.id] ?? "").trim() || busy === t.id || !me} onClick={() => void reply(t)}>
                       Reply
-                    </button>
+                    </Button>
                   </span>
                 )}
                 <span className="flex items-center gap-3 text-[12px]">

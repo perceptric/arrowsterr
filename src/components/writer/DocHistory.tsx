@@ -7,6 +7,7 @@ import { docToHtml } from "@/lib/docHtml";
 import { ago, getVersion, listVersions, saveVersion, versionName, type DocVersion, type Me } from "@/lib/docCollab";
 import { Confirm, Modal } from "../reports/Dialog";
 import { errorText } from "@/lib/errors";
+import { Button } from "@/components/ui";
 
 // An article's saved versions in Drafts: made on their own while someone edits (the article screen saves one before
 // the first edit of a visit and then every ten minutes of edits) or by hand with a name. Any version can be read and
@@ -111,9 +112,9 @@ export function DocHistory({
             Name this version (optional)
             <input value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder="Sent to the client" className="aw-input" />
           </label>
-          <button type="submit" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={!editor || busy === "save"}>
+          <Button type="submit" variant="secondary" size="sm" disabled={!editor || busy === "save"}>
             {busy === "save" ? "Saving..." : "Save version"}
-          </button>
+          </Button>
         </form>
       ) : null}
       {error ? <p className="text-[13px] text-muted">{errorText(error)}</p> : null}
@@ -156,13 +157,13 @@ export function DocHistory({
               <div dangerouslySetInnerHTML={{ __html: view.html.replace(/<div data-aw-module="[^"]*"[^>]*><\/div>/g, '<p class="text-muted">[Interactive element]</p>') }} />
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setView(null)}>
+              <Button variant="secondary" size="sm" onClick={() => setView(null)}>
                 Close
-              </button>
+              </Button>
               {canEdit ? (
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={!editor} onClick={() => setRestoring(view.v)}>
+                <Button variant="primary" size="sm" disabled={!editor} onClick={() => setRestoring(view.v)}>
                   Restore this version
-                </button>
+                </Button>
               ) : null}
             </div>
           </div>

@@ -5,7 +5,7 @@ import type { RunAuth } from "@/lib/runner";
 import { DateField } from "../Pickers";
 import { post } from "./reportApi";
 import { errorText } from "@/lib/errors";
-import { ErrorNote } from "../ui";
+import { Button, ErrorNote } from "../ui";
 
 // A shared link's password and expiry date (docs/reports.md, section 32.7). Adding either is on Pro and up;
 // removing works on every plan. Used in the Share window and in Reports → Links.
@@ -41,7 +41,7 @@ export function LinkSettings({ auth, link, secure, onSaved }: { auth: RunAuth; l
     <div className="flex flex-col gap-3 border-t border-rule-faint pt-4">
       <div className="flex items-center gap-2">
         <span className="aw-label mb-0!">Protect this link</span>
-        {!secure ? <span className="aw-status aw-status--pending">Pro</span> : null}
+        {!secure ? <span className="aw-tag aw-tag--muted">Pro</span> : null}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
@@ -70,14 +70,13 @@ export function LinkSettings({ auth, link, secure, onSaved }: { auth: RunAuth; l
             Remove password
           </button>
         ) : null}
-        <button
-          type="button"
-          className="aw-btn aw-btn--secondary aw-btn--sm"
+        <Button
+          variant="secondary" size="sm"
           disabled={busy || !changed}
           onClick={() => save({ ...(expires !== day ? { expires: expires || null } : {}), ...(password ? { password } : {}) })}
         >
           {busy ? "Saving…" : "Save"}
-        </button>
+        </Button>
       </div>
     </div>
   );

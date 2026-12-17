@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { quietly, recordUndo } from "@/lib/undo";
 import { DateField, DatePop, Dropdown, Pop, SelectPop, useAnchoredPop, type Option } from "./Pickers";
-import { Chevron, sortRows, useSort, type Sort } from "./ui";
+import { Button, Chevron, type Sort, sortRows, useSort } from "./ui";
 
 // A spreadsheet that works like Google Sheets.
 // Click a cell to edit it. Lists and dates open a picker in Arrowsterr's style.
@@ -341,12 +341,12 @@ function ColumnMenu<T>({
               <span />
             )}
             <span className="flex gap-2">
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
+              <Button variant="secondary" size="sm" onClick={onClose}>
                 Cancel
-              </button>
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={apply} disabled={!picked.size && !useCond}>
+              </Button>
+              <Button variant="primary" size="sm" onClick={apply} disabled={!picked.size && !useCond}>
                 OK
-              </button>
+              </Button>
             </span>
           </div>
         ) : null}

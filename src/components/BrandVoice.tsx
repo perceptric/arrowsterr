@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { cleanVoice, MAX_URLS, type BrandVoice, type VoiceRow } from "@/lib/brandVoice";
 import type { RunAuth } from "@/lib/runner";
 import { post } from "./research/shared";
-import { ErrorNote, Thinking } from "./ui";
+import { Button, ErrorNote, Thinking } from "./ui";
 import { errorText } from "@/lib/errors";
 
 type Form = { tone: string; sentences: string; use: string; avoid: string; naming: string; reader: string };
@@ -139,9 +139,9 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
           ))}
           {canEdit ? (
             <span className="flex items-center gap-3">
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={Boolean(busy)} onClick={save}>
+              <Button variant="primary" size="sm" disabled={Boolean(busy)} onClick={save}>
                 {busy === "save" ? "Saving..." : "Save"}
-              </button>
+              </Button>
               {saved ? <span className="text-[12px] text-muted">Saved</span> : fresh ? <span className="text-[12px] text-muted">Not saved</span> : row?.updated_at ? <span className="text-[12px] text-muted">Saved {new Date(row.updated_at).toLocaleDateString()}</span> : null}
             </span>
           ) : null}

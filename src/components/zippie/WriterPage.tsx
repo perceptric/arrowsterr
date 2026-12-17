@@ -19,7 +19,7 @@ import { ZippieHome, type Suggestion } from "./Chat";
 import { RecentWriting } from "./WritingChats";
 import { useZippie } from "./ZippieContext";
 import { errorText } from "@/lib/errors";
-import { ErrorNote } from "../ui";
+import { Button, ErrorNote } from "../ui";
 
 const START: Suggestion[] = [
   { text: "Write today's top pick", skill: "system:write-article" },
@@ -58,12 +58,12 @@ export function WriterPage({ sb, brand, canEdit, userId, workspaceId }: { sb: Su
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="aw-h2 mb-0!">Writer</h1>
         <span className="flex items-center gap-2">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={!site} onClick={() => setEditing(true)}>
+          <Button variant="secondary" size="sm" disabled={!site} onClick={() => setEditing(true)}>
           <span className={`inline-block h-2 w-2 rounded-full ${auto.on ? "bg-pos" : "bg-faint"}`} aria-hidden="true" />
           Autopilot · {status}
-          </button>
+          </Button>
           {z.messages.length ? (
-            <button type="button" className="zp-icon-btn" onClick={z.newChat} aria-label="New chat" title="New chat">
+            <button type="button" className="aw-iconbtn" onClick={z.newChat} aria-label="New chat" title="New chat">
               <Icon d={I.plus} />
             </button>
           ) : null}
@@ -124,7 +124,7 @@ function NextUp({ items }: { items: CalendarItem[] }) {
               >
                 <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{i.keyword}</span>
                 <span className="aw-num flex-none text-[13px] text-muted">{i.due_date ? dueLabel(i.due_date) : "No date"}</span>
-                <span className={`aw-status flex-none ${pick?.tone ?? ""}`}>{statusLabel(i)}</span>
+                <span className={`aw-tag flex-none ${pick?.tone ?? ""}`}>{statusLabel(i)}</span>
               </button>
             </li>
           );
@@ -171,7 +171,7 @@ function AutopilotDialog({ sb, site, brand, tz, userId, canEdit, onClose }: { sb
       aria-pressed={on}
       disabled={!canEdit || !a.on}
       onClick={pick}
-      className={`flex flex-col items-start gap-0.5 rounded-aw-lg border px-3.5 py-3 text-left ${on ? "border-brand bg-brand-bg" : "border-rule bg-white hover:border-brand"}`}
+      className={`flex flex-col items-start gap-0.5 rounded-aw-lg border px-3.5 py-3 text-left ${on ? "border-brand bg-brand-pale" : "border-rule bg-white hover:border-brand"}`}
     >
       <span className={`text-[14px] font-medium ${on ? "text-brand" : "text-ink"}`}>{title}</span>
       <span className="text-[12px] text-muted">{note}</span>
@@ -219,13 +219,13 @@ function AutopilotDialog({ sb, site, brand, tz, userId, canEdit, onClose }: { sb
         </p>
         {error ? <ErrorNote error={error} /> : null}
         <div className="flex justify-end gap-2">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
-          </button>
+          </Button>
           {canEdit ? (
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={busy} onClick={() => void save()}>
+            <Button variant="primary" size="sm" disabled={busy} onClick={() => void save()}>
               {busy ? "Saving..." : "Save"}
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>

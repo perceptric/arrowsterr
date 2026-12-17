@@ -8,7 +8,7 @@ import { Confirm } from "./reports/Dialog";
 import { post } from "./research/shared";
 import { useZippieMaybe } from "./zippie/ZippieContext";
 import { errorText } from "@/lib/errors";
-import { ErrorNote, SkeletonRows } from "./ui";
+import { Button, ErrorNote, SkeletonRows } from "./ui";
 
 type Key = { id: string; name: string; prefix: string; created_at: string; last_used_at: string | null; partner?: boolean };
 type Hook = { id: string; url: string; event: string; source: string; created_at: string };
@@ -26,7 +26,7 @@ function ChatHookCard({ kind, on, canEdit, busy, act, ask }: { kind: "teams" | "
           <img src={`https://www.google.com/s2/favicons?domain=${teams ? "teams.microsoft.com" : "discord.com"}&sz=64`} alt="" width={18} height={18} />
           {name}
         </span>
-        {on ? <span className="aw-status aw-status--ranked">Connected</span> : null}
+        {on ? <span className="aw-tag aw-tag--pos">Connected</span> : null}
       </div>
       <p className="text-[13px] text-muted">The same visibility and AI Shopping alerts as Slack, sent to one {teams ? "Teams" : "Discord"} channel for the whole workspace.</p>
       {canEdit ? (
@@ -40,9 +40,9 @@ function ChatHookCard({ kind, on, canEdit, busy, act, ask }: { kind: "teams" | "
             <span className="text-[12px] text-muted">
               {teams ? "In Teams, open the channel, click the three dots, then Workflows, and pick \"Send webhook alerts to a channel\". Copy the URL it gives you." : "In Discord, open the channel settings, then Integrations, then Webhooks. Create one and copy its URL."}
             </span>
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm self-start" disabled={!url.trim() || Boolean(busy)} onClick={() => act(kind, { action: kind, url }, `Connected. Check ${name} for a test message.`)}>
+            <Button variant="primary" size="sm" className="self-start" disabled={!url.trim() || Boolean(busy)} onClick={() => act(kind, { action: kind, url }, `Connected. Check ${name} for a test message.`)}>
               {busy === kind ? "Testing..." : "Connect and send a test"}
-            </button>
+            </Button>
           </div>
         )
       ) : null}
@@ -78,9 +78,8 @@ function CopyRow({ value, label }: { value: string; label: string }) {
       <code aria-label={label} className="min-w-0 flex-1 truncate rounded-aw-sm border border-rule bg-surface-2 px-2 py-1.5 text-[12px] text-ink">
         {value}
       </code>
-      <button
-        type="button"
-        className="aw-btn aw-btn--secondary aw-btn--sm shrink-0"
+      <Button
+        variant="secondary" size="sm" className="shrink-0"
         onClick={() => {
           navigator.clipboard.writeText(value).catch(() => {});
           setDone(true);
@@ -88,7 +87,7 @@ function CopyRow({ value, label }: { value: string; label: string }) {
         }}
       >
         {done ? "Copied" : "Copy"}
-      </button>
+      </Button>
     </span>
   );
 }
@@ -226,7 +225,7 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-3">
           <span className="text-[15px] font-medium text-ink">Apps for Zippie</span>
-          {connected.length ? <span className="aw-status aw-status--ranked">{connected.length} connected</span> : null}
+          {connected.length ? <span className="aw-tag aw-tag--pos">{connected.length} connected</span> : null}
         </div>
         <p className="text-[13px] text-muted">Connect your tools, then ask Zippie about them in chat. Zippie reads them for everyone in the workspace. It only adds or changes things when an editor says yes, and it never deletes.</p>
       </div>
@@ -247,14 +246,14 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
                 </span>
                 <span className="flex items-center gap-1.5">
                   {zippie ? (
-                    <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => zippie.send(a.ask)}>
+                    <Button variant="secondary" size="sm" onClick={() => zippie.send(a.ask)}>
                       Ask Zippie
-                    </button>
+                    </Button>
                   ) : null}
                   {isAdmin ? (
-                    <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm text-muted!" disabled={Boolean(busy)} onClick={() => setAsking(a)}>
+                    <Button variant="ghost" size="sm" className="text-muted!" disabled={Boolean(busy)} onClick={() => setAsking(a)}>
                       {busy === a.slug ? "Removing..." : "Disconnect"}
-                    </button>
+                    </Button>
                   ) : null}
                 </span>
               </li>
@@ -380,7 +379,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
             <img src="https://www.google.com/s2/favicons?domain=slack.com&sz=64" alt="" width={18} height={18} />
             Slack
           </span>
-          {s.slack ? <span className="aw-status aw-status--ranked">Connected</span> : null}
+          {s.slack ? <span className="aw-tag aw-tag--pos">Connected</span> : null}
         </div>
         <p className="text-[13px] text-muted">The workspace&apos;s channel and default alert size. A brand can have its own in Settings → Brand → Slack and alerts.</p>
         {isAdmin && !off ? (
@@ -398,17 +397,17 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
               </label>
               {s.slack ? (
                 <>
-                  <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy)} onClick={() => act("points", { action: "points", points }, "Saved.")}>
+                  <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => act("points", { action: "points", points }, "Saved.")}>
                     Save
-                  </button>
+                  </Button>
                   <button type="button" className="aw-text-link text-[13px] text-neg!" onClick={() => setAsking({ title: "Disconnect Slack", text: "Stop Slack alerts for brands without their own channel?", action: "Disconnect", run: () => act("off", { action: "slackOff" }) })}>
                     Disconnect
                   </button>
                 </>
               ) : (
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={!slackUrl.trim() || Boolean(busy)} onClick={() => act("slack", { action: "slack", url: slackUrl, points }, "Connected. Check Slack for a test message.")}>
+                <Button variant="primary" size="sm" disabled={!slackUrl.trim() || Boolean(busy)} onClick={() => act("slack", { action: "slack", url: slackUrl, points }, "Connected. Check Slack for a test message.")}>
                   {busy === "slack" ? "Testing..." : "Connect and send a test"}
-                </button>
+                </Button>
               )}
             </div>
           </>
@@ -432,9 +431,9 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
             <span className="text-[13px] font-medium text-ink">Copy your key now. It won&apos;t be shown again.</span>
             <span className="flex items-center gap-2">
               <code className="min-w-0 flex-1 truncate rounded-aw-sm bg-white px-2 py-1.5 text-[12px]">{fresh}</code>
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => navigator.clipboard.writeText(fresh)}>
+              <Button variant="secondary" size="sm" onClick={() => navigator.clipboard.writeText(fresh)}>
                 Copy
-              </button>
+              </Button>
             </span>
           </div>
         ) : null}
@@ -445,7 +444,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
                 <span className="flex min-w-0 flex-col">
                   <span className="text-ink">
                     {k.name}
-                    {k.partner ? <span className="aw-status aw-status--pending ml-2">Partner</span> : null}
+                    {k.partner ? <span className="aw-tag aw-tag--muted ml-2">Partner</span> : null}
                   </span>
                   <span className="text-muted">
                     <code>{k.prefix}…</code> · last used {date(k.last_used_at)}
@@ -470,17 +469,17 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
             }}
           >
             <input value={keyName} onChange={(e) => setKeyName(e.target.value)} placeholder="Key name, like Zapier" aria-label="Key name" className="aw-input py-2! text-[14px]!" />
-            <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm shrink-0" disabled={Boolean(busy)}>
+            <Button type="submit" variant="primary" size="sm" className="shrink-0" disabled={Boolean(busy)}>
               Create key
-            </button>
+            </Button>
           </form>
         ) : null}
         {isAdmin && !off && s.partner ? (
           <div className="flex flex-col gap-2">
             <span className="text-[13px] text-muted">A partner key makes a brand for each of your customers, and keys that see only that brand. Only the owner can make one.</span>
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm self-start" disabled={Boolean(busy)} onClick={() => act("partnerKey", { action: "partnerKey", name: keyName || "Partner key" })}>
+            <Button variant="secondary" size="sm" className="self-start" disabled={Boolean(busy)} onClick={() => act("partnerKey", { action: "partnerKey", name: keyName || "Partner key" })}>
               Create partner key
-            </button>
+            </Button>
           </div>
         ) : null}
         <details className="text-[13px]">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui";
 
 export const PLATFORMS: { id: string; label: string; steps: string[] }[] = [
   {
@@ -64,9 +65,8 @@ export function snippetFor(origin: string, websiteId: string, domain: string) {
 export function Copy({ text, label = "Copy code" }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
-    <button
-      type="button"
-      className="aw-btn aw-btn--accent aw-btn--sm"
+    <Button
+      variant="primary" size="sm"
       onClick={() =>
         navigator.clipboard.writeText(text).then(() => {
           setDone(true);
@@ -75,7 +75,7 @@ export function Copy({ text, label = "Copy code" }: { text: string; label?: stri
       }
     >
       {done ? "Copied" : label}
-    </button>
+    </Button>
   );
 }
 

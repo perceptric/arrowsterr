@@ -80,7 +80,7 @@ export function TrendChart({ points, lines, metric, mode, wide = false }: { poin
         )}
         {mode === "line" ? (
           <>
-            {hover !== null ? <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} stroke="var(--aw-rule)" /> : null}
+            {hover !== null ? <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} stroke="var(--line)" /> : null}
             {[...lines].reverse().map((l) => {
               const pts = points.map((pt, i) => (pt.values[l.name] === null ? null : ([x(i), y(pt.values[l.name]!)] as [number, number]))).filter(Boolean) as [number, number][];
               return (

@@ -38,7 +38,7 @@ export function BrandName({ name, domain, logo, isYou, size = 20 }: { name: stri
     <span className="flex min-w-0 items-center gap-2 font-medium text-ink">
       <BrandLogo src={logo || favicon(domain || guessDomain(name))} name={name} size={size} />
       <span className="truncate">{name}</span>
-      {isYou ? <span className="aw-badge">You</span> : null}
+      {isYou ? <span className="aw-tag aw-tag--brand">You</span> : null}
     </span>
   );
 }
@@ -112,6 +112,97 @@ export function Seg<T extends string>({ value, options, onChange, label, extra }
         </button>
       ))}
       {extra}
+    </div>
+  );
+}
+
+/* ── The shared parts. Each one draws one class family in globals.css; screens use these instead of writing the classes. ── */
+
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+type ButtonSize = "sm" | "md" | "lg";
+
+/** The classes for a button, for a link or label that has to look like one. */
+export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSize = "md", block = false) {
+  return ["aw-btn", `aw-btn--${variant}`, size === "md" ? "" : `aw-btn--${size}`, block ? "aw-btn--block" : ""].filter(Boolean).join(" ");
+}
+
+/** A pill button. Primary is Signal Blue: one per screen. Start the label with a verb that names the result. */
+export function Button({
+  variant = "secondary",
+  size = "md",
+  block = false,
+  className = "",
+  type = "button",
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize; block?: boolean; ref?: React.Ref<HTMLButtonElement> }) {
+  return <button type={type} className={`${buttonClass(variant, size, block)} ${className}`.trim()} {...rest} />;
+}
+
+/** A round icon button with a tooltip. The label names the action for screen readers. */
+export function IconButton({
+  label,
+  size = "md",
+  className = "",
+  type = "button",
+  ...rest
+}: Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> & { label: string; size?: "md" | "sm" | "xs"; ref?: React.Ref<HTMLButtonElement> }) {
+  const cls = ["aw-iconbtn", size === "md" ? "" : `aw-iconbtn--${size}`, className].filter(Boolean).join(" ");
+  return <button type={type} aria-label={label} title={rest.title ?? label} className={cls} {...rest} />;
+}
+
+export type TagTone = "neutral" | "brand" | "pos" | "warn" | "neg" | "muted";
+
+/** A status tag: a soft fill and deep text. Color only means status. */
+export function Tag({ tone = "neutral", className = "", children, ...rest }: React.HTMLAttributes<HTMLSpanElement> & { tone?: TagTone }) {
+  return (
+    <span className={`aw-tag${tone === "neutral" ? "" : ` aw-tag--${tone}`} ${className}`.trim()} {...rest}>
+      {children}
+    </span>
+  );
+}
+
+/** A small white chip. With onClick it toggles, and `on` marks the picked one. */
+export function Chip({ on, onClick, className = "", children, title }: { on?: boolean; onClick?: () => void; className?: string; children: React.ReactNode; title?: string }) {
+  if (!onClick) return <span className={`aw-chip ${className}`.trim()} title={title}>{children}</span>;
+  return (
+    <button type="button" className={`aw-chip aw-chip--btn ${className}`.trim()} aria-pressed={Boolean(on)} onClick={onClick} title={title}>
+      {children}
+    </button>
+  );
+}
+
+/** A text field. */
+export function Input({ className = "", ...rest }: React.InputHTMLAttributes<HTMLInputElement> & { ref?: React.Ref<HTMLInputElement> }) {
+  return <input className={`aw-input ${className}`.trim()} {...rest} />;
+}
+
+/** A text box for more than one line. */
+export function TextArea({ className = "", ...rest }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: React.Ref<HTMLTextAreaElement> }) {
+  return <textarea className={`aw-textarea ${className}`.trim()} {...rest} />;
+}
+
+/** A label over its control, with an optional line of help under it. `row` puts the label beside it. */
+export function Field({ label, hint, row, htmlFor, className = "", children }: { label: React.ReactNode; hint?: React.ReactNode; row?: boolean; htmlFor?: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={`flex ${row ? "items-center justify-between gap-4" : "flex-col gap-1.5"} ${className}`.trim()}>
+      <label className="aw-label" htmlFor={htmlFor}>
+        {label}
+      </label>
+      {children}
+      {hint ? <p className="aw-micro">{hint}</p> : null}
+    </div>
+  );
+}
+
+/** Tabs under a header: plain words with a Signal Blue line under the open one. */
+export function Tabs<T extends string>({ value, options, onChange, label, className = "" }: { value: T; options: { id: T; label: React.ReactNode }[]; onChange: (v: T) => void; label: string; className?: string }) {
+  return (
+    <div role="tablist" aria-label={label} className={`aw-tabs ${className}`.trim()}>
+      {options.map((o) => (
+        <button key={o.id} type="button" role="tab" aria-selected={value === o.id} onClick={() => onChange(o.id)}>
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }

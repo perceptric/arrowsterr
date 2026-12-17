@@ -153,7 +153,7 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
           <li key={o.id || "none"} role="option" aria-selected={o.id === value}>
             <button type="button" className={`aw-pop__opt ${k === i ? "is-hot" : ""}`} onMouseEnter={() => setI(k)} onClick={() => onPick(o.id)}>
               {o.tone ? (
-                <span className={`aw-status ${o.tone}`}>{o.label}</span>
+                <span className={`aw-tag ${o.tone}`}>{o.label}</span>
               ) : (
                 <span className="flex min-w-0 items-center gap-2 py-1.5">
                   {o.icon ? <OptIcon src={o.icon} /> : null}

@@ -313,7 +313,7 @@ function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; in
   const promptSteps = pick.visibility ? pick.prompts : 0;
   return (
     <div className={`relative flex flex-col rounded-aw-lg border bg-white p-6 ${hot || current ? "border-2 border-brand" : "border-rule"}`}>
-      {hot ? <span className="aw-badge absolute -top-3 left-6">Most popular</span> : null}
+      {hot ? <span className="aw-tag aw-tag--brand absolute -top-3 left-6">Most popular</span> : null}
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[22px] font-semibold text-ink">{p.name}</h3>
         {current ? <span className="aw-chip aw-chip--brand">Current</span> : null}

@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { reloadOnce } from "@/lib/staleBuild";
 import Link from "next/link";
 import { ErrorScreen } from "@/components/ErrorScreen";
+import { Button } from "@/components/ui";
 
 export default function Error({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
@@ -17,9 +18,9 @@ export default function Error({ error }: { error: Error & { digest?: string } })
       title="Something went wrong"
       actions={
         <>
-          <button type="button" className="aw-btn aw-btn--primary" onClick={() => window.location.reload()}>
+          <Button variant="primary" onClick={() => window.location.reload()}>
             Try again
-          </button>
+          </Button>
           <Link className="aw-btn aw-btn--secondary" href="/">
             Go home
           </Link>

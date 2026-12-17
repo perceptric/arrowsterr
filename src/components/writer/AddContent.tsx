@@ -7,7 +7,7 @@ import type { RunAuth } from "@/lib/runner";
 import { currentSupabase } from "@/lib/supa";
 import { post } from "../research/shared";
 import { goTo } from "../zippie/Cards";
-import { ErrorNote, Seg, SidePanel, toast, UploadIcon } from "../ui";
+import { Button, ErrorNote, toast, Seg, SidePanel, UploadIcon } from "../ui";
 import { SourceTag } from "./parts";
 
 // Add content to Drafts (docs/drafts-api.md, Import): a file, a Google Doc, a Google Drive folder that syncs every
@@ -69,9 +69,9 @@ export function AddContent({
   if (!canEdit) return null;
   return (
     <>
-      <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setOpen(true)}>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
         <UploadIcon /> Add content
-      </button>
+      </Button>
       {open ? <AddPanel auth={auth} brandId={brandId} siteId={siteId} onClose={() => setOpen(false)} onAdded={onAdded} /> : null}
     </>
   );
@@ -204,7 +204,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
         {mode === "file" ? (
           <div className="flex flex-col gap-3">
             <div
-              className={`flex flex-col items-center gap-3 rounded-aw-lg border border-dashed px-6 py-10 text-center ${dragging ? "border-brand bg-brand-bg" : "border-rule"}`}
+              className={`flex flex-col items-center gap-3 rounded-aw-lg border border-dashed px-6 py-10 text-center ${dragging ? "border-brand bg-brand-pale" : "border-rule"}`}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragging(true);
@@ -219,9 +219,9 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
               <UploadIcon />
               <p className="text-[14px] text-ink">{busy ? "Importing..." : "Drop files here"}</p>
               <p className="text-[13px] text-muted">Word (.docx), Markdown, HTML or text, up to 8 MB each</p>
-              <button type="button" className="aw-btn aw-btn--primary" disabled={busy} onClick={() => file.current?.click()}>
+              <Button variant="primary" disabled={busy} onClick={() => file.current?.click()}>
                 Choose files
-              </button>
+              </Button>
             </div>
             <p className="text-[13px] text-muted">Headings, lists, tables, links and images come through. Upload a file with the same name again to update its draft.</p>
             <input
@@ -244,9 +244,9 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
           <div className="flex flex-col gap-3">
             {linkField("Google Docs link", "https://docs.google.com/document/d/…")}
             <p className="text-[13px] text-muted">Share the doc as &quot;Anyone with the link can view&quot;, or connect Google Drive in Settings → Integrations to import private docs. Import it again to update the draft.</p>
-            <button type="button" className="aw-btn aw-btn--primary self-start" disabled={busy || !link.trim()} onClick={() => void run({ action: "gdoc", link })}>
+            <Button variant="primary" className="self-start" disabled={busy || !link.trim()} onClick={() => void run({ action: "gdoc", link })}>
               {busy ? "Importing..." : "Import doc"}
-            </button>
+            </Button>
           </div>
         ) : null}
 
@@ -254,9 +254,9 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
           <div className="flex flex-col gap-3">
             {linkField("Page address", "https://yoursite.com/blog/post")}
             <p className="text-[13px] text-muted">A post or page that&apos;s live, like one on your CMS. Only the article is read, without the menus and footer.</p>
-            <button type="button" className="aw-btn aw-btn--primary self-start" disabled={busy || !link.trim()} onClick={() => void run({ action: "url", url: link })}>
+            <Button variant="primary" className="self-start" disabled={busy || !link.trim()} onClick={() => void run({ action: "url", url: link })}>
               {busy ? "Importing..." : "Import page"}
-            </button>
+            </Button>
           </div>
         ) : null}
 
@@ -264,15 +264,15 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
           <div className="flex flex-col gap-3">
             <p className="text-[13px] text-muted">Every Google Doc in the folder becomes a draft. Arrowsterr reads the folder again each day: new docs are added and changed docs update their drafts. A draft someone edited in Drafts is never written over.</p>
             {folders !== null && !drive ? (
-              <button type="button" className="aw-btn aw-btn--primary self-start" onClick={() => goTo("/settings/integrations")}>
+              <Button variant="primary" className="self-start" onClick={() => goTo("/settings/integrations")}>
                 Connect Google Drive
-              </button>
+              </Button>
             ) : (
               <>
                 {linkField("Folder link", "https://drive.google.com/drive/folders/…")}
-                <button type="button" className="aw-btn aw-btn--primary self-start" disabled={busy || !link.trim()} onClick={() => void folderCall({ action: "folder_add", link })}>
+                <Button variant="primary" className="self-start" disabled={busy || !link.trim()} onClick={() => void folderCall({ action: "folder_add", link })}>
                   {busy ? "Syncing..." : "Sync folder"}
-                </button>
+                </Button>
               </>
             )}
             {folders?.length ? (
@@ -320,9 +320,9 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
               </button>
             </div>
             <p>Your AI reads the brand voice and the piece&apos;s brief, writes the draft, pushes it with create_draft, scores it with score_draft and fixes what it finds. Each tool call uses 1 task. Scripts can do the same with the REST API at /api/v1/drafts.</p>
-            <button type="button" className="aw-btn aw-btn--primary self-start" onClick={() => goTo("/settings/integrations")}>
+            <Button variant="primary" className="self-start" onClick={() => goTo("/settings/integrations")}>
               Set up MCP
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { errorText } from "@/lib/errors";
 import type { RunAuth } from "@/lib/runner";
 import { post } from "../research/shared";
-import { ErrorNote, toast } from "../ui";
+import { Button, ErrorNote, toast } from "../ui";
 
 // The AI actions on an article's paragraphs: Rewrite, Expand and Shorten the selected paragraphs, or work one of the
 // brief's terms into the paragraph at the cursor (the Score panel's Terms). The AI's suggestion shows under the text,
@@ -207,18 +207,18 @@ export function AssistCard({ editor, canvas, assist }: { editor: Editor; canvas:
       ) : null}
       <span className="flex flex-wrap items-center gap-2">
         {state.status === "ready" ? (
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={assist.replace}>
+          <Button variant="secondary" size="sm" onClick={assist.replace}>
             Replace
-          </button>
+          </Button>
         ) : null}
         {state.status === "loading" ? null : (
-          <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={assist.again}>
+          <Button variant="ghost" size="sm" onClick={assist.again}>
             Try again
-          </button>
+          </Button>
         )}
-        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={assist.discard}>
+        <Button variant="ghost" size="sm" onClick={assist.discard}>
           {state.status === "loading" ? "Cancel" : "Discard"}
-        </button>
+        </Button>
       </span>
     </div>
   );

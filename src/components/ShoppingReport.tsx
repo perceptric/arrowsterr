@@ -8,7 +8,7 @@ import { askConfirm } from "./Dialogs";
 import { EmptyScreen } from "./Drawing";
 import { post } from "./research/shared";
 import { TrendChart, type Line } from "./TrendChart";
-import { ErrorNote, favicon, OTHER_COLORS, Seg, StatStrip, Thinking, toast, YOU_COLOR } from "./ui";
+import { Button, ErrorNote, favicon, toast, OTHER_COLORS, Seg, StatStrip, Thinking, YOU_COLOR } from "./ui";
 import { errorText } from "@/lib/errors";
 
 // AI Shopping's tabs (docs/ai-shopping-plan.md, sections 6 to 8): Overview, Products, Prompts, Stores and Sources.
@@ -56,10 +56,10 @@ function ShareBar({ r, color = YOU_COLOR }: { r: Rate | null; color?: string }) 
 }
 
 const FLAG: Record<string, { label: string; tone: string }> = {
-  own_price: { label: "Your price differs", tone: "aw-status--missed" },
-  below_floor: { label: "Under your floor", tone: "aw-status--missed" },
-  out_of_stock: { label: "Out of stock", tone: "aw-status--missed" },
-  reseller: { label: "Reseller", tone: "aw-status--warn" },
+  own_price: { label: "Your price differs", tone: "aw-tag--neg" },
+  below_floor: { label: "Under your floor", tone: "aw-tag--neg" },
+  out_of_stock: { label: "Out of stock", tone: "aw-tag--neg" },
+  reseller: { label: "Reseller", tone: "aw-tag--warn" },
 };
 
 export function ShoppingReport({ auth, brand, canEdit, onCatalog }: { auth: RunAuth; brand: BrandRef; canEdit: boolean; onCatalog: () => void }) {
@@ -94,9 +94,9 @@ export function ShoppingReport({ auth, brand, canEdit, onCatalog }: { auth: RunA
       <div className="flex flex-wrap items-center gap-2">
         <Seg label="AI" value={engine} onChange={setEngine} options={[{ id: "all", label: "Both" }, { id: "gpt", label: "ChatGPT" }, { id: "aim", label: "AI Mode" }]} />
         <Seg label="Range" value={days} onChange={setDays} options={[{ id: "7", label: "7 days" }, { id: "30", label: "30 days" }, { id: "90", label: "90 days" }]} />
-        <button type="button" className="aw-btn aw-btn--primary" onClick={onCatalog}>
+        <Button variant="primary" onClick={onCatalog}>
           Catalog
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -222,7 +222,7 @@ function Products({ report: r, limit }: { report: ShopReport; limit?: number }) 
                       {flags.length ? (
                         <span className="flex flex-wrap gap-1">
                           {flags.map((f) => (
-                            <span key={f} className={`aw-status ${FLAG[f].tone}`}>
+                            <span key={f} className={`aw-tag ${FLAG[f].tone}`}>
                               {FLAG[f].label}
                             </span>
                           ))}
@@ -231,7 +231,7 @@ function Products({ report: r, limit }: { report: ShopReport; limit?: number }) 
                     </span>
                   </span>
                 </td>
-                <td>{p.runs ? <ShareBar r={p.share} /> : <span className="aw-status aw-status--missed">Not seen</span>}</td>
+                <td>{p.runs ? <ShareBar r={p.share} /> : <span className="aw-tag aw-tag--neg">Not seen</span>}</td>
                 <td className="aw-num text-right">{posText(p.avgPosition)}</td>
                 <td className="aw-num text-right">{p.prompts}</td>
                 <td className="break-words">{p.store ?? "–"}</td>
@@ -299,12 +299,12 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
         }}
       >
         <input className="aw-input min-w-0 flex-1" value={text} onChange={(e) => setText(e.target.value)} placeholder="best trail running shoes under $150" aria-label="New prompt" />
-        <button type="submit" className="aw-btn aw-btn--secondary" disabled={!text.trim() || Boolean(busy)}>
+        <Button type="submit" variant="secondary" disabled={!text.trim() || Boolean(busy)}>
           Add
-        </button>
-        <button type="button" className="aw-btn aw-btn--primary" disabled={Boolean(busy)} onClick={suggest}>
+        </Button>
+        <Button variant="primary" disabled={Boolean(busy)} onClick={suggest}>
           {busy === "suggest" ? "Thinking..." : "Suggest prompts"}
-        </button>
+        </Button>
       </form>
       {ideas ? (
         <section className="aw-frame flex flex-col gap-2 p-4">
@@ -318,12 +318,12 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
                 </label>
               ))}
               <div className="flex justify-end gap-2">
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setIdeas(null)}>
+                <Button variant="secondary" size="sm" onClick={() => setIdeas(null)}>
                   Cancel
-                </button>
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={!picked.size || Boolean(busy)} onClick={() => add(ideas.filter((_, i) => picked.has(i)))}>
+                </Button>
+                <Button variant="primary" size="sm" disabled={!picked.size || Boolean(busy)} onClick={() => add(ideas.filter((_, i) => picked.has(i)))}>
                   Track {picked.size}
-                </button>
+                </Button>
               </div>
             </>
           ) : (
@@ -345,9 +345,9 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
             title="Shopping prompts"
             action={
               canEdit ? (
-                <button type="button" className="aw-btn aw-btn--primary" disabled={Boolean(busy)} onClick={suggest}>
+                <Button variant="primary" disabled={Boolean(busy)} onClick={suggest}>
                   {busy === "suggest" ? "Thinking..." : "Suggest prompts"}
-                </button>
+                </Button>
               ) : undefined
             }
           >
@@ -390,13 +390,13 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
                     {q.deep ? <span className="aw-num text-[12.5px]">{q.deep.cardRuns ? `${q.deep.you} of ${q.deep.cardRuns}` : `0 of ${q.deep.runs}`}</span> : null}
                     {canEdit ? (
                       <>
-                        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy === `deep-${q.id}`} aria-busy={busy === `deep-${q.id}` || undefined} onClick={() => run(`deep-${q.id}`, () => post(auth, "/api/shop", { action: "deep", brandId: brand.id, promptId: q.id, engine: "gpt" }), "Started 20 runs on ChatGPT.")} title="20 runs on ChatGPT">
+                        <Button variant="secondary" size="sm" disabled={busy === `deep-${q.id}`} aria-busy={busy === `deep-${q.id}` || undefined} onClick={() => run(`deep-${q.id}`, () => post(auth, "/api/shop", { action: "deep", brandId: brand.id, promptId: q.id, engine: "gpt" }), "Started 20 runs on ChatGPT.")} title="20 runs on ChatGPT">
                           {busy === `deep-${q.id}` ? <span className="aw-spin" aria-hidden="true" /> : null}
                           ChatGPT
-                        </button>
-                        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy === `deep-${q.id}`} onClick={() => run(`deep-${q.id}`, () => post(auth, "/api/shop", { action: "deep", brandId: brand.id, promptId: q.id, engine: "aim" }), "Started 20 runs on Google AI Mode.")} title="20 runs on Google AI Mode">
+                        </Button>
+                        <Button variant="secondary" size="sm" disabled={busy === `deep-${q.id}`} onClick={() => run(`deep-${q.id}`, () => post(auth, "/api/shop", { action: "deep", brandId: brand.id, promptId: q.id, engine: "aim" }), "Started 20 runs on Google AI Mode.")} title="20 runs on Google AI Mode">
                           AI Mode
-                        </button>
+                        </Button>
                       </>
                     ) : null}
                   </span>
@@ -456,7 +456,7 @@ function Stores({ report: r }: { report: ShopReport }) {
               <td className="aw-num text-right">{s.you}</td>
               <td className="aw-num text-right">{s.cards}</td>
               <td className="aw-num text-right">{s.gaps || "–"}</td>
-              <td>{s.own ? <span className="aw-status aw-status--ranked">Your store</span> : null}</td>
+              <td>{s.own ? <span className="aw-tag aw-tag--pos">Your store</span> : null}</td>
             </tr>
           ))}
         </tbody>

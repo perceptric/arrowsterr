@@ -9,7 +9,7 @@ import { avatarFromFile } from "./WorkspaceAvatar";
 import { getProfile, saveProfile, type UserProfile } from "@/lib/db";
 import { recordUndo } from "@/lib/undo";
 import { passwordProblem } from "@/lib/passwordCheck";
-import { BusyButton, ErrorNote } from "./ui";
+import { BusyButton, Button, ErrorNote } from "./ui";
 import { errorText } from "@/lib/errors";
 
 
@@ -164,9 +164,9 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
           <Dropdown label="Your role" value={role} onChange={setRole} placeholder="Pick one" className="aw-dropdown--field w-full" options={ROLES.map((r) => ({ id: r, label: r }))} />
         </div>
         <div>
-          <button type="submit" className="aw-btn aw-btn--primary" disabled={busy || !changed}>
+          <Button type="submit" variant="primary" disabled={busy || !changed}>
             Save profile
-          </button>
+          </Button>
         </div>
       </form>
 
@@ -185,9 +185,9 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
         </label>
         <div className="flex gap-3">
           <input id="pf-email" type="email" className="aw-input" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-          <button type="submit" className="aw-btn aw-btn--secondary" disabled={busy || email.trim().toLowerCase() === (user.email ?? "").toLowerCase()}>
+          <Button type="submit" variant="secondary" disabled={busy || email.trim().toLowerCase() === (user.email ?? "").toLowerCase()}>
             Change
-          </button>
+          </Button>
         </div>
       </form>
     </div>
@@ -256,9 +256,9 @@ function PasskeySection({ sb }: { sb: SupabaseClient }) {
         </ul>
       ) : null}
       <div>
-        <button type="button" className="aw-btn aw-btn--secondary" disabled={busy} onClick={add}>
+        <Button variant="secondary" disabled={busy} onClick={add}>
           {busy ? "Waiting for your device..." : "Add a passkey"}
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -405,9 +405,9 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
           </div>
         </div>
         <div>
-          <button type="submit" className="aw-btn aw-btn--primary" disabled={busy || !password}>
+          <Button type="submit" variant="primary" disabled={busy || !password}>
             Change password
-          </button>
+          </Button>
         </div>
       </form>
 
@@ -456,26 +456,24 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               />
-              <button type="submit" className="aw-btn aw-btn--primary" disabled={busy || code.length !== 6}>
+              <Button type="submit" variant="primary" disabled={busy || code.length !== 6}>
                 Turn on
-              </button>
-              <button
-                type="button"
-                className="aw-btn aw-btn--secondary"
+              </Button>
+              <Button
+                variant="secondary"
                 onClick={() => {
                   sb.auth.mfa.unenroll({ factorId: setup.id });
                   setSetup(null);
                 }}
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </form>
         ) : on ? (
           <div>
-            <button
-              type="button"
-              className="aw-btn aw-btn--secondary"
+            <Button
+              variant="secondary"
               disabled={busy}
               onClick={async () => {
                 if (!(await askConfirm({ title: "Turn off 2-step sign-in?", text: "You will only need your password or Google to sign in.", action: "Turn off" }))) return;
@@ -491,13 +489,13 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
               }}
             >
               Turn off
-            </button>
+            </Button>
           </div>
         ) : (
           <div>
-            <button type="button" className="aw-btn aw-btn--primary" disabled={busy || factors === null} onClick={start}>
+            <Button variant="primary" disabled={busy || factors === null} onClick={start}>
               Turn on 2-step sign-in
-            </button>
+            </Button>
           </div>
         )}
       </section>
@@ -511,9 +509,8 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
           <p className="aw-small mt-1">Sign out on every other computer and phone. You stay signed in here.</p>
         </div>
         <div>
-          <button
-            type="button"
-            className="aw-btn aw-btn--secondary"
+          <Button
+            variant="secondary"
             disabled={busy}
             onClick={() =>
               run(async () => {
@@ -525,7 +522,7 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
             }
           >
             Sign out other devices
-          </button>
+          </Button>
         </div>
       </section>
     </div>

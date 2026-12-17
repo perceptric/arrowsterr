@@ -68,7 +68,7 @@ export function CompetitorsDoc({ r }: { r: CompetitorsSnapshot }) {
                   {best === x.name ? <span aria-label="Best brand">👑</span> : null}
                   <BrandLogo src={logoOf(x)} name={x.name} size={20} />
                   {x.name}
-                  {x.isYou ? <span className="aw-badge">You</span> : null}
+                  {x.isYou ? <span className="aw-tag aw-tag--brand">You</span> : null}
                 </span>
               </td>
               <td className="aw-num">{pct(x.visibility)}</td>

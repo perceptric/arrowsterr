@@ -8,7 +8,7 @@ import { LADDER, mixOf, PLANS, TASK_COST, TASK_PACKS, TRACKS, type Interval, typ
 import type { RunAuth } from "@/lib/runner";
 import { IntervalSwitch, PlanGrid, type Choice } from "./PlanGrid";
 import { post } from "./research/shared";
-import { ErrorNote, Meter } from "./ui";
+import { Button, ErrorNote, Meter } from "./ui";
 import { errorText } from "@/lib/errors";
 
 export const SALES = "mailto:sales@arrowsterr.com?subject=Arrowsterr%20Enterprise";
@@ -114,9 +114,9 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
     const same = samePick && (plan?.interval ?? "month") === cycle;
     if (same)
       return (
-        <button type="button" className="aw-btn aw-btn--secondary aw-btn--block" disabled>
+        <Button variant="secondary" block disabled>
           Current plan
-        </button>
+        </Button>
       );
     const up = !paying || !plan || rank(id) > rank(plan.plan);
     const label = !paying ? "Choose" : samePick ? `Switch to ${cycle === "year" ? "yearly" : "monthly"}` : plan?.plan === id ? "Update plan" : up ? "Boost" : "Switch";
@@ -142,14 +142,13 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-[14px] text-body">Your plan, tasks and invoices.</p>
         {plan?.customer && isAdmin ? (
-          <button
-            type="button"
-            className="aw-btn aw-btn--secondary"
+          <Button
+            variant="secondary"
             disabled={busy !== null}
             onClick={portal}
           >
             {busy === "portal" ? "Opening..." : "Invoices & payment"}
-          </button>
+          </Button>
         ) : null}
       </div>
       {error ? <ErrorNote error={error} onRetry={plan ? undefined : () => (setError(""), void load())} /> : null}
@@ -160,11 +159,11 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="aw-h4 mb-0!">{plan.name}</h2>
             {plan.status === "read_only" ? (
-              <span className="aw-status aw-status--missed">Read-only</span>
+              <span className="aw-tag aw-tag--neg">Read-only</span>
             ) : plan.status === "past_due" ? (
-              <span className="aw-status aw-status--warn">Payment failed</span>
+              <span className="aw-tag aw-tag--warn">Payment failed</span>
             ) : plan.trialLeft !== null ? (
-              <span className="aw-status aw-status--pending">{plan.trialLeft} days left</span>
+              <span className="aw-tag aw-tag--muted">{plan.trialLeft} days left</span>
             ) : null}
             {plan.cancelAt ? <span className="aw-small">Ends {date(plan.cancelAt)}</span> : plan.periodEnd && paying ? <span className="aw-small">Renews {date(plan.periodEnd)}</span> : null}
           </div>
@@ -205,9 +204,9 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
               <span className="text-[14px] text-body">
                 ${p.price} · ${((p.price / p.tasks) * 1000).toFixed(2)} per 1,000
               </span>
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm self-start" disabled={!isAdmin || busy !== null} title={isAdmin ? undefined : "Ask an admin"} onClick={() => act(p.id, () => buyPack(auth, p.id))}>
+              <Button variant="primary" size="sm" className="self-start" disabled={!isAdmin || busy !== null} title={isAdmin ? undefined : "Ask an admin"} onClick={() => act(p.id, () => buyPack(auth, p.id))}>
                 {busy === p.id ? "Opening..." : "Buy"}
-              </button>
+              </Button>
             </div>
           ))}
         </div>

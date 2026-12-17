@@ -11,7 +11,7 @@ import type { RunAuth } from "@/lib/runner";
 import { Dropdown } from "../Pickers";
 import { Modal } from "../reports/Dialog";
 import { post } from "../research/shared";
-import { ErrorNote, Thinking } from "../ui";
+import { Button, ErrorNote, Thinking } from "../ui";
 import { errorText } from "@/lib/errors";
 
 // Generate content, one section or all of them (docs/content-grid.md). The screen shows what each section will be
@@ -113,7 +113,7 @@ export function GenerateDialog({
     setFinished(true);
   }
 
-  const TAG: Record<State["s"], [string, string]> = { waiting: ["Waiting", ""], writing: ["Writing", "tw-tag--orange"], done: ["Done", "tw-tag--green"], failed: ["Failed", "tw-tag--red"] };
+  const TAG: Record<State["s"], [string, string]> = { waiting: ["Waiting", ""], writing: ["Writing", "aw-tag--warn"], done: ["Done", "aw-tag--pos"], failed: ["Failed", "aw-tag--neg"] };
 
   return (
     <Modal title={only === null ? "Generate content" : `Generate section ${only + 1}`} onClose={running ? () => {} : onClose} width="max-w-3xl">
@@ -125,15 +125,15 @@ export function GenerateDialog({
           <ul className="flex flex-col gap-1.5">
             {missing.map((m) => (
               <li key={m} className="flex items-center gap-2 text-[13px]">
-                <span className="tw-tag tw-tag--red">Missing</span>
+                <span className="aw-tag aw-tag--neg">Missing</span>
                 {m}
               </li>
             ))}
           </ul>
           <div className="flex justify-end gap-2">
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
+            <Button variant="secondary" size="sm" onClick={onClose}>
               Close
-            </button>
+            </Button>
             <Link href="/settings/tone-of-voice" className="aw-btn aw-btn--primary aw-btn--sm">
               Open brand settings
             </Link>
@@ -146,14 +146,14 @@ export function GenerateDialog({
               const st = state[r.pair];
               const kind = r.module ? kindOf(r.module) : null;
               return (
-                <div key={r.pair} className={`flex flex-col gap-2 rounded-aw border border-rule px-3 py-2.5 ${r.on ? "bg-white" : "bg-[var(--bg-secondary)]"}`}>
+                <div key={r.pair} className={`flex flex-col gap-2 rounded-aw border border-rule px-3 py-2.5 ${r.on ? "bg-white" : "bg-[var(--canvas)]"}`}>
                   <label className="flex items-center gap-2 text-[13px]">
                     <input type="checkbox" checked={r.on} disabled={running || finished} onChange={() => set(r.pair, { on: !r.on })} />
                     <span className="text-muted">Section {r.pair + 1}</span>
                     <span className="min-w-0 flex-1 truncate font-medium text-ink">{r.pair === 0 ? "Intro" : r.heading || "Untitled"}</span>
-                    {r.hasText && r.on && !st ? <span className="tw-tag">Replaces text</span> : null}
+                    {r.hasText && r.on && !st ? <span className="aw-tag">Replaces text</span> : null}
                     {st ? (
-                      <span className={`tw-tag ${TAG[st.s][1]}`} title={st.s === "failed" ? errorText(st.note) : st.note}>
+                      <span className={`aw-tag ${TAG[st.s][1]}`} title={st.s === "failed" ? errorText(st.note) : st.note}>
                         {TAG[st.s][0]}
                       </span>
                     ) : null}
@@ -185,17 +185,17 @@ export function GenerateDialog({
           {error ? <ErrorNote error={error} /> : null}
           <div className="flex justify-end gap-2">
             {finished ? (
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={onClose}>
+              <Button variant="primary" size="sm" onClick={onClose}>
                 Done
-              </button>
+              </Button>
             ) : (
               <>
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={running} onClick={onClose}>
+                <Button variant="secondary" size="sm" disabled={running} onClick={onClose}>
                   Cancel
-                </button>
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={running || !picked.length} onClick={() => void run()}>
+                </Button>
+                <Button variant="primary" size="sm" disabled={running || !picked.length} onClick={() => void run()}>
                   {running ? "Generating..." : picked.length === 1 ? "Generate 1 section" : `Generate ${picked.length} sections`}
-                </button>
+                </Button>
               </>
             )}
           </div>

@@ -14,6 +14,7 @@ import { brandTables } from "../research/Writer";
 import { exportClean } from "../research/writerNodes";
 import { openInLibrary } from "./parts";
 import { errorText } from "@/lib/errors";
+import { Button } from "@/components/ui";
 
 // The Write cell (docs/agentic-writing.md, section 1, and docs/drafts-plan.md): Write draft, Publish content and View
 // post, with the open button beside it. Write draft researches and outlines in the background, then writes the draft;
@@ -34,9 +35,9 @@ export function WriteButton({ state, busy, canEdit, onAct, onOpen }: { state: Wr
   };
   // Row buttons are outlined: a screen with many rows keeps its one primary button for the page's own action.
   const main = (label: string, title?: string) => (
-    <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm whitespace-nowrap" disabled={busy} title={title} onClick={stop(onAct)}>
+    <Button variant="secondary" size="sm" className="whitespace-nowrap" disabled={busy} title={title} onClick={stop(onAct)}>
       {busy ? "Starting..." : label}
-    </button>
+    </Button>
   );
   const open = (title: string) => (
     <button type="button" className="aw-iconbtn shrink-0" title={title} aria-label={title} onClick={stop(onOpen)}>

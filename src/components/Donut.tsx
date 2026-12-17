@@ -14,7 +14,7 @@ export function Donut({ slices, center, size = 140, label }: { slices: Slice[]; 
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg viewBox="0 0 140 140" width={size} height={size} role="img" aria-label={label}>
-        <circle cx={70} cy={70} r={R} fill="none" stroke="var(--aw-skel)" strokeWidth={STROKE} />
+        <circle cx={70} cy={70} r={R} fill="none" stroke="var(--line)" strokeWidth={STROKE} />
         {shown.map((s, i) => {
           const len = (s.value / total) * CIRC;
           const dash = Math.max(0, len - (shown.length > 1 ? GAP : 0));
@@ -42,13 +42,13 @@ export function Donut({ slices, center, size = 140, label }: { slices: Slice[]; 
 }
 
 /** One score out of 100 as a filled ring, like Ahrefs' DR ring. */
-export function Gauge({ value, color = "var(--aw-brand)", size = 84, label }: { value: number | null; color?: string; size?: number; label: string }) {
+export function Gauge({ value, color = "var(--signal)", size = 84, label }: { value: number | null; color?: string; size?: number; label: string }) {
   const v = value === null ? 0 : Math.max(0, Math.min(100, value));
   const r = 30;
   const c = 2 * Math.PI * r;
   return (
     <svg viewBox="0 0 84 84" width={size} height={size} role="img" aria-label={`${label}: ${value === null ? "none" : Math.round(v)} of 100`} className="shrink-0">
-      <circle cx={42} cy={42} r={r} fill="none" stroke="var(--aw-surface-3)" strokeWidth={16} />
+      <circle cx={42} cy={42} r={r} fill="none" stroke="var(--line)" strokeWidth={16} />
       {v > 0 ? <circle cx={42} cy={42} r={r} fill="none" stroke={color} strokeWidth={16} strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90 42 42)" /> : null}
     </svg>
   );

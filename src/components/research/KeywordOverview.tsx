@@ -11,7 +11,7 @@ import { peek, putStash, useStash } from "@/lib/stash";
 import { BrandLogo } from "../BrandLogo";
 import { Sheet } from "../Sheet";
 import { EmptyScreen } from "../Drawing";
-import { BusyButton, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking } from "../ui";
+import { BusyButton, Button, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking } from "../ui";
 import { BulkKeywords } from "./Bulk";
 import { OwnRank } from "../analytics/OwnRank";
 import { BAR_BUTTON, BAR_FIELD, BAR_INPUT, AnalyzeSeo, downloadCsv, fmtCpc, post, postLines, Sparkline } from "./shared";
@@ -23,7 +23,7 @@ export const flag = (country: string) => {
   return c ? String.fromCodePoint(...[...c].map((ch) => 127397 + ch.charCodeAt(0))) : "🌐";
 };
 export { kdWord };
-export const kdColor = (kd: number) => (kd < 30 ? "var(--aw-pos)" : kd < 50 ? "#F5B70A" : kd < 70 ? "#EA580C" : "var(--aw-neg)");
+export const kdColor = (kd: number) => (kd < 30 ? "var(--pos)" : kd < 50 ? "#F5B70A" : kd < 70 ? "#EA580C" : "var(--neg)");
 export const short = (n: number | null | undefined) =>
   n === null || n === undefined ? "–" : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1).replace(/\.0$/, "")}K` : String(n);
 
@@ -337,9 +337,9 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
         </tbody>
       </table>
       {canEdit && (l.total > 5 || !questions) ? (
-        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm self-start" onClick={() => viewAll(questions)}>
+        <Button variant="secondary" size="sm" className="self-start" onClick={() => viewAll(questions)}>
           {l.total > 1000 ? "View top 1,000 keywords" : l.total > 5 ? `View all ${l.total.toLocaleString("en-US")} keywords` : "Broad, exact and related"}
-        </button>
+        </Button>
       ) : null}
     </div>
   );
@@ -370,16 +370,15 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
               </span>
             </div>
             <span className="flex items-center gap-2">
-              <button
-                type="button"
-                className="aw-btn aw-btn--secondary aw-btn--sm"
+              <Button
+                variant="secondary" size="sm"
                 onClick={() => downloadCsv(`${r.keyword.replace(/\W+/g, "-")}-${match}.csv`, ["keyword", "volume", "kd", "intent", "cpc"], rows.map((x) => [x.keyword, x.volume, x.kd, x.intent, x.cpc]))}
               >
                 Export CSV
-              </button>
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={closeAll} title="Close (Esc)">
+              </Button>
+              <Button variant="secondary" size="sm" onClick={closeAll} title="Close (Esc)">
                 Close
-              </button>
+              </Button>
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -646,7 +645,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
                               <span className="font-medium text-ink">{r.domain}</span>
                             )}
                             {r.sitelinks ? <span className="text-muted">Sitelinks</span> : null}
-                            {r.aiCited ? <span className="aw-badge">AI cited</span> : null}
+                            {r.aiCited ? <span className="aw-tag aw-tag--brand">AI cited</span> : null}
                           </span>
                         </div>
                       </td>

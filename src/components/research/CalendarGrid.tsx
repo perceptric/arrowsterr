@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { CalendarItem } from "@/lib/db";
 import { Pop } from "../Sheet";
 import { byStage, STAGE_COLORS, STAGE_LABEL, statusLabel } from "./shared";
+import { Button } from "@/components/ui";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -27,7 +28,7 @@ export function Chip({ item, onOpen, canDrag = true, showDate = false }: { item:
       }}
       title={item.keyword}
       className="aw-cal-card"
-      style={{ ["--stage" as string]: item.stage ? STAGE_COLORS[item.stage] : "var(--aw-faint)" }}
+      style={{ ["--stage" as string]: item.stage ? STAGE_COLORS[item.stage] : "var(--faint)" }}
     >
       <span className={`aw-cal-card__kw ${item.status === "published" ? "is-done" : ""}`}>{item.keyword}</span>
       <span className="aw-cal-card__foot">
@@ -109,15 +110,15 @@ export function CalendarGrid({
           <h3 className="aw-h4">{title}</h3>
         </span>
         <span className="flex items-center gap-1">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => shift(-1)} aria-label={mode === "week" ? "Previous week" : "Previous month"}>
+          <Button variant="secondary" size="sm" onClick={() => shift(-1)} aria-label={mode === "week" ? "Previous week" : "Previous month"}>
             ‹
-          </button>
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setCursor(new Date())}>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setCursor(new Date())}>
             Today
-          </button>
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => shift(1)} aria-label={mode === "week" ? "Next week" : "Next month"}>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => shift(1)} aria-label={mode === "week" ? "Next week" : "Next month"}>
             ›
-          </button>
+          </Button>
         </span>
       </div>
       <div className="grid grid-cols-7 border-b border-rule-faint bg-surface-2">
@@ -268,12 +269,11 @@ function SideMenu({ anchor, themes, value, onApply, onClose }: { anchor: DOMRect
             Reset
           </button>
           <span className="flex gap-2">
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
+            <Button variant="secondary" size="sm" onClick={onClose}>
               Cancel
-            </button>
-            <button
-              type="button"
-              className="aw-btn aw-btn--primary aw-btn--sm"
+            </Button>
+            <Button
+              variant="primary" size="sm"
               disabled={!d.stage.length}
               onClick={() => {
                 onApply(d);
@@ -281,7 +281,7 @@ function SideMenu({ anchor, themes, value, onApply, onClose }: { anchor: DOMRect
               }}
             >
               OK
-            </button>
+            </Button>
           </span>
         </div>
       </div>

@@ -15,7 +15,7 @@ import type { PmNode } from "@/lib/docHtml";
 import { Modal } from "../reports/Dialog";
 import { Embed, Note } from "../research/writerNodes";
 import { VisualImage } from "../content/VisualImage";
-import { SidePanel } from "../ui";
+import { Button, SidePanel } from "../ui";
 import { NOT_READY, errorText } from "@/lib/errors";
 
 // One section of an article, open in the side panel so a writer can work section by section: what the brief
@@ -201,13 +201,12 @@ export function SectionPanel({
           <span className="flex-1" />
           {arrow("M15 6l-6 6 6 6", "Previous section", () => onMove(-1), canBack)}
           {arrow("M9 6l6 6-6 6", "Next section", () => onMove(1), canNext)}
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onFull}>
+          <Button variant="secondary" size="sm" onClick={onFull}>
             Full view
-          </button>
+          </Button>
           {onGenerate ? (
-            <button
-              type="button"
-              className="aw-btn aw-btn--primary aw-btn--sm"
+            <Button
+              variant="primary" size="sm"
               onClick={async () => {
                 // Save what's typed first, so the writer builds on it.
                 if (editor && timer.current) await flush(editor);
@@ -215,11 +214,11 @@ export function SectionPanel({
               }}
             >
               Generate
-            </button>
+            </Button>
           ) : null}
         </div>
         {notes && (notes.points.length || notes.sources.length || notes.images.length) ? (
-          <div className="mx-6 mt-5 flex flex-col gap-2 rounded-aw border border-rule bg-[var(--bg-secondary)] px-4 py-3 text-[13px]">
+          <div className="mx-6 mt-5 flex flex-col gap-2 rounded-aw border border-rule bg-[var(--canvas)] px-4 py-3 text-[13px]">
             <span className="text-[12px] font-medium text-muted">Outline</span>
             {notes.points.length ? (
               <ul className="flex list-disc flex-col gap-1 pl-4 text-ink">
@@ -346,12 +345,12 @@ function HtmlDialog({ onDone, onClose }: { onDone: (html: string) => void; onClo
       >
         <textarea autoFocus value={html} rows={10} onChange={(e) => setHtml(e.target.value)} aria-label="HTML" className="aw-input min-h-48 py-2 font-mono text-[12px]" placeholder="<div>...</div>" />
         <div className="flex justify-end gap-2">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={!html.trim()}>
+          </Button>
+          <Button type="submit" variant="primary" size="sm" disabled={!html.trim()}>
             Add block
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

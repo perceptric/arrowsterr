@@ -16,7 +16,7 @@ import { useWriteActions, WriteButton } from "../writer/WriteButton";
 import type { WriterAccess } from "./shared";
 import { FIELD, fmtCpc, slugify, slugOf, STAGE_LABEL, STATUS_PICK, Tick } from "./shared";
 import { errorText } from "@/lib/errors";
-import { ErrorNote } from "../ui";
+import { Button, ErrorNote } from "../ui";
 
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -154,9 +154,9 @@ export function KeywordDeepDive({
         </div>
         <span className="flex flex-wrap items-center gap-2">
           {inWriterAt(item) ? (
-            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" disabled={!brandId} onClick={() => brandId && openInLibrary(brandId, null)}>
+            <Button variant="ghost" size="sm" disabled={!brandId} onClick={() => brandId && openInLibrary(brandId, null)}>
               <Tick /> In Drafts
-            </button>
+            </Button>
           ) : null}
           <WriteButton state={state} busy={actions.busy.has(item.id)} canEdit={canEdit} onAct={() => void actions.act(item, state)} onOpen={() => actions.open(item, state)} />
         </span>

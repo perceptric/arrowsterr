@@ -6,7 +6,7 @@ import { Dropdown } from "./Pickers";
 import { recordUndo } from "@/lib/undo";
 import { atLeast, getWorkspaceSettings, saveWorkspaceSettings, type AiSettings, type PlanUsage, type Workspace, type WorkspaceSettings } from "@/lib/db";
 import { errorText } from "@/lib/errors";
-import { ErrorNote } from "./ui";
+import { Button, ErrorNote } from "./ui";
 
 const NOT_RUN = "These settings turn on once supabase/034_settings.sql has been run in Supabase → SQL Editor.";
 /** Shared email services. A workspace can't let everyone at one of these in. */
@@ -224,13 +224,13 @@ export function AiSettingsPage({ sb, ws }: { sb: SupabaseClient; ws: Workspace }
       </section>
       {isAdmin ? (
         <div className="flex gap-3">
-          <button type="submit" className="aw-btn aw-btn--primary" disabled={busy || !changed}>
+          <Button type="submit" variant="primary" disabled={busy || !changed}>
             Save
-          </button>
+          </Button>
           {changed ? (
-            <button type="button" className="aw-btn aw-btn--secondary" onClick={() => setDraft(null)}>
+            <Button variant="secondary" onClick={() => setDraft(null)}>
               Discard changes
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : (

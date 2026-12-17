@@ -10,7 +10,7 @@ import type { RunAuth } from "@/lib/runner";
 import { Copy } from "./InstallGuide";
 import { Dropdown } from "./Pickers";
 import { EmptyScreen } from "./Drawing";
-import { ErrorNote, Glyph, SkeletonRows, Thinking, type GlyphName } from "./ui";
+import { Button, ErrorNote, Glyph, type GlyphName, SkeletonRows, Thinking } from "./ui";
 import { NOT_READY, errorText, httpError } from "@/lib/errors";
 
 // Brand Kits (docs/reports.md, section 31): the learning animation shown in onboarding and Settings,
@@ -116,7 +116,7 @@ function KitFacts({ kit, domain }: { kit: BrandKit; domain: string }) {
           {kit.voice.tone.length ? (
             <span className="flex flex-wrap justify-center gap-1.5">
               {kit.voice.tone.map((t) => (
-                <span key={t} className="aw-tag bg-surface!">
+                <span key={t} className="aw-tag bg-paper!">
                   {t}
                 </span>
               ))}
@@ -164,9 +164,9 @@ export function KitLearn({ auth, website, brandId = null, onDone, onAnother, onS
         <p className="aw-h4">We could not read that site.</p>
         <div className="aw-kit__actions">
           <ErrorNote error={error} />
-          <button type="button" className="aw-btn aw-btn--accent" onClick={() => setTries((n) => n + 1)}>
+          <Button variant="primary" onClick={() => setTries((n) => n + 1)}>
             Try again
-          </button>
+          </Button>
           {onAnother ? (
             <button type="button" className="aw-text-link" onClick={onAnother}>
               Use another website
@@ -205,9 +205,9 @@ export function KitLearn({ auth, website, brandId = null, onDone, onAnother, onS
       </div>
       <KitFacts kit={kit} domain={domain} />
       <div className="aw-kit__actions">
-        <button type="button" className="aw-btn aw-btn--accent aw-btn--lg" onClick={() => onDone(done.kit, done.saved)}>
+        <Button variant="primary" size="lg" onClick={() => onDone(done.kit, done.saved)}>
           Looks right →
-        </button>
+        </Button>
         {onAnother ? (
           <button type="button" className="aw-text-link" onClick={onAnother}>
             Use another website
@@ -310,9 +310,9 @@ function LearnForm({ website, canEdit, label, onLearn }: { website: string; canE
       }}
     >
       <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="acme.com" aria-label="Website" className="aw-input w-64!" disabled={!canEdit} />
-      <button type="submit" className="aw-btn aw-btn--accent" disabled={!canEdit || !site.trim()}>
+      <Button type="submit" variant="primary" disabled={!canEdit || !site.trim()}>
         {label}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -412,14 +412,14 @@ export function BrandKitSettings({ sb, auth, canEdit, website, brands, clientKit
                             ))}
                           </span>
                         ) : (
-                          <span className="aw-status aw-status--pending">Not learned</span>
+                          <span className="aw-tag aw-tag--muted">Not learned</span>
                         )}
                       </td>
                       <td className="text-right">
                         {canEdit ? (
-                          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setLearning({ website: r?.website || b.domain, brandId: b.id })}>
+                          <Button variant="secondary" size="sm" onClick={() => setLearning({ website: r?.website || b.domain, brandId: b.id })}>
                             {r ? "Learn again" : "Learn"}
-                          </button>
+                          </Button>
                         ) : null}
                       </td>
                     </tr>
@@ -810,13 +810,13 @@ function KitEditor({ sb, workspaceId, row, canEdit, onLearn }: { sb: SupabaseCli
 
         {canEdit ? (
           <div className="aw-kit__save">
-            <button type="submit" className="aw-btn aw-btn--primary" disabled={busy || !changed}>
+            <Button type="submit" variant="primary" disabled={busy || !changed}>
               Save
-            </button>
+            </Button>
             {changed ? (
-              <button type="button" className="aw-btn aw-btn--secondary" onClick={() => setKit(saved)}>
+              <Button variant="secondary" onClick={() => setKit(saved)}>
                 Discard changes
-              </button>
+              </Button>
             ) : null}
             <button type="button" className="aw-text-link ml-auto" onClick={onLearn}>
               Learn again{row.website ? ` from ${row.website}` : ""}

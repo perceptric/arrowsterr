@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { RunAuth } from "@/lib/runner";
 import { type VoiceStats, type WriterPersona } from "@/lib/writerPersona";
 import { post } from "./research/shared";
-import { ErrorNote, Glyph, Thinking, type GlyphName } from "./ui";
+import { Button, ErrorNote, Glyph, type GlyphName, Thinking } from "./ui";
 import { errorText } from "@/lib/errors";
 
 // The writer persona card (docs/zippie-skills-plan.md, section 4): the persona, the reader, the point of view, the
@@ -81,9 +81,9 @@ export function SharperBox({ busy, onBuild }: { busy: boolean; onBuild: (urls: s
       <p className="aw-small">Add 2 posts you like to make the persona sharper.</p>
       <textarea value={urls} rows={2} onChange={(e) => setUrls(e.target.value)} placeholder="https://" aria-label="Links to posts" className="aw-textarea text-[13px]!" />
       <textarea value={text} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Or paste writing" aria-label="Pasted writing" className="aw-textarea text-[13px]!" />
-      <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm self-start" disabled={busy || (!list.length && text.trim().split(/\s+/).length < 80)} onClick={() => onBuild(list.slice(0, 3), text)}>
+      <Button variant="secondary" size="sm" className="self-start" disabled={busy || (!list.length && text.trim().split(/\s+/).length < 80)} onClick={() => onBuild(list.slice(0, 3), text)}>
         Build again
-      </button>
+      </Button>
     </section>
   );
 }
@@ -155,18 +155,18 @@ export function WriterPersonaSettings({ auth, brand, canEdit }: { auth: RunAuth;
         <h2 className="aw-h3 mb-0! flex-1">Writer persona</h2>
         {canEdit && persona ? (
           <>
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy)} onClick={() => setEdit(!edit)}>
+            <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => setEdit(!edit)}>
               {edit ? "Done" : "Edit"}
-            </button>
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy) || !brand.domain} onClick={() => void build()}>
+            </Button>
+            <Button variant="secondary" size="sm" disabled={Boolean(busy) || !brand.domain} onClick={() => void build()}>
               {busy === "build" ? "Reading your site..." : "Build again"}
-            </button>
+            </Button>
           </>
         ) : null}
         {canEdit && persona && dirty ? (
-          <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={Boolean(busy)} onClick={() => void save()}>
+          <Button variant="primary" size="sm" disabled={Boolean(busy)} onClick={() => void save()}>
             {busy === "save" ? "Saving..." : "Save"}
-          </button>
+          </Button>
         ) : null}
       </div>
       {setup ? <div className="aw-callout">{setup}</div> : null}
@@ -182,9 +182,9 @@ export function WriterPersonaSettings({ auth, brand, canEdit }: { auth: RunAuth;
           }}
         />
       ) : canEdit && !busy ? (
-        <button type="button" className="aw-btn aw-btn--primary self-start" disabled={!brand.domain || Boolean(setup)} onClick={() => void build()}>
+        <Button variant="primary" className="self-start" disabled={!brand.domain || Boolean(setup)} onClick={() => void build()}>
           Build the writer persona
-        </button>
+        </Button>
       ) : null}
       {persona && noBlog && canEdit ? <SharperBox busy={Boolean(busy)} onBuild={(u, t) => void build(u, t)} /> : null}
     </section>

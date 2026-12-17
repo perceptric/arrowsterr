@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { ErrorNote } from "../ui";
+import { Button, ErrorNote } from "../ui";
 
 /** Tailwind width names the callers pass, as Twenty's modal sizes. */
 const MODAL_SIZE: Record<string, string> = { "max-w-sm": "tw-modal--sm", "max-w-md": "", "max-w-lg": "tw-modal--md", "max-w-xl": "tw-modal--md", "max-w-2xl": "tw-modal--lg", "max-w-3xl": "tw-modal--lg", "max-w-4xl": "tw-modal--lg" };
@@ -18,7 +18,7 @@ export function Modal({ title, onClose, children, width = "max-w-lg" }: { title:
       <div role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()} className={`tw-modal ${MODAL_SIZE[width] ?? "tw-modal--md"}`}>
         <div className="flex items-start justify-between gap-4">
           <h2 className="tw-modal__title">{title}</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="aw-icon-btn -mt-1 -mr-1">
+          <button type="button" aria-label="Close" onClick={onClose} className="aw-iconbtn aw-iconbtn--xs -mt-1 -mr-1">
             <svg className="aw-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
@@ -37,12 +37,12 @@ export function Confirm({ title, text, action, busy, error, onConfirm, onClose }
       <p className="tw-modal__body">{text}</p>
       {error ? <ErrorNote error={error} /> : null}
       <div className="tw-modal__actions">
-        <button type="button" className="aw-btn aw-btn--secondary" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
-        </button>
-        <button type="button" autoFocus className="aw-btn aw-btn--danger" disabled={busy} onClick={onConfirm}>
+        </Button>
+        <Button autoFocus variant="danger" disabled={busy} onClick={onConfirm}>
           {busy ? "Working..." : action}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

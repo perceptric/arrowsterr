@@ -11,7 +11,7 @@ import type { PdfTarget } from "../research/pdfTarget";
 import { Modal } from "../reports/Dialog";
 import { post } from "../reports/reportApi";
 import { errorText } from "@/lib/errors";
-import { ErrorNote } from "../ui";
+import { Button, ErrorNote } from "../ui";
 
 // Download PDF on every page (docs/reports.md, section 32.2): pick a design, the server makes the file,
 // it downloads and is kept in Reports.
@@ -130,7 +130,7 @@ export function DownloadPdf({
               onClick={() => setDesign("brand")}
             >
               {kit ? (
-                <span className="aw-design__cover" style={{ background: kit.logoOnDark ? kit.colors.ink : kit.colors.surface, boxShadow: "inset 0 0 0 1px var(--aw-rule)" }}>
+                <span className="aw-design__cover" style={{ background: kit.logoOnDark ? kit.colors.ink : kit.colors.surface, boxShadow: "inset 0 0 0 1px var(--line)" }}>
                   {kit.logo ? <img src={kit.logo} alt="" /> : <b style={{ color: kit.colors.ink }}>{kit.name}</b>}
                   <i style={{ background: kit.colors.primary }} />
                 </span>
@@ -138,7 +138,7 @@ export function DownloadPdf({
                 <span className="aw-design__cover aw-design__cover--empty">Brand Kit</span>
               )}
               <b>{kit?.name ? `${kit.name} style` : "Your brand's style"}</b>
-              {!whiteLabel ? <span className="aw-status aw-status--pending">Agency</span> : null}
+              {!whiteLabel ? <span className="aw-tag aw-tag--muted">Agency</span> : null}
             </button>
           </div>
           {whiteLabel && kit === null ? (
@@ -150,18 +150,18 @@ export function DownloadPdf({
           {state.at === "stalled" ? (
             <p className="aw-callout flex flex-wrap items-center gap-3 text-[13px]">
               The PDF is taking longer than usual.
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => window.print()}>
+              <Button variant="secondary" size="sm" onClick={() => window.print()}>
                 Print this page instead
-              </button>
+              </Button>
             </p>
           ) : null}
           <div className="flex justify-end gap-2">
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={close}>
+            <Button variant="secondary" size="sm" onClick={close}>
               Cancel
-            </button>
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={download} disabled={"error" in what || state.at === "making" || (design === "brand" && !brandReady)}>
+            </Button>
+            <Button variant="primary" size="sm" onClick={download} disabled={"error" in what || state.at === "making" || (design === "brand" && !brandReady)}>
               {state.at === "making" ? "Making your PDF…" : "Download"}
-            </button>
+            </Button>
           </div>
         </Modal>
       ) : null}

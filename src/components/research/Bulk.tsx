@@ -13,7 +13,7 @@ import { domainHref, keywordHref, plainClick, setUrl, urlParams } from "@/lib/re
 import { useStash } from "@/lib/stash";
 import { BrandLogo } from "../BrandLogo";
 import { Sheet } from "../Sheet";
-import { BusyButton, CalendarIcon, ErrorNote, favicon, Thinking } from "../ui";
+import { BusyButton, Button, CalendarIcon, ErrorNote, favicon, Thinking } from "../ui";
 import { flag, KdDot, short } from "./KeywordOverview";
 import { BAR_BUTTON, BAR_FIELD, downloadCsv, fmtCpc, post, Sparkline } from "./shared";
 import { errorText } from "@/lib/errors";
@@ -320,12 +320,12 @@ export function BulkKeywords({
           <div className="aw-frame">
             <div className="flex flex-wrap items-center justify-end gap-3 border-b border-rule-faint px-5 py-3">
               <span className="flex flex-wrap items-center gap-2">
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => navigator.clipboard?.writeText(rows.map((r) => r.keyword).join("\n")).then(() => setNotice("Keywords copied."))}>
+                <Button variant="secondary" size="sm" onClick={() => navigator.clipboard?.writeText(rows.map((r) => r.keyword).join("\n")).then(() => setNotice("Keywords copied."))}>
                   Copy keywords
-                </button>
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={exportCsv}>
+                </Button>
+                <Button variant="secondary" size="sm" onClick={exportCsv}>
                   Export CSV
-                </button>
+                </Button>
               </span>
             </div>
             {picked.size && canEdit ? (
@@ -485,9 +485,8 @@ export function BulkDomains({ sb, auth, site, canEdit, onOpen }: { sb: SupabaseC
           />
           <div className="aw-frame">
             <div className="flex flex-wrap items-center justify-end gap-3 border-b border-rule-faint px-5 py-3">
-              <button
-                type="button"
-                className="aw-btn aw-btn--secondary aw-btn--sm"
+              <Button
+                variant="secondary" size="sm"
                 onClick={() =>
                   downloadCsv(
                     "bulk-sites.csv",
@@ -497,7 +496,7 @@ export function BulkDomains({ sb, auth, site, canEdit, onOpen }: { sb: SupabaseC
                 }
               >
                 Export CSV
-              </button>
+              </Button>
             </div>
             <Sheet<DomainBulkRow>
               label="Bulk sites"
@@ -535,7 +534,7 @@ export function BulkDomains({ sb, auth, site, canEdit, onOpen }: { sb: SupabaseC
                         ) : (
                           <span className="min-w-0 truncate">{label}</span>
                         )}
-                        {host.replace(/^www\./, "") === me ? <span className="aw-badge">You</span> : null}
+                        {host.replace(/^www\./, "") === me ? <span className="aw-tag aw-tag--brand">You</span> : null}
                         <NewTab href={href(r)} />
                       </span>
                     );

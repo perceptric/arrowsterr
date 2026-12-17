@@ -6,7 +6,7 @@ import { blankSkill, chatSkill, copyFiles, MAIN, matchSkills, parseSkill, type S
 import { GROUPS } from "@/lib/skills/defs/shared";
 import { Drawing, EmptyNote, type DrawingKind } from "../Drawing";
 import { Markdown } from "../Markdown";
-import { ErrorNote, toast } from "../ui";
+import { Button, ErrorNote, toast } from "../ui";
 import { I, Icon } from "./Cards";
 import { useZippie } from "./ZippieContext";
 import { errorText } from "@/lib/errors";
@@ -138,9 +138,9 @@ function SkillCard({ s, big, onOpen, onUse }: { s: Skill; big?: boolean; onOpen:
         {s.result || "Answer"}
       </span>
       {chatSkill(s) ? (
-        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm zp-skill__use" onClick={() => onUse(s)} aria-label={`Use ${s.title} in the chat`}>
+        <Button variant="secondary" size="sm" className="zp-skill__use" onClick={() => onUse(s)} aria-label={`Use ${s.title} in the chat`}>
           Use
-        </button>
+        </Button>
       ) : null}
     </div>
   );
@@ -165,22 +165,22 @@ function Explore({ list, onOpen, onUse, onNew }: { list: Skill[]; onOpen: (key: 
     <div className="zp-pane__wide">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="zp-h2">Skills</h2>
+          <h2 className="aw-h2">Skills</h2>
           <p className="mt-1 text-[14px] text-muted">Pick a skill and Zippie runs it on your site. You can also type / in the chat.</p>
         </div>
         {onNew ? (
-          <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => onNew(group === "workspace" ? "workspace" : "personal")}>
+          <Button variant="primary" size="sm" onClick={() => onNew(group === "workspace" ? "workspace" : "personal")}>
             <Icon d={I.plus} size={13} /> New skill
-          </button>
+          </Button>
         ) : null}
       </div>
       <label className="mt-5 block">
         <span className="sr-only">Find a skill</span>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a skill" className="aw-input w-full" />
       </label>
-      <div className="zp-tabs" role="tablist" aria-label="Skill groups">
+      <div className="aw-tabs" role="tablist" aria-label="Skill groups">
         {tabs.map((t) => (
-          <button key={t.v} type="button" role="tab" className={`zp-tab ${t.v === "workspace" ? "zp-tab--split" : ""}`} aria-selected={group === t.v} onClick={() => setGroup(t.v)}>
+          <button key={t.v} type="button" role="tab" className={`aw-tabs__tab ${t.v === "workspace" ? "aw-tabs__split" : ""}`} aria-selected={group === t.v} onClick={() => setGroup(t.v)}>
             {t.l}
             <span className="text-faint">{t.n}</span>
           </button>
@@ -210,7 +210,7 @@ function Explore({ list, onOpen, onUse, onNew }: { list: Skill[]; onOpen: (key: 
           </div>
         ))
       ) : mine && !q.trim() ? (
-        <EmptyNote drawing="gears" action={onNew ? <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => onNew(group as "workspace" | "personal")}><Icon d={I.plus} size={13} /> New skill</button> : undefined}>
+        <EmptyNote drawing="gears" action={onNew ? <Button variant="secondary" size="sm" onClick={() => onNew(group as "workspace" | "personal")}><Icon d={I.plus} size={13} /> New skill</Button> : undefined}>
           {group === "workspace" ? "Skills you make for the whole team show up here." : "Skills only you can see show up here."}
         </EmptyNote>
       ) : (
@@ -255,13 +255,13 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
         <button type="button" className="aw-text-link text-[12px]" onClick={onExplore}>
           ← Skills
         </button>
-        <span className={`zp-badge ${skill.scope === "workspace" ? "zp-badge--brand" : ""}`}>{SCOPE[skill.scope]}</span>
-        <span className="zp-badge">{SPEED[parsed.head.speed]}</span>
-        {!skill.ready ? <span className="zp-badge zp-badge--warn">Soon</span> : null}
+        <span className={`aw-tag ${skill.scope === "workspace" ? "aw-tag--brand" : ""}`}>{SCOPE[skill.scope]}</span>
+        <span className="aw-tag">{SPEED[parsed.head.speed]}</span>
+        {!skill.ready ? <span className="aw-tag aw-tag--warn">Soon</span> : null}
         {editable ? <span className="text-[12px] text-faint">{state === "saving" ? "Saving" : state === "unsaved" ? "Not saved" : state === "saved" ? "Saved" : ""}</span> : null}
         <span className="ml-auto flex flex-wrap items-center gap-2">
           {editable ? (
-            <span className="zp-seg">
+            <span className="aw-seg aw-seg--sm">
               <button type="button" aria-pressed={mode === "read"} onClick={() => setMode("read")}>
                 Preview
               </button>
@@ -271,20 +271,20 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
             </span>
           ) : null}
           {chatSkill(skill) ? (
-            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={onUse}>
+            <Button variant="ghost" size="sm" onClick={onUse}>
               <Icon d={I.bolt} size={13} /> Use in chat
-            </button>
+            </Button>
           ) : null}
           {skill.scope === "system" ? (
             z.canEdit ? (
-              <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={onCopy}>
+              <Button variant="ghost" size="sm" onClick={onCopy}>
                 <Icon d={I.copy} size={13} /> Copy to edit
-              </button>
+              </Button>
             ) : null
           ) : editable ? (
             <button
               type="button"
-              className="zp-icon-btn"
+              className="aw-iconbtn"
               aria-label="Delete skill"
               title="Delete skill"
               onClick={async () => {

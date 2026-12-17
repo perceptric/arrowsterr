@@ -11,7 +11,7 @@ import { siteNameOf, useSiteNames } from "./useSiteNames";
 import { EngineName } from "./Engines";
 import { flag, short } from "./research/KeywordOverview";
 import { post } from "./research/shared";
-import { Delta, ErrorNote, favicon, guessDomain, pct, pos, RIVAL_COLOR, score, Seg, SidePanel, Thinking, Tip, TIPS, YOU_COLOR } from "./ui";
+import { Button, pct, Delta, ErrorNote, favicon, guessDomain, pos, RIVAL_COLOR, score, Seg, SidePanel, Thinking, Tip, TIPS, YOU_COLOR } from "./ui";
 import { errorText } from "@/lib/errors";
 
 /** Side B of the battle card, and the competitor in its deep dive. */
@@ -211,11 +211,11 @@ export function CompetitorPanel({
           </span>
         ) : null}
         {Math.round(s.visibility) > Math.round(you.visibility) ? (
-          <span className="aw-status aw-status--missed">Leads you</span>
+          <span className="aw-tag aw-tag--neg">Leads you</span>
         ) : Math.round(s.visibility) < Math.round(you.visibility) ? (
-          <span className="aw-status aw-status--ranked">Trails you</span>
+          <span className="aw-tag aw-tag--pos">Trails you</span>
         ) : (
-          <span className="aw-status aw-status--pending">Tied with you</span>
+          <span className="aw-tag aw-tag--muted">Tied with you</span>
         )}
       </div>
 
@@ -365,7 +365,7 @@ export function CompetitorPanel({
                         <span className="truncate text-ink">{x.site}</span>
                       )}
                       {domain && ownsDomain(x.site, domain) ? <span className="aw-tag shrink-0">Their site</span> : null}
-                      {ownsDomain(x.site, brand.domain?.toLowerCase().replace(/^www\./, "")) ? <span className="aw-badge shrink-0">You</span> : null}
+                      {ownsDomain(x.site, brand.domain?.toLowerCase().replace(/^www\./, "")) ? <span className="aw-tag aw-tag--brand shrink-0">You</span> : null}
                     </span>
                   </td>
                   <td className="aw-num">{x.n}</td>
@@ -388,10 +388,10 @@ export function CompetitorPanel({
                 {flag(report.country)} {report.country} · {report.domain}
               </span>
             ) : auth ? (
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy} aria-busy={busy || undefined} onClick={load}>
+              <Button variant="secondary" size="sm" disabled={busy} aria-busy={busy || undefined} onClick={load}>
                 {busy ? <span className="aw-spin" aria-hidden="true" /> : null}
                 Load SEO stats
-              </button>
+              </Button>
             ) : null}
           </div>
           {error ? <ErrorNote error={error} className="m-5" /> : null}

@@ -5,7 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { cleanGuidelines, cleanLinks, filePath, FILES_BUCKET, MAX_BODY, MAX_FILE_BYTES, MAX_FILES, type GuidelineFile, type GuidelinesRow } from "@/lib/brandGuidelines";
 import { Confirm } from "./reports/Dialog";
-import { ErrorNote, Thinking, UploadIcon } from "./ui";
+import { Button, ErrorNote, Thinking, UploadIcon } from "./ui";
 import { NOT_READY, errorText } from "@/lib/errors";
 
 const COLS = "brand_id, body, links, files, updated_at";
@@ -170,9 +170,9 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
         </label>
         {canEdit ? (
           <span className="flex items-center gap-3">
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={Boolean(busy) || !changed} onClick={save}>
+            <Button variant="primary" size="sm" disabled={Boolean(busy) || !changed} onClick={save}>
               {busy === "save" ? "Saving..." : "Save"}
-            </button>
+            </Button>
             {saved ? <span className="text-[12px] text-muted">Saved</span> : changed ? <span className="text-[12px] text-muted">Not saved</span> : null}
           </span>
         ) : null}

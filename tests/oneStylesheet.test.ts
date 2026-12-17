@@ -58,3 +58,23 @@ test("screens use the corner and shadow tokens", () => {
   }
   assert.deepEqual(found, []);
 });
+
+test("one set of tokens", () => {
+  // The v10 names, the aw- aliases and the Twenty-style names were folded into one set in v11 (docs/brand.md).
+  const defined = [...css.matchAll(/(?:^|[;{\s])(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]);
+  const old = defined.filter((n) => /^--(v10-|bg-|text-|accent-|border-|shadow-(rest|menu|chip|hover|input|focus|modal)|space-)/.test(n) || /^--aw-(r-|fs-|w-|brand|ink|body|muted|faint|rule|line|paper|surface|pos|neg|warn|font|ease|fast)/.test(n));
+  assert.deepEqual(old, []);
+  assert.equal(css.includes("corner-shape"), false, "corners are plain rounded corners");
+});
+
+test("screens use the Button component", () => {
+  // A <button> that only wears aw-btn classes should be <Button>. Links and labels that look like buttons use buttonClass().
+  const root = new URL("../src/components/", import.meta.url);
+  const files = readdirSync(root, { recursive: true }).map(String).filter((f) => f.endsWith(".tsx") && f !== "ui.tsx");
+  const found: string[] = [];
+  for (const f of files) {
+    const text = readFileSync(new URL(f, root), "utf8");
+    if (/<button\b[^>]*\sclassName="aw-btn aw-btn--(primary|secondary|ghost|danger)[^"]*"/.test(text)) found.push(f);
+  }
+  assert.deepEqual(found, []);
+});

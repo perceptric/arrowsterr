@@ -13,11 +13,11 @@ import { Confirm, Modal } from "../reports/Dialog";
 import { post } from "../research/shared";
 import { errorText } from "@/lib/errors";
 import { sourceTag } from "@/lib/draftSource";
-import { ErrorNote } from "../ui";
+import { Button, ErrorNote } from "../ui";
 
 // Pieces the Library shares.
 
-const TAG: Record<string, string> = { generating: "aw-status--warn", ready: "aw-status--pending", approved: "aw-status--ranked", failed: "aw-status--missed" };
+const TAG: Record<string, string> = { generating: "aw-tag--warn", ready: "aw-tag--muted", approved: "aw-tag--pos", failed: "aw-tag--neg" };
 
 /** A brief's or draft's state as a square tag. */
 /** Where an imported draft came from, linked to the original when there is one. Drafts made here show nothing. */
@@ -35,7 +35,7 @@ export function SourceTag({ source, url }: { source: string | null | undefined; 
 
 export function StateTag({ status }: { status: string | null | undefined }) {
   if (!status) return <span className="text-muted">–</span>;
-  return <span className={`aw-status ${TAG[status] ?? "aw-status--pending"}`}>{statusLabel(status)}</span>;
+  return <span className={`aw-tag ${TAG[status] ?? "aw-tag--muted"}`}>{statusLabel(status)}</span>;
 }
 
 /** The website behind a brand, as Content finds it. undefined while loading, null when there is none. */
@@ -191,12 +191,12 @@ export function RegenerateDialog({
         </label>
         {error ? <ErrorNote error={error} /> : null}
         <div className="flex justify-end gap-2">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={busy}>
+          </Button>
+          <Button type="submit" variant="primary" size="sm" disabled={busy}>
             {busy ? "Starting..." : "Regenerate"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

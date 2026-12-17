@@ -120,7 +120,7 @@ export function CommandMenu({ commands, shortcuts }: { commands: () => Command[]
                       onMouseDown={(e) => e.preventDefault()}
                       onMouseEnter={() => setAt(i)}
                       onClick={() => run(c)}
-                      className={`flex w-full items-center gap-3 px-2.5 py-2 text-left text-[13px] ${i === hot ? "bg-brand-bg text-ink" : "text-body"}`}
+                      className={`flex w-full items-center gap-3 px-2.5 py-2 text-left text-[13px] ${i === hot ? "bg-brand-pale text-ink" : "text-body"}`}
                     >
                       <span className="min-w-0 flex-1 truncate">{c.label}</span>
                       {c.hint ? <span className="font-mono text-[11px] text-muted">{c.hint}</span> : null}

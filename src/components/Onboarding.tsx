@@ -9,7 +9,7 @@ import { KitLearn } from "./BrandKit";
 import { ENGINE_LOGOS } from "./Engines";
 import { Dropdown } from "./Pickers";
 import { Logo } from "./Logo";
-import { Chevron, ErrorNote, Thinking } from "./ui";
+import { Button, Chevron, ErrorNote, Thinking } from "./ui";
 import { PersonaCard, SharperBox, type Built } from "./WriterPersona";
 import { errorText, httpError } from "@/lib/errors";
 
@@ -296,9 +296,8 @@ export function Onboarding({
         ) : null}
         <div className="flex items-center gap-3">
           {onCancel && step !== "done" ? (
-            <button
-              type="button"
-              className="aw-btn aw-btn--secondary aw-btn--sm"
+            <Button
+              variant="secondary" size="sm"
               onClick={() => {
                 try {
                   localStorage.removeItem(saveKey);
@@ -307,7 +306,7 @@ export function Onboarding({
               }}
             >
               Cancel
-            </button>
+            </Button>
           ) : null}
         </div>
       </header>
@@ -319,9 +318,9 @@ export function Onboarding({
           <div className="mx-auto w-full max-w-4xl">
             <Thinking text={ready ? (ready === "done" || ready === "writer" ? "Setup done" : "Research done") : busy} done={Boolean(ready)}>
               {ready ? (
-                <button type="button" className="aw-btn aw-btn--accent aw-btn--lg" onClick={() => advance(ready)}>
+                <Button variant="primary" size="lg" onClick={() => advance(ready)}>
                   {ready === "done" ? "Your brand is ready" : ready === "writer" ? "Meet your writer" : "Your topics are ready"} →
-                </button>
+                </Button>
               ) : (
                 <p className="aw-small">{busy.startsWith("Researching") ? "This takes about a minute." : "This takes a few seconds."}</p>
               )}
@@ -417,9 +416,9 @@ function KitStep({ auth, website, agency, agencySite, onClose }: { auth: RunAuth
     return (
       <WelcomeCard step="Brand" title={agency ? "Agency website" : "Brand website"} onSubmit={() => draft.trim() && setSite(draft.trim())}>
         <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={agency ? "agency.com" : "acme.com"} aria-label="Website" required autoFocus className="aw-input" />
-        <button type="submit" className="aw-btn aw-btn--accent aw-btn--lg w-full" disabled={!draft.trim()}>
+        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!draft.trim()}>
           Learn my brand
-        </button>
+        </Button>
         <button type="button" className="aw-text-link self-start text-muted!" onClick={onClose}>
           Skip for now
         </button>
@@ -481,9 +480,9 @@ function WriterStep({ auth, name, logo, brandId, build, onNext }: { auth: RunAut
       {error ? (
         <div className="flex flex-wrap items-center gap-3">
           <ErrorNote error={error} />
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => load(undefined, true)}>
+          <Button variant="secondary" size="sm" onClick={() => load(undefined, true)}>
             Retry
-          </button>
+          </Button>
           {!built ? (
             <button type="button" className="aw-text-link text-[13px]" onClick={onNext}>
               Set it up later in Brand
@@ -497,12 +496,12 @@ function WriterStep({ auth, name, logo, brandId, build, onNext }: { auth: RunAut
           <PersonaCard persona={built.persona} edit={edit} onChange={(persona) => setBuilt({ ...built, persona })} />
           {built.noBlog ? <SharperBox busy={Boolean(busy)} onBuild={(urls, text) => load({ urls, text }, true)} /> : null}
           <div className="aw-onb__foot">
-            <button type="button" className="aw-btn aw-btn--secondary" disabled={Boolean(busy)} onClick={() => setEdit(!edit)}>
+            <Button variant="secondary" disabled={Boolean(busy)} onClick={() => setEdit(!edit)}>
               {edit ? "Done editing" : "Edit"}
-            </button>
-            <button type="button" className="aw-btn aw-btn--accent aw-btn--lg" disabled={Boolean(busy) || !built.persona.tone.length || !built.persona.reader} onClick={() => void save()}>
+            </Button>
+            <Button variant="primary" size="lg" disabled={Boolean(busy) || !built.persona.tone.length || !built.persona.reader} onClick={() => void save()}>
               {busy === "save" ? "Saving..." : "Looks right"} →
-            </button>
+            </Button>
           </div>
         </>
       ) : null}
@@ -542,9 +541,9 @@ function Footer({ onBack, next, onNext, disabled, note, quick }: { onBack?: () =
             {quick.label}
           </button>
         ) : null}
-        <button type="button" className="aw-btn aw-btn--accent aw-btn--lg" disabled={disabled} onClick={onNext}>
+        <Button variant="primary" size="lg" disabled={disabled} onClick={onNext}>
           {next} →
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -582,9 +581,9 @@ function YouStep({ step, init, onNext }: { step: string; init: { first: string; 
           <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" aria-label="Last name" className="aw-input" />
         </div>
       </div>
-      <button type="submit" className="aw-btn aw-btn--accent aw-btn--lg w-full" disabled={!first.trim()}>
+      <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!first.trim()}>
         Continue
-      </button>
+      </Button>
     </WelcomeCard>
   );
 }
@@ -620,9 +619,9 @@ function AboutStep({ step, init, onBack, onNext }: { step: string; init: About; 
           ))}
         </div>
       </div>
-      <button type="submit" className="aw-btn aw-btn--accent aw-btn--lg w-full" disabled={!ok}>
+      <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!ok}>
         Continue
-      </button>
+      </Button>
       {onBack ? (
         <button type="button" className="aw-text-link self-start text-muted!" onClick={onBack}>
           ← Back
@@ -637,9 +636,9 @@ function WorkspaceStep({ step, init, onBack, onNext }: { step: string; init: str
   return (
     <WelcomeCard step={step} title="Workspace" lead="Your team shares one workspace: brands, prompts, research and the Content Plan." onSubmit={() => name.trim() && onNext(name.trim())}>
       <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Company or team name" aria-label="Workspace name" required autoFocus className="aw-input" />
-      <button type="submit" className="aw-btn aw-btn--accent aw-btn--lg w-full" disabled={!name.trim()}>
+      <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!name.trim()}>
         Continue
-      </button>
+      </Button>
       {onBack ? (
         <button type="button" className="aw-text-link self-start text-muted!" onClick={onBack}>
           ← Back
@@ -655,9 +654,9 @@ function SiteStep(p: { seo: boolean; website: string; setWebsite: (v: string) =>
       {p.importCount ? (
         <div className="aw-callout flex flex-wrap items-center justify-between gap-3">
           This browser has {p.importCount} brands from before accounts existed.
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={p.onImport}>
+          <Button variant="secondary" size="sm" onClick={p.onImport}>
             Import them
-          </button>
+          </Button>
         </div>
       ) : null}
       <form onSubmit={p.onSubmit} className="aw-frame aw-onb__hero">
@@ -671,9 +670,9 @@ function SiteStep(p: { seo: boolean; website: string; setWebsite: (v: string) =>
             </label>
             <input id="website" value={p.website} onChange={(e) => p.setWebsite(e.target.value)} placeholder="acme.com" required autoFocus className="aw-input aw-input--hero" />
           </div>
-          <button type="submit" className="aw-btn aw-btn--accent aw-btn--lg self-start">
+          <Button type="submit" variant="primary" size="lg" className="self-start">
             Analyze my brand →
-          </button>
+          </Button>
         </div>
         {p.seo ? null : (
           <ul className="aw-onb__path aw-onb__path--3" aria-label="Next steps">
@@ -717,7 +716,7 @@ function TopicsStep({ name, logo, topics, setTopics, onBack, onNext, quick }: { 
                   <input aria-label="Topic" value={t.topic} onChange={(e) => setTopics(topics.map((x, j) => (j === i ? { ...x, topic: e.target.value } : x)))} className="aw-onb__cell font-medium text-ink!" />
                 </td>
                 <td>
-                  <span className="aw-sbadge">{kindLabel(t.kind)}</span>
+                  <span className="aw-tag">{kindLabel(t.kind)}</span>
                 </td>
               </tr>
             ))}
@@ -803,7 +802,7 @@ function PromptsStep(p: { plan: PlanTopic[]; setPlan: (v: PlanTopic[]) => void; 
                     </span>
                   </td>
                   <td>
-                    <span className="aw-sbadge" title={x.angle === "jtbd" ? "Daily checks ask AI to name the tools it would use." : undefined}>
+                    <span className="aw-tag" title={x.angle === "jtbd" ? "Daily checks ask AI to name the tools it would use." : undefined}>
                       {angleLabel(x.angle)}
                     </span>
                   </td>
@@ -857,9 +856,9 @@ export function DoneStep({ name, logo, seo, engines, prompts, checking, onExit }
           ) : null}
         </>
       )}
-      <button type="button" className="aw-btn aw-btn--accent aw-btn--lg" onClick={onExit}>
+      <Button variant="primary" size="lg" onClick={onExit}>
         {seo ? "Open the Content Plan" : "Go to my dashboard"} →
-      </button>
+      </Button>
     </section>
   );
 }

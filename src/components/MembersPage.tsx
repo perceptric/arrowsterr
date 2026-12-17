@@ -7,7 +7,7 @@ import { IntegrationsSettings } from "./IntegrationsSettings";
 import type { RunAuth } from "@/lib/runner";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
-import { ErrorNote, Meter, SkeletonRows } from "./ui";
+import { Button, ErrorNote, Meter, SkeletonRows } from "./ui";
 import { WorkspaceAvatar, avatarFromFile } from "./WorkspaceAvatar";
 import {
   atLeast,
@@ -42,9 +42,8 @@ const inviteLink = (token: string) => `${window.location.origin}/?invite=${token
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button
-      type="button"
-      className="aw-btn aw-btn--secondary aw-btn--sm"
+    <Button
+      variant="secondary" size="sm"
       onClick={() =>
         navigator.clipboard.writeText(text).then(() => {
           setCopied(true);
@@ -53,7 +52,7 @@ function CopyButton({ text }: { text: string }) {
       }
     >
       {copied ? "Copied" : "Copy link"}
-    </button>
+    </Button>
   );
 }
 
@@ -149,9 +148,9 @@ export function MembersPage({
             }}
           >
             <input id="ws-name" value={name} onChange={(e) => setName(e.target.value)} className="aw-input" required />
-            <button type="submit" className="aw-btn aw-btn--secondary" disabled={name.trim() === ws.name}>
+            <Button type="submit" variant="secondary" disabled={name.trim() === ws.name}>
               Save
-            </button>
+            </Button>
           </form>
         ) : (
           <p id="ws-name" className="text-[16px] text-ink">
@@ -269,9 +268,8 @@ export function MembersPage({
                     </td>
                     <td className="text-right whitespace-nowrap">
                       {m.role === "owner" ? null : self ? (
-                        <button
-                          type="button"
-                          className="aw-btn aw-btn--secondary aw-btn--sm"
+                        <Button
+                          variant="secondary" size="sm"
                           onClick={async () => {
                             if (await askConfirm({ title: `Leave ${ws.name}?`, action: "Leave" })) act(async () => {
                               await removeMember(sb, ws.id, userId);
@@ -280,17 +278,16 @@ export function MembersPage({
                           }}
                         >
                           Leave workspace
-                        </button>
+                        </Button>
                       ) : isAdmin ? (
-                        <button
-                          type="button"
-                          className="aw-btn aw-btn--secondary aw-btn--sm"
+                        <Button
+                          variant="secondary" size="sm"
                           onClick={async () => {
                             if (await askConfirm({ title: `Remove ${m.email ?? "this member"}?`, action: "Remove" })) act(() => removeMember(sb, ws.id, m.user_id), "Member removed.");
                           }}
                         >
                           Remove
-                        </button>
+                        </Button>
                       ) : null}
                     </td>
                   </tr>
@@ -322,9 +319,9 @@ export function MembersPage({
               className="aw-input"
             />
             <Dropdown<Role> label="Role" className="aw-dropdown--field sm:w-40" value={role} onChange={setRole} options={ROLES.filter((r) => r.id !== "owner").map((r) => ({ id: r.id, label: r.label }))} />
-            <button type="submit" className="aw-btn aw-btn--primary">
+            <Button type="submit" variant="primary">
               Create invite
-            </button>
+            </Button>
           </form>
           {made ? (
             <div className="aw-callout flex flex-col gap-3 text-[15px]!">
@@ -358,9 +355,8 @@ export function MembersPage({
                       <td className="text-right whitespace-nowrap">
                         <span className="inline-flex gap-2">
                           <CopyButton text={inviteLink(i.token)} />
-                          <button
-                            type="button"
-                            className="aw-btn aw-btn--secondary aw-btn--sm"
+                          <Button
+                            variant="secondary" size="sm"
                             onClick={() =>
                               act(async () => {
                                 await revokeInvite(sb, i.id);
@@ -369,7 +365,7 @@ export function MembersPage({
                             }
                           >
                             Revoke
-                          </button>
+                          </Button>
                         </span>
                       </td>
                     </tr>

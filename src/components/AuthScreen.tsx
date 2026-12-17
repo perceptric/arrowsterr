@@ -7,7 +7,7 @@ import { passwordProblem, strength } from "@/lib/passwordCheck";
 import { Logo } from "./Logo";
 import { Turnstile } from "./Turnstile";
 import { errorText, httpError } from "@/lib/errors";
-import { ErrorNote } from "./ui";
+import { Button, ErrorNote } from "./ui";
 
 type Mode = "signin" | "signup" | "forgot" | "link";
 
@@ -326,7 +326,7 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
 
   const [title, sub] = TITLES[mode];
   return (
-    <main className="grid min-h-screen bg-surface lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+    <main className="grid min-h-screen bg-paper lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <Showcase />
       <section className="flex items-center justify-center px-5 py-10 sm:px-8">
         <div className="flex w-full max-w-[400px] flex-col gap-6">
@@ -346,7 +346,7 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
           {mode === "signin" || mode === "signup" ? (
             <>
               {/* Google's full-page sign-in: the person picks an account on Google, then comes back here. */}
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--block gap-3" onClick={google} disabled={busy}>
+              <Button variant="secondary" block className="gap-3" onClick={google} disabled={busy}>
                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48">
                   <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
                   <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
@@ -354,9 +354,9 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
                   <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
                 </svg>
                 Continue with Google
-              </button>
+              </Button>
               {canPasskey && mode === "signin" ? (
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--block gap-3" onClick={passkey} disabled={busy}>
+                <Button variant="secondary" block className="gap-3" onClick={passkey} disabled={busy}>
                   <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <circle cx="9" cy="8" r="4" />
                     <path d="M3 20c0-3.3 2.7-6 6-6 1.2 0 2.3.3 3.2.9" />
@@ -364,7 +364,7 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
                     <path d="M17.5 17v4M17.5 19h2" />
                   </svg>
                   Sign in with a passkey
-                </button>
+                </Button>
               ) : null}
               <div className="flex items-center gap-3 text-[12px] text-muted">
                 <span className="h-px flex-1 bg-rule" />
@@ -393,9 +393,9 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
             {turnstileSiteKey ? <Turnstile siteKey={turnstileSiteKey} round={round} onToken={onToken} /> : null}
             {error ? <ErrorNote error={error} /> : null}
             {sent ? <p className="aw-callout text-[14px]!">{sent}</p> : null}
-            <button type="submit" className="aw-btn aw-btn--primary aw-btn--block mt-1" disabled={busy}>
+            <Button type="submit" variant="primary" block className="mt-1" disabled={busy}>
               {busy ? "Please wait..." : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : mode === "link" ? "Email me a sign-in link" : "Send reset link"}
-            </button>
+            </Button>
           </form>
           {sent && (mode === "link" || mode === "signup") ? (
             <form onSubmit={verify} className="flex flex-col gap-3">
@@ -413,9 +413,9 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
                 className="aw-input aw-mono text-center text-[22px] tracking-[0.3em]"
               />
-              <button type="submit" className="aw-btn aw-btn--secondary aw-btn--block" disabled={busy || code.length < 6}>
+              <Button type="submit" variant="secondary" block disabled={busy || code.length < 6}>
                 {busy ? "Checking..." : "Continue"}
-              </button>
+              </Button>
             </form>
           ) : null}
           <div className="flex flex-col gap-3 border-t border-rule-faint pt-5 text-[14px] text-body">
@@ -490,9 +490,9 @@ export function NewPassword({ sb, onDone }: { sb: SupabaseClient; onDone: () => 
       <form onSubmit={submit} className="flex flex-col gap-5">
         <PasswordField id="new-password" label="New password" value={password} onChange={setPassword} autoComplete="new-password" autoFocus meter />
         {error ? <ErrorNote error={error} /> : null}
-        <button type="submit" className="aw-btn aw-btn--primary aw-btn--block" disabled={busy}>
+        <Button type="submit" variant="primary" block disabled={busy}>
           {busy ? "Saving..." : "Save password"}
-        </button>
+        </Button>
       </form>
     </Frame>
   );
@@ -541,9 +541,9 @@ export function CodeCheck({ sb, onDone }: { sb: SupabaseClient; onDone: () => vo
           className="aw-input aw-mono text-center text-[22px] tracking-[0.3em]"
         />
         {error ? <ErrorNote error={error} /> : null}
-        <button type="submit" className="aw-btn aw-btn--primary aw-btn--block" disabled={busy || code.length !== 6}>
+        <Button type="submit" variant="primary" block disabled={busy || code.length !== 6}>
           {busy ? "Checking..." : "Continue"}
-        </button>
+        </Button>
         <button type="button" className="aw-text-link text-[13px]" onClick={() => sb.auth.signOut()}>
           Sign out
         </button>

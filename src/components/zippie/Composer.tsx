@@ -129,8 +129,8 @@ export function Composer({
                 <div className="zp-slash__prev">
                   <b>{sel.title}</b>
                   <span className="flex flex-wrap gap-1">
-                    <span className="zp-badge">{SPEED[sel.speed]}</span>
-                    <span className="zp-badge">{sel.scope === "system" ? (GROUPS.find((g) => g.key === sel.group)?.label ?? "System") : sel.scope === "workspace" ? "Workspace" : "Personal"}</span>
+                    <span className="aw-tag">{SPEED[sel.speed]}</span>
+                    <span className="aw-tag">{sel.scope === "system" ? (GROUPS.find((g) => g.key === sel.group)?.label ?? "System") : sel.scope === "workspace" ? "Workspace" : "Personal"}</span>
                   </span>
                   <span className="wrap-break-word">{sel.description}</span>
                 </div>
@@ -193,7 +193,7 @@ export function Composer({
           className="zp-cbox__input tw-bare"
         />
         <div className="zp-cbox__bar">
-          <button type="button" className="zp-icon-btn" aria-label="Skills" title="Skills (/)" onMouseDown={(e) => e.preventDefault()} onClick={() => setMenu(menu ? null : { q: "", i: 0 })}>
+          <button type="button" className="aw-iconbtn" aria-label="Skills" title="Skills (/)" onMouseDown={(e) => e.preventDefault()} onClick={() => setMenu(menu ? null : { q: "", i: 0 })}>
             <Icon d={I.box} size={16} />
           </button>
           <span className="flex-1" />

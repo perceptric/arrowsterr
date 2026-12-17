@@ -27,7 +27,7 @@ import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { BrandLogo } from "../BrandLogo";
 import { Modal } from "../reports/Dialog";
-import { Chevron, ErrorNote, favicon, SkeletonRows, Thinking } from "../ui";
+import { Button, Chevron, ErrorNote, favicon, SkeletonRows, Thinking } from "../ui";
 import { GA4_LOGO, propertyName, type Call, type Status } from "./google";
 import { AddFilter, ago, compact, FilterChips, GranPick, HeadTools, isoToday, LineChart, longKey, pathOf, shortKey, pinsAt, place, RangePicker, rate, ReportTable, Switch, TableTabs, Tiles, usePageActions, whole, type Col, type CsvRef, type Line, type Metric } from "./Report";
 import { ResearchPanel, type Researched } from "./ResearchPanel";
@@ -364,12 +364,12 @@ function SearchType({ type, compare, range, onClose, onApply }: { type: GscType;
       </div>
       {tab === "compare" ? <p className="aw-small">{dates(compareRange(range, c))}</p> : null}
       <div className="tw-modal__actions">
-        <button type="button" className="aw-btn aw-btn--secondary" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
-        </button>
-        <button type="button" className="aw-btn aw-btn--primary" onClick={() => onApply(t, c)}>
+        </Button>
+        <Button variant="primary" onClick={() => onApply(t, c)}>
           Apply
-        </button>
+        </Button>
       </div>
     </Modal>
   );

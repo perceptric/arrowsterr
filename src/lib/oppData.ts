@@ -18,9 +18,9 @@ export type OppItem = CalendarItem & {
 export type OppCluster = { id: string; name: string; theme: string | null; pillar: string | null; score: number; position: number; updates: boolean };
 
 export const LEVELS: Record<Level, { label: string; tone: string; rank: number }> = {
-  high: { label: "High", tone: "aw-status--ranked", rank: 3 },
-  medium: { label: "Medium", tone: "aw-status--warn", rank: 2 },
-  low: { label: "Low", tone: "aw-status--pending", rank: 1 },
+  high: { label: "High", tone: "aw-tag--pos", rank: 3 },
+  medium: { label: "Medium", tone: "aw-tag--warn", rank: 2 },
+  low: { label: "Low", tone: "aw-tag--muted", rank: 1 },
 };
 export const STAGE_LABEL: Record<"bofu" | "mofu" | "tofu", string> = { bofu: "Buy", mofu: "Compare", tofu: "Learn" };
 

@@ -10,6 +10,7 @@ import { isAutopilot, splitChats, STATE_DOT, STATE_LABEL, type WritingPiece } fr
 import { Pop } from "../Pickers";
 import { goTo, I, Icon } from "./Cards";
 import { useZippie, useZippieMaybe } from "./ZippieContext";
+import { Button } from "@/components/ui";
 
 const openPiece = (itemId: string) => goTo(`/drafts?item=${itemId}`);
 
@@ -66,7 +67,7 @@ export function RecentWriting() {
           return (
             <li key={t.id} className="not-first:border-t not-first:border-rule-faint">
               <button type="button" className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-surface-2" onClick={() => z.openThread(t.id)}>
-                <span className={`grid h-8 w-8 flex-none place-items-center rounded-aw ${auto ? "bg-surface-2 text-body" : "bg-brand-bg text-brand"}`}>
+                <span className={`grid h-8 w-8 flex-none place-items-center rounded-aw ${auto ? "bg-surface-2 text-body" : "bg-brand-pale text-brand"}`}>
                   <Icon d={auto ? I.clock : I.chat} size={16} />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -131,10 +132,10 @@ export function ChatsAboutPiece({ itemId }: { itemId: string }) {
   const n = chats.length;
   return (
     <>
-      <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={(e) => (n === 1 ? open(chats[0].id) : setAt(e.currentTarget.getBoundingClientRect()))} title={n === 1 ? `Open "${chats[0].title}" in Zippie` : "Chats about this article"}>
+      <Button variant="ghost" size="sm" onClick={(e) => (n === 1 ? open(chats[0].id) : setAt(e.currentTarget.getBoundingClientRect()))} title={n === 1 ? `Open "${chats[0].title}" in Zippie` : "Chats about this article"}>
         <Icon d={I.chat} size={14} />
         {n === 1 ? "1 chat about this article" : `${n} chats about this article`}
-      </button>
+      </Button>
       {at ? (
         <Pop anchor={at} onClose={() => setAt(null)} width={280} label="Chats about this article">
           <div className="aw-pop__list" role="menu">

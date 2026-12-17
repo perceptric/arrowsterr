@@ -10,7 +10,7 @@ import { Dropdown } from "./Pickers";
 import { Ga4Report } from "./analytics/Ga4Report";
 import { ga4Properties, GA4_LOGO, GSC_LOGO, propertyName, type Call, type Status } from "./analytics/google";
 import { GscReport } from "./analytics/GscReport";
-import { ErrorNote, favicon, Seg, Thinking } from "./ui";
+import { Button, ErrorNote, favicon, Seg, Thinking } from "./ui";
 import { errorText, httpError } from "@/lib/errors";
 
 // Visibility › Analytics: Search Console and Google Analytics 4 inside Arrowsterr, each as its own report read live
@@ -200,10 +200,10 @@ function Setup({ status, canEdit, call, brandName, onDone, onClose }: { status: 
             ) : !status.ready ? (
               <p className="aw-small">Google sign-in isn&apos;t set up on this server yet.</p>
             ) : (
-              <button type="button" className="aw-btn aw-btn--primary" onClick={signIn} disabled={busy}>
+              <Button variant="primary" onClick={signIn} disabled={busy}>
                 <BrandLogo src={GOOGLE_LOGO} name="Google" size={16} />
                 {busy ? "Opening Google..." : status.connected ? "Sign in again to add Search Console" : "Continue with Google"}
-              </button>
+              </Button>
             )}
             {error ? <ErrorNote error={error} /> : null}
           </div>
@@ -234,9 +234,9 @@ function Setup({ status, canEdit, call, brandName, onDone, onClose }: { status: 
           {canEdit ? <Picks status={status} call={call} onDone={onDone} /> : <p className="aw-small text-center">Ask an editor to pick the site and GA4 property.</p>}
           {error ? <ErrorNote error={error} /> : null}
           {onClose ? (
-            <button type="button" className="aw-btn aw-btn--secondary self-center" onClick={onClose}>
+            <Button variant="secondary" className="self-center" onClick={onClose}>
               Back to the report
-            </button>
+            </Button>
           ) : null}
         </div>
       }
@@ -325,9 +325,9 @@ function Picks({ status, call, onDone }: { status: Status; call: Call; onDone: (
       {[gsc.error, ga4.error, error].filter(Boolean).map((m) => (
         <ErrorNote key={m} error={m} />
       ))}
-      <button type="button" className="aw-btn aw-btn--primary aw-btn--block" onClick={start} disabled={busy || !loaded || (!gsc.pick && !ga4.pick)}>
+      <Button variant="primary" block onClick={start} disabled={busy || !loaded || (!gsc.pick && !ga4.pick)}>
         {busy ? "Starting..." : "Start syncing"}
-      </button>
+      </Button>
     </>
   );
 }

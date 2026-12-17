@@ -84,7 +84,7 @@ import { ShoppingPage } from "./ShoppingPage";
 import { shopOn, type ShopMode } from "@/lib/shopDetect";
 import { CONTENT_ALIASES, CONTENT_SLUGS, type ContentPage } from "@/lib/contentRoutes";
 import { errorText } from "@/lib/errors";
-import { ErrorBoundary, ErrorNote } from "./ui";
+import { Button, ErrorBoundary, ErrorNote } from "./ui";
 
 export type { Brand } from "@/lib/db";
 type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "gap" | ContentPage | "summary" | ZippiePageId | SettingsTab;
@@ -876,21 +876,19 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               <span>{limitHit?.error ? errorText(limitHit.error) : (plan?.plan === "trial" ? "Your free trial has ended. Pick a plan to keep going. Your data is safe." : "This workspace is read-only. Pick a plan to keep going. Your data is safe.")}</span>
               <span className="flex items-center gap-3">
                 {limitHit?.packs ? (
-                  <button
-                    type="button"
-                    className="aw-btn aw-btn--primary aw-btn--sm"
+                  <Button
+                    variant="primary" size="sm"
                     onClick={() => {
                       setLimitHit(null);
                       go("billing");
                     }}
                   >
                     Buy tasks
-                  </button>
+                  </Button>
                 ) : null}
                 {limitHit?.boost && atLeast(ws.role, "admin") ? (
-                  <button
-                    type="button"
-                    className="aw-btn aw-btn--primary aw-btn--sm"
+                  <Button
+                    variant="primary" size="sm"
                     disabled={boosting}
                     onClick={async () => {
                       setBoosting(true);
@@ -909,18 +907,17 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                     }}
                   >
                     {boosting ? "Opening..." : `Boost to ${PLANS[limitHit.boost].name}`}
-                  </button>
+                  </Button>
                 ) : (
-                  <button
-                    type="button"
-                    className="aw-btn aw-btn--primary aw-btn--sm"
+                  <Button
+                    variant="primary" size="sm"
                     onClick={() => {
                       setLimitHit(null);
                       go("billing");
                     }}
                   >
                     {limitHit ? "See plans" : "Pick a plan"}
-                  </button>
+                  </Button>
                 )}
                 {limitHit ? (
                   <button type="button" className="aw-text-link" onClick={() => setLimitHit(null)}>
@@ -1372,15 +1369,17 @@ function Sidebar({
         ) : null}
       </div>
 
-      <div className={`${menu ? "grid" : "hidden"} aw-side-tabs md:grid`} role="tablist" aria-label="Home or Zippie">
-        <button type="button" role="tab" aria-selected={!isZippie(page)} onClick={() => onPage(lastHome)}>
-          <NavIcon name="home" />
-          Home
-        </button>
-        <button type="button" role="tab" aria-selected={isZippie(page)} onClick={() => onPage("zippie")}>
-          <NavIcon name="spark" />
-          Zippie
-        </button>
+      <div className={`${menu ? "block" : "hidden"} mx-0.5 mt-2 mb-2.5 md:block`}>
+        <div className="aw-seg aw-seg--block" role="tablist" aria-label="Home or Zippie">
+          <button type="button" role="tab" aria-selected={!isZippie(page)} onClick={() => onPage(lastHome)}>
+            <NavIcon name="home" />
+            Home
+          </button>
+          <button type="button" role="tab" aria-selected={isZippie(page)} onClick={() => onPage("zippie")}>
+            <NavIcon name="spark" />
+            Zippie
+          </button>
+        </div>
       </div>
 
       {isZippie(page) ? (

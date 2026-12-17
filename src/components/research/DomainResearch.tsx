@@ -13,7 +13,7 @@ import { BrandLogo } from "../BrandLogo";
 import { TrendChart } from "../TrendChart";
 import { Sheet, type Col } from "../Sheet";
 import { EmptyScreen } from "../Drawing";
-import { BusyButton, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking } from "../ui";
+import { BusyButton, Button, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking } from "../ui";
 import { BulkDomains } from "./Bulk";
 import { flag, KdDot, short } from "./KeywordOverview";
 import { BAR_BUTTON, BAR_FIELD, BAR_INPUT, downloadCsv, KeywordLink, post } from "./shared";
@@ -262,7 +262,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
               <BrandLogo src={favicon(report.domain.split("/")[0])} name={report.domain} size={28} />
               <div className="flex flex-col">
                 <h2 className="aw-h3">
-                  {report.domain} {own ? <span className="aw-badge align-middle">You</span> : null}
+                  {report.domain} {own ? <span className="aw-tag aw-tag--brand align-middle">You</span> : null}
                   {report.scope && report.scope !== "domain" ? <span className="aw-tag ml-2 align-middle">{SCOPES.find((x) => x.id === report.scope)?.label}</span> : null}
                 </h2>
                 <span className="text-[13px] text-muted">
@@ -317,9 +317,9 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
               />
             }
             action={
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => exportCsv(report, tab)}>
+              <Button variant="secondary" size="sm" onClick={() => exportCsv(report, tab)}>
                 Export CSV
-              </button>
+              </Button>
             }
           >
             {tab === "keywords" ? (

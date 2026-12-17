@@ -24,7 +24,7 @@ import { docWords } from "@/lib/articleGrid";
 import { Embed, Note } from "../research/writerNodes";
 import { post } from "../research/shared";
 import { usePoll } from "../writer/parts";
-import { toast } from "../ui";
+import { Button, toast } from "../ui";
 import { VisualImage } from "./VisualImage";
 import { AssistButtons, AssistCard, type Assist } from "./AiAssist";
 import { NOT_READY, errorText, httpError } from "@/lib/errors";
@@ -477,9 +477,8 @@ export function PlainEditor({
         {editor && !canEdit && onComment ? <CommentButton editor={editor} onComment={onComment} /> : null}
         {editor && canEdit && assist ? <AssistButtons editor={editor} assist={assist} /> : null}
         {editor && canEdit && agentOn ? (
-          <button
-            type="button"
-            className="aw-btn aw-btn--secondary aw-btn--sm ml-auto"
+          <Button
+            variant="secondary" size="sm" className="ml-auto"
             title="Screenshots, charts and diagrams where they help the reader"
             disabled={visuals !== "idle"}
             aria-busy={visuals !== "idle" || undefined}
@@ -487,7 +486,7 @@ export function PlainEditor({
           >
             {visuals === "idle" ? null : <span className="aw-spin" aria-hidden="true" />}
             {visuals === "idle" ? "Add visuals" : "Adding visuals..."}
-          </button>
+          </Button>
         ) : null}
         {editor && picked ? <ImagePanel editor={editor} alt={String(picked.attrs.alt ?? "")} caption={String(picked.attrs.caption ?? "")} /> : null}
       </div>
@@ -567,9 +566,9 @@ function ImagePanel({ editor, alt, caption }: { editor: Editor; alt: string; cap
           Caption
         </label>
         <input id={`${id}-caption`} className={input} value={caption} placeholder="Shown under the image" onChange={(e) => set({ caption: e.target.value })} />
-        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" aria-label="Remove image" onClick={() => editor.chain().focus().deleteSelection().run()}>
+        <Button variant="secondary" size="sm" aria-label="Remove image" onClick={() => editor.chain().focus().deleteSelection().run()}>
           Remove
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -663,9 +662,9 @@ function PlainToolbar({ editor, onImage, onComment }: { editor: Editor; onImage:
             aria-label="Link to"
             className="aw-input h-8! w-56 py-0! text-[13px]!"
           />
-          <button type="submit" className="aw-btn aw-btn--secondary aw-btn--sm">
+          <Button type="submit" variant="secondary" size="sm">
             Add link
-          </button>
+          </Button>
         </form>
       ) : null}
     </div>

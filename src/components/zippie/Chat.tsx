@@ -171,13 +171,13 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
       <header className="zp-panel__head">
         <Zippie size={22} mood={z.busy ? "thinking" : "idle"} />
         <h2 className="min-w-0 flex-1 text-[13.5px] font-semibold text-ink wrap-break-word">{title}</h2>
-        <button type="button" className="zp-icon-btn" onClick={z.newChat} aria-label="New chat" title="New chat">
+        <button type="button" className="aw-iconbtn" onClick={z.newChat} aria-label="New chat" title="New chat">
           <Icon d={I.plus} size={16} />
         </button>
-        <button type="button" className="zp-icon-btn" onClick={onOpenFull} aria-label="Open in Zippie" title="Open in Zippie">
+        <button type="button" className="aw-iconbtn" onClick={onOpenFull} aria-label="Open in Zippie" title="Open in Zippie">
           <Icon d={I.expand} size={15} />
         </button>
-        <button type="button" className="zp-icon-btn" onClick={() => z.setPanel(false)} aria-label="Close" title="Close (Esc)">
+        <button type="button" className="aw-iconbtn" onClick={() => z.setPanel(false)} aria-label="Close" title="Close (Esc)">
           <Icon d={I.x} size={16} />
         </button>
       </header>

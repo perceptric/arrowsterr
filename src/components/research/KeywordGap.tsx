@@ -11,7 +11,7 @@ import type { RunAuth } from "@/lib/runner";
 import { useStash } from "@/lib/stash";
 import { BrandLogo } from "../BrandLogo";
 import { Sheet, type Col } from "../Sheet";
-import { BusyButton, CalendarIcon, Card, ErrorNote, favicon, RIVAL_COLOR, Thinking, YOU_COLOR } from "../ui";
+import { BusyButton, Button, CalendarIcon, Card, ErrorNote, favicon, RIVAL_COLOR, Thinking, YOU_COLOR } from "../ui";
 import { BAR_BUTTON, BAR_INPUT, Difficulty, downloadCsv, fmtNum, KeywordLink, post } from "./shared";
 import { errorText } from "@/lib/errors";
 
@@ -213,15 +213,14 @@ export function KeywordGap({
           <Card
             title={labels[tab]}
             action={
-              <button
-                type="button"
-                className="aw-btn aw-btn--secondary aw-btn--sm"
+              <Button
+                variant="secondary" size="sm"
                 onClick={() =>
                   downloadCsv(`keyword-gap-${site.domain}-${result!.them}-${tab}.csv`, ["keyword", "volume", "difficulty", "intent", themName, me.name, `${themName} page`], rows.map((r) => [r.keyword, r.volume, r.kd, r.intent, r.them, r.you, r.url]))
                 }
               >
                 Export CSV
-              </button>
+              </Button>
             }
           >
             {picked.size && canEdit ? (
@@ -270,7 +269,7 @@ export function Venn({ them, you, themLogo, youLogo, counts, tab, onTab }: { the
   const text = (x: number, y: number, lines: string[], n: number, color: string, size = 30) => (
     <g pointerEvents="none" textAnchor="middle">
       {lines.map((l, i) => (
-        <text key={i} x={x} y={y + i * 16} fontSize="13" fill="var(--aw-body)">
+        <text key={i} x={x} y={y + i * 16} fontSize="13" fill="var(--body)">
           {l}
         </text>
       ))}
@@ -323,7 +322,7 @@ export function Venn({ them, you, themLogo, youLogo, counts, tab, onTab }: { the
               <rect x="0" y="190" width="760" height="190" fill="#fff" />
               <rect x="0" y="0" width="760" height="190" {...fill(RIVAL_COLOR, "weaker")} {...region("weaker")} />
               <rect x="0" y="190" width="760" height="190" {...fill(YOU_COLOR, "lead")} {...region("lead")} />
-              <line x1="0" y1="190" x2="760" y2="190" stroke="var(--aw-rule)" pointerEvents="none" />
+              <line x1="0" y1="190" x2="760" y2="190" stroke="var(--line)" pointerEvents="none" />
             </g>
           </g>
           <circle cx="290" cy="190" r="180" fill="none" stroke={RIVAL_COLOR} strokeWidth={tab === "missing" ? 2.5 : 1.5} pointerEvents="none" />

@@ -7,7 +7,7 @@ import { Dropdown } from "./Pickers";
 import { downloadCsv } from "./research/shared";
 import { atLeast, getUsage, getWorkspaceSettings, topicsOf, type Brand, type Workspace } from "@/lib/db";
 import { mergePrompts, promptsFromCsv } from "@/lib/csvImport";
-import { BusyButton, ErrorNote, SkeletonRows } from "./ui";
+import { BusyButton, Button, ErrorNote, SkeletonRows } from "./ui";
 import { errorText } from "@/lib/errors";
 
 const day = () => new Date().toISOString().slice(0, 10);
@@ -176,9 +176,9 @@ export function ExportsSettings({ sb, ws, brands, onBrand }: { sb: SupabaseClien
                   <div className="aw-small">Every brand&apos;s prompts with their topics.</div>
                 </td>
                 <td className="text-right">
-                  <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy)} onClick={exportPrompts}>
+                  <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={exportPrompts}>
                     Download CSV
-                  </button>
+                  </Button>
                 </td>
               </tr>
               <tr>
@@ -213,9 +213,9 @@ export function ExportsSettings({ sb, ws, brands, onBrand }: { sb: SupabaseClien
                   </div>
                 </td>
                 <td className="text-right align-top">
-                  <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy) || !brand} onClick={exportAnswers}>
+                  <Button variant="secondary" size="sm" disabled={Boolean(busy) || !brand} onClick={exportAnswers}>
                     {busy === "answers" ? "Getting..." : "Download CSV"}
-                  </button>
+                  </Button>
                 </td>
               </tr>
               <tr>
@@ -224,9 +224,9 @@ export function ExportsSettings({ sb, ws, brands, onBrand }: { sb: SupabaseClien
                   <div className="aw-small">Every planned page across your websites.</div>
                 </td>
                 <td className="text-right">
-                  <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy)} onClick={exportPlan}>
+                  <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={exportPlan}>
                     {busy === "plan" ? "Getting..." : "Download CSV"}
-                  </button>
+                  </Button>
                 </td>
               </tr>
             </tbody>
@@ -247,10 +247,10 @@ type Action = {
   error?: string | null;
 };
 const STATUS: Record<Action["status"], { label: string; tone: string }> = {
-  running: { label: "Running", tone: "aw-status--pending" },
-  done: { label: "Done", tone: "aw-status--ranked" },
-  failed: { label: "Failed", tone: "aw-status--missed" },
-  limited: { label: "Stopped at daily limit", tone: "aw-status--warn" },
+  running: { label: "Running", tone: "aw-tag--muted" },
+  done: { label: "Done", tone: "aw-tag--pos" },
+  failed: { label: "Failed", tone: "aw-tag--neg" },
+  limited: { label: "Stopped at daily limit", tone: "aw-tag--warn" },
 };
 
 /** What Arrowsterr has been doing in the background: checks, plan builds, briefs and bulk analyses. */
@@ -384,7 +384,7 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
                     {a.status === "failed" && a.error ? <div className="text-[12px] text-neg">{errorText(a.error)}</div> : null}
                   </td>
                   <td className="whitespace-nowrap">
-                    <span className={`aw-status ${STATUS[a.status]?.tone ?? ""}`}>{STATUS[a.status]?.label ?? a.status}</span>
+                    <span className={`aw-tag ${STATUS[a.status]?.tone ?? ""}`}>{STATUS[a.status]?.label ?? a.status}</span>
                   </td>
                   <td className="aw-num text-right whitespace-nowrap text-muted">{when(a.at)}</td>
                 </tr>

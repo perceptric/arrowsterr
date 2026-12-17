@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import type { RunAuth } from "@/lib/runner";
 import { EmptyScreen } from "../Drawing";
-import { ErrorNote, Thinking } from "../ui";
+import { Button, ErrorNote, Thinking } from "../ui";
 import { Confirm, Modal } from "./Dialog";
 import { LinkSettings, type LinkLock } from "./LinkSettings";
 import { ago, post } from "./reportApi";
@@ -73,11 +73,11 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
   const brandName = (id: string | null) => brands.find((b) => b.id === id)?.name ?? "–";
   const state = (l: LinkRow) =>
     l.revoked_at ? (
-      <span className="aw-status aw-status--missed">Revoked</span>
+      <span className="aw-tag aw-tag--neg">Revoked</span>
     ) : expired(l, now) ? (
-      <span className="aw-status aw-status--warn">Expired</span>
+      <span className="aw-tag aw-tag--warn">Expired</span>
     ) : (
-      <span className="aw-status aw-status--ranked">Open</span>
+      <span className="aw-tag aw-tag--pos">Open</span>
     );
 
   return (
@@ -108,7 +108,7 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
                   <tr key={l.id}>
                     <td className="font-medium text-ink">
                       {TITLES[l.kind ?? ""] ?? "Client report"}
-                      {l.locked ? <span className="aw-status aw-status--pending ml-2 align-middle">Password</span> : null}
+                      {l.locked ? <span className="aw-tag aw-tag--muted ml-2 align-middle">Password</span> : null}
                     </td>
                     <td>{brandName(l.brand_id)}</td>
                     <td className="text-[13px] text-muted">{day(l.created_at)}</td>
@@ -120,18 +120,18 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
                     <td className="text-right">
                       <span className="inline-flex items-center gap-2">
                         {open ? (
-                          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => copy(l)}>
+                          <Button variant="secondary" size="sm" onClick={() => copy(l)}>
                             {copied === l.id ? "Copied" : "Copy link"}
-                          </button>
+                          </Button>
                         ) : null}
                         {open && canEdit ? (
                           <>
-                            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => setEditing(l)}>
+                            <Button variant="ghost" size="sm" onClick={() => setEditing(l)}>
                               Settings
-                            </button>
-                            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => setRevoking(l)}>
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => setRevoking(l)}>
                               Revoke
-                            </button>
+                            </Button>
                           </>
                         ) : null}
                       </span>

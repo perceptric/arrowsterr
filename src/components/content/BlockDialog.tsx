@@ -6,6 +6,7 @@ import { BLOCK_INFO, blockProblems, cleanSpec, DEFAULT_SPEC, LIMITS, themedBlock
 import { cleanKit, type BrandKit } from "@/lib/brandKit";
 import type { CalculatorSpec } from "@/lib/interactiveTemplates";
 import { Modal } from "../reports/Dialog";
+import { Button } from "@/components/ui";
 
 // Add or change an interactive block (blockTemplates.ts): the block's settings on one side and a live preview on
 // the other, running in the same sandbox as the article. Done puts the block in the article in the brand's colors.
@@ -65,12 +66,12 @@ export function BlockDialog({ kind, initial, kit, onDone, onClose }: { kind: Blo
           </ul>
         ) : null}
         <div className="flex justify-end gap-2">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={problems.length > 0}>
+          </Button>
+          <Button type="submit" variant="primary" size="sm" disabled={problems.length > 0}>
             {initial ? "Save block" : "Add block"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -137,7 +138,7 @@ function Rows<T>({ label, rows, max, make, onChange, render }: { label: string; 
       {rows.map((r, i) => (
         <div key={i} className="flex items-start gap-2 rounded-aw border border-rule-faint p-2">
           <div className="flex min-w-0 flex-1 flex-col gap-2">{render(r, (n) => onChange(rows.map((x, j) => (j === i ? n : x))), i)}</div>
-          <button type="button" className="aw-icon-btn flex h-8 w-8 shrink-0 items-center justify-center" aria-label={`Remove ${i + 1}`} title="Remove" disabled={rows.length <= 1} onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+          <button type="button" className="aw-iconbtn aw-iconbtn--xs flex h-8 w-8 shrink-0 items-center justify-center" aria-label={`Remove ${i + 1}`} title="Remove" disabled={rows.length <= 1} onClick={() => onChange(rows.filter((_, j) => j !== i))}>
             <X />
           </button>
         </div>

@@ -6,7 +6,7 @@ import { EmptyNote } from "../Drawing";
 import { Markdown } from "../Markdown";
 import { I, Icon, readFile } from "./Cards";
 import { useZippie, type KnowledgeRow } from "./ZippieContext";
-import { BusyButton, ErrorNote } from "../ui";
+import { BusyButton, Button, ErrorNote } from "../ui";
 import { errorText } from "@/lib/errors";
 
 export const TREE_W = 288;
@@ -90,9 +90,9 @@ export function KnowledgePage() {
     return (
       <>
         <div className="zp-tree__head">
-          <span className="zp-lbl flex-1 px-2">{label}</span>
+          <span className="aw-micro flex-1 px-2">{label}</span>
           {z.canEdit ? (
-            <button type="button" className="zp-icon-btn zp-icon-btn--sm" onClick={() => void create(scope)} aria-label={`New ${label.toLowerCase()} page`} title={`New ${label.toLowerCase()} page`}>
+            <button type="button" className="aw-iconbtn aw-iconbtn--sm" onClick={() => void create(scope)} aria-label={`New ${label.toLowerCase()} page`} title={`New ${label.toLowerCase()} page`}>
               <Icon d={I.plus} size={14} />
             </button>
           ) : null}
@@ -118,12 +118,12 @@ export function KnowledgePage() {
     <div className="zp-split">
       <aside className="zp-tree" style={{ width: TREE_W }} aria-label="Knowledge pages">
         <div className="flex gap-1 px-1 pt-3">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm flex-1" onClick={() => fileInput.current?.click()} disabled={!z.canEdit || Boolean(busy)}>
+          <Button variant="secondary" size="sm" className="flex-1" onClick={() => fileInput.current?.click()} disabled={!z.canEdit || Boolean(busy)}>
             <Icon d={I.upload} size={13} /> Upload
-          </button>
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm flex-1" onClick={() => void addLink()} disabled={!z.canEdit || Boolean(busy)}>
+          </Button>
+          <Button variant="secondary" size="sm" className="flex-1" onClick={() => void addLink()} disabled={!z.canEdit || Boolean(busy)}>
             <Icon d={I.link} size={13} /> Link
-          </button>
+          </Button>
           <input ref={fileInput} type="file" multiple accept={FILE_TYPES} className="hidden" onChange={(e) => (void upload(e.target.files), (e.target.value = ""))} />
         </div>
         {group("workspace", "Workspace")}
@@ -199,12 +199,12 @@ function Page({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted: () => void }) 
   return (
     <div className="zp-pane__in">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`zp-badge ${doc.scope === "workspace" ? "zp-badge--brand" : ""}`}>{doc.scope === "workspace" ? "Shared with the team" : "Only you"}</span>
+        <span className={`aw-tag ${doc.scope === "workspace" ? "aw-tag--brand" : ""}`}>{doc.scope === "workspace" ? "Shared with the team" : "Only you"}</span>
         {doc.source ? <span className="text-[12px] text-muted wrap-anywhere">{doc.kind === "url" ? doc.source : `From ${doc.source}`}</span> : null}
         <span className="text-[12px] text-faint">{state}</span>
         <span className="ml-auto flex items-center gap-2">
           {editable ? (
-            <span className="zp-seg">
+            <span className="aw-seg aw-seg--sm">
               <button type="button" aria-pressed={mode === "read"} onClick={() => setMode("read")}>
                 Preview
               </button>
@@ -216,7 +216,7 @@ function Page({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted: () => void }) 
           {editable ? (
             <button
               type="button"
-              className="zp-icon-btn"
+              className="aw-iconbtn"
               aria-label="Delete page"
               title="Delete page"
               onClick={async () => {

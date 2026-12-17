@@ -9,7 +9,7 @@ import type { RunAuth } from "@/lib/runner";
 import { MAX_MONTHDAY, recipientList, WEEKDAYS, whenLine, type Cadence } from "@/lib/schedules";
 import { Dropdown } from "../Pickers";
 import { EmptyScreen } from "../Drawing";
-import { ErrorNote, Seg, Thinking } from "../ui";
+import { Button, ErrorNote, Seg, Thinking } from "../ui";
 import { Confirm, Modal } from "./Dialog";
 import { openFile, post } from "./reportApi";
 import { errorText } from "@/lib/errors";
@@ -115,15 +115,15 @@ export function SchedulesTab({
   const brandName = (id: string) => brands.find((b) => b.id === id)?.name ?? "–";
   const pageTitle = (p: string) => AI_PAGES.find((x) => x.id === p)?.title ?? p;
   const upgrade = (
-    <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={onUpgrade}>
+    <Button variant="primary" size="sm" onClick={onUpgrade}>
       Upgrade
-    </button>
+    </Button>
   );
   const addButton =
     canEdit && max > 0 ? (
-      <button type="button" className="aw-btn aw-btn--primary aw-btn--sm self-start" onClick={() => setEditing("new")}>
+      <Button variant="primary" size="sm" className="self-start" onClick={() => setEditing("new")}>
         New schedule
-      </button>
+      </Button>
     ) : null;
 
   return (
@@ -170,23 +170,23 @@ export function SchedulesTab({
                       {s.recipients.length === 1 ? s.recipients[0] : `${s.recipients.length} people`}
                     </td>
                     <td className="text-[13px] text-muted">{s.active && s.next_run_at ? at(s.next_run_at, s.timezone) : "–"}</td>
-                    <td>{s.active ? <span className="aw-status aw-status--ranked">Active</span> : <span className="aw-status aw-status--pending">Paused</span>}</td>
+                    <td>{s.active ? <span className="aw-tag aw-tag--pos">Active</span> : <span className="aw-tag aw-tag--muted">Paused</span>}</td>
                     <td className="text-right">
                       <span className="inline-flex items-center gap-2">
-                        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setHistory(s)}>
+                        <Button variant="secondary" size="sm" onClick={() => setHistory(s)}>
                           History
-                        </button>
+                        </Button>
                         {canEdit ? (
                           <>
-                            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" disabled={busy === s.id} onClick={() => pause(s)}>
+                            <Button variant="ghost" size="sm" disabled={busy === s.id} onClick={() => pause(s)}>
                               {s.active ? "Pause" : "Resume"}
-                            </button>
-                            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => setEditing(s)}>
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => setEditing(s)}>
                               Edit
-                            </button>
-                            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" disabled={busy === s.id} onClick={() => setDeleting(s)}>
+                            </Button>
+                            <Button variant="ghost" size="sm" disabled={busy === s.id} onClick={() => setDeleting(s)}>
                               Delete
-                            </button>
+                            </Button>
                           </>
                         ) : null}
                       </span>
@@ -344,19 +344,19 @@ function Editor({
         <div className="flex flex-wrap items-center gap-3">
           <ErrorNote error={error.text} />
           {error.limit ? (
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={onUpgrade}>
+            <Button variant="primary" size="sm" onClick={onUpgrade}>
               Upgrade
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}
       <div className="tw-modal__actions">
-        <button type="button" className="aw-btn aw-btn--secondary" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
-        </button>
-        <button type="button" className="aw-btn aw-btn--primary" disabled={busy || !brandId || !pages.length || !emails.emails.length} onClick={save}>
+        </Button>
+        <Button variant="primary" disabled={busy || !brandId || !pages.length || !emails.emails.length} onClick={save}>
           {busy ? "Saving…" : "Save"}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -423,13 +423,13 @@ function History({ sb, auth, schedule, onClose }: { sb: SupabaseClient; auth: Ru
                   <td className="whitespace-nowrap text-[13px]">{at(s.due_at, schedule.timezone)}</td>
                   <td>
                     {s.status === "sent" ? (
-                      <span className="aw-status aw-status--ranked">Sent</span>
+                      <span className="aw-tag aw-tag--pos">Sent</span>
                     ) : s.status === "failed" ? (
-                      <span className="aw-status aw-status--missed" title={s.error ? errorText(s.error) : undefined}>
+                      <span className="aw-tag aw-tag--neg" title={s.error ? errorText(s.error) : undefined}>
                         Failed
                       </span>
                     ) : (
-                      <span className="aw-status aw-status--pending">Sending</span>
+                      <span className="aw-tag aw-tag--muted">Sending</span>
                     )}
                     {s.status === "failed" && s.error ? <span className="block text-[12px] text-muted">{errorText(s.error)}</span> : null}
                   </td>
@@ -439,9 +439,9 @@ function History({ sb, auth, schedule, onClose }: { sb: SupabaseClient; auth: Ru
                   <td className="text-right">
                     <span className="inline-flex flex-wrap justify-end gap-2">
                       {s.file_ids.map((id, i) => (
-                        <button key={id} type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy === id} onClick={() => download(id)}>
+                        <Button key={id} variant="secondary" size="sm" disabled={busy === id} onClick={() => download(id)}>
                           {s.file_ids.length === schedule.pages.length ? (AI_PAGES.find((p) => p.id === schedule.pages[i])?.title ?? "PDF") : `PDF ${i + 1}`}
-                        </button>
+                        </Button>
                       ))}
                     </span>
                   </td>

@@ -6,7 +6,7 @@ import { fileLine, PDF_PAGES } from "@/lib/pdf/pages";
 import type { ReportLimits } from "@/lib/plans";
 import type { RunAuth } from "@/lib/runner";
 import { EmptyScreen } from "../Drawing";
-import { ErrorNote, Seg, Thinking } from "../ui";
+import { Button, ErrorNote, Seg, Thinking } from "../ui";
 import { Confirm } from "./Dialog";
 import { LinksTab } from "./LinksTab";
 import { openFile, post } from "./reportApi";
@@ -136,7 +136,7 @@ function Downloads({ sb, auth, brands, canEdit }: { sb: SupabaseClient; auth: Ru
                 <tr key={f.id}>
                   <td className="font-medium text-ink">
                     {f.title || PDF_PAGES.find((p) => p.id === f.page)?.title}
-                    {f.source === "schedule" ? <span className="aw-status aw-status--pending ml-2 align-middle">Scheduled</span> : null}
+                    {f.source === "schedule" ? <span className="aw-tag aw-tag--muted ml-2 align-middle">Scheduled</span> : null}
                   </td>
                   <td>{brandName(f.brand_id)}</td>
                   <td className="aw-num text-[13px]">{fileLine(f.page, f.params ?? {})}</td>
@@ -145,20 +145,20 @@ function Downloads({ sb, auth, brands, canEdit }: { sb: SupabaseClient; auth: Ru
                   <td className="text-right">
                     <span className="inline-flex items-center gap-2">
                       {f.status === "ready" ? (
-                        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy === f.id} onClick={() => download(f)}>
+                        <Button variant="secondary" size="sm" disabled={busy === f.id} onClick={() => download(f)}>
                           Download
-                        </button>
+                        </Button>
                       ) : f.status === "failed" ? (
-                        <span className="aw-status aw-status--missed" title={f.error ? errorText(f.error) : undefined}>
+                        <span className="aw-tag aw-tag--neg" title={f.error ? errorText(f.error) : undefined}>
                           Failed
                         </span>
                       ) : (
-                        <span className="aw-status aw-status--pending">Making</span>
+                        <span className="aw-tag aw-tag--muted">Making</span>
                       )}
                       {canEdit ? (
-                        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" disabled={busy === f.id} onClick={() => setDeleting(f)}>
+                        <Button variant="ghost" size="sm" disabled={busy === f.id} onClick={() => setDeleting(f)}>
                           Delete
-                        </button>
+                        </Button>
                       ) : null}
                     </span>
                   </td>

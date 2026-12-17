@@ -17,7 +17,7 @@ import { useStash } from "@/lib/stash";
 import { briefGuides, briefToDoc, type Guide } from "@/lib/writer";
 import { docWords } from "@/lib/articleGrid";
 import type { BrandGuideline } from "@/lib/writerTypes";
-import { BusyButton, Chevron, ErrorNote, Thinking } from "../ui";
+import { BusyButton, Button, Chevron, ErrorNote, Thinking } from "../ui";
 import { Pop, useAnchoredPop } from "../Pickers";
 import { GuideRail, railSections, type RailSection } from "./CommentRail";
 import { Embed, exportClean, Note } from "./writerNodes";
@@ -228,9 +228,9 @@ function FromCalendar({ sb, auth, site, canEdit, onBlank, onOpen }: { sb: Supaba
           <h2 className="aw-h3">New draft</h2>
         </span>
         {canEdit ? (
-          <button type="button" className="aw-btn aw-btn--secondary" onClick={onBlank}>
+          <Button variant="secondary" onClick={onBlank}>
             Blank page
-          </button>
+          </Button>
         ) : null}
       </section>
       {items === null ? <Thinking text="Loading your calendar..." /> : null}
@@ -258,13 +258,12 @@ function DraftMenu({ docs, openId, canEdit, onOpen, onRemove, onClose }: { docs:
     <div className="relative">
       <span className="flex items-center gap-1">
         {cur ? (
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose} aria-label="All drafts">
+          <Button variant="secondary" size="sm" onClick={onClose} aria-label="All drafts">
             ←
-          </button>
+          </Button>
         ) : null}
-        <button
-          type="button"
-          className="aw-btn aw-btn--secondary aw-btn--sm max-w-96"
+        <Button
+          variant="secondary" size="sm" className="max-w-96"
           onClick={(e) => {
             e.stopPropagation();
             menu.toggle(e.currentTarget);
@@ -273,7 +272,7 @@ function DraftMenu({ docs, openId, canEdit, onOpen, onRemove, onClose }: { docs:
           aria-expanded={Boolean(menu.anchor)}
         >
           <span className="truncate">{cur ? cur.title || "Untitled" : `All drafts · ${docs.length}`}</span> <Chevron size={12} />
-        </button>
+        </Button>
       </span>
       {menu.anchor ? (
         <Pop anchor={menu.anchor} onClose={menu.close} width={320} label="Drafts">
@@ -465,10 +464,10 @@ export function DocEditor({
               })}
               {icon(full ? "Exit full screen (Esc)" : "Full screen", full ? WI.shrink : WI.expand, () => setFull(!full), full)}
               {canEdit ? (
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm ml-1" onClick={() => setPublishing(true)}>
+                <Button variant="primary" size="sm" className="ml-1" onClick={() => setPublishing(true)}>
                   {WI.send}
                   Publish
-                </button>
+                </Button>
               ) : null}
             </span>
           </div>

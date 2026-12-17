@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { BotKind, BotLine, PageLine } from "@/lib/aiCrawlers";
 import type { RunAuth } from "@/lib/runner";
 import { post } from "./research/shared";
-import { Card, ErrorNote, StatStrip, Thinking } from "./ui";
+import { Button, Card, ErrorNote, StatStrip, Thinking } from "./ui";
 import { errorText } from "@/lib/errors";
 
 // The AI crawler report on the Visitors page: which AI bots read the brand's site, how often, and which key
@@ -51,18 +51,18 @@ function Setup({ data }: { data: Data | null }) {
         <div className="flex flex-col gap-2 rounded-aw border border-rule-faint bg-surface-2 p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[14px] font-medium text-ink">Cloudflare</span>
-            {cf && cf.state !== "off" ? <span className={`aw-status ${cf.state === "ok" ? "aw-status--ranked" : "aw-status--warn"}`}>{cf.state === "ok" ? "Connected" : "Needs a look"}</span> : null}
+            {cf && cf.state !== "off" ? <span className={`aw-tag ${cf.state === "ok" ? "aw-tag--pos" : "aw-tag--warn"}`}>{cf.state === "ok" ? "Connected" : "Needs a look"}</span> : null}
           </div>
           <p className="aw-small">Works on every Cloudflare plan, Free included. Lower plans can look back fewer days. Connect Cloudflare under Apps for Zippie.</p>
           {cf?.note ? <p className="aw-small text-warn">{cf.note}</p> : null}
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm self-start" onClick={() => open("/settings/integrations")}>
+          <Button variant="secondary" size="sm" className="self-start" onClick={() => open("/settings/integrations")}>
             Open Integrations
-          </button>
+          </Button>
         </div>
         <div className="flex flex-col gap-2 rounded-aw border border-rule-faint bg-surface-2 p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[14px] font-medium text-ink">WordPress</span>
-            {wp && wp.state !== "off" ? <span className={`aw-status ${wp.state === "ok" ? "aw-status--ranked" : "aw-status--warn"}`}>{wp.state === "ok" ? "Connected" : "Needs a look"}</span> : null}
+            {wp && wp.state !== "off" ? <span className={`aw-tag ${wp.state === "ok" ? "aw-tag--pos" : "aw-tag--warn"}`}>{wp.state === "ok" ? "Connected" : "Needs a look"}</span> : null}
           </div>
           <p className="aw-small">Install the Arrowsterr Connector plugin (1.3.0 or newer) on a site you publish to. It starts counting AI bot visits right away.</p>
           {wp?.note ? <p className="aw-small text-warn">{wp.note}</p> : null}
@@ -119,9 +119,9 @@ export function AiCrawlers({ auth, brand, days }: { auth: RunAuth; brand: { id: 
   }, [load]);
 
   const refresh = (
-    <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy} onClick={() => load(true)}>
+    <Button variant="secondary" size="sm" disabled={busy} onClick={() => load(true)}>
       {busy ? "Reading..." : "Refresh"}
-    </button>
+    </Button>
   );
 
   if (!data) {

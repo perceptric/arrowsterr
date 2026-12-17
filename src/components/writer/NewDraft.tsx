@@ -5,7 +5,7 @@ import { errorText } from "@/lib/errors";
 import type { RunAuth } from "@/lib/runner";
 import { Modal } from "../reports/Dialog";
 import { post } from "../research/shared";
-import { ErrorNote } from "../ui";
+import { Button, ErrorNote } from "../ui";
 
 // New draft: a keyword in, the research and outline started (api/agentic-writer, action start). The keyword goes on
 // the Content Plan like any other piece, and the piece opens on its own page while the outline is written.
@@ -43,9 +43,9 @@ export function NewDraft({ auth, siteId, canEdit, onStarted }: { auth: RunAuth; 
   };
   return (
     <>
-      <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setOpen(true)}>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
         New draft
-      </button>
+      </Button>
       {open ? (
         <Modal title="New draft" onClose={close} width="max-w-md">
           <form
@@ -66,12 +66,12 @@ export function NewDraft({ auth, siteId, canEdit, onStarted }: { auth: RunAuth; 
             </label>
             {error ? <ErrorNote error={error} /> : null}
             <div className="flex justify-end gap-2">
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy} onClick={close}>
+              <Button variant="secondary" size="sm" disabled={busy} onClick={close}>
                 Cancel
-              </button>
-              <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={!keyword.trim() || busy}>
+              </Button>
+              <Button type="submit" variant="primary" size="sm" disabled={!keyword.trim() || busy}>
                 {busy ? "Starting..." : "Write outline"}
-              </button>
+              </Button>
             </div>
           </form>
         </Modal>

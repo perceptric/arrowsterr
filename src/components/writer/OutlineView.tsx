@@ -12,7 +12,7 @@ import { relevance } from "@/lib/promptCoverage";
 import { askConfirm } from "../Dialogs";
 import { Modal } from "../reports/Dialog";
 import { post } from "../research/shared";
-import { ErrorNote, Thinking } from "../ui";
+import { Button, ErrorNote, Thinking } from "../ui";
 import { CommandMenu, type Command } from "./CommandMenu";
 import { StateTag, usePoll } from "./parts";
 import { VisualSketch } from "./VisualSketch";
@@ -150,9 +150,9 @@ export function OutlineView({
       </span>
       <span className="flex items-center gap-3">
         {b ? (
-          <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => download(`${fileName(b.slug || row?.keyword || "brief")}-brief.md`, briefMarkdown(row?.keyword ?? "", b))}>
+          <Button variant="ghost" size="sm" onClick={() => download(`${fileName(b.slug || row?.keyword || "brief")}-brief.md`, briefMarkdown(row?.keyword ?? "", b))}>
             Export brief
-          </button>
+          </Button>
         ) : null}
         {b && canEdit ? (
           <span className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-muted" aria-live="polite">
@@ -161,9 +161,9 @@ export function OutlineView({
           </span>
         ) : null}
         {canWrite ? (
-          <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={writing || saving} onClick={() => setAsking(true)}>
+          <Button variant="primary" size="sm" disabled={writing || saving} onClick={() => setAsking(true)}>
             {writing ? "Starting" : "Write draft"}
-          </button>
+          </Button>
         ) : null}
       </span>
     </div>
@@ -340,7 +340,7 @@ function Section({
     </span>
   );
   return (
-    <li className={`border-rule-faint not-first:border-t ${open ? "bg-[var(--bg-secondary)]" : ""}`}>
+    <li className={`border-rule-faint not-first:border-t ${open ? "bg-[var(--canvas)]" : ""}`}>
       {open && !intro ? (
         // Open: the heading itself is the field to rename it.
         <div className="flex items-start gap-4 px-6 pt-5 pb-2">
@@ -360,7 +360,7 @@ function Section({
           </button>
         </div>
       ) : (
-        <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-start gap-4 px-6 py-5 text-left hover:bg-[var(--bg-secondary)]">
+        <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-start gap-4 px-6 py-5 text-left hover:bg-[var(--canvas)]">
           {num}
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className={`text-[16px] leading-snug [overflow-wrap:anywhere] ${intro ? "text-muted" : "font-medium text-ink"}`}>{sectionName(card)}</span>
@@ -402,9 +402,9 @@ function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: Wr
           <span className="text-[14px] leading-relaxed text-body">{v.meta.length > 155 ? `${v.meta.slice(0, 152).trim()} …` : v.meta || "Add a meta description."}</span>
         </div>
         {disabled ? null : (
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm shrink-0" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>
+          <Button variant="secondary" size="sm" className="shrink-0" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>
             {editing ? "Done" : "Edit"}
-          </button>
+          </Button>
         )}
       </div>
       {checks.length ? (
@@ -425,7 +425,7 @@ function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: Wr
           </Field>
           <Field label="URL" id="ol-slug">
             <span className="flex min-w-0 items-stretch">
-              {host ? <span className="flex shrink-0 items-center rounded-l-aw border border-r-0 border-rule bg-[var(--bg-secondary)] px-2.5 text-[13px] text-muted">{host}/</span> : null}
+              {host ? <span className="flex shrink-0 items-center rounded-l-aw border border-r-0 border-rule bg-[var(--canvas)] px-2.5 text-[13px] text-muted">{host}/</span> : null}
               <input
                 id="ol-slug"
                 value={v.slug}
@@ -543,9 +543,9 @@ function SectionDetail({
         : null}
 
       {onRemove ? (
-        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm self-start" onClick={onRemove}>
+        <Button variant="ghost" size="sm" className="self-start" onClick={onRemove}>
           Remove section
-        </button>
+        </Button>
       ) : null}
     </div>
   );
@@ -674,12 +674,11 @@ function VisualCard({ visual: v, fixed, onVisual }: { visual: VisualChip; fixed:
           <span className="aw-visual__actions">
             {editing ? (
               <>
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={done}>
+                <Button variant="secondary" size="sm" onClick={done}>
                   Save
-                </button>
-                <button
-                  type="button"
-                  className="aw-btn aw-btn--ghost aw-btn--sm"
+                </Button>
+                <Button
+                  variant="ghost" size="sm"
                   onClick={() => {
                     setA(v.title);
                     setZ(image ? alt : v.shows);
@@ -687,16 +686,16 @@ function VisualCard({ visual: v, fixed, onVisual }: { visual: VisualChip; fixed:
                   }}
                 >
                   Cancel
-                </button>
+                </Button>
               </>
             ) : (
               <>
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" aria-label={`Edit ${v.title}`} onClick={() => setEditing(true)}>
+                <Button variant="secondary" size="sm" aria-label={`Edit ${v.title}`} onClick={() => setEditing(true)}>
                   Edit
-                </button>
-                <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" aria-label={`Remove ${v.title}`} onClick={() => onVisual(v)}>
+                </Button>
+                <Button variant="ghost" size="sm" aria-label={`Remove ${v.title}`} onClick={() => onVisual(v)}>
                   Remove
-                </button>
+                </Button>
               </>
             )}
           </span>
@@ -738,12 +737,12 @@ function WriteDialog({
           {stat(monthly ? monthly.toLocaleString("en-US") : "–", "searches a month")}
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
-          </button>
-          <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={busy} onClick={onWrite}>
+          </Button>
+          <Button variant="primary" size="sm" disabled={busy} onClick={onWrite}>
             {busy ? "Starting..." : "Write draft"}
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>
@@ -786,7 +785,7 @@ function Plan({ brief, words }: { brief: WriterBrief; words: number }) {
           <span className="flex min-w-0 flex-1 self-start flex-col gap-1 text-[14px] text-ink">
             <span className="flex flex-wrap items-center gap-2">
               {shape.picked}
-              {shape.picked === shape.usual ? <span className="aw-status aw-status--ranked">Best match</span> : <span className="text-[13px] text-muted">Most top pages: {shape.usual}</span>}
+              {shape.picked === shape.usual ? <span className="aw-tag aw-tag--pos">Best match</span> : <span className="text-[13px] text-muted">Most top pages: {shape.usual}</span>}
             </span>
             {shape.why ? <span className="text-[13px] leading-relaxed text-muted">{shape.why}</span> : null}
           </span>
@@ -825,11 +824,11 @@ function Titles({ brief, disabled, onUse }: { brief: WriterBrief; disabled: bool
         {titles.map((t) => (
           <li key={t} className="flex items-center justify-between gap-3 px-6 py-3 not-first:border-t not-first:border-rule-faint">
             <span className="min-w-0 text-[15px] text-ink [overflow-wrap:anywhere]">{t}</span>
-            {t === brief.h1 ? <span className="aw-status aw-status--ranked shrink-0">In use</span> : null}
+            {t === brief.h1 ? <span className="aw-tag aw-tag--pos shrink-0">In use</span> : null}
             {t !== brief.h1 && !disabled ? (
-              <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm shrink-0" onClick={() => onUse(t)}>
+              <Button variant="ghost" size="sm" className="shrink-0" onClick={() => onUse(t)}>
                 Use
-              </button>
+              </Button>
             ) : null}
           </li>
         ))}
@@ -846,7 +845,7 @@ function SubHeadings({ h3s, onChange }: { h3s: string[]; onChange?: (h3: string[
         <li key={`${i}:${h}`} className="flex items-center gap-2 text-[15px] text-ink">
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{h}</span>
           {onChange ? (
-            <button type="button" className="aw-icon-btn flex h-7 w-7 shrink-0 items-center justify-center text-muted" aria-label={`Remove “${h}”`} title="Remove" onClick={() => onChange(h3s.filter((_, k) => k !== i))}>
+            <button type="button" className="aw-iconbtn aw-iconbtn--xs flex h-7 w-7 shrink-0 items-center justify-center text-muted" aria-label={`Remove “${h}”`} title="Remove" onClick={() => onChange(h3s.filter((_, k) => k !== i))}>
               <I.x />
             </button>
           ) : null}
@@ -949,9 +948,9 @@ function Coverage({ brief, cards, onAdd }: { brief: WriterBrief; cards: SectionC
                   <li key={x.q} className="flex items-center justify-between gap-3 py-2 not-first:border-t not-first:border-rule-faint">
                     <span className="min-w-0 text-[14px] text-body [overflow-wrap:anywhere]">{x.q}</span>
                     {onAdd ? (
-                      <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm shrink-0" onClick={() => onAdd(x.q)}>
+                      <Button variant="ghost" size="sm" className="shrink-0" onClick={() => onAdd(x.q)}>
                         Add as H2
-                      </button>
+                      </Button>
                     ) : null}
                   </li>
                 ))}

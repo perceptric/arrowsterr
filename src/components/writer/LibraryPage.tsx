@@ -25,7 +25,7 @@ import { post } from "../research/shared";
 import { brandTables } from "../research/Writer";
 import { exportClean } from "../research/writerNodes";
 import { EmptyScreen } from "../Drawing";
-import { ErrorNote, Seg, SidePanel, Thinking } from "../ui";
+import { Button, ErrorNote, Seg, SidePanel, Thinking } from "../ui";
 import { BLOCK_INFO, BLOCK_KINDS } from "@/lib/blockTemplates";
 import { NEW_BLOCK_EVENT } from "../content/PlainEditor";
 import { ArticleReview, type ReviewInput } from "./ArticleReview";
@@ -127,9 +127,9 @@ export function LibraryPage({ view, auth, canEdit, onCalendar }: { view: View; a
           action={
             <span className="flex flex-wrap items-center justify-center gap-2">
               {onCalendar ? (
-                <button type="button" className="aw-btn aw-btn--primary" onClick={onCalendar}>
+                <Button variant="primary" onClick={onCalendar}>
                   Open the Editorial Calendar
-                </button>
+                </Button>
               ) : null}
               <NewDraft auth={auth} siteId={site.id} canEdit={canEdit} onStarted={(id) => setOpen({ kind: "piece", id })} />
               <AddContent auth={auth} brandId={brand.id} canEdit={canEdit} onAdded={(id) => (id ? setOpen({ kind: "doc", id }) : void load())} />
@@ -266,9 +266,9 @@ function PieceView({ sb, auth, site, brandId, id, canEdit, onBack }: { sb: Supab
             <>
               <ChatsAboutPiece itemId={brief.item_id} />
               {canEdit ? (
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setRegen(true)}>
+                <Button variant="secondary" size="sm" onClick={() => setRegen(true)}>
                   Regenerate
-                </button>
+                </Button>
               ) : null}
             </>
           }
@@ -287,9 +287,9 @@ function PieceView({ sb, auth, site, brandId, id, canEdit, onBack }: { sb: Supab
       <Stage onBack={onBack} title={title} status="failed" note="The draft stopped before it finished.">
         {draft.error ? <ErrorNote error={draft.error} /> : null}
         {canEdit ? (
-          <button type="button" className="aw-btn aw-btn--primary self-start" onClick={() => setRegen(true)}>
+          <Button variant="primary" className="self-start" onClick={() => setRegen(true)}>
             Write the draft again
-          </button>
+          </Button>
         ) : null}
         {regenerate}
       </Stage>
@@ -309,9 +309,8 @@ function PieceView({ sb, auth, site, brandId, id, canEdit, onBack }: { sb: Supab
         {brief.error ? <ErrorNote error={brief.error} /> : null}
         {error ? <ErrorNote error={error} /> : null}
         {canEdit ? (
-          <button
-            type="button"
-            className="aw-btn aw-btn--primary self-start"
+          <Button
+            variant="primary" className="self-start"
             disabled={retrying}
             onClick={async () => {
               setRetrying(true);
@@ -327,7 +326,7 @@ function PieceView({ sb, auth, site, brandId, id, canEdit, onBack }: { sb: Supab
             }}
           >
             {retrying ? "Starting..." : "Write the outline again"}
-          </button>
+          </Button>
         ) : null}
       </Stage>
     );
@@ -378,7 +377,7 @@ function Writing({ title, brief, draft, onBack }: { title: string; brief: FullBr
           </span>
           <span className="aw-num">{sofar.toLocaleString("en-US")} words so far</span>
         </span>
-        <div className="h-2 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label="Sections written" aria-valuenow={share} aria-valuemin={0} aria-valuemax={PERCENT}>
+        <div className="h-2 overflow-hidden rounded-full bg-rule" role="progressbar" aria-label="Sections written" aria-valuenow={share} aria-valuemin={0} aria-valuemax={PERCENT}>
           <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${share}%` }} />
         </div>
       </div>
@@ -388,7 +387,7 @@ function Writing({ title, brief, draft, onBack }: { title: string; brief: FullBr
           const now = i === next;
           return (
             <li key={`${i}:${h}`} className="flex items-center gap-4 px-6 py-4 not-first:border-t not-first:border-rule-faint">
-              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] ${done ? "bg-pos-bg text-pos" : now ? "bg-brand-bg text-brand" : "bg-surface-2 text-muted"}`} aria-hidden="true">
+              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] ${done ? "bg-pos-bg text-pos" : now ? "bg-brand-pale text-brand" : "bg-surface-2 text-muted"}`} aria-hidden="true">
                 {done ? "✓" : now ? "●" : ""}
               </span>
               <span className={`flex-1 text-[16px] leading-snug [overflow-wrap:anywhere] ${i === 0 ? "text-muted" : done || now ? "font-medium text-ink" : "text-muted"}`}>{h}</span>
@@ -765,7 +764,7 @@ function ArticleView({
         </span>
         {extra}
         {showReview ? null : (
-          <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => openPanel(panelTab)} title="Open review, comments and history">
+          <Button variant="ghost" size="sm" onClick={() => openPanel(panelTab)} title="Open review, comments and history">
             Review
             {openCount ? (
               <span className="aw-num ml-1.5 text-muted">
@@ -773,26 +772,26 @@ function ArticleView({
                 <span className="sr-only"> open comments</span>
               </span>
             ) : null}
-          </button>
+          </Button>
         )}
-        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" aria-haspopup="menu" disabled={!editor} onClick={(e) => setExportAt(e.currentTarget.getBoundingClientRect())}>
+        <Button variant="ghost" size="sm" aria-haspopup="menu" disabled={!editor} onClick={(e) => setExportAt(e.currentTarget.getBoundingClientRect())}>
           Export
-        </button>
+        </Button>
         {canEdit ? (
           sync.s === "done" && sync.url ? (
             <a href={sync.url} target="_blank" rel="noopener noreferrer" className="aw-btn aw-btn--secondary aw-btn--sm">
               Synced ↗
             </a>
           ) : (
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={state.s === "saving" || sync.s === "syncing"} onClick={() => void syncToCms()}>
+            <Button variant="secondary" size="sm" disabled={state.s === "saving" || sync.s === "syncing"} onClick={() => void syncToCms()}>
               {sync.s === "syncing" ? "Syncing..." : sync.s === "done" ? "Synced" : "Sync to CMS"}
-            </button>
+            </Button>
           )
         ) : null}
         {canEdit ? (
-          <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={!editor} onClick={() => setPublishing(true)}>
+          <Button variant="primary" size="sm" disabled={!editor} onClick={() => setPublishing(true)}>
             Publish
-          </button>
+          </Button>
         ) : null}
       </Back>
       {error ? <ErrorNote error={error} /> : null}
@@ -831,7 +830,7 @@ function ArticleView({
           <aside className="sticky top-4 flex max-h-[calc(100vh-2rem)] min-w-0 flex-col rounded-aw-lg border border-rule bg-white" aria-label="Review, comments and versions">
             <div className="flex items-center justify-between gap-2 border-b border-rule-faint py-1 pr-2 pl-2">
               <div className="min-w-0 overflow-x-auto">{panelTabs}</div>
-              <button type="button" className="aw-icon-btn flex h-8 w-8 shrink-0 items-center justify-center" aria-label="Close the panel" title="Close" onClick={() => setReviewOpen(false)}>
+              <button type="button" className="aw-iconbtn aw-iconbtn--xs flex h-8 w-8 shrink-0 items-center justify-center" aria-label="Close the panel" title="Close" onClick={() => setReviewOpen(false)}>
                 <svg viewBox="0 0 24 24" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
@@ -870,9 +869,9 @@ function Source({ text, copied, onCopy }: { text: string; copied: boolean; onCop
   return (
     <section className="aw-frame flex min-w-0 flex-col">
       <div className="flex items-center justify-end border-b border-rule px-3 py-2">
-        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => onCopy(text)}>
+        <Button variant="secondary" size="sm" onClick={() => onCopy(text)}>
           {copied ? "Copied" : "Copy"}
-        </button>
+        </Button>
       </div>
       <pre className="max-h-[75vh] overflow-auto px-6 py-5 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-ink">{text}</pre>
     </section>

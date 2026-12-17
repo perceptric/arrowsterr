@@ -107,7 +107,7 @@ export function PricingPage() {
   );
   return (
     <main className="min-h-screen bg-paper">
-      <div className="bg-[radial-gradient(1200px_500px_at_50%_-120px,var(--aw-brand-pale),transparent)]">
+      <div className="bg-[radial-gradient(1200px_500px_at_50%_-120px,var(--signal-soft),transparent)]">
         <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-6 sm:px-8">
           <Link href="/" aria-label="Arrowsterr home">
             <Logo size="sm" />
@@ -221,7 +221,7 @@ export function PricingPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-8">
-        <div className="flex flex-col items-center gap-5 rounded-aw-xl bg-[linear-gradient(135deg,var(--aw-brand),var(--aw-brand-deep))] px-6 py-14 text-center text-white">
+        <div className="flex flex-col items-center gap-5 rounded-aw-xl bg-[linear-gradient(135deg,var(--signal),var(--signal-strong))] px-6 py-14 text-center text-white">
           <LogoStack size={30} />
           <h2 className="text-[32px] leading-tight font-medium text-white sm:text-[40px]">AI visibility</h2>
           <p className="max-w-xl text-[16px] text-white/80">Find out what AI says about you. Your first results in minutes. 7 days free, no card.</p>

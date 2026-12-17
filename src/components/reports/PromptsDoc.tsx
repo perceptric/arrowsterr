@@ -82,7 +82,7 @@ export function PromptsDoc({ r }: { r: PromptsSnapshot }) {
                 <td className="aw-num">{pct(p.visibility)}</td>
                 {r.engines.map((e) => (
                   <td key={e} className="aw-num">
-                    {p.ranks[e] ? <span className="aw-status aw-status--ranked px-1.5! py-0.5! text-[12px]!">#{p.ranks[e]}</span> : null}
+                    {p.ranks[e] ? <span className="aw-tag aw-tag--pos px-1.5! py-0.5! text-[12px]!">#{p.ranks[e]}</span> : null}
                   </td>
                 ))}
               </tr>
@@ -157,7 +157,7 @@ function PromptDive({ brand, prompt, topic, detail, onClose }: { brand: string; 
                       <span className="flex items-center gap-2 text-ink">
                         <BrandLogo src={favicon(b.domain || `${b.name.toLowerCase().replace(/[^a-z0-9]/g, "")}.com`)} name={b.name} size={16} />
                         {b.name}
-                        {b.isYou ? <span className="aw-badge">You</span> : null}
+                        {b.isYou ? <span className="aw-tag aw-tag--brand">You</span> : null}
                       </span>
                     </td>
                   </tr>

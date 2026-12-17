@@ -15,7 +15,7 @@ import { BrandGuidelines } from "./BrandGuidelines";
 import { BrandKitPanel } from "./BrandKit";
 import { BrandVoiceSettings } from "./BrandVoice";
 import { WriterPersonaSettings } from "./WriterPersona";
-import { ErrorNote, favicon, Thinking } from "./ui";
+import { Button, ErrorNote, favicon, Thinking } from "./ui";
 import { ShoppingSwitch } from "./ShoppingPage";
 import { errorText, httpError } from "@/lib/errors";
 
@@ -109,18 +109,17 @@ function BrandGoogle({ auth, brand }: { auth: RunAuth; brand: BrandRef }) {
             <span className="text-[12px] text-muted">{ga4?.email ?? "Connect Google Analytics and Search Console on Analytics."}</span>
           </span>
           {ga4?.property ? (
-            <span className="aw-status aw-status--ranked">Connected</span>
+            <span className="aw-tag aw-tag--pos">Connected</span>
           ) : (
-            <button
-              type="button"
-              className="aw-btn aw-btn--secondary aw-btn--sm"
+            <Button
+              variant="secondary" size="sm"
               onClick={() => {
                 window.history.pushState(null, "", "/analytics");
                 window.dispatchEvent(new PopStateEvent("popstate"));
               }}
             >
               Open Analytics
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -184,7 +183,7 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
             <BrandLogo src={favicon("slack.com")} name="Slack" size={18} />
             Slack channel
           </span>
-          <span className="aw-status">{s.slack ? "Own channel" : s.workspaceSlack ? "Workspace channel" : "Not connected"}</span>
+          <span className="aw-tag">{s.slack ? "Own channel" : s.workspaceSlack ? "Workspace channel" : "Not connected"}</span>
         </div>
         {can ? (
           s.slack ? (
@@ -194,9 +193,9 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
           ) : (
             <div className="flex flex-col gap-2">
               <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.slack.com/services/…" aria-label="Slack webhook URL" className="aw-input py-2! text-[14px]!" />
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm self-start" disabled={!url.trim() || Boolean(busy)} onClick={() => act("slack", { action: "brandSlack", url }, "Connected. Check Slack for a test message.")}>
+              <Button variant="primary" size="sm" className="self-start" disabled={!url.trim() || Boolean(busy)} onClick={() => act("slack", { action: "brandSlack", url }, "Connected. Check Slack for a test message.")}>
                 {busy === "slack" ? "Testing..." : "Connect and send a test"}
-              </button>
+              </Button>
             </div>
           )
         ) : null}

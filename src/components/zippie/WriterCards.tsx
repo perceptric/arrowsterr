@@ -23,7 +23,7 @@ import { VisualSketch } from "../writer/VisualSketch";
 import { ArticleResults } from "../analytics/ArticleResults";
 import { I, Icon, type SendFn, type useApi } from "./Cards";
 import { errorText } from "@/lib/errors";
-import { ErrorNote } from "../ui";
+import { Button, ErrorNote } from "../ui";
 
 const WRITE_ARTICLE = "system:write-article";
 const WRITE_OUTLINE = "system:write-outline";
@@ -50,9 +50,9 @@ export function PicksCard({ picks, canEdit, onSend }: { picks: Pick[]; canEdit: 
           {p.volume ? <span className="aw-num hidden shrink-0 text-[13px] text-muted sm:inline">{p.volume.toLocaleString("en-US")} / mo</span> : null}
           {canEdit ? (
             <span className="flex shrink-0 gap-1.5">
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => onSend(`Outline “${p.keyword}”`, WRITE_OUTLINE)}>
+              <Button variant="secondary" size="sm" onClick={() => onSend(`Outline “${p.keyword}”`, WRITE_OUTLINE)}>
                 Outline
-              </button>
+              </Button>
               <button type="button" className={`aw-btn aw-btn--sm ${i ? "aw-btn--secondary" : "aw-btn--primary"}`} onClick={() => onSend(`Write “${p.keyword}”`, WRITE_ARTICLE)}>
                 Write
               </button>
@@ -114,9 +114,9 @@ export function PieceCard({ itemId, keyword, api, auth, canEdit, onSend, publish
         The {what} for <strong>{keyword}</strong> stopped{why ? `: ${why}` : "."}
       </span>
       {canEdit ? (
-        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm self-start" onClick={again}>
+        <Button variant="secondary" size="sm" className="self-start" onClick={again}>
           Try again
-        </button>
+        </Button>
       ) : null}
     </div>
   );
@@ -139,13 +139,13 @@ export function PieceCard({ itemId, keyword, api, auth, canEdit, onSend, publish
         </span>
         {publish ? <span className="pl-[42px] text-[13px] text-body">Pick the site, draft or live, and the date. Nothing goes out until you press Publish there.</span> : null}
         <span className="flex gap-2 pl-[42px]">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => goTo(`/drafts?item=${itemId}`)}>
+          <Button variant="secondary" size="sm" onClick={() => goTo(`/drafts?item=${itemId}`)}>
             Open
-          </button>
+          </Button>
           {canEdit && d.doc_id ? (
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={pub.busy} onClick={() => piece && d.doc_id && void pub.open(d.doc_id, piece.site_id, piece.brand_id)}>
+            <Button variant="primary" size="sm" disabled={pub.busy} onClick={() => piece && d.doc_id && void pub.open(d.doc_id, piece.site_id, piece.brand_id)}>
               {pub.busy ? "Opening..." : "Publish"}
-            </button>
+            </Button>
           ) : null}
         </span>
         {pub.error ? <ErrorNote error={pub.error} className="pl-[42px]" /> : null}
@@ -235,13 +235,13 @@ function OutlineCard({ outline: o, title, itemId, keyword, auth, canEdit, onSend
                     onChange={(e) => set(i, { h2: e.target.value })}
                     className="tw-bare zp-outline__input min-w-0 flex-1 text-[15px] font-medium"
                   />
-                  <button type="button" className="zp-icon-btn zp-icon-btn--sm" aria-label="Move up" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
+                  <button type="button" className="aw-iconbtn aw-iconbtn--sm" aria-label="Move up" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
                     <Icon d={I.arrowUp} size={14} />
                   </button>
-                  <button type="button" className="zp-icon-btn zp-icon-btn--sm" aria-label="Move down" title="Move down" disabled={i === rowsShown.length - 1} onClick={() => move(i, 1)}>
+                  <button type="button" className="aw-iconbtn aw-iconbtn--sm" aria-label="Move down" title="Move down" disabled={i === rowsShown.length - 1} onClick={() => move(i, 1)}>
                     <Icon d={I.arrowDown} size={14} />
                   </button>
-                  <button type="button" className="zp-icon-btn zp-icon-btn--sm" aria-label="Remove section" title="Remove section" onClick={() => setEdit((l) => l && l.filter((_, j) => j !== i))}>
+                  <button type="button" className="aw-iconbtn aw-iconbtn--sm" aria-label="Remove section" title="Remove section" onClick={() => setEdit((l) => l && l.filter((_, j) => j !== i))}>
                     <Icon d={I.x} size={14} />
                   </button>
                 </span>
@@ -262,7 +262,7 @@ function OutlineCard({ outline: o, title, itemId, keyword, auth, canEdit, onSend
                         onChange={(e) => set(i, { h3: s.h3.map((x, j) => (j === k ? e.target.value : x)) })}
                         className="tw-bare zp-outline__input min-w-0 flex-1 text-[13px] text-body"
                       />
-                      <button type="button" className="zp-icon-btn zp-icon-btn--sm" aria-label="Remove subheading" title="Remove subheading" onClick={() => set(i, { h3: s.h3.filter((_, j) => j !== k) })}>
+                      <button type="button" className="aw-iconbtn aw-iconbtn--sm" aria-label="Remove subheading" title="Remove subheading" onClick={() => set(i, { h3: s.h3.filter((_, j) => j !== k) })}>
                         <Icon d={I.x} size={12} />
                       </button>
                     </span>
@@ -299,29 +299,29 @@ function OutlineCard({ outline: o, title, itemId, keyword, auth, canEdit, onSend
       <div className="flex flex-wrap items-center gap-2 border-t border-rule-faint bg-surface-2 px-4 py-3">
         {edit ? (
           <>
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={busy} onClick={() => void save()}>
+            <Button variant="primary" size="sm" disabled={busy} onClick={() => void save()}>
               {busy ? "Saving..." : "Save outline"}
-            </button>
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy} onClick={() => setEdit(null)}>
+            </Button>
+            <Button variant="secondary" size="sm" disabled={busy} onClick={() => setEdit(null)}>
               Cancel
-            </button>
+            </Button>
             <span className="ml-auto text-[12px] text-muted">Removed blocks can&apos;t be added back</span>
           </>
         ) : (
           <>
             {canEdit ? (
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => onSend(`Write the draft for “${keyword}”`, WRITE_ARTICLE)}>
+              <Button variant="primary" size="sm" onClick={() => onSend(`Write the draft for “${keyword}”`, WRITE_ARTICLE)}>
                 Write draft
-              </button>
+              </Button>
             ) : null}
             {canEdit ? (
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setEdit(toDraft(o))}>
+              <Button variant="secondary" size="sm" onClick={() => setEdit(toDraft(o))}>
                 Edit outline
-              </button>
+              </Button>
             ) : null}
-            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => goTo(`/drafts?item=${itemId}`)}>
+            <Button variant="ghost" size="sm" onClick={() => goTo(`/drafts?item=${itemId}`)}>
               Open
-            </button>
+            </Button>
             <span className="ml-auto text-[12px] text-muted">The draft uses one of this month&apos;s drafts</span>
           </>
         )}
@@ -433,12 +433,12 @@ export function OutlineEditCard({ briefId, before, sections, why, auth, canEdit 
           <span className={`text-[13px] ${state === "done" ? "text-pos" : "text-muted"}`}>{state === "done" ? "Applied. The outline is updated." : "Dismissed. The outline is unchanged."}</span>
         ) : canEdit ? (
           <>
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={state === "busy"} onClick={() => void apply()}>
+            <Button variant="primary" size="sm" disabled={state === "busy"} onClick={() => void apply()}>
               {state === "busy" ? "Applying..." : "Apply"}
-            </button>
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={state === "busy"} onClick={() => setState("dismissed")}>
+            </Button>
+            <Button variant="secondary" size="sm" disabled={state === "busy"} onClick={() => setState("dismissed")}>
               Dismiss
-            </button>
+            </Button>
             {error ? <span className="text-[13px] text-neg">{errorText(error)}</span> : null}
           </>
         ) : (
@@ -588,12 +588,12 @@ export function ReviseCard({ docId, title, edits, canEdit, refresh, auth }: { do
       <div className="flex flex-wrap items-center gap-2 border-t border-rule-faint bg-surface-2 px-4 py-3">
         {state === "done" && refresh && canEdit && where ? (
           <>
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={pub.busy} onClick={() => void pub.open(docId, where.siteId, where.brandId)}>
+            <Button variant="primary" size="sm" disabled={pub.busy} onClick={() => void pub.open(docId, where.siteId, where.brandId)}>
               {pub.busy ? "Opening..." : "Publish"}
-            </button>
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => goTo(`/drafts?item=${refresh.item_id}`)}>
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => goTo(`/drafts?item=${refresh.item_id}`)}>
               Open in Drafts
-            </button>
+            </Button>
             <span className="text-[13px] text-pos">{note}</span>
             {pub.error ? <span className="text-[13px] text-neg">{errorText(pub.error)}</span> : null}
             {pub.panel}
@@ -602,12 +602,12 @@ export function ReviseCard({ docId, title, edits, canEdit, refresh, auth }: { do
           <span className={`text-[13px] ${state === "done" ? "text-pos" : "text-muted"}`}>{state === "done" ? note : "Dismissed. The draft is unchanged."}</span>
         ) : canEdit ? (
           <>
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={state === "busy"} onClick={() => void apply()}>
+            <Button variant="primary" size="sm" disabled={state === "busy"} onClick={() => void apply()}>
               {state === "busy" ? "Applying..." : "Apply"}
-            </button>
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={state === "busy"} onClick={() => setState("dismissed")}>
+            </Button>
+            <Button variant="secondary" size="sm" disabled={state === "busy"} onClick={() => setState("dismissed")}>
               Dismiss
-            </button>
+            </Button>
             {note ? <span className="text-[13px] text-neg">{note}</span> : null}
           </>
         ) : (

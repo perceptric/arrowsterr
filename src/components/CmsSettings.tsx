@@ -9,7 +9,7 @@ import { Dropdown } from "./Pickers";
 import { Confirm } from "./reports/Dialog";
 import { post } from "./research/shared";
 import { errorText } from "@/lib/errors";
-import { ErrorNote } from "./ui";
+import { Button, ErrorNote } from "./ui";
 
 type BrandRef = { id: string; name: string };
 
@@ -107,15 +107,15 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
                   <span className="text-[15px] font-medium text-ink wrap-anywhere">{c.name}</span>
                   <span className="text-[13px] text-muted">{CMS.find((x) => x.id === c.kind)?.label}</span>
                 </div>
-                <span className="aw-status aw-status--ranked">Connected</span>
+                <span className="aw-tag aw-tag--pos">Connected</span>
                 {isAdmin ? (
                   <div className="flex flex-wrap items-center gap-2">
                     {brands.length > 1 ? (
                       <Dropdown label="Brand" value={brand.id} onChange={(to) => move(c, to)} className="aw-dropdown--sm" options={brands.map((b) => ({ id: b.id, label: b.name }))} />
                     ) : null}
-                    <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm text-neg!" onClick={() => setRemoving(c)}>
+                    <Button variant="ghost" size="sm" className="text-neg!" onClick={() => setRemoving(c)}>
                       Disconnect
-                    </button>
+                    </Button>
                   </div>
                 ) : null}
               </li>
@@ -149,9 +149,9 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
                     <span className="text-[14px] font-medium text-ink">{c.label}</span>
                     {count ? <span className="text-[12px] text-muted">{count} connected</span> : null}
                   </span>
-                  <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={!isAdmin} title={isAdmin ? undefined : "Admins connect sites"} onClick={() => setKind(c.id)}>
+                  <Button variant="secondary" size="sm" disabled={!isAdmin} title={isAdmin ? undefined : "Admins connect sites"} onClick={() => setKind(c.id)}>
                     Connect
-                  </button>
+                  </Button>
                 </li>
               );
             })}

@@ -10,7 +10,7 @@ import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { BrandLogo } from "../BrandLogo";
 import { DateField, Dropdown, Pop, useAnchoredPop } from "../Pickers";
-import { Chevron, ErrorNote, Seg, sortRows, SortTh, Tip, useSort, type Sort } from "../ui";
+import { Button, Chevron, ErrorNote, Seg, type Sort, sortRows, SortTh, Tip, useSort } from "../ui";
 import { useZippieMaybe } from "../zippie/ZippieContext";
 import type { CalendarPick, CalendarResult } from "./ResearchPanel";
 import { errorText } from "@/lib/errors";
@@ -351,9 +351,8 @@ export function RangePicker({ main, more, value, custom, onChange }: { main: Ran
             <span className="aw-label mb-0!">Custom dates</span>
             <DateField label="Start date" value={from} onChange={(v) => setFrom(v ?? "")} clearable={false} placeholder="Start" />
             <DateField label="End date" value={to} onChange={(v) => setTo(v ?? "")} clearable={false} placeholder="End" />
-            <button
-              type="button"
-              className="aw-btn aw-btn--primary aw-btn--sm"
+            <Button
+              variant="primary" size="sm"
               disabled={!from || !to || from > to || to > isoToday()}
               onClick={() => {
                 pop.close();
@@ -361,7 +360,7 @@ export function RangePicker({ main, more, value, custom, onChange }: { main: Ran
               }}
             >
               Apply
-            </button>
+            </Button>
           </div>
         </Pop>
       ) : null}
@@ -438,12 +437,12 @@ export function AddFilter<D extends string, O extends FilterOp | TableOp = Filte
                 <input autoFocus className="aw-input w-full" value={value} onChange={(e) => setValue(e.target.value)} placeholder={dim.id === "country" ? "United States" : op === "gt" || op === "lt" ? "A number, like 100 or 20%" : "Type a value"} aria-label="Value" />
               )}
               <span className="flex justify-between gap-2">
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setDim(null)}>
+                <Button variant="secondary" size="sm" onClick={() => setDim(null)}>
                   Back
-                </button>
-                <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={!value.trim()}>
+                </Button>
+                <Button type="submit" variant="primary" size="sm" disabled={!value.trim()}>
                   Apply
-                </button>
+                </Button>
               </span>
             </form>
           )}

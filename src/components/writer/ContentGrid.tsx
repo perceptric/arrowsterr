@@ -16,7 +16,7 @@ import { useStash } from "@/lib/stash";
 import { Pop, SelectPop } from "../Pickers";
 import { post, STATUS_PICK } from "../research/shared";
 import { libraryGroup, writeState, type WriteState } from "@/lib/writeFlow";
-import { ErrorNote, Seg, Thinking } from "../ui";
+import { Button, ErrorNote, Seg, Thinking } from "../ui";
 import { SourceTag, usePoll, type LibraryOpen } from "./parts";
 import { ConnectWizard } from "../ConnectWizard";
 import { AddContent } from "./AddContent";
@@ -48,10 +48,10 @@ const making = (r: GridRow) => r.topic.brief?.status === "generating" || r.topic
 /** What the writer is doing on a row right now, if anything, or why it stopped. */
 function jobOf(r: GridRow): { label: string; tone: string; error?: string } | null {
   const { brief, draft } = r.topic;
-  if (draft?.status === "generating") return { label: STEP[draft.step] ?? "Writing", tone: "tw-tag--orange" };
-  if (brief?.status === "generating") return { label: STEP[brief.step] ?? "Outlining", tone: "tw-tag--orange" };
-  if (draft?.status === "failed") return { label: "Failed", tone: "tw-tag--red", error: draft.error ?? undefined };
-  if (brief?.status === "failed" || (brief?.error && !r.doc)) return { label: "Failed", tone: "tw-tag--red", error: brief.error ?? undefined };
+  if (draft?.status === "generating") return { label: STEP[draft.step] ?? "Writing", tone: "aw-tag--warn" };
+  if (brief?.status === "generating") return { label: STEP[brief.step] ?? "Outlining", tone: "aw-tag--warn" };
+  if (draft?.status === "failed") return { label: "Failed", tone: "aw-tag--neg", error: draft.error ?? undefined };
+  if (brief?.status === "failed" || (brief?.error && !r.doc)) return { label: "Failed", tone: "aw-tag--neg", error: brief.error ?? undefined };
   return null;
 }
 
@@ -248,15 +248,15 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
   const panelPair = panel ? panelPairs[panel.pair] : undefined;
   const genRow = gen ? rows.find((r) => r.topic.id === gen.itemId) : null;
 
-  const head = "sticky z-20 border-r border-b border-rule bg-[var(--bg-secondary)] px-2 text-left font-medium text-muted";
-  const cell = "border-r border-b border-rule bg-white px-2 py-1.5 align-top group-hover:bg-[var(--bg-secondary)]";
+  const head = "sticky z-20 border-r border-b border-rule bg-[var(--canvas)] px-2 text-left font-medium text-muted";
+  const cell = "border-r border-b border-rule bg-white px-2 py-1.5 align-top group-hover:bg-[var(--canvas)]";
   const muted = (t: string) => (t ? <span className="text-muted wrap-break-word">{t}</span> : <span className="text-faint">–</span>);
 
   function metaCell(r: GridRow, key: "status" | "metaTitle" | "description" | "slug") {
     if (key === "status") {
       const job = jobOf(r);
       const st = STATUS_PICK.find((x) => x.id === statusChoice(r.topic)) ?? STATUS_PICK[0];
-      const face = <span className={`aw-status ${st.tone}`}>{st.label}</span>;
+      const face = <span className={`aw-tag ${st.tone}`}>{st.label}</span>;
       return (
         <span className="flex flex-wrap items-center gap-1.5">
           {canEdit ? (
@@ -276,7 +276,7 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
             </span>
           ) : null}
           {job?.label === "Failed" ? (
-            <span className={`tw-tag ${job.tone}`} title={job.error ? errorText(job.error) : undefined}>
+            <span className={`aw-tag ${job.tone}`} title={job.error ? errorText(job.error) : undefined}>
               Failed
             </span>
           ) : null}
@@ -339,9 +339,9 @@ export function ContentGrid({ sb, auth, site, brandId, canEdit, onOpen }: { sb: 
         {canEdit && picked.length ? (
           <>
             <span className="text-[13px] font-medium text-ink">{picked.length} selected</span>
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={picked.every((id) => busy.has(id))} onClick={() => void generate(picked)}>
+            <Button variant="primary" size="sm" disabled={picked.every((id) => busy.has(id))} onClick={() => void generate(picked)}>
               Write {picked.length === 1 ? "draft" : `${picked.length} drafts`}
-            </button>
+            </Button>
           </>
         ) : null}
       </div>
@@ -607,7 +607,7 @@ function Section({ body, onOpen }: { body: CellSummary; onOpen: () => void }) {
       <span className="line-clamp-2 w-full text-muted wrap-break-word">{body.preview || "–"}</span>
       <span className="mt-auto flex flex-wrap items-center gap-1">
         {body.has.map((h) => (
-          <span key={h} className="tw-tag">
+          <span key={h} className="aw-tag">
             {h === "html" ? "Interactive" : h[0].toUpperCase() + h.slice(1)}
           </span>
         ))}
@@ -664,9 +664,9 @@ function EditPop({ anchor, label, value, long, onSave, onClose }: { anchor: DOMR
         )}
         <div className="flex items-center justify-between">
           {label === "Slug" ? <span /> : <span className="aw-num text-[11px] text-faint">{v.length}</span>}
-          <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => onSave(v.trim())}>
+          <Button variant="primary" size="sm" onClick={() => onSave(v.trim())}>
             Save
-          </button>
+          </Button>
         </div>
       </div>
     </Pop>

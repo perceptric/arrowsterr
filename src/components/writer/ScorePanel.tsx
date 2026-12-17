@@ -8,7 +8,7 @@ import { answered, contentScore, countTerm, sameSource, termRanges, termState, t
 import type { RunAuth } from "@/lib/runner";
 import type { ResearchSource } from "@/lib/writerBrief";
 import { post } from "../research/shared";
-import { favicon, Seg } from "../ui";
+import { Button, favicon, Seg } from "../ui";
 import { grade, textOf, useDoc, walk } from "./ArticleReview";
 
 // The Score panel beside a draft in Drafts, read from the live editor as it changes, against the bar the top pages set
@@ -173,7 +173,7 @@ function ScoreMeter({ score, average, pages }: { score: number; average: number 
           </span>
         ) : null}
       </div>
-      <div className="relative h-2 rounded-full bg-surface-3" role="meter" aria-label="Content score" aria-valuenow={score} aria-valuemin={0} aria-valuemax={PERCENT}>
+      <div className="relative h-2 rounded-full bg-rule" role="meter" aria-label="Content score" aria-valuenow={score} aria-valuemin={0} aria-valuemax={PERCENT}>
         <div className="h-full rounded-full bg-brand" style={{ width: `${clamp(score)}%` }} />
         {average !== null ? <span className="absolute -top-1 h-4 w-0.5 rounded-full bg-ink" style={{ left: `${clamp(average)}%` }} aria-hidden="true" /> : null}
       </div>
@@ -232,9 +232,9 @@ function Terms({ rows, pages, canWork, onWork }: { rows: TermRow[]; pages: numbe
                   </dd>
                 </dl>
                 {canWork && onWork && r.count < r.low ? (
-                  <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm self-start" onMouseDown={(e) => e.preventDefault()} onClick={() => onWork(r.term)}>
+                  <Button variant="secondary" size="sm" className="self-start" onMouseDown={(e) => e.preventDefault()} onClick={() => onWork(r.term)}>
                     Work it into the selected paragraph
-                  </button>
+                  </Button>
                 ) : null}
               </div>
             ) : null}
@@ -272,7 +272,7 @@ function Questions({ editor, rows, canEdit }: { editor: Editor | null; rows: { q
           <li key={r.q} className="flex flex-col gap-1.5 py-2.5 not-first:border-t not-first:border-rule-faint">
             <span className="flex items-start justify-between gap-2">
               <span className="min-w-0 text-[13px] text-ink [overflow-wrap:anywhere]">{r.q}</span>
-              <span className={`aw-status shrink-0 ${r.done ? "aw-status--ranked" : "aw-status--pending"}`}>{r.done ? "Answered" : "Not yet"}</span>
+              <span className={`aw-tag shrink-0 ${r.done ? "aw-tag--pos" : "aw-tag--muted"}`}>{r.done ? "Answered" : "Not yet"}</span>
             </span>
             {!r.done && canEdit && editor?.isEditable ? (
               <button type="button" className="aw-text-link self-start text-[12px]" onMouseDown={(e) => e.preventDefault()} onClick={() => add(r.q)}>
@@ -320,18 +320,17 @@ function Sources({ editor, sources, cited, bar, canEdit, picked }: { editor: Edi
                 {s.domain} · {originOf(s, enginesOf(s.n))}
               </span>
             </span>
-            {cited.has(s.n) ? <span className="aw-status aw-status--ranked">Cited</span> : null}
+            {cited.has(s.n) ? <span className="aw-tag aw-tag--pos">Cited</span> : null}
             {!cited.has(s.n) && canCite ? (
-              <button
-                type="button"
-                className="aw-btn aw-btn--secondary aw-btn--sm"
+              <Button
+                variant="secondary" size="sm"
                 disabled={!picked}
                 title={picked ? "Link the selected words to this source" : "Select the words this source backs up"}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => editor?.chain().focus().setLink({ href: s.url }).run()}
               >
                 Cite
-              </button>
+              </Button>
             ) : null}
           </li>
         ))}
@@ -363,7 +362,7 @@ export function CompetitorsTable({ editor, input, bar }: { editor: Editor | null
           </tr>
         </thead>
         <tbody>
-          <tr className="border-b border-rule-faint bg-brand-bg">
+          <tr className="border-b border-rule-faint bg-brand-pale">
             <td className="px-4 py-3 text-left text-muted">You</td>
             <td className="px-4 py-3 font-medium text-ink">This draft</td>
             <td className={cell}>{n(docWords(doc))}</td>

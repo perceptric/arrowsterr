@@ -11,7 +11,7 @@ import { BrandLogo } from "./BrandLogo";
 import { B_COLOR, Bar, CompetitorPanel } from "./CompetitorPanel";
 import { EngineName } from "./Engines";
 import { TrendChart } from "./TrendChart";
-import { BrandName, Card, Chevron, Delta, favicon, guessDomain, pct, pos, score, Seg, sortRows, SidePanel, SortTh, Tip, TIPS, useSort, YOU_COLOR } from "./ui";
+import { BrandName, Button, Card, Chevron, pct, Delta, favicon, guessDomain, pos, score, Seg, SidePanel, sortRows, SortTh, Tip, TIPS, useSort, YOU_COLOR } from "./ui";
 
 const MAX_BRANDS = 50;
 const SHOWN = 10; // brands on the chart at first
@@ -124,7 +124,7 @@ export function Quadrant({
                 ) : null}
                 <BrandLogo src={d.isYou && logo ? logo : favicon(d.domain || guessDomain(d.name))} name={d.name} size={size} />
                 <span
-                  className={`pointer-events-none absolute top-full left-1/2 mt-1 -translate-x-1/2 px-1.5 py-0.5 text-[11px] whitespace-nowrap ${on ? "bg-[var(--aw-ink)] text-white" : d.isYou ? "font-medium text-ink" : "hidden"}`}
+                  className={`pointer-events-none absolute top-full left-1/2 mt-1 -translate-x-1/2 px-1.5 py-0.5 text-[11px] whitespace-nowrap ${on ? "bg-[var(--ink)] text-white" : d.isYou ? "font-medium text-ink" : "hidden"}`}
                 >
                   {on ? `${d.name} · ${pct(d.visibility)} · #${d.position.toFixed(1)}${d.sentiment != null ? ` · sentiment ${Math.round(d.sentiment)}` : ""}` : "You"}
                 </span>
@@ -263,7 +263,7 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
               aria-label="Show every listed brand on the chart"
               checked={rows.length > 0 && rows.every((s) => on.has(s.name))}
               onChange={(e) => setShown(e.target.checked ? new Set([...on, ...rows.map((s) => s.name)]) : new Set([...on].filter((n) => n === brand.name || !rows.some((s) => s.name === n))))}
-              className="h-4 w-4 accent-[var(--aw-brand)]"
+              className="h-4 w-4 accent-[var(--signal)]"
             />
           </th>
           <th className="w-10">#</th>
@@ -294,7 +294,7 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
               aria-selected={B?.name === s.name}
             >
               <td onClick={(e) => e.stopPropagation()}>
-                <input type="checkbox" checked={on.has(s.name)} onChange={() => flip(s.name)} aria-label={`Show ${s.name} on the chart`} className="h-4 w-4 accent-[var(--aw-brand)]" />
+                <input type="checkbox" checked={on.has(s.name)} onChange={() => flip(s.name)} aria-label={`Show ${s.name} on the chart`} className="h-4 w-4 accent-[var(--signal)]" />
               </td>
               <td className="aw-num text-muted">{i + 1}</td>
               <td className="truncate">
@@ -316,9 +316,9 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
               {seoCol ? (
                 <td onClick={(e) => e.stopPropagation()}>
                   {!s.isYou && s.domain && auth ? (
-                    <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm whitespace-nowrap" onClick={() => open(s.name, true)} title={`Research ${s.domain} on Google`}>
+                    <Button variant="secondary" size="sm" className="whitespace-nowrap" onClick={() => open(s.name, true)} title={`Research ${s.domain} on Google`}>
                       SEO deep-dive
-                    </button>
+                    </Button>
                   ) : (
                     <span className="text-muted">–</span>
                   )}
@@ -361,9 +361,9 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
             <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint px-4 py-3">
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search brands" aria-label="Search brands" className="aw-input min-w-40 flex-1 py-1.5! text-[14px]!" />
               {listed.length > SHOWN_ROWS ? (
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setFull(true)}>
+                <Button variant="secondary" size="sm" onClick={() => setFull(true)}>
                   View all {listed.length}
-                </button>
+                </Button>
               ) : null}
             </div>
             <div className="min-h-0 flex-1 overflow-hidden">
@@ -465,7 +465,7 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
                         <td key={x.name} className={x.isYou ? "bg-brand-pale" : ""}>
                           <span className="flex items-center gap-2">
                             <span className={`aw-num ${lead ? "font-medium text-ink" : "text-body"}`}>{pct(g.values[x.name])}</span>
-                            {lead ? <span className="aw-status aw-status--ranked px-1.5! py-0.5! text-[10px]!">Leader</span> : null}
+                            {lead ? <span className="aw-tag aw-tag--pos px-1.5! py-0.5! text-[10px]!">Leader</span> : null}
                           </span>
                         </td>
                       );

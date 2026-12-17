@@ -16,7 +16,7 @@ import { ENGINE_LOGOS, EngineName } from "./Engines";
 import { Markdown } from "./Markdown";
 import { cleanAnswer } from "@/lib/answerText";
 import { TrendChart } from "./TrendChart";
-import { BrandName, Chevron, Delta, favicon, OTHER_COLORS, pct, Seg, SkeletonRows, Tip, TIPS, YOU_COLOR } from "./ui";
+import { BrandName, Button, Chevron, pct, Delta, favicon, OTHER_COLORS, Seg, SkeletonRows, Tip, TIPS, YOU_COLOR } from "./ui";
 
 type Props = {
   sb: SupabaseClient;
@@ -58,9 +58,9 @@ export function PromptsPage(p: Props) {
         <h1 className="aw-h2">Prompts</h1>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           {!readOnly ? (
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => setNewTopic("")} disabled={all.length >= MAX_TOPICS}>
+            <Button variant="primary" size="sm" onClick={() => setNewTopic("")} disabled={all.length >= MAX_TOPICS}>
               + Add topic
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -76,9 +76,9 @@ export function PromptsPage(p: Props) {
           }}
         >
           <input autoFocus value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Topic name, like: review management software" aria-label="Topic name" className="aw-input min-w-64 flex-1 py-2! text-[14px]!" />
-          <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={!newTopic.trim()}>
+          <Button type="submit" variant="primary" size="sm" disabled={!newTopic.trim()}>
             Add topic
-          </button>
+          </Button>
           <button type="button" className="aw-text-link text-[13px]" onClick={() => setNewTopic(null)}>
             Cancel
           </button>
@@ -251,7 +251,7 @@ function Scores({ view, loading }: { view: View; loading?: boolean }) {
   );
 }
 
-const GAUGE = { visibility: "var(--signal)", sentiment: "var(--aw-pos)", position: "#7B61C9" } as const;
+const GAUGE = { visibility: "var(--signal)", sentiment: "var(--pos)", position: "#7B61C9" } as const;
 
 const ENGINE_SHORT: Record<string, string> = { ChatGPT: "ChatGPT", Claude: "Claude", Gemini: "Gemini", Perplexity: "Perplexity", "AI Overview": "AIO", "AI Mode": "AI Mode" };
 const shortUrl = (u: string) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
@@ -277,7 +277,7 @@ function Share({ v }: { v: number | null }) {
 function Cell({ c }: { c: EngineCell }) {
   if (c.status !== "named") return null;
   return (
-    <span title={`${c.engine} named you at #${c.position}`} className="aw-status aw-status--ranked px-1.5! py-0.5! text-[12px]!">
+    <span title={`${c.engine} named you at #${c.position}`} className="aw-tag aw-tag--pos px-1.5! py-0.5! text-[12px]!">
       #{c.position}
     </span>
   );
@@ -582,13 +582,13 @@ function Detail({
           <span className="truncate">Prompt · {topic}</span>
         </span>
         <span className="flex shrink-0 items-center gap-0.5">
-          <button type="button" aria-label="Previous prompt" title="Previous prompt (↑)" onClick={() => onStep(-1)} className="aw-icon-btn">
+          <button type="button" aria-label="Previous prompt" title="Previous prompt (↑)" onClick={() => onStep(-1)} className="aw-iconbtn aw-iconbtn--xs">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
           </button>
-          <button type="button" aria-label="Next prompt" title="Next prompt (↓)" onClick={() => onStep(1)} className="aw-icon-btn">
+          <button type="button" aria-label="Next prompt" title="Next prompt (↓)" onClick={() => onStep(1)} className="aw-iconbtn aw-iconbtn--xs">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
           </button>
-          <button type="button" aria-label="Close" title="Close (Esc)" onClick={onClose} className="aw-icon-btn">
+          <button type="button" aria-label="Close" title="Close (Esc)" onClick={onClose} className="aw-iconbtn aw-iconbtn--xs">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </span>

@@ -8,7 +8,7 @@ import type { PmNode } from "@/lib/docHtml";
 import { docWords } from "@/lib/articleGrid";
 import { visualChecks, type Check } from "@/lib/visuals/checks";
 import { citations, coverage, promptsFor } from "@/lib/promptCoverage";
-import { BusyButton, ErrorNote, Seg } from "../ui";
+import { BusyButton, Button, ErrorNote, Seg } from "../ui";
 import { MAX_PROMPTS } from "@/lib/onboarding";
 import { errorText } from "@/lib/errors";
 
@@ -119,7 +119,7 @@ const icon = (d: string) => (
   </svg>
 );
 const MARK = { ok: icon("M20 6 9 17l-5-5"), warn: icon("M12 4v10M12 20h.01"), info: icon("M12 10v10M12 4h.01") };
-const TONE = { ok: "bg-pos-bg text-pos", warn: "bg-warn-bg text-warn", info: "bg-brand-bg text-brand" };
+const TONE = { ok: "bg-pos-bg text-pos", warn: "bg-warn-bg text-warn", info: "bg-brand-pale text-brand" };
 
 /** Reads the live editor and follows its changes a moment after typing stops. */
 export function useDoc(editor: Editor | null) {
@@ -193,7 +193,7 @@ export function ArticleReview({ sb, brandId, editor, title, input }: { sb: Supab
         <ol className="flex flex-col">
           {heads.map((h, i) => (
             <li key={`${i}-${h.title}`}>
-              <button type="button" onClick={() => jump(i)} className={`flex w-full items-baseline gap-3 py-2 text-left hover:bg-[var(--bg-secondary)] ${h.level === 3 ? "pl-4" : ""}`}>
+              <button type="button" onClick={() => jump(i)} className={`flex w-full items-baseline gap-3 py-2 text-left hover:bg-[var(--canvas)] ${h.level === 3 ? "pl-4" : ""}`}>
                 <span className={`min-w-0 flex-1 truncate text-[13px] ${h.level === 3 ? "text-body" : "font-medium text-ink"}`}>{h.title}</span>
                 <span className="aw-num shrink-0 text-[12px] text-muted">{h.words}</span>
               </button>
@@ -264,7 +264,7 @@ function AiAnswers({ sb, brandId, keyword, canEdit, topic, text }: { sb: Supabas
     );
   const rows = related.map((r) => ({ ...r, cov: coverage(r.prompt, text), cit: citations(data.runs, r.prompt, brand) }));
   const covered = rows.filter((r) => r.cov.state === "answered").length;
-  const pill = { answered: ["aw-status--ranked", "Covered"], partly: ["aw-status--warn", "Partly"], missing: ["aw-status--missed", "Missing"] } as const;
+  const pill = { answered: ["aw-tag--pos", "Covered"], partly: ["aw-tag--warn", "Partly"], missing: ["aw-tag--neg", "Missing"] } as const;
   return (
     <div className="flex flex-col gap-3">
       <p className="text-[13px] text-ink">
@@ -278,7 +278,7 @@ function AiAnswers({ sb, brandId, keyword, canEdit, topic, text }: { sb: Supabas
           <li key={r.prompt} className={`flex flex-col gap-1.5 py-2.5 ${i ? "border-t border-rule-faint" : ""}`}>
             <span className="flex items-start justify-between gap-2">
               <span className="min-w-0 text-[13px] font-medium text-ink [overflow-wrap:anywhere]">&ldquo;{r.prompt}&rdquo;</span>
-              <span className={`aw-status ${pill[r.cov.state][0]} shrink-0`}>{pill[r.cov.state][1]}</span>
+              <span className={`aw-tag ${pill[r.cov.state][0]} shrink-0`}>{pill[r.cov.state][1]}</span>
             </span>
             {r.cov.missing.length ? <span className="text-[12px] text-muted">Not in the text: {r.cov.missing.join(", ")}</span> : null}
             {r.cit.engines.length ? (
@@ -347,18 +347,17 @@ function Links({ editor, doc, links }: { editor: Editor | null; doc: PmNode; lin
               </a>
               <span className="flex flex-wrap items-center gap-2">
                 {linked ? (
-                  <span className="aw-status aw-status--ranked">Linked</span>
+                  <span className="aw-tag aw-tag--pos">Linked</span>
                 ) : at && editor?.isEditable ? (
-                  <button
-                    type="button"
-                    className="aw-btn aw-btn--secondary aw-btn--sm"
+                  <Button
+                    variant="secondary" size="sm"
                     onClick={() => {
                       editor.chain().focus().setTextSelection(at).setLink({ href: l.url }).run();
                       editor.view.domAtPos(at.from).node.parentElement?.scrollIntoView({ behavior: "smooth", block: "center" });
                     }}
                   >
                     Add link
-                  </button>
+                  </Button>
                 ) : (
                   <>
                     <span className="text-[12px] text-muted">{at ? "Not linked yet." : "The anchor text isn't in the draft."}</span>

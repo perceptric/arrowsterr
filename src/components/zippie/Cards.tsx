@@ -12,7 +12,7 @@ import { Markdown } from "../Markdown";
 import { Zippie } from "../Zippie";
 import { OutlineEditCard, PicksCard, PieceCard, ReviseCard } from "./WriterCards";
 import { errorText, httpError } from "@/lib/errors";
-import { ErrorNote } from "../ui";
+import { Button, ErrorNote } from "../ui";
 
 // Zippie's replies and the cards inside them: a change set to review, a Connect card, and a skill or Knowledge page to
 // save. Shared by the chat bar's panel and the Zippie page.
@@ -178,7 +178,7 @@ export function Reply({ m, api, auth, canEdit, onSend }: { m: Msg; api: ReturnTy
           <div className="flex gap-1">
             <button
               type="button"
-              className="zp-icon-btn zp-icon-btn--sm"
+              className="aw-iconbtn aw-iconbtn--sm"
               title={copied ? "Copied" : "Copy"}
               aria-label="Copy"
               onClick={() => {
@@ -202,18 +202,18 @@ export function Reply({ m, api, auth, canEdit, onSend }: { m: Msg; api: ReturnTy
 type SetRow = { id: string; title: string; status: string; step: string; error: string | null; cms_connections: { name: string; kind: string } | null };
 type Change = { id: number; url: string | null; label: string; field: string; before: Record<string, unknown> | null; after: Record<string, unknown>; note: string; status: string; error: string | null };
 const STATUS: Record<string, string> = {
-  ready: "aw-status--warn",
-  proposed: "aw-status--warn",
-  approved: "aw-status--pending",
-  applied: "aw-status--ranked",
-  undone: "aw-status--pending",
-  rejected: "aw-status--pending",
-  failed: "aw-status--missed",
-  partly: "aw-status--warn",
-  preparing: "aw-status--pending",
-  applying: "aw-status--pending",
-  running: "aw-status--pending",
-  done: "aw-status--ranked",
+  ready: "aw-tag--warn",
+  proposed: "aw-tag--warn",
+  approved: "aw-tag--muted",
+  applied: "aw-tag--pos",
+  undone: "aw-tag--muted",
+  rejected: "aw-tag--muted",
+  failed: "aw-tag--neg",
+  partly: "aw-tag--warn",
+  preparing: "aw-tag--muted",
+  applying: "aw-tag--muted",
+  running: "aw-tag--muted",
+  done: "aw-tag--pos",
 };
 
 /** A change set Zippie prepared: review each change, approve, apply to the site, or undo. */
@@ -231,13 +231,12 @@ function SetupCard({ id, auth, canEdit, onSend }: { id: string; auth: RunAuth; c
           <span className="text-[14px] font-medium text-ink">Google data</span>
           <span className="text-[13px] text-muted">Connect Google Analytics and Search Console.</span>
         </span>
-        <button
-          type="button"
-          className="aw-btn aw-btn--primary aw-btn--sm"
+        <Button
+          variant="primary" size="sm"
           onClick={() => goTo("/analytics")}
         >
           Open Analytics
-        </button>
+        </Button>
       </div>
     );
   }
@@ -249,11 +248,11 @@ function SetupCard({ id, auth, canEdit, onSend }: { id: string; auth: RunAuth; c
         <span className="text-[13px] text-muted">{connected ? "Zippie can read and fix your pages now." : "Zippie walks you through it, one click at a time."}</span>
       </span>
       {connected ? (
-        <span className="aw-status aw-status--ranked">Connected</span>
+        <span className="aw-tag aw-tag--pos">Connected</span>
       ) : (
-        <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => setOpen(true)} disabled={!canEdit} title={canEdit ? undefined : "Ask an admin to connect it"}>
+        <Button variant="primary" size="sm" onClick={() => setOpen(true)} disabled={!canEdit} title={canEdit ? undefined : "Ask an admin to connect it"}>
           Connect
-        </button>
+        </Button>
       )}
       {open ? (
         <ConnectWizard
@@ -325,29 +324,29 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
           <div className="min-w-0">
             <p className="truncate text-[14px] font-medium text-ink">{set.title}</p>
             <p className="text-[12px] text-muted">
-              {set.cms_connections?.name ?? "CMS"} · <span className={`aw-status ${STATUS[set.status] ?? ""}`}>{set.status}</span> {set.error || set.step}
+              {set.cms_connections?.name ?? "CMS"} · <span className={`aw-tag ${STATUS[set.status] ?? ""}`}>{set.status}</span> {set.error || set.step}
             </p>
           </div>
         </div>
         {canEdit && !working ? (
           <div className="flex flex-wrap gap-2">
             {open.length ? (
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy)} aria-busy={busy === "approve-all" || undefined} onClick={() => act("approve-all", { action: "review", approve: open.map((c) => c.id) })}>
+              <Button variant="secondary" size="sm" disabled={Boolean(busy)} aria-busy={busy === "approve-all" || undefined} onClick={() => act("approve-all", { action: "review", approve: open.map((c) => c.id) })}>
                 {busy === "approve-all" ? <span className="aw-spin" aria-hidden="true" /> : null}
                 Approve all ({open.length})
-              </button>
+              </Button>
             ) : null}
             {approved.length ? (
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={Boolean(busy)} aria-busy={busy === "apply" || undefined} onClick={() => act("apply", { action: "apply" }, `Make ${approved.length} change${approved.length === 1 ? "" : "s"} live on ${set.cms_connections?.name ?? "your site"}? You can undo them.`)}>
+              <Button variant="primary" size="sm" disabled={Boolean(busy)} aria-busy={busy === "apply" || undefined} onClick={() => act("apply", { action: "apply" }, `Make ${approved.length} change${approved.length === 1 ? "" : "s"} live on ${set.cms_connections?.name ?? "your site"}? You can undo them.`)}>
                 {busy === "apply" ? <span className="aw-spin" aria-hidden="true" /> : null}
                 Apply {approved.length} to the site
-              </button>
+              </Button>
             ) : null}
             {live.length ? (
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy)} aria-busy={busy === "undo" || undefined} onClick={() => act("undo", { action: "undo" }, `Put ${live.length} page${live.length === 1 ? "" : "s"} back the way they were?`)}>
+              <Button variant="secondary" size="sm" disabled={Boolean(busy)} aria-busy={busy === "undo" || undefined} onClick={() => act("undo", { action: "undo" }, `Put ${live.length} page${live.length === 1 ? "" : "s"} back the way they were?`)}>
                 {busy === "undo" ? <span className="aw-spin" aria-hidden="true" /> : null}
                 Undo
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
@@ -360,7 +359,7 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
             <div key={c.id} className="flex flex-col gap-2 py-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className={`aw-status ${STATUS[c.status] ?? ""}`}>{c.status}</span>
+                  <span className={`aw-tag ${STATUS[c.status] ?? ""}`}>{c.status}</span>
                   {c.url ? (
                     <a href={c.url} target="_blank" rel="noreferrer" className="truncate text-[13px] font-medium text-ink hover:underline">
                       {c.label || c.url}
@@ -512,15 +511,15 @@ function ProposalCard({ proposal, api, canEdit }: { proposal: Proposal; api: Ret
       {error ? <ErrorNote error={error} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         {state === "saved" ? (
-          <span className="aw-status aw-status--ranked">Saved</span>
+          <span className="aw-tag aw-tag--pos">Saved</span>
         ) : (
-          <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={save} disabled={!canEdit || state === "saving"} title={canEdit ? "" : "Editors and admins can save"}>
+          <Button variant="primary" size="sm" onClick={save} disabled={!canEdit || state === "saving"} title={canEdit ? "" : "Editors and admins can save"}>
             {state === "saving" ? "Saving..." : isSkill ? "Save skill" : "Save to Knowledge"}
-          </button>
+          </Button>
         )}
-        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => setOpen(!open)}>
+        <Button variant="ghost" size="sm" onClick={() => setOpen(!open)}>
           {open ? "Hide" : "Read it"}
-        </button>
+        </Button>
       </div>
     </div>
   );
