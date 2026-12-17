@@ -8,7 +8,8 @@ import { siteForBrand, type Site } from "@/lib/db";
 import { answered, brandStats } from "@/lib/metrics";
 import type { View } from "@/lib/view";
 import type { RunAuth } from "@/lib/runner";
-import { ErrorNote, Thinking } from "../ui";
+import { ErrorNote, Tabs, Thinking } from "../ui";
+import { NavIcon } from "../NavIcon";
 import { EditorialCalendar, type Refresh } from "./EditorialCalendar";
 import { DomainResearch, type SeoStart } from "./DomainResearch";
 import { KeywordGap } from "./KeywordGap";
@@ -19,10 +20,10 @@ import { errorText } from "@/lib/errors";
 
 export type Tool = "keywords" | "domain" | "gap" | "calendar";
 /** Research's tabs (docs/content-v3-plan.md, section 1). Content Research joins them in phase 2. */
-const TABS: { id: Tool; label: string }[] = [
-  { id: "keywords", label: "Keywords" },
-  { id: "domain", label: "Domains" },
-  { id: "gap", label: "Competitors" },
+const TABS: { id: Tool; label: string; icon: string }[] = [
+  { id: "keywords", label: "Keywords", icon: "key" },
+  { id: "domain", label: "Domains", icon: "globe" },
+  { id: "gap", label: "Competitors", icon: "competitors" },
 ];
 
 /** The Research tools for the website picked in the top bar. */
@@ -86,13 +87,20 @@ export function ResearchPage({
       {tool === "calendar" ? null : (
         <header className="flex flex-col gap-3">
           <h1 className="aw-h2 mb-0!">Research</h1>
-          <div className="aw-tabs flex max-w-full overflow-x-auto" role="tablist" aria-label="Research">
-            {TABS.map((t) => (
-              <button key={t.id} type="button" role="tab" aria-selected={tool === t.id} onClick={() => onTool(t.id)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Research"
+            value={tool}
+            onChange={onTool}
+            options={TABS.map((t) => ({
+              id: t.id,
+              label: (
+                <>
+                  <NavIcon name={t.icon} />
+                  {t.label}
+                </>
+              ),
+            }))}
+          />
         </header>
       )}
       {error ? <ErrorNote error={error} /> : null}
