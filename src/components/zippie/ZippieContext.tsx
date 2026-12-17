@@ -49,6 +49,8 @@ type Ctx = {
   stop: () => void;
   reloadLib: () => void;
   removeThread: (id: string) => void;
+  /** Give a chat a new name. */
+  renameThread: (id: string, title: string) => void;
   /** A skill picked from the Skills page, waiting in the composer. */
   pending: Pick<Skill, "key" | "title"> | null;
   setPending: (s: Pick<Skill, "key" | "title"> | null) => void;
@@ -183,6 +185,20 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
     [api, threadId, newChat],
   );
 
+  const renameThread = useCallback(
+    async (id: string, title: string) => {
+      const name = title.trim();
+      if (!name) return;
+      try {
+        await api("/api/ask", { action: "rename", threadId: id, title: name });
+        setThreads((t) => t.map((x) => (x.id === id ? { ...x, title: name } : x)));
+      } catch (e) {
+        setError(errorText(e));
+      }
+    },
+    [api],
+  );
+
   const send = useCallback(
     async (text: string, skillKey: string | null = null, opts: { here?: boolean; files?: PickedFile[] } = {}) => {
       const message = text.trim();
@@ -223,7 +239,8 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
             if (e.type === "thread") {
               setThreadId(e.id);
               setThreads((t) => (t.some((x) => x.id === e.id) ? t : [{ id: e.id, title: e.title, updated_at: new Date().toISOString(), project_id: e.projectId ?? null }, ...t]));
-            } else if (e.type === "text") patch((m) => ({ ...m, text: m.text + e.text, working: undefined }));
+            } else if (e.type === "title") setThreads((t) => t.map((x) => (x.id === e.id ? { ...x, title: e.title } : x)));
+            else if (e.type === "text") patch((m) => ({ ...m, text: m.text + e.text, working: undefined }));
             else if (e.type === "tool") patch((m) => ({ ...m, working: e.label, text: m.text && !m.text.endsWith("\n\n") ? m.text + "\n\n" : m.text }));
             else if (e.type === "tool_done") patch((m) => ({ ...m, tools: e.name === "use_skill" ? m.tools : [...m.tools, e.name], working: "Thinking" }));
             else if (e.type === "skill") patch((m) => ({ ...m, skill: e.title }));
@@ -278,6 +295,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
     stop: () => stopRef.current?.abort(),
     reloadLib,
     removeThread,
+    renameThread,
     pending,
     setPending,
     setRecord,

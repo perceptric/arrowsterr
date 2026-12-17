@@ -1,10 +1,10 @@
 "use client";
 
 // Zippie's chats, in a menu: Content writing first (writingChats.ts), then the rest by day, with search. It opens from
-// the Zippie panel's header, Home's header and the Writer's Recent writing list. The sidebar holds only the menu.
+// the Zippie panel's header, Home's header and the Writer's Recent writing list. Each row can be renamed or deleted.
 
 import { useState } from "react";
-import { askConfirm } from "@/components/Dialogs";
+import { askConfirm, askText } from "@/components/Dialogs";
 import { chatDays, chatLine, isAutopilot, PROJECT_NAME, shortTitle, splitChats, STATE_DOT } from "@/lib/writingChats";
 import { Pop, useAnchoredPop } from "../Pickers";
 import { Button, Chevron } from "../ui";
@@ -45,7 +45,19 @@ export function ChatsMenu({ link, onOpen }: { link?: string; onOpen?: () => void
         </button>
         <button
           type="button"
-          className="zp-chat__del"
+          className="zp-chat__act"
+          aria-label={`Rename ${t.title}`}
+          title="Rename chat"
+          onClick={async () => {
+            const name = await askText({ title: "Rename chat", value: t.title, action: "Rename" });
+            if (name) z.renameThread(t.id, name);
+          }}
+        >
+          <Icon d={I.edit} size={13} />
+        </button>
+        <button
+          type="button"
+          className="zp-chat__act"
           aria-label={`Delete ${t.title}`}
           title="Delete chat"
           onClick={async () => {

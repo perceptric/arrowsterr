@@ -1670,10 +1670,10 @@ body { background: var(--canvas); }
 .aw .zp-chat.is-on { background: var(--signal-soft); color: var(--signal-strong); font-weight: 500; }
 .aw .zp-chat__open { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 32px; text-align: left; }
 .aw .zp-chat__dot { width: 6px; height: 6px; flex: none; border-radius: 999px; }
-.aw .zp-chat__del { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: var(--r-xs); color: var(--muted); opacity: 0; }
-.aw .zp-chat:hover .zp-chat__del, .aw .zp-chat__del:focus-visible { opacity: 1; }
-.aw .zp-chat__del:hover { background: var(--line); color: var(--ink); }
-@media (hover: none) { .aw .zp-chat__del { opacity: 1; } }
+.aw .zp-chat__act { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: var(--r-xs); color: var(--muted); opacity: 0; }
+.aw .zp-chat:hover .zp-chat__act, .aw .zp-chat__act:focus-visible { opacity: 1; }
+.aw .zp-chat__act:hover { background: var(--line); color: var(--ink); }
+@media (hover: none) { .aw .zp-chat__act { opacity: 1; } }
 
 /* ── aw-side-new ── */
 .aw .aw-side-new {

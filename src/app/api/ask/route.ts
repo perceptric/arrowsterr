@@ -5,6 +5,8 @@ import type { Proposal } from "@/lib/zippieTools";
 import type { WriterCard } from "@/lib/contentPicks";
 import { pieceStatus } from "@/lib/zippieWriter";
 import { kindOf } from "@/lib/writingChats";
+import { askClaude } from "@/lib/claude";
+import { cleanTitle, firstLine, titlePrompt } from "@/lib/chatTitle";
 import { before103, chatsOfItem, insertThread, writingPieces, writingProject, writingProjectId } from "@/lib/writingChatsServer";
 import { take } from "@/lib/entitlements";
 import { meteredRoute, streamed } from "@/lib/meter";
@@ -160,8 +162,10 @@ async function handle(request: Request) {
     if (body.threadId && !thread) return err("Chat not found.", 404);
     const took = await take(ws, "tasks", TASK_COST.ai, { refundIfFree: false });
     if (!took.ok) return took.response;
+    // A new chat starts with its first line as its name; Haiku names it while the reply streams (chatTitle.ts).
+    let named: string | null = null;
     if (!thread) {
-      const title = message.replace(/\s+/g, " ").slice(0, 60) + (message.length > 60 ? "…" : "");
+      const title = firstLine(message);
       let projectId: string | null = null;
       if (body.projectId) {
         const { data: p } = await db.from("ask_projects").select("id").eq("id", str(body.projectId, 60)).eq("workspace_id", ws).maybeSingle();
@@ -174,11 +178,13 @@ async function handle(request: Request) {
       if (missing(error)) return err(NOT_READY, 500);
       if (error || !data) return errorResponse(error ?? new Error("Could not start a chat."), "api/ask");
       thread = data;
+      // Writing chats keep the names the Writer and Autopilot give them (writingChats.ts).
+      if (!kind) named = title;
     }
     const canEdit = await isEditor(auth.sb, ws);
     const out = new TransformStream<string, string>();
     const writer = out.writable.getWriter();
-    const line = (x: AskEvent | { type: "thread"; id: string; title: string; projectId: string | null }) => void writer.write(JSON.stringify(x) + "\n").catch(() => {});
+    const line = (x: AskEvent | { type: "thread"; id: string; title: string; projectId: string | null } | { type: "title"; id: string; title: string }) => void writer.write(JSON.stringify(x) + "\n").catch(() => {});
     line({ type: "thread", id: thread.id, title: thread.title, projectId: thread.project_id });
     if (thread.project_id) void db.from("ask_projects").update({ updated_at: new Date().toISOString() }).eq("id", thread.project_id);
     const w = body.where && typeof body.where === "object" ? body.where : null;
@@ -192,6 +198,7 @@ async function handle(request: Request) {
           title: str(w.title, 200) || null,
         }
       : null;
+    const naming = named ? nameChat(db, thread.id, message, named, line) : Promise.resolve();
     const work = answer({ db, ws, userId, canEdit, threadId: thread.id, projectId: thread.project_id, where }, message, line, str(body.skill, 120) || null, files)
       .then(() => true)
       .catch((e) => {
@@ -199,12 +206,36 @@ async function handle(request: Request) {
         line({ type: "error", error: r.error, ref: r.ref });
         return false;
       })
+      .then(async (ok) => {
+        await naming;
+        return ok;
+      })
       .finally(() => writer.close().catch(() => {}));
     const headers = { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" };
     return streamed(new Response(out.readable.pipeThrough(new TextEncoderStream()), { headers }), work);
   }
 
   return err("Unknown action.");
+}
+
+/** Haiku's model for chat names. */
+const TITLE_MODEL = "claude-haiku-5-5";
+const TITLE_TOKENS = 40;
+
+/**
+ * Name a new chat from its first message, the way Claude does, and tell the browser. The name only replaces the first
+ * line it started with, so a rename that lands first stays. A failed call keeps the first line.
+ */
+async function nameChat(db: NonNullable<ReturnType<typeof adminClient>>, id: string, message: string, first: string, line: (x: { type: "title"; id: string; title: string }) => void) {
+  try {
+    const { text } = await askClaude(titlePrompt(message), { model: TITLE_MODEL, maxTokens: TITLE_TOKENS, effort: "low" });
+    const title = cleanTitle(text);
+    if (!title || title === first) return;
+    const { error } = await db.from("ask_threads").update({ title }).eq("id", id).eq("title", first);
+    if (!error) line({ type: "title", id, title });
+  } catch {
+    /* the chat keeps its first line */
+  }
 }
 
 export const POST = meteredRoute("Zippie", handle);
