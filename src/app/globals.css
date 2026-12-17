@@ -2102,12 +2102,13 @@ body { background: var(--canvas); }
 .zippie { overflow: visible; flex-shrink: 0; }
 .zippie__body { transform-box: fill-box; transform-origin: center; animation: zippie-bob 3.2s ease-in-out infinite; }
 .zippie__eyes { transform-box: fill-box; transform-origin: center; animation: zippie-blink 4.6s infinite; }
+.zippie__pupils { transition: transform var(--t-slow) var(--ease-out); }
 .zippie__spark { transform-box: fill-box; transform-origin: center; animation: zippie-twinkle 2.4s ease-in-out infinite; }
 .zippie--thinking .zippie__spark { animation: zippie-spin 1.1s linear infinite; }
 .zippie--thinking .zippie__body { animation-duration: 1.2s; }
 .zippie--happy .zippie__body { animation: zippie-hop 0.9s ease-out 2; }
 @media (prefers-reduced-motion: reduce) {
-  .zippie * { animation: none !important; }
+  .zippie * { animation: none !important; transition: none !important; }
 }
 
 @media (max-width: 640px) {
