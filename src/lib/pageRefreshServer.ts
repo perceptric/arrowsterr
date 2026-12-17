@@ -21,14 +21,16 @@ import { outlineToDoc } from "./writer";
 export type RefreshDraft = { doc_id: string; title: string; edits: { find: string; replace: string; why?: string }[]; refresh: RefreshInfo };
 
 type Ai = { edits: { find: string; replace: string; why: string }[]; add: { h2: string; paragraphs: string[]; why: string }[]; seo: { title: string; description: string; why: string } | null };
+// The API refuses a JSON schema with an object that isn't closed, so every object says additionalProperties: false.
 const SCHEMA = {
   type: "object",
   properties: {
-    edits: { type: "array", items: { type: "object", properties: { find: { type: "string" }, replace: { type: "string" }, why: { type: "string" } }, required: ["find", "replace", "why"] } },
-    add: { type: "array", items: { type: "object", properties: { h2: { type: "string" }, paragraphs: { type: "array", items: { type: "string" } }, why: { type: "string" } }, required: ["h2", "paragraphs", "why"] } },
-    seo: { anyOf: [{ type: "null" }, { type: "object", properties: { title: { type: "string" }, description: { type: "string" }, why: { type: "string" } }, required: ["title", "description", "why"] }] },
+    edits: { type: "array", items: { type: "object", properties: { find: { type: "string" }, replace: { type: "string" }, why: { type: "string" } }, required: ["find", "replace", "why"], additionalProperties: false } },
+    add: { type: "array", items: { type: "object", properties: { h2: { type: "string" }, paragraphs: { type: "array", items: { type: "string" } }, why: { type: "string" } }, required: ["h2", "paragraphs", "why"], additionalProperties: false } },
+    seo: { anyOf: [{ type: "null" }, { type: "object", properties: { title: { type: "string" }, description: { type: "string" }, why: { type: "string" } }, required: ["title", "description", "why"], additionalProperties: false }] },
   },
   required: ["edits", "add", "seo"],
+  additionalProperties: false,
 };
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
