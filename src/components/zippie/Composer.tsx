@@ -4,8 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { chatSkill, matchSkills, type Skill } from "@/lib/skills/format";
 import { GROUPS } from "@/lib/skills/defs/shared";
 import { Chip } from "../ui";
-import { goTo, I, Icon } from "./Cards";
-import { useZippieMaybe } from "./ZippieContext";
+import { FILE_TYPES, goTo, I, Icon, readFile } from "./Cards";
+import { ConnectionsButton } from "./Connections";
+import { CHAT_FILES } from "@/lib/chatFiles";
+import { useZippieMaybe, type PickedFile } from "./ZippieContext";
 
 // The box people type to Zippie in, on every page and in the panel. Typing / or the Skills button opens the skills
 // menu: the team's own skills first, then the system groups, with the highlighted skill's description beside the list.
@@ -29,7 +31,7 @@ export function Composer({
 }: {
   skills: Skill[];
   busy: boolean;
-  onSend: (text: string, skillKey: string | null, withHere: boolean) => void;
+  onSend: (text: string, skillKey: string | null, withHere: boolean, files: PickedFile[]) => void;
   onStop: () => void;
   here?: string | null;
   pending?: Pick<Skill, "key" | "title"> | null;
@@ -44,6 +46,9 @@ export function Composer({
   const [skill, setSkill] = useState<Pick<Skill, "key" | "title"> | null>(null);
   const [withHere, setWithHere] = useState(true);
   const [menu, setMenu] = useState<{ q: string; i: number } | null>(null);
+  const [files, setFiles] = useState<PickedFile[]>([]);
+  const [fileError, setFileError] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const ready = useMemo(() => skills.filter(chatSkill), [skills]);
   const z = useZippieMaybe();
@@ -92,12 +97,25 @@ export function Composer({
     box.current?.focus();
   };
   const go = () => {
-    const msg = text.trim() || (skill ? `Run ${skill.title}` : "");
+    const msg = text.trim() || (skill ? `Run ${skill.title}` : files.length ? "Read the attached file" : "");
     if (!msg || busy) return;
-    onSend(msg, skill?.key ?? null, Boolean(here) && withHere);
+    onSend(msg, skill?.key ?? null, Boolean(here) && withHere, files);
     setText("");
     setSkill(null);
     setMenu(null);
+    setFiles([]);
+    setFileError("");
+  };
+  const attach = async (list: FileList | null) => {
+    if (!list?.length) return;
+    setFileError("");
+    const room = CHAT_FILES - files.length;
+    if (list.length > room) setFileError(`Attach up to ${CHAT_FILES} files to one message.`);
+    const read = await Promise.allSettled([...list].slice(0, Math.max(0, room)).map(readFile));
+    const failed = read.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failed) setFileError(failed.reason instanceof Error ? failed.reason.message : "Couldn't read that file.");
+    setFiles((f) => [...f, ...read.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))]);
+    box.current?.focus();
   };
 
   return (
@@ -152,8 +170,18 @@ export function Composer({
         </div>
       ) : null}
       <div className={`zp-cbox ${big ? "zp-cbox--big" : ""} ${slim ? "zp-cbox--slim" : ""}`}>
-        {skill || (here && withHere) ? (
+        {skill || (here && withHere) || files.length || fileError ? (
           <div className="zp-cbox__chips">
+            {files.map((f, i) => (
+              <span key={`${f.name}${i}`} className="zp-chip">
+                <Icon d={f.pdf ? I.file : I.doc} size={12} />
+                <span className="wrap-anywhere">{f.name}</span>
+                <button type="button" onClick={() => setFiles((all) => all.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}>
+                  <Icon d={I.x} size={11} />
+                </button>
+              </span>
+            ))}
+            {fileError ? <span className="self-center text-[12px] text-neg">{fileError}</span> : null}
             {skill ? (
               <span className="zp-chip zp-chip--skill">
                 <Icon d={I.box} size={12} />
@@ -203,6 +231,11 @@ export function Composer({
           className="zp-cbox__input tw-bare"
         />
         <div className="zp-cbox__bar">
+          <button type="button" className="aw-iconbtn" aria-label="Attach a file" title="Attach a file" onClick={() => picker.current?.click()} disabled={files.length >= CHAT_FILES}>
+            <Icon d={I.clip} size={16} />
+          </button>
+          <input ref={picker} type="file" multiple accept={FILE_TYPES} className="hidden" onChange={(e) => (void attach(e.target.files), (e.target.value = ""))} />
+          {z ? <ConnectionsButton /> : null}
           {/* Pressing a button keeps the text box focused, so the skills menu stays open. */}
           <span className="contents" onMouseDown={(e) => e.preventDefault()}>
             <Chip on={Boolean(menu)} onClick={() => setMenu(menu ? null : { q: "", i: 0 })} title="Skills (/)">
@@ -224,7 +257,7 @@ export function Composer({
               <Icon d={I.stop} size={14} />
             </button>
           ) : (
-            <button type="button" className="zp-send" onClick={go} disabled={!text.trim() && !skill} aria-label="Send" title="Send">
+            <button type="button" className="zp-send" onClick={go} disabled={!text.trim() && !skill && !files.length} aria-label="Send" title="Send">
               <Icon d={I.up} size={16} />
             </button>
           )}

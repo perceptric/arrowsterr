@@ -771,7 +771,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const zippieWhere = { brand: active?.name ?? null, page: page === "skills" ? "" : pageTitle(page).label };
 
   return (
-    <ZippieProvider key={ws.id} auth={auth} canEdit={canEdit} where={zippieWhere} onZippiePage={page === "zippie" || page === "writer"}>
+    <ZippieProvider key={ws.id} auth={auth} canEdit={canEdit} where={zippieWhere} brandId={active?.id ?? null} onZippiePage={page === "zippie" || page === "writer"}>
     <div className="flex min-h-screen flex-col md:flex-row">
       <UndoKeys />
       <Sidebar
@@ -943,6 +943,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           <ErrorNote error={error} onClose={() => setError("")} className="mb-5" />
           {page === "zippie" ? (
             <ZippieHome
+              nudge
               hello={greeting()}
               intro={`Ask Zippie anything about ${active?.domain || "your site"}. Zippie does the work and shows you what changed.`}
               footer={active ? <HomeUpdates sb={sb} brand={active} runs={brandRuns} onPage={go} /> : null}

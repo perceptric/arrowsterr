@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { askConfirm, askText } from "@/components/Dialogs";
 import { EmptyNote } from "../Drawing";
 import { Markdown } from "../Markdown";
-import { goTo, I, Icon, readFile } from "./Cards";
+import { FILE_TYPES, goTo, I, Icon, readFile } from "./Cards";
 import { useZippie, type KnowledgeRow } from "./ZippieContext";
 import { BusyButton, Button, ErrorNote, Seg, SidePanel } from "../ui";
 import { errorText } from "@/lib/errors";
@@ -15,7 +15,6 @@ export const TREE_W = 288;
 // the open page on the right with Preview and Edit. Zippie and the writer read every page. Files and links become
 // pages too; their text can be edited like any other.
 
-const FILE_TYPES = ".txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.pdf";
 const ago = (iso: string) => {
   const d = (Date.now() - Date.parse(iso)) / 1000;
   if (d < 90) return "just now";

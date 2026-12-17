@@ -1,4 +1,6 @@
 import { answer, skillsOf, type AskEvent } from "@/lib/ask";
+import { chatFiles, fileProblem, type ChatFile } from "@/lib/chatFiles";
+import { readPdf } from "@/lib/pdfText";
 import type { Proposal } from "@/lib/zippieTools";
 import type { WriterCard } from "@/lib/contentPicks";
 import { pieceStatus } from "@/lib/zippieWriter";
@@ -147,6 +149,12 @@ async function handle(request: Request) {
   if (body.action === "send") {
     const message = str(body.message, 4000);
     if (!message) return err("Type a message.");
+    let files: ChatFile[] = [];
+    try {
+      files = await chatFiles(body.files, readPdf);
+    } catch (e) {
+      return fileProblem(e) ?? errorResponse(e, "api/ask files");
+    }
     if (!process.env.ANTHROPIC_API_KEY) return err("Add ANTHROPIC_API_KEY to the server's settings to use Zippie.", 500);
     let thread = body.threadId ? await threadOf(body.threadId) : null;
     if (body.threadId && !thread) return err("Chat not found.", 404);
@@ -184,7 +192,7 @@ async function handle(request: Request) {
           title: str(w.title, 200) || null,
         }
       : null;
-    const work = answer({ db, ws, userId, canEdit, threadId: thread.id, projectId: thread.project_id, where }, message, line, str(body.skill, 120) || null)
+    const work = answer({ db, ws, userId, canEdit, threadId: thread.id, projectId: thread.project_id, where }, message, line, str(body.skill, 120) || null, files)
       .then(() => true)
       .catch((e) => {
         const r = report(e, "api/ask");

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { RunAuth } from "@/lib/runner";
 import type { Skill } from "@/lib/skills/format";
 import type { WritingPiece } from "@/lib/writingChats";
+import type { CmsConnection } from "@/lib/cmsTypes";
 import { useApi, type Msg } from "./Cards";
 import { errorText, httpError } from "@/lib/errors";
 
@@ -16,6 +17,10 @@ export type Thread = { id: string; title: string; updated_at: string; project_id
 export type Writing = { projectId: string | null; pieces: Record<string, WritingPiece[]> };
 export type KnowledgeRow = { id: string; kind: "file" | "url" | "note"; name: string; source: string; chars: number; scope: "workspace" | "personal"; owner_id: string | null; created_at: string; updated_at: string };
 export type Library = { skills: Skill[]; knowledge: KnowledgeRow[]; me: string; setup?: string };
+/** What Zippie can reach for the brand on screen: Google's Search Console and Analytics, and the sites it publishes to. */
+export type Links = { gsc: boolean; ga4: boolean; sites: CmsConnection[] };
+/** A file picked in the chat box, read in the browser: text as text, a PDF as base64 (Cards.tsx readFile). */
+export type PickedFile = { name: string; content?: string; pdf?: string };
 /** The record on screen: a written draft (a doc) or an outline with no draft yet, with its Calendar piece and title. */
 export type ZippieRecord = { id: string; kind: "draft" | "outline"; item?: string | null; title?: string | null };
 /** Where the person is: the brand picked, the page, and the record on screen when there is one. */
@@ -36,7 +41,7 @@ type Ctx = {
   /** The panel on the right, open or closed. Remembered on this device. */
   panel: boolean;
   setPanel: (open: boolean) => void;
-  send: (text: string, skillKey?: string | null, opts?: { here?: boolean }) => void;
+  send: (text: string, skillKey?: string | null, opts?: { here?: boolean; files?: PickedFile[] }) => void;
   /** Send the last message again, after it failed: the failed turn comes off the screen first. */
   retry: () => void;
   openThread: (id: string) => void;
@@ -49,6 +54,9 @@ type Ctx = {
   setPending: (s: Pick<Skill, "key" | "title"> | null) => void;
   /** The record on screen, set by the page that shows it (the open draft or outline). */
   setRecord: (r: ZippieRecord | null) => void;
+  /** The brand on screen, and what Zippie can reach for it. Null until loaded. */
+  brandId: string | null;
+  links: Links | null;
   /** The Knowledge panel, opened from the chat box. */
   knowledgeOpen: boolean;
   setKnowledgeOpen: (open: boolean) => void;
@@ -72,7 +80,7 @@ const write = (k: string, v: string | null) => {
   }
 };
 
-export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }: { auth: RunAuth; canEdit: boolean; where: Pick<ZippieWhere, "brand" | "page">; onZippiePage: boolean; children: React.ReactNode }) {
+export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, children }: { auth: RunAuth; canEdit: boolean; where: Pick<ZippieWhere, "brand" | "page">; brandId: string | null; onZippiePage: boolean; children: React.ReactNode }) {
   const api = useApi(auth);
   const [threads, setThreads] = useState<Thread[]>([]);
   const [writing, setWriting] = useState<Writing>({ projectId: null, pieces: {} });
@@ -84,6 +92,25 @@ export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }:
   const [panel, setPanelState] = useState(() => read(PANEL_KEY) === "1");
   const [pending, setPending] = useState<Pick<Skill, "key" | "title"> | null>(null);
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
+  const [links, setLinks] = useState<{ brand: string; links: Links } | null>(null);
+  useEffect(() => {
+    if (!brandId) return;
+    let live = true;
+    const load = async () => {
+      // Either list can fail on its own (no Google set up on the server, no CMS table yet): it then counts as not connected.
+      const [google, cms] = await Promise.all([
+        api<{ connected?: boolean; gsc?: boolean; gscProperty?: string | null; ga4Property?: string | null }>("/api/seo-analytics", { action: "status", brandId }).catch(() => null),
+        api<{ connections?: CmsConnection[] }>("/api/cms", { action: "list", brandId }).catch(() => null),
+      ]);
+      if (!live) return;
+      const on = Boolean(google?.connected);
+      setLinks({ brand: brandId, links: { gsc: on && Boolean(google?.gsc && google?.gscProperty), ga4: on && Boolean(google?.ga4Property), sites: cms?.connections ?? [] } });
+    };
+    void load();
+    return () => {
+      live = false;
+    };
+  }, [api, brandId]);
   const [record, setRecord] = useState<ZippieRecord | null>(null);
   const stopRef = useRef<AbortController | null>(null);
   const here: ZippieWhere = useMemo(
@@ -157,7 +184,7 @@ export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }:
   );
 
   const send = useCallback(
-    async (text: string, skillKey: string | null = null, opts: { here?: boolean } = {}) => {
+    async (text: string, skillKey: string | null = null, opts: { here?: boolean; files?: PickedFile[] } = {}) => {
       const message = text.trim();
       if (!message || busy) return;
       if (!onZippiePage) setPanel(true);
@@ -166,7 +193,9 @@ export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }:
       const skill = skillKey ? lib.skills.find((s) => s.key === skillKey) : null;
       const at = opts.here === false ? null : here;
       const reply: Msg = { id: `a${Date.now()}`, role: "assistant", text: "", tools: [], cards: [], working: skill ? `Using ${skill.title}` : "Thinking" };
-      setMessages((m) => [...m, { id: `u${Date.now()}`, role: "user", text: message, tools: [], cards: [], skill: skill?.title, context: at && !onZippiePage ? at.page : undefined }, reply]);
+      const files = opts.files ?? [];
+      const shown = files.length ? `${message}\n\nAttached: ${files.map((f) => f.name).join(", ")}` : message;
+      setMessages((m) => [...m, { id: `u${Date.now()}`, role: "user", text: shown, sent: message, files: files.length ? files : undefined, tools: [], cards: [], skill: skill?.title, context: at && !onZippiePage ? at.page : undefined }, reply]);
       const patch = (f: (m: Msg) => Msg) => setMessages((all) => all.map((m) => (m.id === reply.id ? f(m) : m)));
       const ctrl = new AbortController();
       stopRef.current = ctrl;
@@ -175,7 +204,7 @@ export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }:
           method: "POST",
           signal: ctrl.signal,
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.token()}` },
-          body: JSON.stringify({ action: "send", workspaceId: auth.workspaceId, threadId, message, skill: skillKey, where: at && !onZippiePage ? at : at ? { brand: at.brand, page: at.page === "Writer" ? "Writer" : "Zippie" } : null }),
+          body: JSON.stringify({ action: "send", workspaceId: auth.workspaceId, threadId, message, files, skill: skillKey, where: at && !onZippiePage ? at : at ? { brand: at.brand, page: at.page === "Writer" ? "Writer" : "Zippie" } : null }),
         });
         if (!res.ok || !res.body) {
           throw httpError(res.status, await res.json().catch(() => ({})));
@@ -225,7 +254,7 @@ export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }:
     if (at < 0 || busy) return;
     const last = messages[at];
     setMessages((all) => all.slice(0, at));
-    send(last.text, lib.skills.find((s) => s.title === last.skill)?.key ?? null);
+    send(last.sent ?? last.text, lib.skills.find((s) => s.title === last.skill)?.key ?? null, { files: last.files });
   }, [busy, lib.skills, messages, send]);
 
   const value: Ctx = {
@@ -252,6 +281,8 @@ export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }:
     pending,
     setPending,
     setRecord,
+    brandId,
+    links: links && links.brand === brandId ? links.links : null,
     knowledgeOpen,
     setKnowledgeOpen,
   };

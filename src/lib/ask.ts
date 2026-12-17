@@ -17,6 +17,7 @@ import { PLAYS, preparePlay, type Play } from "./plays";
 import { chatSkill, MAIN, skillCatalog, skillFromRow, skillPrompt, USE_SKILL, pickSkillResult, type Skill } from "./skills/format";
 import { SYSTEM_SKILLS } from "./skills/system";
 import { ZIPPIE_TOOLS, type Proposal } from "./zippieTools";
+import { attachedLine, filesBlock, type ChatFile } from "./chatFiles";
 import type { WriterCard } from "./contentPicks";
 import { report } from "./errorsServer";
 import { visualAgentOn } from "./aiSettings";
@@ -387,7 +388,7 @@ async function save(ctx: AskCtx, role: "user" | "assistant", content: Anthropic.
 }
 
 /** Answer one message, streaming events as they happen. Tool calls run between Claude's turns. */
-export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) => void, pickedSkill: string | null = null) {
+export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) => void, pickedSkill: string | null = null, files: ChatFile[] = []) {
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const model = process.env.ASK_MODEL || claudeModel();
   const { data: brands } = await ctx.db.from("brands").select("name, domain").eq("workspace_id", ctx.ws);
@@ -411,8 +412,10 @@ export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) =
     systemBlocks.push({ type: "text", text: APPS_PROMPT(apps.names, ctx.canEdit) });
   }
   const messages = await history(ctx.db, ctx.threadId);
-  messages.push({ role: "user", content: message });
-  await save(ctx, "user", message, message);
+  // Attached files go after the person's words, as data; the chat shows only their names.
+  const content: Anthropic.MessageParam["content"] = files.length ? [{ type: "text", text: message }, { type: "text", text: filesBlock(files) }] : message;
+  messages.push({ role: "user", content });
+  await save(ctx, "user", content, files.length ? `${message}\n\n${attachedLine(files)}` : message);
 
   for (let turn = 0; turn < 10; turn++) {
     const stream = client.messages.stream({

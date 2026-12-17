@@ -18,7 +18,8 @@ import { Button, ErrorNote } from "../ui";
 // save. Shared by the chat bar's panel and the Zippie page.
 
 export type Card = { kind: "changeset" | "setup"; id: string } | { kind: "proposal"; id: string; proposal: Proposal } | { kind: "writer"; id: string; card: WriterCard };
-export type Msg = { id: number | string; role: "user" | "assistant"; text: string; tools: string[]; cards: Card[]; working?: string; skill?: string; context?: string };
+/** sent and files: what a message sent, kept so Try again can send it the same way (text shows the files' names too). */
+export type Msg = { id: number | string; role: "user" | "assistant"; text: string; tools: string[]; cards: Card[]; working?: string; skill?: string; context?: string; sent?: string; files?: { name: string; content?: string; pdf?: string }[] };
 export type SendFn = (text: string, skillKey?: string | null) => void;
 
 const TOOL_LABEL: Record<string, string> = {
@@ -116,6 +117,8 @@ export const I = {
   search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  clip: '<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/>',
+  plug: '<path d="M9 3v5M15 3v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4"/>',
   expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
 };
 
@@ -526,6 +529,8 @@ function ProposalCard({ proposal, api, canEdit }: { proposal: Proposal; api: Ret
 }
 
 /** Read a file the person picked: text as text, PDFs as base64 for the server to read. */
+/** Files Zippie can read: text, data and PDF. Knowledge takes them, and so does the chat box. */
+export const FILE_TYPES = ".txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.pdf";
 export async function readFile(f: File): Promise<{ name: string; content?: string; pdf?: string }> {
   if (f.size > 10_000_000) throw new Error(`${f.name} is over 10 MB.`);
   if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {

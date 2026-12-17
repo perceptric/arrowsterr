@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Zippie } from "../Zippie";
 import { I, Icon, Reply } from "./Cards";
 import { Composer } from "./Composer";
+import { ConnectNudge } from "./Connections";
 import { WorkingOn } from "./WritingChats";
 import { hereLabel, useZippie } from "./ZippieContext";
 import { ErrorNote } from "../ui";
@@ -142,7 +143,7 @@ export function ZippieDock({ offset = 0 }: { offset?: number }) {
           pending={z.pending}
           onPending={z.setPending}
           onStop={z.stop}
-          onSend={(t, k, withHere) => z.send(t, k, { here: withHere })}
+          onSend={(t, k, withHere, files) => z.send(t, k, { here: withHere, files })}
           slim
         />
       </div>
@@ -207,7 +208,7 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
           pending={z.pending}
           onPending={z.setPending}
           onStop={z.stop}
-          onSend={(t, k, withHere) => z.send(t, k, { here: withHere })}
+          onSend={(t, k, withHere, files) => z.send(t, k, { here: withHere, files })}
         />
       </div>
     </aside>
@@ -225,7 +226,8 @@ export function ZippieHome({
   start = START,
   footer,
   titled = false,
-}: { hello?: string; intro?: string; start?: Suggestion[]; footer?: React.ReactNode; /** The page has its own H1, so the greeting is an H2. */ titled?: boolean } = {}) {
+  nudge = false,
+}: { hello?: string; intro?: string; start?: Suggestion[]; footer?: React.ReactNode; /** The page has its own H1, so the greeting is an H2. */ titled?: boolean; /** Home: ask for a missing integration on top of the chat box. */ nudge?: boolean } = {}) {
   const z = useZippie();
   // The page itself scrolls here (no box): the thread sticks to the bottom of the window.
   const page = useRef<HTMLElement | null>(null);
@@ -239,7 +241,8 @@ export function ZippieHome({
         {titled ? <h2 className="zp-hello">{hello}</h2> : <h1 className="zp-hello">{hello}</h1>}
         <p className="max-w-md text-center text-[14px] text-muted">{intro}</p>
         <div className="w-full max-w-2xl">
-          <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k) => z.send(t, k)} big autoFocus />
+          {nudge ? <ConnectNudge /> : null}
+          <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k, _here, files) => z.send(t, k, { files })} big autoFocus />
         </div>
         <div className="zp-sugg">
           {start.map((s) => {
@@ -263,7 +266,7 @@ export function ZippieHome({
       </div>
       <div className="zp-full__foot">
         <JumpToLatest show={stick.away} onJump={stick.jump} />
-        <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k) => z.send(t, k)} />
+        <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k, _here, files) => z.send(t, k, { files })} />
       </div>
     </div>
   );
