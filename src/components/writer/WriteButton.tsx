@@ -45,8 +45,9 @@ export function WriteButton({ state, busy, canEdit, onAct, onOpen }: { state: Wr
     </button>
   );
   const s = state;
+  // In a grid the buttons show when the pointer is on the row (aw-rowact), so a long list reads as a list.
   return (
-    <span className="flex items-center gap-1">
+    <span className="aw-rowact flex items-center gap-1">
       {s.kind === "busy" ? (
         // The cell names the next step; while the writer works there's none, so it shows progress and the step on hover.
         <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] text-muted" title={s.label} role="status">

@@ -617,7 +617,6 @@ export function Sheet<T>({
       const all = keys.length > 0 && keys.every((x) => selected?.has(x));
       out.push(
         <tr key={`group:${g.id}`} className={`aw-sheet__group ${open ? "is-open" : ""}`}>
-          <td className="aw-sheet__n" />
           {onSelect ? (
             <td className="aw-sheet__pick">
               <input
@@ -637,7 +636,7 @@ export function Sheet<T>({
             </td>
           ) : null}
           <td colSpan={cols.length} className="aw-sheet__grouphead">
-            <span className="aw-sheet__groupin" style={{ left: onSelect ? 76 : 44 }}>
+            <span className="aw-sheet__groupin" style={{ left: onSelect ? 40 : 8 }}>
               <button
                 type="button"
                 className="aw-sheet__toggle"
@@ -1002,17 +1001,6 @@ export function Sheet<T>({
     return () => window.removeEventListener("mouseup", up);
   });
 
-  const rowNumberDown = (e: React.MouseEvent, r: number) => {
-    e.preventDefault();
-    if (e.shiftKey && at) {
-      if (!anchor) setAnchor({ r: at.r, c: 0 });
-      setCur({ r, c: lastC });
-    } else {
-      setAnchor({ r, c: 0 });
-      setCur({ r, c: lastC });
-    }
-    focusGrid();
-  };
   const endEdit = (p: Pos, mv?: [number, number]) => {
     setEditing(null);
     if (mv) goTo({ r: p.r + mv[0], c: p.c + mv[1] });
@@ -1177,7 +1165,6 @@ export function Sheet<T>({
           <thead>
             {letters ? (
               <tr className="aw-sheet__letters" aria-hidden="true">
-                <th className="aw-sheet__n" />
                 {onSelect ? <th className="aw-sheet__pick" /> : null}
                 {cols.map((c, j) => (
                   <th
@@ -1200,7 +1187,6 @@ export function Sheet<T>({
               </tr>
             ) : null}
             <tr>
-              <th className="aw-sheet__n" aria-label="Row" />
               {onSelect ? (
                 <th className={`aw-sheet__pick ${box && box.c0 === 0 ? "is-col-on" : ""}`}>
                   <input
@@ -1273,12 +1259,8 @@ export function Sheet<T>({
             {withGroups(shown.map((r, i) => {
               const key = rowKey(r);
               const on = selected?.has(key) ?? false;
-              const rowOn = box && i >= box.r0 && i <= box.r1;
               return (
                 <tr key={key} className={on ? "is-picked" : ""}>
-                  <td className={`aw-sheet__n ${rowOn ? "is-row-on" : ""}`} onMouseDown={(e) => rowNumberDown(e, i)} title="Select this row">
-                    {first + i + 1}
-                  </td>
                   {onSelect ? (
                     <td
                       className={`aw-sheet__pick ${inBox(i, 0) ? "is-in-range" : ""} ${at?.r === i && at?.c === 0 ? "is-active" : ""}`}
@@ -1373,7 +1355,7 @@ export function Sheet<T>({
             }))}
             {!shown.length && !grouped?.length ? (
               <tr>
-                <td colSpan={cols.length + 2} className="aw-small">
+                <td colSpan={cols.length + (onSelect ? 1 : 0)} className="aw-small">
                   No rows match these filters.
                 </td>
               </tr>

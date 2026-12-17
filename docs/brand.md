@@ -87,10 +87,11 @@ Each part is one class family in `globals.css` and one component in `src/compone
 | `Chip` | `aw-chip` | A 24px white chip on a ring. With `onClick` it is a 28px toggle; the picked one takes the soft blue. |
 | `Input`, `TextArea` | `aw-input`, `aw-textarea` | 32px fields, white, 8px corners, a ring that turns Signal Blue on focus. Bare `<input>`, `<textarea>` and `<select>` look the same. |
 | `Field` | `aw-label` | A label over its control (or beside it with `row`), with an optional line of help. |
-| `Seg` | `aw-seg` | A segmented control: a soft pill track, the picked option a raised white pill. `aw-seg--sm` for tight spots, `aw-seg--block` to fill the width. |
+| `Seg` | `aw-seg` | A segmented control: a soft pill track, the picked option a raised white pill. `aw-seg--sm` for tight spots. |
 | `Tabs` | `aw-tabs` | Tabs under a header: plain words with a 2px Signal Blue line under the open one. |
 | `Card` | `aw-frame` | The card: white, 12px corners, `--sh-card`, a 14px title. A card inside a card turns into a soft gray well. |
 | `StatStrip` | `aw-strip` | A page's key numbers in one card: the lead number with its trend line, then the rest, each a big tabular number over a muted label with its change. A plain row of numbers uses `aw-stats` with `aw-stat` cells. |
+| Tables | `aw-table`, `aw-sheet` | Every table and data grid looks the same, as in Notion: no column lines, a 12px muted header, hairline rows, a soft gray row on hover. The grid (`Sheet`) has no row numbers; its tick boxes and row buttons (`aw-rowact`) show on the row under the pointer, and stay once a row is picked. |
 | `SidePanel` | `tw-side-panel` | The one side panel: 16px corners, `--sh-modal`, a sticky head and foot. |
 | `Thinking`, `SkeletonRows` | `aw-think`, `aw-skel` | Loading: a short line with a spinner, or skeleton rows. |
 | `ErrorNote` | `aw-error` | What went wrong and what to do, with the ref to quote to support. |
