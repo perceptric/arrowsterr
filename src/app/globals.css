@@ -988,6 +988,22 @@ body { background: var(--canvas); }
 /* A picked image, note or interactive element. */
 .aw .aw-editor .ProseMirror-selectednode { outline: 2px solid var(--signal); outline-offset: 2px; }
 .aw .aw-editor--draft .ProseMirror h2 { margin-top: 1.6em; }
+/* The article as a page (Drafts), as in Notion: a big title, the properties, a thin line, then the text. */
+.aw .aw-editor--page { padding: 72px 0 120px; }
+.aw .aw-editor--page .ProseMirror { font-size: 16px; line-height: 1.65; }
+.aw .aw-editor--page .ProseMirror h1 { font-size: 30px; }
+.aw .aw-editor--page .ProseMirror > h1:first-child { display: none; }
+.aw .aw-editor--page .ProseMirror h2 { font-size: 24px; }
+.aw .aw-doc-title {
+  display: block; width: 100%; margin-bottom: 20px; padding: 0; border: 0; resize: none; overflow: hidden; field-sizing: content;
+  background: none; font-size: 40px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); outline: none;
+}
+.aw .aw-doc-title::placeholder { color: var(--faint); }
+.aw .aw-props-list { display: flex; flex-direction: column; gap: 1px; padding-bottom: 18px; margin-bottom: 28px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.aw .aw-prop { display: flex; align-items: center; gap: 12px; min-height: 34px; margin: 0 -6px; padding: 0 6px; border-radius: var(--r-xs); }
+.aw .aw-prop:hover { background: var(--soft); }
+.aw .aw-prop__name { display: flex; align-items: center; gap: 8px; width: 160px; flex: none; color: var(--muted); }
+.aw .aw-prop__value { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink); }
 .aw .aw-editor .ProseMirror:focus { outline: none; box-shadow: none; }
 .aw .aw-editor .ProseMirror:focus-visible { box-shadow: none; }
 

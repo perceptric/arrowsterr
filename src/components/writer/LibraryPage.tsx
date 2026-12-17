@@ -18,6 +18,7 @@ import { countWords, PlainEditor, type SaveState } from "../content/PlainEditor"
 import { Pop } from "../Pickers";
 import { PublishPanel } from "../research/PublishPanel";
 import { useZippieRecord } from "../zippie/ZippieContext";
+import { I, Icon } from "../zippie/Cards";
 import { ArticleResults } from "../analytics/ArticleResults";
 import { post } from "../research/shared";
 import { brandTables } from "../research/Writer";
@@ -319,12 +320,15 @@ type Piece = { status: string; url: string | null; due_date: string | null } | n
 const STATUS_TAG: Record<string, { label: string; tone: "brand" | "pos" }> = { published: { label: "Published", tone: "pos" } };
 const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-/** One line of the article's properties: a name on the left and its value. */
-function Prop({ name, children }: { name: string; children: React.ReactNode }) {
+/** One line of the article's properties, as in Notion: an icon and a name on the left, then its value. */
+function Prop({ name, icon, children }: { name: string; icon: keyof typeof I; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-8 items-center gap-3 rounded-aw px-2 -mx-2 hover:bg-surface-2">
-      <dt className="w-32 shrink-0 text-muted">{name}</dt>
-      <dd className="flex min-w-0 items-center gap-2 text-ink">{children}</dd>
+    <div className="aw-prop">
+      <dt className="aw-prop__name">
+        <Icon d={I[icon]} size={15} />
+        {name}
+      </dt>
+      <dd className="aw-prop__value">{children}</dd>
     </div>
   );
 }
@@ -559,39 +563,50 @@ function ArticleView({
       {error ? <ErrorNote error={error} onClose={() => setError("")} /> : null}
       {banner}
 
-      <article className="mx-auto flex w-full max-w-[760px] flex-col gap-6 pt-6">
-        <dl className="flex flex-col text-[13px]">
-          <Prop name="Status">
-            <Tag tone={tag.tone}>{tag.label}</Tag>
-            {live && piece?.url ? (
-              <a className="aw-text-link truncate" href={piece.url} target="_blank" rel="noopener noreferrer">
-                View post ↗
-              </a>
-            ) : null}
-          </Prop>
-          {keyword ? <Prop name="Keyword">{keyword}</Prop> : null}
-          {points !== null ? (
-            <Prop name="Score">
-              <span className="aw-num font-semibold">{points}</span>
-              {bar?.average != null ? <span className="aw-micro">Top pages average {Math.round(bar.average)}</span> : null}
-            </Prop>
-          ) : null}
-          <Prop name="Words">
-            <span className="aw-num">{words.toLocaleString("en-US")}</span>
-            <span className="aw-micro">{Math.max(1, Math.round(words / 230))} min read</span>
-          </Prop>
-          <Prop name="Page">
-            <span className="truncate">{page}</span>
-          </Prop>
-          {piece?.due_date ? <Prop name={live ? "Published" : "Publish date"}>{day(piece.due_date)}</Prop> : null}
-          {origin?.source ? (
-            <Prop name="Source">
-              <SourceTag source={origin.source} url={origin.source_url} />
-            </Prop>
-          ) : null}
-        </dl>
-        <hr className="border-rule" />
-        <PlainEditor sb={sb} auth={auth} doc={doc} canEdit={canEdit} page onSaved={saved} onEditor={setEditor} onState={onState} onReloaded={reloaded} />
+      <article className="mx-auto w-full max-w-[760px]">
+        <PlainEditor
+          sb={sb}
+          auth={auth}
+          doc={doc}
+          canEdit={canEdit}
+          page
+          onSaved={saved}
+          onEditor={setEditor}
+          onState={onState}
+          onReloaded={reloaded}
+          header={
+            <dl className="aw-props-list">
+              <Prop name="Status" icon="status">
+                <Tag tone={tag.tone}>{tag.label}</Tag>
+                {live && piece?.url ? (
+                  <a className="aw-text-link truncate" href={piece.url} target="_blank" rel="noopener noreferrer">
+                    View post ↗
+                  </a>
+                ) : null}
+              </Prop>
+              {keyword ? <Prop name="Keyword" icon="search">{keyword}</Prop> : null}
+              {points !== null ? (
+                <Prop name="Score" icon="bolt">
+                  <span className="aw-num font-semibold">{points}</span>
+                  {bar?.average != null ? <span className="aw-micro">Top pages average {Math.round(bar.average)}</span> : null}
+                </Prop>
+              ) : null}
+              <Prop name="Words" icon="doc">
+                <span className="aw-num">{words.toLocaleString("en-US")}</span>
+                <span className="aw-micro">{Math.max(1, Math.round(words / 230))} min read</span>
+              </Prop>
+              <Prop name="Page" icon="link">
+                <span className="truncate">{page}</span>
+              </Prop>
+              {piece?.due_date ? <Prop name={live ? "Published" : "Publish date"} icon="calendar">{day(piece.due_date)}</Prop> : null}
+              {origin?.source ? (
+                <Prop name="Source" icon="note">
+                  <SourceTag source={origin.source} url={origin.source_url} />
+                </Prop>
+              ) : null}
+            </dl>
+          }
+        />
       </article>
 
       {versions ? (

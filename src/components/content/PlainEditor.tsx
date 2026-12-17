@@ -48,6 +48,18 @@ const leadH1 = (content: unknown): string | null => {
   return first?.type === "heading" && first.attrs?.level === 1 ? (first.content ?? []).map((t) => t.text ?? "").join("").trim() : null;
 };
 
+/** Puts new text in the article's opening H1. On a page the H1 is hidden and edited from the title above the properties. */
+const setLeadH1 = (ed: Editor, text: string) => {
+  ed.chain()
+    .command(({ tr }) => {
+      const size = tr.doc.child(0).content.size;
+      if (text) tr.insertText(text, 1, 1 + size);
+      else tr.delete(1, 1 + size);
+      return true;
+    })
+    .run();
+};
+
 export type SaveState = "saved" | "saving" | "error";
 
 /** Room kept around the caret as it moves: clear of the sticky toolbar on top and Zippie's chat bar floating at the bottom. */
@@ -93,6 +105,7 @@ export function PlainEditor({
   onReloaded,
   assist,
   page = false,
+  header,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -109,6 +122,8 @@ export function PlainEditor({
   assist?: Assist;
   /** The article as a page (Drafts): no frame and no toolbar. Formatting is by keys and the / menu. */
   page?: boolean;
+  /** On a page: what sits under the title and above the text, such as the article's properties. */
+  header?: React.ReactNode;
 }) {
   const workspaceId = auth.workspaceId;
   const [title, setTitle] = useState(doc.title);
@@ -507,21 +522,43 @@ export function PlainEditor({
           if (files.length) upload(files);
         }}
       />
-      <div ref={canvas} className={`aw-editor aw-editor--draft relative min-h-[75vh] [&_img]:h-auto [&_img]:max-w-full ${page ? "py-2" : "px-6 py-10 sm:px-14"}`}>
-        {hasH1 ? null : (
-        <input
-          value={title}
-          disabled={!canEdit}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            titleRef.current = e.target.value;
-            if (editor) save(editor);
-          }}
-          placeholder="Untitled"
-          aria-label="Article title"
-          className={page ? "mb-4 block w-full border-0 bg-transparent px-0 text-[34px] leading-tight font-bold tracking-tight text-ink outline-none placeholder:text-faint" : "mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 font-mono text-[12px] tracking-[0.08em] text-muted uppercase outline-none placeholder:text-faint"}
-        />
+      <div ref={canvas} className={`aw-editor aw-editor--draft relative min-h-[75vh] [&_img]:h-auto [&_img]:max-w-full ${page ? "aw-editor--page" : "px-6 py-10 sm:px-14"}`}>
+        {page ? (
+          <textarea
+            value={title}
+            rows={1}
+            disabled={!canEdit}
+            onChange={(e) => {
+              const next = e.target.value.replace(/\n/g, " ");
+              setTitle(next);
+              titleRef.current = next;
+              if (editor && hasH1) setLeadH1(editor, next);
+              else if (editor) save(editor);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || !editor) return;
+              e.preventDefault();
+              editor.commands.focus(hasH1 ? editor.state.doc.child(0).nodeSize + 1 : "start");
+            }}
+            placeholder="Untitled"
+            aria-label="Article title"
+            className="tw-bare aw-doc-title"
+          />
+        ) : hasH1 ? null : (
+          <input
+            value={title}
+            disabled={!canEdit}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              titleRef.current = e.target.value;
+              if (editor) save(editor);
+            }}
+            placeholder="Untitled"
+            aria-label="Article title"
+            className="mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 font-mono text-[12px] tracking-[0.08em] text-muted uppercase outline-none placeholder:text-faint"
+          />
         )}
+        {page ? header : null}
         <EditorContent editor={editor} />
         {editor && canEdit ? <SlashMenu editor={editor} canvas={canvas} keysRef={slashKeys} onPick={slash} items={PLAIN_SLASH} /> : null}
         {block ? <BlockDialog kind={block.kind} initial={block.initial} kit={kit} onDone={placeBlock} onClose={() => setBlock(null)} /> : null}
