@@ -77,9 +77,9 @@ import { HomeUpdates } from "./zippie/HomeUpdates";
 import { KnowledgePage, KnowledgePanel, TREE_W } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
 import { useZippie, ZippieProvider } from "./zippie/ZippieContext";
-import { AutopilotTag, StateDot } from "./zippie/WritingChats";
+import { AutopilotTag } from "./zippie/WritingChats";
 import { I, Icon } from "./zippie/Cards";
-import { chatLine, isAutopilot, PROJECT_NAME, splitChats } from "@/lib/writingChats";
+import { chatDays, chatLine, isAutopilot, PROJECT_NAME, shortTitle, splitChats, STATE_DOT } from "@/lib/writingChats";
 import { LibraryPage } from "./writer/LibraryPage";
 import { ShoppingPage } from "./ShoppingPage";
 import { shopOn, type ShopMode } from "@/lib/shopDetect";
@@ -183,6 +183,9 @@ const onOnboarding = () => window.location.pathname.replace(/\/+$/, "") === ONBO
 const INVITE_KEY = "arrowsterr.invite";
 const DEVICE_KEY = "arrowsterr.device";
 const NAV_HIDDEN = "arrowsterr.navHidden";
+/** Chats in the sidebar before "Show more", and the most it lists. */
+const CHATS_SHOWN = 8;
+const CHATS_MAX = 40;
 const NAV_KEY = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘B" : "Ctrl+B";
 const LEGACY_BRANDS = "arrowsterr.brands";
 
@@ -1248,28 +1251,32 @@ function Sidebar({
     if (group) setClosedGroups((x) => new Set([...x].filter((n) => n !== group)));
     onHide();
   };
-  // Zippie's chats: the Content writing folder first (writingChats.ts), then the rest.
+  // Zippie's chats: the Content writing folder first (writingChats.ts), then the rest by day. Long lists fold after a few.
   const chats = splitChats(z.threads, z.writing.projectId, z.writing.pieces);
+  const [allChats, setAllChats] = useState(false);
+  const days = chatDays(allChats ? chats.other.slice(0, CHATS_MAX) : chats.other.slice(0, CHATS_SHOWN), new Date());
+  const writingOpen = !closedGroups.has(PROJECT_NAME);
   const chatRow = (t: (typeof z.threads)[number], writing: boolean) => {
     const on = page === "zippie" && z.threadId === t.id;
     const line = writing ? chatLine(z.writing.pieces[t.id]) : null;
+    const name = writing ? shortTitle(t.title) : t.title;
     return (
       <div key={t.id} className={`aw-side-chat ${on ? "is-on" : ""}`}>
         <button
           type="button"
-          className="flex min-w-0 flex-1 flex-col gap-0.5 text-left wrap-break-word"
+          className="aw-side-chat__open"
           aria-current={on ? "true" : undefined}
+          title={line ? `${t.title} · ${line.text}` : t.title}
           onClick={() => {
             setMenu(false);
             z.openThread(t.id);
             onPage("zippie");
           }}
         >
-          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            <span>{t.title}</span>
-            {writing && isAutopilot(t) ? <AutopilotTag /> : null}
-          </span>
-          {line ? <StateDot piece={line} label={line.text} /> : null}
+          {line ? <span className={`aw-side-chat__dot ${STATE_DOT[line.state]}`} aria-hidden="true" /> : null}
+          <span className="min-w-0 truncate">{name}</span>
+          {writing && isAutopilot(t) ? <AutopilotTag /> : null}
+          {line ? <span className="sr-only">{line.text}</span> : null}
         </button>
         <button
           type="button"
@@ -1461,16 +1468,36 @@ function Sidebar({
             </div>
           );
         })}
+        {chats.writing.length || chats.other.length ? <div className="aw-side-label">Chats</div> : null}
         {chats.writing.length ? (
-          <div className="aw-side-label flex items-center gap-2 text-ink">
-            <Icon d={I.folder} size={15} />
-            <span className="flex-1">{PROJECT_NAME}</span>
-            <span className="font-normal text-faint tabular-nums">{chats.writing.length}</span>
+          <div className="aw-nav-tree-group">
+            <button
+              type="button"
+              className="aw-nav-group"
+              aria-expanded={writingOpen}
+              onClick={() => setClosedGroups((x) => (x.has(PROJECT_NAME) ? new Set([...x].filter((n) => n !== PROJECT_NAME)) : new Set(x).add(PROJECT_NAME)))}
+            >
+              <Icon d={I.folder} size={15} />
+              <span className="min-w-0 flex-1 truncate">{PROJECT_NAME}</span>
+              <span className="font-normal text-faint tabular-nums">{chats.writing.length}</span>
+              <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true" className={`aw-nav-group__caret ${writingOpen ? "" : "is-closed"}`}>
+                <path d="M6 9h12l-6 7z" />
+              </svg>
+            </button>
+            {writingOpen ? <div className="aw-nav-tree">{chats.writing.slice(0, CHATS_MAX).map((t) => chatRow(t, true))}</div> : null}
           </div>
         ) : null}
-        {chats.writing.slice(0, 40).map((t) => chatRow(t, true))}
-        {chats.other.length ? <div className="aw-side-label">{chats.writing.length ? "Other chats" : "Chats"}</div> : null}
-        {chats.other.slice(0, 40).map((t) => chatRow(t, false))}
+        {days.map((d) => (
+          <div key={d.label} className="flex flex-col gap-px">
+            <div className="aw-side-label aw-side-label--day">{d.label}</div>
+            {d.chats.map((t) => chatRow(t, false))}
+          </div>
+        ))}
+        {chats.other.length > CHATS_SHOWN ? (
+          <button type="button" className="aw-nav-link px-2.5! font-normal! text-muted!" onClick={() => setAllChats((x) => !x)}>
+            {allChats ? "Show fewer" : `Show ${Math.min(chats.other.length, CHATS_MAX) - CHATS_SHOWN} more`}
+          </button>
+        ) : null}
       </nav>
 
       <div className={`${menu ? "flex" : "hidden"} mt-auto flex-col gap-0.5 pt-4 md:flex`}>

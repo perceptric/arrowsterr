@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chatLine, isAutopilot, kindOf, pieceState, piecesByThread, splitChats, STATE_LABEL } from "../src/lib/writingChats.ts";
+import { chatDays, chatLine, isAutopilot, kindOf, pieceState, piecesByThread, shortTitle, splitChats, STATE_LABEL } from "../src/lib/writingChats.ts";
 
 test("a piece shows the furthest step it reached", () => {
   assert.equal(pieceState({ item: "published", brief: "approved", draft: "ready" }), "published");
@@ -69,4 +69,34 @@ test("the sidebar line is the first piece's status and how many more", () => {
   assert.equal(chatLine(undefined), null);
   assert.deepEqual(chatLine([{ item_id: "1", keyword: "a", state: "writing" }]), { state: "writing", text: "Writing" });
   assert.deepEqual(chatLine([{ item_id: "1", keyword: "a", state: "outline_ready" }, { item_id: "2", keyword: "b", state: "writing" }, { item_id: "3", keyword: "c", state: "writing" }]), { state: "outline_ready", text: "Outline ready · 2 more" });
+});
+
+test("shortTitle keeps only the keyword of a Write chat", () => {
+  assert.equal(shortTitle('Write "ai customer support pricing"'), "ai customer support pricing");
+  assert.equal(shortTitle("Autopilot · Dec 15"), "Dec 15");
+  assert.equal(shortTitle("What's next on my Calendar?"), "What's next on my Calendar?");
+});
+
+test("chatDays groups chats by the day they last changed", () => {
+  const now = new Date(2026, 11, 17, 15, 0);
+  const at = (d: number, h: number) => new Date(2026, 11, d, h).toISOString();
+  const groups = chatDays(
+    [
+      { id: "a", updated_at: at(17, 9) },
+      { id: "b", updated_at: at(16, 22) },
+      { id: "c", updated_at: at(12, 8) },
+      { id: "d", updated_at: at(1, 8) },
+      { id: "e", updated_at: at(17, 1) },
+    ],
+    now,
+  );
+  assert.deepEqual(
+    groups.map((g) => [g.label, g.chats.map((c) => c.id)]),
+    [
+      ["Today", ["a", "e"]],
+      ["Yesterday", ["b"]],
+      ["Previous 7 days", ["c"]],
+      ["Older", ["d"]],
+    ],
+  );
 });
