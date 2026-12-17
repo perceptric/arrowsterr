@@ -137,6 +137,7 @@
   .aw *, .aw ::after, .aw ::before {
     transition: none !important; animation: none !important; animation-duration: .01ms !important; transition-duration: .01ms !important;
   }
+  .aw .aw-nav__icon { transform: none !important; }
 }
 @media print {
   .aw [class*="max-h-"] { max-height: none !important; overflow: visible !important; }
@@ -1306,7 +1307,9 @@ body { background: var(--canvas); }
 .aw .aw-mono { font-feature-settings: 'tnum' 1; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 
 /* ── aw-nav ── */
-.aw .aw-nav__icon { flex: none; width: 16px; height: 16px; stroke-width: 2; color: currentColor; }
+.aw .aw-nav__icon { flex: none; width: 16px; height: 16px; stroke-width: 2; color: currentColor; transition: transform var(--t-slow) var(--ease-spring); }
+/* Sidebar and tab icons tilt a little on hover. */
+.aw :is(.aw-nav-link, .aw-nav-group, .aw-rail__btn, .aw-side-new, .aw-tabs > button):hover .aw-nav__icon { transform: rotate(-8deg) scale(1.1); }
 .aw .aw-rail__btn .aw-nav__icon { margin: 0; }
 .aw .aw-mod__item .aw-nav__icon, .aw .aw-nav-link .aw-nav__icon { color: var(--muted); }
 .aw .aw-mod__item.is-on .aw-nav__icon, .aw .aw-nav-link.is-on .aw-nav__icon, .aw .aw-nav-link[aria-current="page"] .aw-nav__icon {
