@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { citedRank, promptGaps, topicGrid, topicRows } from "../src/lib/metrics.ts";
-import type { Chat } from "../src/lib/chats.ts";
+import { citedRank, promptGaps, topicGrid, topicRows, visibilityWeek } from "../src/lib/metrics.ts";
+import type { Chat, Run } from "../src/lib/chats.ts";
 
 const chat = (engine: string, prompt: string, brands: string[], sources: string[] = []): Chat => ({
   engine,
@@ -130,4 +130,13 @@ test("battle compares two brands by model, topic and prompt", async () => {
   assert.deepEqual(b.byEngine.map((r) => [r.key, r.a, r.b]), [["ChatGPT", 50, 100], ["Gemini", 0, 100]]);
   assert.equal(Math.round(b.byTopic[0].a!), 33);
   assert.deepEqual(b.byPrompt.map((r) => [r.key, r.topic, r.a]), [["best crm", "CRM", 50], ["crm for startups", "CRM", 0]]);
+});
+
+test("Home compares this week's visibility with last week's, and says nothing without both weeks", () => {
+  const now = Date.parse("2026-12-17T12:00:00Z");
+  const day = 864e5;
+  const run = (daysAgo: number, named: boolean[]): Run => ({ at: new Date(now - daysAgo * day).toISOString(), engines: ["ChatGPT"], chats: named.map((n, i) => chat("ChatGPT", `p${i}`, n ? ["Acme"] : ["Rival"])) });
+  const you = { name: "Acme", domain: "acme.com" };
+  assert.deepEqual(visibilityWeek([run(9, [true, false, false, false]), run(2, [true, true, false, false])], you, now), { from: 25, to: 50 });
+  assert.equal(visibilityWeek([run(2, [true])], you, now), null);
 });

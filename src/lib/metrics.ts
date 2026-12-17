@@ -611,3 +611,17 @@ export function promptMoves(now: Run[], before: Run[], you: string) {
       .sort((x, y) => y.engines.length - x.engines.length || x.prompt.localeCompare(y.prompt));
   return { gained: pick(a.by, b.by), lost: pick(b.by, a.by) };
 }
+
+/** Days in the week Home compares with the one before. */
+const WEEK = 7;
+
+/** How often AI answers named the brand: this week against last week, in points. Null without both weeks. */
+export function visibilityWeek(runs: Run[], brand: { name: string; domain: string }, now = Date.now()): { from: number; to: number } | null {
+  const { current, previous } = splitPeriods(runs, WEEK, now);
+  const all = () => true;
+  const now7 = answered(current, all);
+  const last7 = answered(previous, all);
+  if (!now7.length || !last7.length) return null;
+  const you = (chats: typeof now7) => brandStats(chats, brand).find((r) => r.isYou)?.visibility ?? 0;
+  return { from: you(last7), to: you(now7) };
+}

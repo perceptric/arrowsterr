@@ -49,6 +49,9 @@ type Ctx = {
   setPending: (s: Pick<Skill, "key" | "title"> | null) => void;
   /** The record on screen, set by the page that shows it (the open draft or outline). */
   setRecord: (r: ZippieRecord | null) => void;
+  /** The Knowledge panel, opened from the chat box. */
+  knowledgeOpen: boolean;
+  setKnowledgeOpen: (open: boolean) => void;
 };
 
 const ZippieCtx = createContext<Ctx | null>(null);
@@ -80,6 +83,7 @@ export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }:
   const [lib, setLib] = useState<Library>({ skills: [], knowledge: [], me: "" });
   const [panel, setPanelState] = useState(() => read(PANEL_KEY) === "1");
   const [pending, setPending] = useState<Pick<Skill, "key" | "title"> | null>(null);
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   const [record, setRecord] = useState<ZippieRecord | null>(null);
   const stopRef = useRef<AbortController | null>(null);
   const here: ZippieWhere = useMemo(
@@ -248,6 +252,8 @@ export function ZippieProvider({ auth, canEdit, where, onZippiePage, children }:
     pending,
     setPending,
     setRecord,
+    knowledgeOpen,
+    setKnowledgeOpen,
   };
   return <ZippieCtx.Provider value={value}>{children}</ZippieCtx.Provider>;
 }

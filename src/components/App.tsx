@@ -73,7 +73,8 @@ import { ReportsPage } from "./reports/ReportsPage";
 import { VisitorsPage } from "./VisitorsPage";
 import { ZippieDock, ZippieHome, ZippiePanel } from "./zippie/Chat";
 import { WriterPage } from "./zippie/WriterPage";
-import { KnowledgePage, TREE_W } from "./zippie/KnowledgePage";
+import { HomeUpdates } from "./zippie/HomeUpdates";
+import { KnowledgePage, KnowledgePanel, TREE_W } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
 import { useZippie, ZippieProvider } from "./zippie/ZippieContext";
 import { AutopilotTag, StateDot } from "./zippie/WritingChats";
@@ -89,9 +90,9 @@ import { Button, ErrorBoundary, ErrorNote } from "./ui";
 export type { Brand } from "@/lib/db";
 type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "gap" | ContentPage | "summary" | ZippiePageId | SettingsTab;
 type ZippiePageId = "zippie" | "skills" | "knowledge";
-/** Zippie's own pages, in the sidebar's Zippie tab (docs/zippie-skills-plan.md). */
+/** Zippie's own pages: Home is the chat, and Skills and Knowledge open from the chat box (docs/zippie-skills-plan.md). */
 const ZIPPIE_PAGES: Page[] = ["zippie", "skills", "knowledge"];
-const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Zippie", skills: "Skills", knowledge: "Knowledge" };
+const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Home", skills: "Skills", knowledge: "Knowledge" };
 const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
 const RESEARCH: Page[] = ["keywords", "domain", "gap", "calendar"];
 const VISIBILITY: Page[] = ["prompts", "competitors"];
@@ -114,9 +115,9 @@ const SLUGS: Record<Page, string> = {
   gap: "/research/competitors",
   ...CONTENT_SLUGS,
   summary: "/reports",
-  zippie: "/zippie",
-  skills: "/zippie/skills",
-  knowledge: "/zippie/knowledge",
+  zippie: "/home",
+  skills: "/skills",
+  knowledge: "/knowledge",
   profile: "/settings/profile",
   security: "/settings/security",
   notifications: "/settings/notifications",
@@ -140,6 +141,10 @@ const SLUGS: Record<Page, string> = {
 };
 /** Older addresses still open the right page. */
 const ALIASES: Record<string, Page> = {
+  "/": "zippie",
+  "/zippie": "zippie",
+  "/zippie/skills": "skills",
+  "/zippie/knowledge": "knowledge",
   "/ask": "zippie",
   "/traffic": "traffic",
   "/agent": "zippie",
@@ -937,7 +942,11 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           ) : null}
           <ErrorNote error={error} onClose={() => setError("")} className="mb-5" />
           {page === "zippie" ? (
-            <ZippieHome />
+            <ZippieHome
+              hello={greeting()}
+              intro={`Ask Zippie anything about ${active?.domain || "your site"}. Zippie does the work and shows you what changed.`}
+              footer={active ? <HomeUpdates sb={sb} brand={active} runs={brandRuns} onPage={go} /> : null}
+            />
           ) : page === "skills" ? (
             <SkillsPage />
           ) : page === "knowledge" ? (
@@ -1101,10 +1110,16 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
       </div>
       <ErrorBoundary>
         <ZippiePanel onOpenFull={() => go("zippie")} />
+        <KnowledgePanel />
       </ErrorBoundary>
     </div>
     </ZippieProvider>
   );
+}
+
+/** Home's hello, by the time of day where the person is. */
+function greeting(hour = new Date().getHours()) {
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 }
 
 // ─────────────────────────────── sidebar ───────────────────────────────
@@ -1221,9 +1236,8 @@ function Sidebar({
 }) {
   const wsMenu = useAnchoredPop();
   const z = useZippie();
-  // Home and Zippie, the two tabs on top (Lightfield style). Home goes back to the last app page.
-  const [lastHome, setLastHome] = useState<Page>(isZippie(page) ? "traffic" : page);
-  if (!isZippie(page) && page !== lastHome) setLastHome(page);
+  // Home is Zippie: the chat box, the suggestions and what changed. An open chat lights its own row instead.
+  const homeOn = page === "zippie" && !z.threadId;
   const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
   // On a phone the pages fold into a menu button, so the page comes first.
   const [menu, setMenu] = useState(false);
@@ -1280,6 +1294,9 @@ function Sidebar({
         </button>
         <button type="button" onClick={() => expand()} className="aw-rail__ws" aria-label={ws.name} data-tip={ws.name}>
           <WorkspaceAvatar ws={ws} brandLogo={brandLogo} />
+        </button>
+        <button type="button" onClick={() => onPage("zippie")} aria-current={page === "zippie" ? "page" : undefined} className={`aw-rail__btn ${page === "zippie" ? "is-on" : ""}`} aria-label="Home" data-tip="Home">
+          <NavIcon name="home" />
         </button>
         {groups.map((g) => {
           const on = g.items.some((item) => page === item.id || item.also?.includes(page));
@@ -1369,62 +1386,33 @@ function Sidebar({
         ) : null}
       </div>
 
-      <div className={`${menu ? "block" : "hidden"} mx-0.5 mt-2 mb-2.5 md:block`}>
-        <div className="aw-seg aw-seg--block" role="tablist" aria-label="Home or Zippie">
-          <button type="button" role="tab" aria-selected={!isZippie(page)} onClick={() => onPage(lastHome)}>
-            <NavIcon name="home" />
-            Home
-          </button>
-          <button type="button" role="tab" aria-selected={isZippie(page)} onClick={() => onPage("zippie")}>
-            <NavIcon name="spark" />
-            Zippie
-          </button>
-        </div>
-      </div>
-
-      {isZippie(page) ? (
-        <nav className={`${menu ? "flex" : "hidden"} flex-col gap-0.5 md:flex`} aria-label="Zippie">
-          <button
-            type="button"
-            className="aw-side-new"
-            onClick={() => {
-              setMenu(false);
-              z.newChat();
-              onPage("zippie");
-            }}
-          >
-            <NavIcon name="plus" />
-            New chat
-          </button>
-          {(["skills", "knowledge"] as const).map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                setMenu(false);
-                onPage(id);
-              }}
-              aria-current={page === id ? "page" : undefined}
-              className={`aw-nav-link ${page === id ? "is-on" : ""}`}
-            >
-              <NavIcon name={id === "skills" ? "box" : "book"} />
-              <span className="aw-nav-label min-w-0 flex-1">{ZIPPIE_LABEL[id]}</span>
-              <span className="text-[11px] text-faint tabular-nums">{id === "skills" ? z.lib.skills.length || "" : z.lib.knowledge.length || ""}</span>
-            </button>
-          ))}
-          {chats.writing.length ? (
-            <div className="aw-side-label flex items-center gap-2 text-ink">
-              <Icon d={I.folder} size={15} />
-              <span className="flex-1">{PROJECT_NAME}</span>
-              <span className="font-normal text-faint tabular-nums">{chats.writing.length}</span>
-            </div>
-          ) : null}
-          {chats.writing.slice(0, 40).map((t) => chatRow(t, true))}
-          {chats.other.length ? <div className="aw-side-label">{chats.writing.length ? "Other chats" : "Chats"}</div> : null}
-          {chats.other.slice(0, 40).map((t) => chatRow(t, false))}
-        </nav>
-      ) : (
-      <nav className={`${menu ? "flex" : "hidden"} flex-col gap-0.5 md:flex`} aria-label="Modules">
+      <nav className={`${menu ? "flex" : "hidden"} mt-2 flex-col gap-0.5 md:flex`} aria-label="Modules">
+        <button
+          type="button"
+          className="aw-side-new"
+          onClick={() => {
+            setMenu(false);
+            z.newChat();
+            onPage("zippie");
+          }}
+        >
+          <NavIcon name="plus" />
+          New chat
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMenu(false);
+            // Home starts fresh, unless a reply is still coming: then it shows that chat.
+            if (!z.busy) z.newChat();
+            onPage("zippie");
+          }}
+          aria-current={homeOn ? "page" : undefined}
+          className={`aw-nav-link aw-nav-link--top ${homeOn ? "is-on" : ""}`}
+        >
+          <NavIcon name="home" />
+          <span className="aw-nav-label min-w-0">Home</span>
+        </button>
         {groups.map((g) => {
           const collapsed = closedGroups.has(g.group);
           const track = trackOf(g.items[0].id);
@@ -1472,8 +1460,17 @@ function Sidebar({
             </div>
           );
         })}
+        {chats.writing.length ? (
+          <div className="aw-side-label flex items-center gap-2 text-ink">
+            <Icon d={I.folder} size={15} />
+            <span className="flex-1">{PROJECT_NAME}</span>
+            <span className="font-normal text-faint tabular-nums">{chats.writing.length}</span>
+          </div>
+        ) : null}
+        {chats.writing.slice(0, 40).map((t) => chatRow(t, true))}
+        {chats.other.length ? <div className="aw-side-label">{chats.writing.length ? "Other chats" : "Chats"}</div> : null}
+        {chats.other.slice(0, 40).map((t) => chatRow(t, false))}
       </nav>
-      )}
 
       <div className={`${menu ? "flex" : "hidden"} mt-auto flex-col gap-0.5 pt-4 md:flex`}>
         {plan ? <TaskBar plan={plan} onOpen={() => onPage("billing")} /> : null}
@@ -1507,7 +1504,7 @@ const TIMEFRAMES = [7, 30, 60, 90];
 
 /** Where a page sits in the sidebar, for the page header: "AI Visibility / Prompts". */
 function pageTitle(page: Page): { group: string; label: string } {
-  if (isZippie(page)) return { group: page === "zippie" ? "" : "Zippie", label: ZIPPIE_LABEL[page] };
+  if (isZippie(page)) return { group: "", label: ZIPPIE_LABEL[page] };
   if (isSettings(page)) return { group: "Settings", label: page === "settings" ? "Workspace" : (SETTINGS_TABS.find((t) => t.id === page)?.label ?? page) };
   for (const g of NAV) {
     const item = g.items.find((i) => i.id === page || i.also?.includes(page));

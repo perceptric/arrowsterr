@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { askConfirm, askText } from "@/components/Dialogs";
 import { EmptyNote } from "../Drawing";
 import { Markdown } from "../Markdown";
-import { I, Icon, readFile } from "./Cards";
+import { goTo, I, Icon, readFile } from "./Cards";
 import { useZippie, type KnowledgeRow } from "./ZippieContext";
-import { BusyButton, Button, ErrorNote } from "../ui";
+import { BusyButton, Button, ErrorNote, Seg, SidePanel } from "../ui";
 import { errorText } from "@/lib/errors";
 
 export const TREE_W = 288;
@@ -32,10 +32,74 @@ function writeOpen(id: string) {
   window.history.replaceState(null, "", window.location.pathname + (p.size ? `?${p}` : ""));
 }
 
+/** Knowledge on the right of any page, opened from the chat box: the pages, and a way to the full Knowledge page. */
+export function KnowledgePanel() {
+  const z = useZippie();
+  const [scope, setScope] = useState<"workspace" | "personal">("workspace");
+  if (!z.knowledgeOpen) return null;
+  const close = () => z.setKnowledgeOpen(false);
+  const open = (path: string) => {
+    close();
+    goTo(path);
+  };
+  const shown = z.lib.knowledge.filter((d) => d.scope === scope);
+  const count = (s: "workspace" | "personal") => z.lib.knowledge.filter((d) => d.scope === s).length;
+  return (
+    <SidePanel
+      title="Knowledge"
+      narrow
+      onClose={close}
+      footer={
+        <div className="flex w-full items-center gap-2">
+          <span className="aw-small flex-1">Zippie and the writer read every page here.</span>
+          {z.canEdit ? (
+            <Button size="sm" onClick={() => open("/knowledge")}>
+              <Icon d={I.plus} size={13} /> Add page
+            </Button>
+          ) : null}
+        </div>
+      }
+    >
+      <div className="flex flex-col items-start gap-3">
+        <Seg
+          label="Whose pages"
+          value={scope}
+          onChange={setScope}
+          options={[
+            { id: "workspace", label: `Workspace ${count("workspace")}` },
+            { id: "personal", label: `Personal ${count("personal")}` },
+          ]}
+        />
+        {shown.length ? (
+          <div className="flex w-full flex-col gap-0.5">
+            {shown.map((d) => (
+              <button key={d.id} type="button" className="zp-tree__row" onClick={() => open(`/knowledge?page=${encodeURIComponent(d.id)}`)}>
+                <Icon d={d.kind === "url" ? I.link : d.kind === "file" ? I.file : I.doc} size={15} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="wrap-break-word">{d.name || "Untitled"}</span>
+                  <span className="text-[11.5px] font-normal text-faint">Edited {ago(d.updated_at ?? d.created_at)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="aw-small">{scope === "workspace" ? "No workspace pages yet. Add your product facts and how you write." : "No personal pages yet."}</p>
+        )}
+      </div>
+    </SidePanel>
+  );
+}
+
 export function KnowledgePage() {
   const z = useZippie();
   const docs = z.lib.knowledge;
   const [openId, setOpenId] = useState(readOpen);
+  // A page picked in the Knowledge panel while this page is open.
+  useEffect(() => {
+    const follow = () => setOpenId(readOpen());
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);

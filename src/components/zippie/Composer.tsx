@@ -3,11 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chatSkill, matchSkills, type Skill } from "@/lib/skills/format";
 import { GROUPS } from "@/lib/skills/defs/shared";
-import { I, Icon } from "./Cards";
+import { Chip } from "../ui";
+import { goTo, I, Icon } from "./Cards";
+import { useZippieMaybe } from "./ZippieContext";
 
-// The box people type to Zippie in, on every page and in the panel. Typing / opens the skills menu: the team's own
-// skills first, then the system groups, with the highlighted skill's description beside the list. A skill picked
-// shows as a chip and goes with the message. The page chip says what's on screen; ✕ asks without it.
+// The box people type to Zippie in, on every page and in the panel. Typing / or the Skills button opens the skills
+// menu: the team's own skills first, then the system groups, with the highlighted skill's description beside the list.
+// A skill picked shows as a chip and goes with the message. The Knowledge button opens the Knowledge panel. Skills and
+// Knowledge have no place in the sidebar: the chat box is the way in. The page chip says what's on screen; ✕ asks without it.
 
 const SPEED = { quick: "Quick", deep: "Deep" } as const;
 
@@ -43,6 +46,7 @@ export function Composer({
   const [menu, setMenu] = useState<{ q: string; i: number } | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const ready = useMemo(() => skills.filter(chatSkill), [skills]);
+  const z = useZippieMaybe();
 
   // A skill picked on the Skills page lands here.
   const [seenPending, setSeenPending] = useState(pending);
@@ -100,10 +104,10 @@ export function Composer({
     <div className="relative">
       {menu ? (
         // Pressing inside the menu (its scroll bar too) keeps the text box focused, so the menu stays open.
-        <div className="zp-slash" role="listbox" aria-label="Skills" onMouseDown={(e) => e.preventDefault()}>
+        <div className="zp-slash" onMouseDown={(e) => e.preventDefault()}>
           {ordered.length ? (
             <>
-              <div className="zp-slash__list" ref={list}>
+              <div className="zp-slash__list" ref={list} role="listbox" aria-label="Skills">
                 {sections.map((sec) => (
                   <div key={sec.key}>
                     <div className="zp-slash__group">{sec.label}</div>
@@ -137,8 +141,14 @@ export function Composer({
               ) : null}
             </>
           ) : (
-            <div className="zp-slash__prev">No matches</div>
+            <div className="zp-slash__prev col-span-full">No matches</div>
           )}
+          <div className="zp-slash__foot">
+            <span className="flex-1">Type / in any chat to open this list</span>
+            <button type="button" className="aw-text-link" onClick={() => (setMenu(null), goTo("/skills"))}>
+              All skills
+            </button>
+          </div>
         </div>
       ) : null}
       <div className={`zp-cbox ${big ? "zp-cbox--big" : ""} ${slim ? "zp-cbox--slim" : ""}`}>
@@ -193,9 +203,21 @@ export function Composer({
           className="zp-cbox__input tw-bare"
         />
         <div className="zp-cbox__bar">
-          <button type="button" className="aw-iconbtn" aria-label="Skills" title="Skills (/)" onMouseDown={(e) => e.preventDefault()} onClick={() => setMenu(menu ? null : { q: "", i: 0 })}>
-            <Icon d={I.box} size={16} />
-          </button>
+          {/* Pressing a button keeps the text box focused, so the skills menu stays open. */}
+          <span className="contents" onMouseDown={(e) => e.preventDefault()}>
+            <Chip on={Boolean(menu)} onClick={() => setMenu(menu ? null : { q: "", i: 0 })} title="Skills (/)">
+              <Icon d={I.box} size={14} />
+              Skills
+              {!slim && ready.length ? <span className="font-normal text-faint tabular-nums">{ready.length}</span> : null}
+            </Chip>
+          </span>
+          {z ? (
+            <Chip on={z.knowledgeOpen} onClick={() => (setMenu(null), z.setKnowledgeOpen(!z.knowledgeOpen))}>
+              <Icon d={I.book} size={14} />
+              Knowledge
+              {!slim && z.lib.knowledge.length ? <span className="font-normal text-faint tabular-nums">{z.lib.knowledge.length}</span> : null}
+            </Chip>
+          ) : null}
           <span className="flex-1" />
           {busy ? (
             <button type="button" className="zp-send" onClick={onStop} aria-label="Stop" title="Stop">

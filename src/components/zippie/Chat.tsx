@@ -174,7 +174,7 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
         <button type="button" className="aw-iconbtn" onClick={z.newChat} aria-label="New chat" title="New chat">
           <Icon d={I.plus} size={16} />
         </button>
-        <button type="button" className="aw-iconbtn" onClick={onOpenFull} aria-label="Open in Zippie" title="Open in Zippie">
+        <button type="button" className="aw-iconbtn" onClick={onOpenFull} aria-label="Open full page" title="Open full page">
           <Icon d={I.expand} size={15} />
         </button>
         <button type="button" className="aw-iconbtn" onClick={() => z.setPanel(false)} aria-label="Close" title="Close (Esc)">
