@@ -78,6 +78,8 @@ import { KnowledgePage, KnowledgePanel, TREE_W } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
 import { useZippie, ZippieProvider } from "./zippie/ZippieContext";
 import { LibraryPage } from "./writer/LibraryPage";
+import { ContentPlanPage, PlanTabs } from "./plan/ContentPlanPage";
+import { Inbox } from "./plan/Inbox";
 import { ShoppingPage } from "./ShoppingPage";
 import { shopOn, type ShopMode } from "@/lib/shopDetect";
 import { CONTENT_ALIASES, CONTENT_SLUGS, type ContentPage } from "@/lib/contentRoutes";
@@ -94,8 +96,8 @@ const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
 const RESEARCH: Page[] = ["keywords", "domain", "gap", "calendar"];
 const VISIBILITY: Page[] = ["prompts", "competitors"];
 /** Pages with their own PDF (docs/reports.md, section 32.3). */
-/** Pages where a PDF of the screen means nothing: the writer's chat and the Drafts grid. */
-const NO_PDF: Page[] = ["writer", "library"];
+/** Pages where a PDF of the screen means nothing: the writer's chat, the Drafts grid and the Content plan. */
+const NO_PDF: Page[] = ["writer", "library", "plan", "calendar"];
 const PDF_OF: Partial<Record<Page, PdfPage>> = { prompts: "prompts", competitors: "competitors", keywords: "keywords", domain: "domain", gap: "gap" };
 /** Pages with Share, a frozen link anyone can open (docs/reports.md, section 32.7). */
 const SHARE_OF: Partial<Record<Page, "prompts" | "competitors">> = { prompts: "prompts", competitors: "competitors" };
@@ -1042,9 +1044,16 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
             </div>
           ) : page === "writer" ? (
             <WriterPage key={view.brand.id} sb={sb} brand={view.brand} canEdit={canEdit} userId={userId} workspaceId={ws.id} />
+          ) : page === "plan" ? (
+            <ContentPlanPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} userId={userId} workspaceId={ws.id} onGo={(t) => go(t)} />
           ) : page === "library" ? (
-            <LibraryPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} onCalendar={() => go("calendar")} />
+            <div className="flex flex-col gap-5">
+              <PlanTabs brandId={view.brand.id} value="library" onGo={(t) => go(t === "calendar" || t === "library" ? t : "plan")} />
+              <LibraryPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} onCalendar={() => go("calendar")} />
+            </div>
           ) : RESEARCH.includes(page) ? (
+            <>
+            {page === "calendar" ? <div className="mb-5"><PlanTabs brandId={view.brand.id} value="calendar" onGo={(t) => go(t === "calendar" || t === "library" ? t : "plan")} /></div> : null}
             <ResearchPage key={view.brand.id} sb={sb} auth={auth} view={view} canEdit={canEdit} tool={page as Tool} onTool={(t) => go(t)} seoStart={seoStart}
               refresh={{ paid: Boolean(plan && plan.plan !== "free" && plan.plan !== "trial"), onUpgrade: () => go("billing") }}
               writer={{ open: !plan || plan.limits.writer === "full", onUpgrade: () => go("billing") }}
@@ -1054,6 +1063,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                 go("domain");
               }}
             />
+            </>
           ) : page === "competitors" ? (
             <CompetitorsPage
               key={`${view.brand.id}-${focus ?? ""}`}
@@ -1130,7 +1140,7 @@ const ROLE_LABEL = { owner: "Owner", admin: "Admin", editor: "Editor", viewer: "
 
 /** The toolset a page belongs to. Starter opens one of them. */
 const trackOf = (page: Page): Track | null =>
-  ["traffic", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "gap", "calendar", "writer", "library"].includes(page) ? "seo" : null;
+  ["traffic", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "gap", "plan", "calendar", "writer", "library"].includes(page) ? "seo" : null;
 
 /** The big modules of the app. Each opens to its own pages. */
 const NAV: { group: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
@@ -1149,7 +1159,7 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
     icon: "pen",
     items: [
       { id: "keywords", label: "Research", icon: "search", also: ["domain", "gap"] },
-      { id: "calendar", label: "Calendar", icon: "calendar" },
+      { id: "plan", label: "Content plan", icon: "board", also: ["calendar", "library"] },
       { id: "writer", label: "Writer", icon: "spark" },
     ],
   },
@@ -1157,7 +1167,6 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
     group: "Publishing",
     icon: "send",
     items: [
-      { id: "library", label: "Drafts", icon: "book" },
       { id: "publishing", label: "Integrations", icon: "plug" },
     ],
   },
@@ -1293,6 +1302,7 @@ function Sidebar({
             <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
+        <Inbox sb={sb} workspaceId={ws.id} onOpen={() => onPage("plan")} />
         <button type="button" onClick={onHide} className="aw-nav-toggle hidden md:inline-flex" aria-label="Hide sidebar" title={`Hide sidebar (${NAV_KEY})`}>
           <PanelIcon />
         </button>

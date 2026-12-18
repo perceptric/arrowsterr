@@ -5,7 +5,7 @@ import type { Run } from "./chats";
 import { listRuns } from "./db";
 import { emailReady, sendBuilt, type EmailExtra } from "./email";
 import type { Email } from "./emailKit";
-import { alertEmail, weeklyEmail, type AlertData, type Footer, type WeeklyBrand } from "./emails";
+import { alertEmail, inboxEmail, weeklyEmail, type AlertData, type Footer, type InboxData, type WeeklyBrand } from "./emails";
 import { entitlement } from "./entitlements";
 import { brandStats, promptMoves } from "./metrics";
 import { isPartnerBrand } from "./partnerBrand";
@@ -23,7 +23,7 @@ export type Kind = "weekly" | "alerts" | "jobs" | "tips";
 export const KINDS: Record<Kind, string> = {
   weekly: "the weekly summary",
   alerts: "visibility alerts",
-  jobs: "Content Plan and brief updates",
+  jobs: "Content Plan, brief and inbox updates",
   tips: "getting-started tips",
 };
 
@@ -113,6 +113,39 @@ export async function emailJob(db: SupabaseClient, ws: string, userId: string | 
   if (!userId || !emailReady()) return 0;
   const people = await recipients(db, ws, "jobs", [userId]);
   return sendEach(people, ws, "jobs", build);
+}
+
+// ─────────────── Content plan inbox ───────────────
+
+/** An alert waits this long before it's emailed, so one read in the app sends nothing. */
+const INBOX_WAIT_MS = 10 * 60 * 1000;
+const INBOX_BATCH = 500;
+type InboxRow = { id: string; workspace_id: string; user_id: string; kind: InboxData["alerts"][number]["kind"]; text: string };
+
+/**
+ * Email each person their unread Content plan alerts (supabase/109_content_projects.sql), one email per person and
+ * workspace, under the "jobs" choice in Settings → Notifications. Each alert is emailed once. Runs every worker tick.
+ */
+export async function emailContentAlerts(db: SupabaseClient) {
+  if (!emailReady()) return 0;
+  const before = new Date(Date.now() - INBOX_WAIT_MS).toISOString();
+  const { data, error } = await db.from("content_alerts").select("id, workspace_id, user_id, kind, text").is("emailed_at", null).is("read_at", null).lt("created_at", before).order("created_at").limit(INBOX_BATCH);
+  // Before 109 there is no inbox yet.
+  if (error || !data?.length) return 0;
+  const rows = data as InboxRow[];
+  // Claim them first, so a slow send never mails the same alert twice.
+  await db.from("content_alerts").update({ emailed_at: new Date().toISOString() }).in("id", rows.map((r) => r.id));
+  const groups = new Map<string, InboxRow[]>();
+  rows.forEach((r) => groups.set(`${r.workspace_id}:${r.user_id}`, [...(groups.get(`${r.workspace_id}:${r.user_id}`) ?? []), r]));
+  let sent = 0;
+  for (const list of groups.values()) {
+    const { workspace_id: ws, user_id: user } = list[0]!;
+    const { data: w } = await db.from("workspaces").select("name").eq("id", ws).maybeSingle();
+    const people = await recipients(db, ws, "jobs", [user]);
+    const mail: InboxData = { workspace: (w as { name: string } | null)?.name ?? "your workspace", alerts: list.map((r) => ({ kind: r.kind, text: r.text })), url: `${app()}/content-plan` };
+    sent += await sendEach(people, ws, "jobs", (footer) => inboxEmail(mail, footer));
+  }
+  return sent;
 }
 
 /** A getting-started email to one person, unless they turned tips off. Returns how many went out (0 or 1). */

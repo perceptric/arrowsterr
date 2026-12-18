@@ -640,3 +640,30 @@ export function securityNoticeEmail(kind: string, a: { email: string; detail?: s
 }
 
 export { fileSize };
+
+// ─────────────── Content plan inbox ───────────────
+
+export type InboxData = { workspace: string; alerts: { text: string; kind: "assigned" | "mention" | "review" | "blocked" | "late" }[]; url: string };
+const INBOX_TAG: Record<InboxData["alerts"][number]["kind"], Tag> = {
+  assigned: { text: "Assigned", tone: "neutral" },
+  mention: { text: "Mention", tone: "neutral" },
+  review: { text: "Review", tone: "spark" },
+  blocked: { text: "Blocked", tone: "bad" },
+  late: { text: "Late", tone: "bad" },
+};
+const INBOX_ROWS = 12;
+
+/** New alerts from the Content plan, sent in one email. */
+export function inboxEmail(d: InboxData, footer: Footer): Email {
+  const shown = d.alerts.slice(0, INBOX_ROWS);
+  const more = d.alerts.length - shown.length;
+  return renderEmail({
+    subject: d.alerts.length === 1 ? d.alerts[0]!.text : `${plural(d.alerts.length, "update")} on your content plan`,
+    preview: shown.map((a) => a.text).join(" · "),
+    title: "Your content plan inbox",
+    sub: { text: `In ${d.workspace}.` },
+    blocks: [{ t: "rows", items: shown.map((a) => ({ title: a.text, tag: INBOX_TAG[a.kind] })) }, ...(more > 0 ? [{ t: "label" as const, text: `And ${plural(more, "more update")}` }] : [])],
+    button: { label: "Open the content plan →", url: d.url },
+    footer,
+  });
+}
