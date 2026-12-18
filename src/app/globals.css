@@ -519,7 +519,8 @@ body { background: var(--canvas); }
 .aw .aw-rep-chart__box svg { display: block; }
 .aw .aw-rep-chart__grid { stroke: var(--line); stroke-width: 1; }
 .aw .aw-rep-chart__tick { fill: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
-.aw .aw-rep-chart__line { fill: none; stroke: var(--c); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.aw .aw-rep-chart__line { fill: none; stroke: var(--c); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; transition: opacity var(--t) var(--ease-out); }
+.aw .aw-rep-chart__line.is-rival { stroke-width: 1.5; }
 .aw .aw-rep-chart__dot { fill: var(--panel); stroke: var(--c); stroke-width: 2.5; }
 .aw .aw-rep-chart__cross { stroke: var(--line-strong); stroke-dasharray: 3 3; }
 .aw .aw-rep-chart__pin { fill: var(--panel); stroke: var(--aw-rep-pin); stroke-width: 2; }
@@ -534,8 +535,7 @@ body { background: var(--canvas); }
 .aw .aw-rep-chart__tiprow b { margin-left: auto; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .aw .aw-rep-chart__tippin { font-weight: 500; color: var(--aw-rep-pin); }
 .aw .aw-rep-chart__legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-.aw .aw-rep-chart__keys { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); }
-.aw .aw-rep-chart__keys span { display: inline-flex; align-items: center; gap: 6px; }
+.aw .aw-rep-chart__keys { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -10px; }
 .aw .aw-rep-chart__keys i { width: 10px; height: 3px; border-radius: var(--r-pill); background: var(--c); }
 .aw .aw-rep-chart__legend i { width: 9px; height: 9px; border: 2px solid var(--aw-rep-pin); border-radius: var(--r-pill); background: var(--panel); }
 /* The table: tabs with their tools, names that wrap, an action on hover, rows per page */

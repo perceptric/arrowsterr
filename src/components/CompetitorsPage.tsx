@@ -554,6 +554,7 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
           <div className="border-t border-rule-faint px-4 pt-4 pb-2">
             <TrendChart
               wide
+              legend
               points={metric === "rank" ? rankTrend(current, [A.name, B.name], filter, you) : trend(current, [A.name, B.name], metric, filter)}
               metric={metric}
               mode="line"

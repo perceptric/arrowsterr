@@ -159,6 +159,10 @@ function scaleOf(values: number[], lower: boolean, whole: boolean): Scale {
   return { lo: 0, hi: top, lower, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step) };
 }
 
+/** How strong the other lines look next to the first, and how far every line fades behind the one you point at. */
+const RIVAL = 0.4;
+const FADED = 0.15;
+
 export type Line = { key: string; label: string; logo?: string; tone: string; values: (number | null)[]; fmt: (v: number | null) => string; lower?: boolean; whole?: boolean; kind: ChangeKind };
 export type ChartPin = { i: number; title: string; event: "published" | "refreshed" };
 
@@ -170,6 +174,9 @@ export type ChartPin = { i: number; title: string; event: "published" | "refresh
 export function LineChart({ keys, lines, pins, axis }: { keys: string[]; lines: Line[]; pins: ChartPin[]; axis?: string }) {
   const [ref, W] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  // On one shared axis the first line leads and the rest sit faint behind it. Pointing at a key brings its line forward.
+  const [focus, setFocus] = useState<string | null>(null);
+  const shade = (l: Line, k: number) => (focus ? (focus === l.key ? 1 : FADED) : axis && k > 0 ? RIVAL : 1);
   const counts = lines.every((l) => l.kind === "pct" && !l.lower && l.whole);
   const maxes = lines.map((l) => Math.max(0, ...l.values.filter((v): v is number => v !== null)));
   const shared = lines.length > 1 && (Boolean(axis) || (counts && Math.max(...maxes) <= 4 * Math.max(1, Math.min(...maxes))));
@@ -240,9 +247,12 @@ export function LineChart({ keys, lines, pins, axis }: { keys: string[]; lines: 
                 <circle cx={x(p.i)} cy={H - pb} r={5} className="aw-rep-chart__pin" />
               </g>
             ))}
-            {lines.map((l, k) => (
-              <path key={l.key} d={path(l, scales[k])} className={`aw-rep-chart__line ${l.tone}`} />
-            ))}
+            {lines
+              .map((l, k) => ({ l, k }))
+              .sort((a, b) => Number(a.l.key === focus) - Number(b.l.key === focus))
+              .map(({ l, k }) => (
+                <path key={l.key} d={path(l, scales[k])} opacity={shade(l, k)} className={`aw-rep-chart__line ${l.tone} ${axis && k > 0 ? "is-rival" : ""}`} />
+              ))}
             {h >= 0 ? (
               <>
                 <line x1={x(h)} x2={x(h)} y1={pt} y2={H - pb} className="aw-rep-chart__cross" />
@@ -270,14 +280,23 @@ export function LineChart({ keys, lines, pins, axis }: { keys: string[]; lines: 
           </div>
         ) : null}
       </div>
-      {axis ? (
-        <span className="aw-rep-chart__keys">
-          {lines.map((l) => (
-            <span key={l.key} className={l.tone}>
-              <i />
+      {lines.length > 1 ? (
+        <span className="aw-rep-chart__keys" onMouseLeave={() => setFocus(null)}>
+          {lines.map((l, k) => (
+            <button
+              key={l.key}
+              type="button"
+              className={`aw-chart-key ${l.tone}`}
+              aria-pressed={focus === l.key}
+              onMouseEnter={() => setFocus(l.key)}
+              onFocus={() => setFocus(l.key)}
+              onBlur={() => setFocus(null)}
+              onClick={() => setFocus(focus === l.key ? null : l.key)}
+            >
+              <i style={{ opacity: shade(l, k) }} />
               {l.logo !== undefined ? <BrandLogo src={l.logo} name={l.label} size={14} /> : null}
               {l.label}
-            </span>
+            </button>
           ))}
         </span>
       ) : null}
