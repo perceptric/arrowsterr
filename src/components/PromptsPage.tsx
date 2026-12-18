@@ -408,15 +408,7 @@ function Results({
               {showChart ? (
                 <tr>
                   <td colSpan={cols} className="bg-white">
-                    <TrendChart points={trend(current, lines.map((l) => l.name), "visibility", inTopic)} lines={lines} metric="visibility" mode="line" />
-                    <ul className="flex flex-wrap gap-x-5 gap-y-1 px-2 pb-2">
-                      {lines.map((l) => (
-                        <li key={l.name} className="flex items-center gap-2 text-[13px] text-body">
-                          <i className="inline-block h-2.5 w-2.5" style={{ background: l.color }} />
-                          {l.isYou ? `${l.name} (you)` : l.name}
-                        </li>
-                      ))}
-                    </ul>
+                    <TrendChart points={trend(current, lines.map((l) => l.name), "visibility", inTopic)} lines={lines} metric="visibility" mode="line" wide legend />
                   </td>
                 </tr>
               ) : null}

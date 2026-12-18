@@ -818,6 +818,11 @@ body { background: var(--canvas); }
 /* ── aw-chart-label ── */
 .aw .aw-chart-label { fill: var(--muted); font-size: 12px; font-family: var(--font-sans); text-transform: none; letter-spacing: 0; }
 
+/* ── aw-chart-line, aw-chart-key: other brands fade behind yours; pointing at a key brings its line forward ── */
+.aw .aw-chart-line { transition: opacity var(--t) var(--ease-out); }
+.aw .aw-chart-key { display: inline-flex; align-items: center; gap: 8px; padding: 2px 10px; border-radius: var(--r-pill); font-size: 13px; color: var(--body); transition: background var(--t) var(--ease-out); }
+.aw .aw-chart-key:hover, .aw .aw-chart-key[aria-pressed="true"] { background: var(--soft); color: var(--ink); }
+
 /* ── aw-checks ── */
 .aw .aw-checks {
   display: flex; flex-direction: column; width: 100%; max-width: 560px; padding: 0; list-style: none; text-align: left; gap: 14px; margin: 16px auto 20px;
