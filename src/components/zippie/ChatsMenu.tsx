@@ -1,7 +1,7 @@
 "use client";
 
 // Zippie's chats, in a menu: Content writing first (writingChats.ts), then the rest by day, with search. It opens from
-// the Zippie panel's header, Home's header and the Writer's Recent writing list. Each row can be renamed or deleted.
+// the Zippie panel's header and the Writer's Recent writing list. Each row can be renamed or deleted.
 
 import { useState } from "react";
 import { askConfirm, askText } from "@/components/Dialogs";
@@ -20,7 +20,8 @@ export function ChatsMenu({ link, onOpen }: { link?: string; onOpen?: () => void
   const pop = useAnchoredPop();
   const [q, setQ] = useState("");
   const words = q.trim().toLowerCase();
-  const found = words ? z.threads.filter((t) => t.title.toLowerCase().includes(words)) : z.threads;
+  const live = z.threads.filter((t) => !t.archived_at);
+  const found = words ? live.filter((t) => t.title.toLowerCase().includes(words)) : live;
   const chats = splitChats(found, z.writing.projectId, z.writing.pieces);
   const days = chatDays(chats.other, new Date());
   const toggle = (el: HTMLElement) => {

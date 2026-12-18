@@ -12,7 +12,7 @@ import { errorText, httpError } from "@/lib/errors";
 // that opens on the right and stays open from page to page, the Zippie page, and the Chats menu. One
 // chat at a time; a reply keeps streaming while you move around the app.
 
-export type Thread = { id: string; title: string; updated_at: string; project_id: string | null; created_by?: string | null; kind?: string | null };
+export type Thread = { id: string; title: string; updated_at: string; project_id: string | null; created_by?: string | null; kind?: string | null; pinned_at?: string | null; archived_at?: string | null };
 /** The Content writing folder and the Calendar pieces each writing chat worked on (writingChats.ts). */
 export type Writing = { projectId: string | null; pieces: Record<string, WritingPiece[]> };
 export type KnowledgeRow = { id: string; kind: "file" | "url" | "note"; name: string; source: string; chars: number; scope: "workspace" | "personal"; owner_id: string | null; created_at: string; updated_at: string };
@@ -51,6 +51,10 @@ type Ctx = {
   removeThread: (id: string) => void;
   /** Give a chat a new name. */
   renameThread: (id: string, title: string) => void;
+  /** Pin a chat to the top of Zippie Chats, or unpin it. */
+  pinThread: (id: string, on: boolean) => void;
+  /** Move a chat out of the list without deleting it, or bring it back. */
+  archiveThread: (id: string, on: boolean) => void;
   /** A skill picked from the Skills page, waiting in the composer. */
   pending: Pick<Skill, "key" | "title"> | null;
   setPending: (s: Pick<Skill, "key" | "title"> | null) => void;
@@ -199,6 +203,30 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
     [api],
   );
 
+  const flagThread = useCallback(
+    async (id: string, action: "pin" | "archive", on: boolean) => {
+      const at = on ? new Date().toISOString() : null;
+      const field = action === "pin" ? "pinned_at" : "archived_at";
+      const before = threads;
+      setThreads((t) => t.map((x) => (x.id === id ? { ...x, [field]: at, ...(action === "archive" && on ? { pinned_at: null } : {}) } : x)));
+      try {
+        await api("/api/ask", { action, threadId: id, on });
+      } catch (e) {
+        setThreads(before);
+        setError(errorText(e));
+      }
+    },
+    [api, threads],
+  );
+  const pinThread = useCallback((id: string, on: boolean) => flagThread(id, "pin", on), [flagThread]);
+  const archiveThread = useCallback(
+    (id: string, on: boolean) => {
+      flagThread(id, "archive", on);
+      if (on && id === threadId) newChat();
+    },
+    [flagThread, threadId, newChat],
+  );
+
   const send = useCallback(
     async (text: string, skillKey: string | null = null, opts: { here?: boolean; files?: PickedFile[] } = {}) => {
       const message = text.trim();
@@ -296,6 +324,8 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
     reloadLib,
     removeThread,
     renameThread,
+    pinThread,
+    archiveThread,
     pending,
     setPending,
     setRecord,

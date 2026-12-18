@@ -50,7 +50,11 @@ async function handle(request: Request) {
 
   if (body.action === "threads") {
     const list = (cols: string) => db.from("ask_threads").select(cols).eq("workspace_id", ws).order("updated_at", { ascending: false }).limit(100);
-    let { data, error } = await list("id, title, created_by, updated_at, project_id, kind");
+    let { data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at");
+    // Before 110_chat_pins.sql there is no pin or archive yet.
+    // Before migration 110 has run. Matches "column ask_threads.pinned_at does not exist"; rejects "permission denied".
+    // https://regex101.com/?regex=pinned_at%7Carchived_at
+    if (error && /pinned_at|archived_at/.test(error.message)) ({ data, error } = await list("id, title, created_by, updated_at, project_id, kind"));
     if (before103(error)) ({ data, error } = await list("id, title, created_by, updated_at, project_id"));
     if (missing(error)) return Response.json({ threads: [], setup: NOT_READY });
     if (error) return errorResponse(error, "api/ask");
@@ -127,7 +131,7 @@ async function handle(request: Request) {
     return Response.json({ thread: t, messages: shown.filter((m) => m.text || m.tools.length || m.cards.length) });
   }
 
-  if (body.action === "rename" || body.action === "delete" || body.action === "move") {
+  if (body.action === "rename" || body.action === "delete" || body.action === "move" || body.action === "pin" || body.action === "archive") {
     const t = await threadOf(body.threadId);
     if (!t) return err("Chat not found.", 404);
     if (t.created_by !== userId && !(await isEditor(auth.sb, ws))) return err("Only the person who started this chat can change it.", 403);
@@ -137,12 +141,15 @@ async function handle(request: Request) {
       if (!p) return err("Project not found.", 404);
       projectId = p.id;
     }
-    const q =
-      body.action === "delete"
-        ? db.from("ask_threads").delete()
-        : body.action === "move"
-          ? db.from("ask_threads").update({ project_id: projectId })
-          : db.from("ask_threads").update({ title: str(body.title, 80) || "New chat" });
+    const at = body.on ? new Date().toISOString() : null;
+    const change: Record<string, Record<string, unknown>> = {
+      move: { project_id: projectId },
+      rename: { title: str(body.title, 80) || "New chat" },
+      // A pin and an archive leave updated_at alone, so the chat keeps its place by day.
+      pin: { pinned_at: at },
+      archive: { archived_at: at, ...(at ? { pinned_at: null } : {}) },
+    };
+    const q = body.action === "delete" ? db.from("ask_threads").delete() : db.from("ask_threads").update(change[body.action]);
     const { error } = await q.eq("id", t.id);
     if (error) return errorResponse(error, "api/ask");
     return Response.json({ ok: true });

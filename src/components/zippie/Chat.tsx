@@ -8,7 +8,7 @@ import { ChatsMenu } from "./ChatsMenu";
 import { ConnectNudge } from "./Connections";
 import { WorkingOn } from "./WritingChats";
 import { hereLabel, useZippie } from "./ZippieContext";
-import { Button, ErrorNote, IconButton } from "../ui";
+import { Button, ErrorNote } from "../ui";
 
 // Zippie on every page, the way Lightfield and Omniscient do it: a chat box floating at the bottom of the page names
 // what's on screen; sending opens Zippie as a panel on the right that stays open from page to page. The Zippie page
@@ -162,19 +162,6 @@ export function AskZippie() {
       </span>
       Ask Zippie
     </Button>
-  );
-}
-
-/** Home's header: the Chats menu and New chat. */
-export function HomeChats() {
-  const z = useZippie();
-  return (
-    <span className="ml-auto flex items-center gap-1">
-      <ChatsMenu />
-      <IconButton label="New chat" size="sm" onClick={z.newChat} disabled={!z.threadId}>
-        <Icon d={I.plus} size={15} />
-      </IconButton>
-    </span>
   );
 }
 

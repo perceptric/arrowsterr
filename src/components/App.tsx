@@ -71,9 +71,9 @@ import type { SeoStart } from "./research/DomainResearch";
 import { AnalyticsPage } from "./AnalyticsPage";
 import { ReportsPage } from "./reports/ReportsPage";
 import { VisitorsPage } from "./VisitorsPage";
-import { AskZippie, HomeChats, ZippieDock, ZippieHome, ZippiePanel } from "./zippie/Chat";
+import { AskZippie, ZippieDock, ZippieHome, ZippiePanel } from "./zippie/Chat";
+import { ChatsSidebar } from "./zippie/ChatsSidebar";
 import { WriterPage } from "./zippie/WriterPage";
-import { HomeUpdates } from "./zippie/HomeUpdates";
 import { KnowledgePage, KnowledgePanel, TREE_W } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
 import { useZippie, ZippieProvider } from "./zippie/ZippieContext";
@@ -91,7 +91,7 @@ type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "k
 type ZippiePageId = "zippie" | "skills" | "knowledge";
 /** Zippie's own pages: Home is the chat, and Skills and Knowledge open from the chat box (docs/zippie-skills-plan.md). */
 const ZIPPIE_PAGES: Page[] = ["zippie", "skills", "knowledge"];
-const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Home", skills: "Skills", knowledge: "Knowledge" };
+const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Zippie Chats", skills: "Skills", knowledge: "Knowledge" };
 const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
 const RESEARCH: Page[] = ["keywords", "domain", "gap", "calendar"];
 const VISIBILITY: Page[] = ["prompts", "competitors"];
@@ -872,7 +872,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
         ) : (
           <div className="aw-page-head print:hidden">
             <PageTitle {...pageTitle(page)} />
-            {page === "zippie" ? <HomeChats /> : <span className="ml-auto"><AskZippie /></span>}
+            {page === "zippie" ? null : <span className="ml-auto"><AskZippie /></span>}
           </div>
         )}
         <main className={`aw-page-body min-w-0 flex-1 ${isZippie(page) ? "zp-page-body" : "px-4 py-5 pb-44 sm:px-6"}`}>
@@ -943,12 +943,16 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           ) : null}
           <ErrorNote error={error} onClose={() => setError("")} className="mb-5" />
           {page === "zippie" ? (
-            <ZippieHome
-              nudge
-              hello={greeting()}
-              intro={`Ask Zippie anything about ${active?.domain || "your site"}. Zippie does the work and shows you what changed.`}
-              footer={active ? <HomeUpdates sb={sb} brand={active} runs={brandRuns} onPage={go} /> : null}
-            />
+            <div className="zp-chatsplit">
+              <ChatsSidebar />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <ZippieHome
+                  nudge
+                  hello={greeting()}
+                  intro={`Ask Zippie anything about ${active?.domain || "your site"}. Zippie does the work and shows you what changed.`}
+                />
+              </div>
+            </div>
           ) : page === "skills" ? (
             <SkillsPage />
           ) : page === "knowledge" ? (
@@ -1246,7 +1250,7 @@ function Sidebar({
   const wsMenu = useAnchoredPop();
   const z = useZippie();
   // Home is Zippie: the chat box, the suggestions and what changed. An open chat lights its own row instead.
-  const homeOn = page === "zippie" && !z.threadId;
+  const homeOn = page === "zippie";
   const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
   // On a phone the pages fold into a menu button, so the page comes first.
   const [menu, setMenu] = useState(false);
@@ -1267,7 +1271,7 @@ function Sidebar({
         <button type="button" onClick={() => expand()} className="aw-rail__ws" aria-label={ws.name} data-tip={ws.name}>
           <WorkspaceAvatar ws={ws} brandLogo={brandLogo} />
         </button>
-        <button type="button" onClick={() => onPage("zippie")} aria-current={page === "zippie" ? "page" : undefined} className={`aw-rail__btn ${page === "zippie" ? "is-on" : ""}`} aria-label="Home" data-tip="Home">
+        <button type="button" onClick={() => onPage("zippie")} aria-current={page === "zippie" ? "page" : undefined} className={`aw-rail__btn ${page === "zippie" ? "is-on" : ""}`} aria-label="Zippie Chats" data-tip="Zippie Chats">
           <NavIcon name="home" />
         </button>
         {groups.map((g) => {
@@ -1376,15 +1380,13 @@ function Sidebar({
           type="button"
           onClick={() => {
             setMenu(false);
-            // Home starts fresh, unless a reply is still coming: then it shows that chat.
-            if (!z.busy) z.newChat();
             onPage("zippie");
           }}
           aria-current={homeOn ? "page" : undefined}
           className={`aw-nav-link aw-nav-link--top ${homeOn ? "is-on" : ""}`}
         >
           <NavIcon name="home" />
-          <span className="aw-nav-label min-w-0">Home</span>
+          <span className="aw-nav-label min-w-0">Zippie Chats</span>
         </button>
         {groups.map((g) => {
           const collapsed = closedGroups.has(g.group);
