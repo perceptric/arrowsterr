@@ -692,7 +692,7 @@ body { background: var(--canvas); }
 /* ── aw-input ── */
 /* Fields: 32px, white, 8px corners, a ring; the focus ring is Signal Blue. Bare inputs get the same look. */
 .aw .aw-input, .aw .aw-textarea,
-.aw :is(input:not([type]), input[type="date"], input[type="email"], input[type="number"], input[type="password"], input[type="search"], input[type="tel"], input[type="text"], input[type="time"], input[type="url"], textarea):not(.aw-sheet__input, .tw-bare, .zp-cbox__input, .zp-outline__input, .zp-filebox__edit, .zp-kn-title) {
+.aw :is(input:not([type]), input[type="date"], input[type="email"], input[type="number"], input[type="password"], input[type="search"], input[type="tel"], input[type="text"], input[type="time"], input[type="url"], textarea):not(.aw-sheet__input, .tw-bare, .zp-cbox__input, .zp-outline__input, .zp-filebox__edit, .zp-kn-title, .aw-pop__search) {
   min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: var(--panel); box-shadow: var(--sh-input);
   font: 400 13px/20px var(--font-sans); letter-spacing: 0; color: var(--ink); transition: box-shadow var(--t-fast) var(--ease-out);
 }
@@ -700,8 +700,8 @@ body { background: var(--canvas); }
 .aw .aw-input--hero { min-height: 52px; padding: 0 20px; font-size: 15px; }
 .aw .aw-textarea, .aw textarea:not(.aw-sheet__input, .tw-bare, .zp-cbox__input, .zp-filebox__edit) { min-height: 36px; padding: 8px 12px; }
 .aw .aw-textarea { width: 100%; resize: vertical; }
-.aw :is(input, textarea):hover:not(:disabled, :focus, .aw-sheet__input, .tw-bare, .zp-cbox__input, .zp-outline__input, .zp-filebox__edit, .zp-kn-title, [type="checkbox"], [type="radio"], [type="range"]) { box-shadow: var(--sh-input-hover); }
-.aw :is(input, textarea):focus:not(.aw-sheet__input, .tw-bare, .zp-cbox__input, .zp-outline__input, .zp-filebox__edit, .zp-kn-title, [type="checkbox"], [type="radio"], [type="range"]) { outline: none; box-shadow: var(--sh-focus); }
+.aw :is(input, textarea):hover:not(:disabled, :focus, .aw-sheet__input, .tw-bare, .zp-cbox__input, .zp-outline__input, .zp-filebox__edit, .zp-kn-title, .aw-pop__search, [type="checkbox"], [type="radio"], [type="range"]) { box-shadow: var(--sh-input-hover); }
+.aw :is(input, textarea):focus:not(.aw-sheet__input, .tw-bare, .zp-cbox__input, .zp-outline__input, .zp-filebox__edit, .zp-kn-title, .aw-pop__search, [type="checkbox"], [type="radio"], [type="range"]) { outline: none; box-shadow: var(--sh-focus); }
 .aw :is(input, textarea):disabled { background: var(--soft); color: var(--faint); cursor: not-allowed; }
 .aw ::placeholder { color: var(--faint); }
 .aw select {
@@ -1564,14 +1564,15 @@ body { background: var(--canvas); }
   background: var(--panel); transition: box-shadow var(--t-fast) var(--ease-out); background-color: var(--panel); border: 0; border-radius: var(--r-md);
   box-shadow: var(--sh-input); color: var(--ink); font-size: 14px;
 }
+/* A plain search line at the top of a menu, ruled off from the list under it. No box and no focus ring: the caret shows where you type. */
 .aw .aw-pop__search {
-  margin: 2px 8px 6px; outline: none; height: 28px; font-family: var(--font-sans); color: var(--body);
-  transition: background 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease; min-height: 36px; padding: 0 12px; font-size: 14px;
-  letter-spacing: -0.01em; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md);
+  flex: none; height: 40px; margin: -4px -4px 4px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: transparent; font: 400 14px/20px var(--font-sans); letter-spacing: -0.01em; color: var(--ink); outline: none;
 }
+.aw .aw-pop__search::placeholder { color: var(--faint); }
 .aw .aw-pop__list { max-height: 320px; overflow-y: auto; padding: 0 6px; display: flex; flex-direction: column; gap: 2px; }
-.aw .aw-pop__group { padding: 8px 8px 2px; font-size: 12px; font-weight: 500; color: var(--faint); }
-.aw .aw-pop__group:first-child { padding-top: 2px; }
+.aw .aw-pop__group { padding: 12px 8px 4px; font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--faint); }
+.aw .aw-pop__group:first-child { padding-top: 6px; }
 .aw .aw-pop__opt {
   justify-content: space-between; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin: 0; padding: 0 8px;
   border: 0; background: transparent; font-weight: 400; color: var(--body); text-align: left; cursor: pointer; transition: background 0.1s ease;
@@ -1587,7 +1588,7 @@ body { background: var(--canvas); }
 .aw .aw-pop__day.is-out { color: var(--faint); }
 .aw .aw-pop__list:focus { outline: none; box-shadow: none; }
 .aw .aw-pop__list:focus-visible { box-shadow: none; }
-.aw .aw-pop__search:focus { outline: none; border-color: var(--ink); }
+.aw .aw-pop__search:focus-visible { outline: none; }
 .aw .aw-pop__item {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin: 0; padding: 0 8px; border: 0;
   background: transparent; font-weight: 400; color: var(--body); text-align: left; cursor: pointer; transition: background 0.1s ease; border-radius: var(--r-md);
@@ -1750,7 +1751,8 @@ body { background: var(--canvas); }
 }
 
 /* ── zp-chat (ChatsMenu) ── */
-.aw .zp-chats { max-height: 380px; padding: 0 2px 2px; }
+.aw .zp-chats { max-height: 420px; gap: 1px; padding: 0 2px 4px; }
+.aw .zp-chats > div + div .aw-pop__group, .aw .zp-chat + div .aw-pop__group { margin-top: 4px; border-top: 1px solid var(--line-light); }
 .aw .zp-chat {
   display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 3px 0 8px; border-radius: var(--r-md); font-size: 13px; color: var(--body);
 }
