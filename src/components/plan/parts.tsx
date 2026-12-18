@@ -5,19 +5,21 @@
 import { STATUSES, PRIORITIES, ZIPPIE, assigneeKey, initials, statusInfo, type PlanItem, type Priority, type TaskStatus } from "@/lib/contentPlan";
 import { Dropdown } from "../Pickers";
 import { Tag } from "../ui";
+import { Zippie } from "../Zippie";
 
 export type Person = { id: string; name: string };
 export type People = { list: Person[]; name: (id: string | null) => string };
 
-/** A round avatar: two letters for a teammate, Zippie's eye for Zippie, a dashed ring for nobody. */
+/** Avatar sizes in pixels, as in .aw-plan-av--xs and --sm. */
+const AV_XS = 20;
+const AV_SM = 26;
+
+/** A round avatar: two letters for a teammate, Zippie himself for Zippie, a dashed ring for nobody. */
 export function Avatar({ id, people, size = "xs" }: { id: string; people: People; size?: "xs" | "sm" }) {
   if (id === ZIPPIE)
     return (
       <span className={`aw-plan-av aw-plan-av--${size} aw-plan-av--zippie`} title="Zippie" aria-label="Zippie">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="5" />
-          <circle cx="12" cy="12" r="2" />
-        </svg>
+        <Zippie size={size === "sm" ? AV_SM : AV_XS} />
       </span>
     );
   if (!id) return <span className={`aw-plan-av aw-plan-av--${size} aw-plan-av--none`} title="Nobody" aria-label="Nobody" />;

@@ -803,8 +803,7 @@ body { background: var(--canvas); }
 .aw .aw-plan-av--xs { width: 20px; height: 20px; font-size: 9px; }
 .aw .aw-plan-av--sm { width: 26px; height: 26px; font-size: 10px; }
 .aw .aw-plan-av--none { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
-.aw .aw-plan-av--zippie { background: var(--ink); color: var(--panel); }
-.aw .aw-plan-av--zippie svg { width: 70%; height: 70%; fill: none; stroke: currentColor; stroke-width: 2; }
+.aw .aw-plan-av--zippie { background: transparent; overflow: visible; }
 .aw .aw-plan-status { gap: 6px; }
 .aw .aw-plan-dot { width: 6px; height: 6px; border-radius: var(--r-pill); background: currentColor; }
 .aw .aw-plan-board { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
@@ -855,7 +854,7 @@ body { background: var(--canvas); }
 .aw .aw-plan-tl__today { position: absolute; top: 0; bottom: 8px; width: 1px; background: var(--signal); pointer-events: none; }
 .aw .aw-plan-tl__today span { position: absolute; top: 34px; left: 4px; font-size: 10px; font-weight: 600; color: var(--signal); }
 .aw .aw-plan-zippie { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r-lg); background: var(--soft); }
-.aw .aw-plan-label-in { width: 90px; height: 24px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 12px; color: var(--ink); outline: none; }
+.aw .aw-plan-label-in { width: 120px; height: 28px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); outline: none; }
 .aw .aw-plan-label-in::placeholder { color: var(--faint); }
 .aw .aw-plan-cmt { display: flex; gap: 10px; }
 .aw .aw-plan-cmt__body { margin: 0; font-size: 13px; line-height: 1.5; color: var(--body); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -952,13 +951,12 @@ body { background: var(--canvas); }
 
 /* ── aw-ctl ── */
 .aw .aw-ctl {
-  display: inline-flex; align-items: center; height: 32px; padding: 0 12px; gap: 6px;
-  border: 1px solid var(--line); border-color: transparent; background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line);
-  border-radius: var(--r-md); min-height: 32px; font-size: 13px; font-weight: 500;
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; min-height: 32px; padding: 0 10px; border: 0; border-radius: var(--r-md);
+  background: transparent; color: var(--ink); font-size: 14px; transition: background var(--t-fast) var(--ease-out);
 }
 .aw .aw-ctl:active { transform: none; }
-.aw .aw-ctl:hover { background: var(--soft); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.aw .aw-ctl:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; box-shadow: none; }
+.aw .aw-ctl:hover, .aw .aw-ctl[aria-expanded="true"] { background: var(--soft); }
+.aw .aw-ctl:focus-visible { outline: none; box-shadow: var(--sh-focus); }
 
 /* ── aw-design ── */
 .aw .aw-design { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -1011,36 +1009,34 @@ body { background: var(--canvas); }
   .aw .aw-drawing .iso-float, .aw .aw-drawing .iso-p { animation: none !important; }
 }
 
-/* ── aw-dropdown ── */
-.aw .aw-dropdown {
-  min-width: 0; text-align: left; white-space: nowrap; display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
-  padding: 0 8px; cursor: pointer; min-height: 32px; height: auto; letter-spacing: 0; transition: box-shadow var(--t-fast) var(--ease-out);
-  background-color: var(--panel); border: 0; border-radius: var(--r-md); box-shadow: var(--sh-input); color: var(--ink); font-size: 14px;
+/* ── aw-composer ── */
+/* A box to write a comment in: a soft fill, the send arrow inside on the right. Enter sends, Shift+Enter starts a new line. */
+.aw .aw-composer { display: flex; align-items: flex-end; gap: 6px; padding: 4px 4px 4px 12px; border-radius: var(--r-lg); background: var(--soft); transition: box-shadow var(--t-fast) var(--ease-out); }
+.aw .aw-composer:focus-within { background: var(--panel); box-shadow: var(--sh-focus); }
+.aw .aw-composer__input {
+  flex: 1; min-width: 0; min-height: 32px; max-height: 200px; padding: 7px 0; border: 0; background: transparent; color: var(--ink);
+  font: inherit; font-size: 14px; line-height: 18px; resize: none; field-sizing: content; outline: none;
 }
-.aw .aw-dropdown:disabled { opacity: .5; cursor: not-allowed; }
-.aw .aw-dropdown:active:not(:disabled) { background-color: var(--soft); }
+.aw .aw-composer__input::placeholder { color: var(--faint); }
+
+/* ── aw-dropdown ── */
+/* Dropdown and DateField (Pickers.tsx): the value as plain text with a faint chevron, no box. A soft fill shows on hover
+   and while the menu is open, as in Notion. --field, --bare and --sm are the same look; --sm is smaller. */
+.aw .aw-dropdown, .aw .aw-dropdown--field {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; min-height: 32px; height: auto; padding: 0 8px;
+  border: 0; border-radius: var(--r-md); background: transparent; box-shadow: none; color: var(--ink); font-family: var(--font-sans); font-size: 14px;
+  letter-spacing: 0; text-align: left; white-space: nowrap; cursor: pointer; transition: background var(--t-fast) var(--ease-out);
+}
+.aw .aw-dropdown--sm { min-height: 28px; height: 28px; font-size: 13px; color: var(--body); }
+.aw :is(.aw-dropdown, .aw-dropdown--field):hover:not(:disabled), .aw :is(.aw-dropdown, .aw-dropdown--field)[aria-expanded="true"] { background: var(--soft); }
+.aw :is(.aw-dropdown, .aw-dropdown--field):focus { outline: none; }
+.aw :is(.aw-dropdown, .aw-dropdown--field):focus-visible { box-shadow: var(--sh-focus); }
+.aw :is(.aw-dropdown, .aw-dropdown--field):disabled { opacity: .5; cursor: not-allowed; }
 .aw .aw-dropdown__chev { flex: none; color: var(--faint); }
+.aw [aria-expanded="true"] > .aw-dropdown__chev { color: var(--ink); }
 /* The shared thin chevron and arrow (Chevron, Arrow in ui.tsx). */
 .aw .aw-chev, .aw .aw-arrow { display: inline-block; flex: none; vertical-align: -2px; }
-.aw .aw-dropdown[aria-expanded="true"] .aw-dropdown__chev { color: var(--signal); }
-.aw .aw-dropdown--sm {
-  border: 1px solid var(--line); background: var(--panel); display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
-  padding: 0 8px; color: var(--body); cursor: pointer; border-radius: var(--r-md); height: 28px; font-size: 13px;
-}
-.aw .aw-dropdown[aria-expanded="true"] { outline: none; }
-.aw .aw-dropdown--bare { border: 0; }
-.aw .aw-dropdown--field {
-  font-family: var(--font-sans); display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 8px;
-  cursor: pointer; background: var(--panel); min-height: 32px; height: auto; letter-spacing: 0; transition: box-shadow var(--t-fast) var(--ease-out);
-  background-color: var(--panel); border: 0; border-radius: var(--r-md); box-shadow: var(--sh-input); color: var(--ink); font-size: 14px;
-}
-.aw .aw-dropdown--field:focus, .aw .aw-dropdown:focus { outline-offset: 0; border-color: transparent; outline: none; box-shadow: var(--sh-focus); }
-.aw .aw-dropdown--field:hover:not(:disabled), .aw .aw-dropdown:hover:not(:disabled) { border-color: transparent; box-shadow: var(--sh-input-hover); }
-.aw .aw-dropdown--field::placeholder, .aw .aw-dropdown::placeholder { color: var(--faint); }
-.aw .aw-dropdown.aw-dropdown--bare { box-shadow: none; background: transparent; }
-.aw .aw-dropdown.aw-dropdown--bare:hover:not(:disabled) { box-shadow: none; }
 
-.aw .aw-dropdown--bare:focus-visible { box-shadow: 0 0 0 2px var(--signal); }
 /* ── aw-editor ── */
 .aw .aw-editor .ProseMirror { max-width: 760px; margin: 0 auto; font-size: 17px; line-height: 1.7; color: var(--ink); }
 .aw .aw-editor .ProseMirror > * + * { margin-top: 0.75em; }
@@ -1792,9 +1788,9 @@ body { background: var(--canvas); }
 /* ── aw-side-new ── */
 .aw .aw-side-new {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 10px; margin-bottom: 6px; border-radius: var(--r-md);
-  background: var(--panel); box-shadow: var(--sh-card); font-size: 13px; font-weight: 500; color: var(--ink);
+  background: transparent; font-size: 13px; font-weight: 500; color: var(--ink);
 }
-.aw .aw-side-new:hover { box-shadow: var(--sh-hover); }
+.aw .aw-side-new:hover { background: var(--soft); }
 
 /* ── aw-side-panel ── */
 .aw .aw-side-panel {

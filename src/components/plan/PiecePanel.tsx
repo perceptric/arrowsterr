@@ -10,11 +10,14 @@ import { errorText } from "@/lib/errors";
 import type { WriteState } from "@/lib/writeFlow";
 import { DateField, Dropdown } from "../Pickers";
 import { Button, ErrorNote, IconButton, SidePanel, TextArea, toast } from "../ui";
+import { Zippie } from "../Zippie";
 import { AssigneePicker, Avatar, PersonPicker, PriorityPicker, StatusPicker, type People } from "./parts";
 
 const LABEL_MAX = 24;
 const NOTE_MAX = 500;
 const COMMENT_MAX = 4000;
+/** Zippie's size, in pixels, at the top of his part of the panel. */
+const ZIPPIE_SIZE = 28;
 
 export function PiecePanel({
   sb,
@@ -114,7 +117,7 @@ export function PiecePanel({
               ))}
               {canEdit ? (
                 <input
-                  className="aw-plan-label-in"
+                  className="aw-plan-label-in tw-bare"
                   placeholder="Add label"
                   aria-label="Add label"
                   value={label}
@@ -197,12 +200,7 @@ function ZippiePart({
   return (
     <section className="aw-plan-zippie">
       <div className="flex items-center gap-2">
-        <span className="aw-plan-av aw-plan-av--sm aw-plan-av--zippie" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="5" />
-            <circle cx="12" cy="12" r="2" />
-          </svg>
-        </span>
+        <Zippie size={ZIPPIE_SIZE} mood={write.kind === "busy" ? "thinking" : "idle"} />
         <h3 className="aw-h4 m-0">Zippie</h3>
         <span className="aw-small ml-auto">{zippieLine(item, write)}</span>
       </div>
@@ -330,22 +328,27 @@ function Comments({ sb, item, people, workspaceId, userId, canEdit }: { sb: Supa
         ))}
         {comments && !comments.length ? <p className="aw-small">No comments yet. Type @ and a name to ask a teammate, or @zippie.</p> : null}
         {canEdit ? (
-          <div className="flex flex-col gap-2">
-            <TextArea
-              rows={2}
+          <div className="aw-composer">
+            <textarea
+              className="aw-composer__input tw-bare"
+              rows={1}
               maxLength={COMMENT_MAX}
               placeholder="Add a comment"
+              aria-label="Add a comment"
               value={body}
               onChange={(e) => setBody(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) post();
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  post();
+                }
               }}
             />
-            <div>
-              <Button size="sm" disabled={!body.trim()} onClick={post}>
-                Add comment
-              </Button>
-            </div>
+            <IconButton label="Send comment" size="sm" className="aw-composer__send" disabled={!body.trim()} onClick={post}>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 19V5M5 12l7-7 7 7" />
+              </svg>
+            </IconButton>
           </div>
         ) : null}
       </section>

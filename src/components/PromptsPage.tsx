@@ -470,7 +470,7 @@ function Results({
                       disabled={edit.full}
                       placeholder={edit.full ? `You have used all ${MAX_PROMPTS} prompts` : "+ Add prompt"}
                       aria-label={`Add a prompt to ${t.name}`}
-                      className="ml-5 w-[calc(100%-1.25rem)] max-w-xl border border-transparent bg-transparent px-2 py-1 text-[14px] text-ink placeholder:text-muted hover:border-rule focus:border-brand focus:bg-white focus:outline-none"
+                      className="tw-bare ml-5 w-[calc(100%-1.25rem)] max-w-xl rounded-aw bg-transparent px-2 py-1 text-[14px] text-ink outline-none placeholder:text-muted hover:bg-surface-2 focus:bg-surface-2"
                     />
                   </td>
                 </tr>

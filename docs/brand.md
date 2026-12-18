@@ -86,6 +86,7 @@ Each part is one class family in `globals.css` and one component in `src/compone
 | `Tag` | `aw-tag` | A 22px status tag with 6px corners, a soft fill and deep text. `tone`: neutral, brand, pos, warn, neg, muted. |
 | `Chip` | `aw-chip` | A 24px white chip on a ring. With `onClick` it is a 28px toggle; the picked one takes the soft blue. |
 | `Input`, `TextArea` | `aw-input`, `aw-textarea` | 32px fields, white, 8px corners, a ring that turns Signal Blue on focus. Bare `<input>`, `<textarea>` and `<select>` look the same. |
+| Pickers | `aw-dropdown`, `aw-ctl`, `aw-composer` | Dropdowns, date fields and the page header's controls have no box: the value as plain text with a faint chevron, a soft gray fill on hover and while open, as in Notion. Only typing gets a field. A comment box is a soft gray `aw-composer` with the send arrow inside; Enter sends. |
 | `Field` | `aw-label` | A label over its control (or beside it with `row`), with an optional line of help. |
 | `Seg` | `aw-seg` | A segmented control: a soft pill track, the picked option a raised white pill. `aw-seg--sm` for tight spots. |
 | `Tabs` | `aw-tabs` | Tabs under a header: plain words with a 2px Signal Blue line under the open one. |
