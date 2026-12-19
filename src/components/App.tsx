@@ -87,13 +87,13 @@ import { errorText } from "@/lib/errors";
 import { Button, ErrorBoundary, ErrorNote } from "./ui";
 
 export type { Brand } from "@/lib/db";
-type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "gap" | ContentPage | "summary" | ZippiePageId | SettingsTab;
+type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "backlinks" | "gap" | ContentPage | "summary" | ZippiePageId | SettingsTab;
 type ZippiePageId = "zippie" | "skills" | "knowledge";
 /** Zippie's own pages: Home is the chat, and Skills and Knowledge open from the chat box (docs/zippie-skills-plan.md). */
 const ZIPPIE_PAGES: Page[] = ["zippie", "skills", "knowledge"];
 const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Zippie Chats", skills: "Skills", knowledge: "Knowledge" };
 const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
-const RESEARCH: Page[] = ["keywords", "domain", "gap", "calendar"];
+const RESEARCH: Page[] = ["keywords", "domain", "backlinks", "gap", "calendar"];
 const VISIBILITY: Page[] = ["prompts", "competitors"];
 /** Pages with their own PDF (docs/reports.md, section 32.3). */
 /** Pages where a PDF of the screen means nothing: the writer's chat, the Drafts grid and the Content plan. */
@@ -111,6 +111,7 @@ const SLUGS: Record<Page, string> = {
   visitors: "/visitors",
   keywords: "/research/keywords",
   domain: "/research/domains",
+  backlinks: "/research/backlinks",
   gap: "/research/competitors",
   ...CONTENT_SLUGS,
   summary: "/reports",
@@ -156,6 +157,8 @@ const ALIASES: Record<string, Page> = {
   "/keywords": "keywords",
   "/research": "keywords",
   "/domain-research": "domain",
+  "/backlinks": "backlinks",
+  "/backlink-research": "backlinks",
   "/competitive-analysis": "gap",
   "/settings/publishing": "publishing",
   "/publish/sites": "publishing",
@@ -1144,7 +1147,7 @@ const ROLE_LABEL = { owner: "Owner", admin: "Admin", editor: "Editor", viewer: "
 
 /** The toolset a page belongs to. Starter opens one of them. */
 const trackOf = (page: Page): Track | null =>
-  ["traffic", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "gap", "plan", "calendar", "writer", "library"].includes(page) ? "seo" : null;
+  ["traffic", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "backlinks", "gap", "plan", "calendar", "writer", "library"].includes(page) ? "seo" : null;
 
 /** The big modules of the app. Each opens to its own pages. */
 const NAV: { group: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
@@ -1162,7 +1165,7 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
     group: "Content",
     icon: "pen",
     items: [
-      { id: "keywords", label: "Research", icon: "search", also: ["domain", "gap"] },
+      { id: "keywords", label: "Research", icon: "search", also: ["domain", "backlinks", "gap"] },
       { id: "plan", label: "Content plan", icon: "board", also: ["calendar", "library"] },
       { id: "writer", label: "Writer", icon: "spark" },
     ],

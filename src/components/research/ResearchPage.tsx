@@ -12,17 +12,19 @@ import { ErrorNote, Tabs, Thinking } from "../ui";
 import { NavIcon } from "../NavIcon";
 import { EditorialCalendar, type Refresh } from "./EditorialCalendar";
 import { DomainResearch, type SeoStart } from "./DomainResearch";
+import { BacklinkResearch } from "./BacklinkResearch";
 import { KeywordGap } from "./KeywordGap";
 import { KeywordOverview } from "./KeywordOverview";
 import { AnalyzeSeo, ResearchKeyword } from "./shared";
 import type { WriterAccess } from "./shared";
 import { errorText } from "@/lib/errors";
 
-export type Tool = "keywords" | "domain" | "gap" | "calendar";
+export type Tool = "keywords" | "domain" | "backlinks" | "gap" | "calendar";
 /** Research's tabs (docs/content-v3-plan.md, section 1). Content Research joins them in phase 2. */
 const TABS: { id: Tool; label: string; icon: string }[] = [
   { id: "keywords", label: "Keywords", icon: "key" },
   { id: "domain", label: "Domains", icon: "globe" },
+  { id: "backlinks", label: "Backlinks", icon: "chain" },
   { id: "gap", label: "Competitors", icon: "competitors" },
 ];
 
@@ -116,6 +118,8 @@ export function ResearchPage({
         <KeywordOverview sb={sb} auth={auth} site={site} canEdit={canEdit} />
       ) : tool === "domain" ? (
         <DomainResearch sb={sb} auth={auth} site={site} canEdit={canEdit} start={seoStart} onStarted={onSeoStarted} />
+      ) : tool === "backlinks" ? (
+        <BacklinkResearch sb={sb} auth={auth} site={site} canEdit={canEdit} />
       ) : tool === "gap" ? (
         <KeywordGap
           sb={sb}
