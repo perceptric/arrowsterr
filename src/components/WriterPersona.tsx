@@ -35,7 +35,7 @@ function Section({ title, note, children }: { title: string; note?: string; chil
         <h2>{title}</h2>
         {note ? <span className="text-[13px] font-normal text-muted">{note}</span> : null}
       </header>
-      <div className="aw-frame__body flex flex-col pt-1!">{children}</div>
+      <div className="aw-frame__body flex flex-col pt-1">{children}</div>
     </section>
   );
 }
@@ -57,14 +57,14 @@ function Tags({ list }: { list: string[] }) {
 /** The persona, read or edited field by field. */
 export function PersonaCard({ persona, edit, onChange }: { persona: WriterPersona; edit: boolean; onChange: (p: WriterPersona) => void }) {
   const set = (patch: Partial<WriterPersona>) => onChange({ ...persona, ...patch });
-  const text = (v: string, f: (s: string) => void, rows = 2) => <textarea value={v} rows={rows} onChange={(e) => f(e.target.value)} className="aw-textarea text-[13.5px]!" />;
+  const text = (v: string, f: (s: string) => void, rows = 2) => <textarea value={v} rows={rows} onChange={(e) => f(e.target.value)} className="aw-textarea text-[13.5px]" />;
   const none = <span className="text-muted">None</span>;
   return (
     <Section title="Voice">
       <Row icon="persona" label="Persona">{edit ? text(persona.writer, (v) => set({ writer: v })) : persona.writer || <span className="text-muted">Not on the site yet</span>}</Row>
       <Row icon="reader" label="Who reads">{edit ? text(persona.reader, (v) => set({ reader: v })) : persona.reader}</Row>
       <Row icon="compass" label="Point of view">{edit ? text(persona.pov, (v) => set({ pov: v })) : persona.pov || none}</Row>
-      <Row icon="wave" label="Tone">{edit ? <input value={persona.tone.join(", ")} onChange={(e) => set({ tone: terms(e.target.value) })} className="aw-input py-2! text-[13.5px]!" /> : <Tags list={persona.tone} />}</Row>
+      <Row icon="wave" label="Tone">{edit ? <input value={persona.tone.join(", ")} onChange={(e) => set({ tone: terms(e.target.value) })} className="aw-input py-2 text-[13.5px]" /> : <Tags list={persona.tone} />}</Row>
       <Row icon="lines" label="Sentences">{edit ? text(persona.sentences, (v) => set({ sentences: v }), 1) : persona.sentences}</Row>
     </Section>
   );
@@ -79,8 +79,8 @@ export function SharperBox({ busy, onBuild }: { busy: boolean; onBuild: (urls: s
     <section className="aw-frame flex flex-col gap-3 p-5">
       <span className="text-[14px] font-medium text-ink">Sample posts</span>
       <p className="aw-small">Add 2 posts you like to make the persona sharper.</p>
-      <textarea value={urls} rows={2} onChange={(e) => setUrls(e.target.value)} placeholder="https://" aria-label="Links to posts" className="aw-textarea text-[13px]!" />
-      <textarea value={text} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Or paste writing" aria-label="Pasted writing" className="aw-textarea text-[13px]!" />
+      <textarea value={urls} rows={2} onChange={(e) => setUrls(e.target.value)} placeholder="https://" aria-label="Links to posts" className="aw-textarea text-[13px]" />
+      <textarea value={text} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Or paste writing" aria-label="Pasted writing" className="aw-textarea text-[13px]" />
       <Button variant="secondary" size="sm" className="self-start" disabled={busy || (!list.length && text.trim().split(/\s+/).length < 80)} onClick={() => onBuild(list.slice(0, 3), text)}>
         Build again
       </Button>
@@ -152,7 +152,7 @@ export function WriterPersonaSettings({ auth, brand, canEdit }: { auth: RunAuth;
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="aw-h3 mb-0! flex-1">Writer persona</h2>
+        <h2 className="aw-h3 mb-0 flex-1">Writer persona</h2>
         {canEdit && persona ? (
           <>
             <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => setEdit(!edit)}>

@@ -96,7 +96,7 @@ function Preview({ html }: { html: string }) {
 const inputCls = "aw-input";
 function Text({ label, value, onChange, multi, placeholder }: { label: string; value: string; onChange: (v: string) => void; multi?: boolean; placeholder?: string }) {
   return (
-    <label className="flex flex-col gap-1.5 text-[13px] text-body">
+    <label className="flex flex-col gap-1.5 text-[13px] text-muted">
       {label}
       {multi ? (
         <textarea value={value} rows={2} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={`${inputCls} min-h-16 py-2`} />
@@ -109,7 +109,7 @@ function Text({ label, value, onChange, multi, placeholder }: { label: string; v
 function Num({ label, value, onChange, step }: { label: string; value: number; onChange: (v: number) => void; step?: number }) {
   const [v, setV] = useState(String(value));
   return (
-    <label className="flex min-w-0 flex-col gap-1.5 text-[13px] text-body">
+    <label className="flex min-w-0 flex-col gap-1.5 text-[13px] text-muted">
       {label}
       <input
         type="number"
@@ -134,7 +134,7 @@ const X = () => (
 function Rows<T>({ label, rows, max, make, onChange, render }: { label: string; rows: T[]; max: number; make: () => T; onChange: (rows: T[]) => void; render: (row: T, set: (r: T) => void, i: number) => React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-[13px] text-body">{label}</span>
+      <span className="text-[13px] text-muted">{label}</span>
       {rows.map((r, i) => (
         <div key={i} className="flex items-start gap-2 rounded-aw border border-rule-faint p-2">
           <div className="flex min-w-0 flex-1 flex-col gap-2">{render(r, (n) => onChange(rows.map((x, j) => (j === i ? n : x))), i)}</div>
@@ -170,7 +170,7 @@ function Fields({ kind, spec, set }: { kind: BlockKind; spec: AnySpec; set: (p: 
           <Num label="Highest" value={s.input.max} onChange={(max) => input({ max })} />
           <Num label="Step" value={s.input.step} onChange={(step) => input({ step })} />
         </div>
-        <label className="flex flex-col gap-1.5 text-[13px] text-body">
+        <label className="flex flex-col gap-1.5 text-[13px] text-muted">
           Formula
           <select value={s.formula} onChange={(e) => set({ formula: e.target.value } as Partial<AnySpec>)} className={inputCls}>
             <option value="multiply">Their number × your number</option>
@@ -199,7 +199,7 @@ function Fields({ kind, spec, set }: { kind: BlockKind; spec: AnySpec; set: (p: 
         <Text label="Group label" value={s.populationLabel} onChange={(populationLabel) => set({ populationLabel } as Partial<AnySpec>)} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Num label="Group size" value={s.population} onChange={(population) => set({ population } as Partial<AnySpec>)} step={1} />
-          <label className="flex flex-col gap-1.5 text-[13px] text-body">
+          <label className="flex flex-col gap-1.5 text-[13px] text-muted">
             Margin of error
             <select value={s.margin} onChange={(e) => set({ margin: Number(e.target.value) } as Partial<AnySpec>)} className={inputCls}>
               {[3, 5, 10].map((m) => (

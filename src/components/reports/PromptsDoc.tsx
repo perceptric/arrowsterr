@@ -75,14 +75,14 @@ export function PromptsDoc({ r }: { r: PromptsSnapshot }) {
                 className={p.detail?.length ? "cursor-pointer hover:bg-brand-pale" : ""}
                 onClick={() => p.detail?.length && setOpen({ prompt: p.prompt, topic: t.name, detail: p.detail })}
               >
-                <td className="pl-6! text-ink">
+                <td className="pl-6 text-ink">
                   {p.prompt}
                   {p.detail?.length ? <span className="ml-2 text-muted print:hidden">›</span> : null}
                 </td>
                 <td className="aw-num">{pct(p.visibility)}</td>
                 {r.engines.map((e) => (
                   <td key={e} className="aw-num">
-                    {p.ranks[e] ? <span className="aw-tag aw-tag--pos px-1.5! py-0.5! text-[12px]!">#{p.ranks[e]}</span> : null}
+                    {p.ranks[e] ? <span className="aw-tag aw-tag--pos px-1.5 py-0.5 text-[12px]">#{p.ranks[e]}</span> : null}
                   </td>
                 ))}
               </tr>
@@ -121,7 +121,7 @@ function PromptDive({ brand, prompt, topic, detail, onClose }: { brand: string; 
             <span className="aw-micro">Prompt · {topic}</span>
             <h2 className="text-[24px] leading-snug font-medium text-ink">{prompt}</h2>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="px-2 py-1 text-[26px] leading-none text-body hover:text-ink">
+          <button type="button" aria-label="Close" onClick={onClose} className="px-2 py-1 text-[26px] leading-none text-muted hover:text-ink">
             ×
           </button>
         </div>

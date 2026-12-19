@@ -120,7 +120,7 @@ export function CommandMenu({ commands, shortcuts }: { commands: () => Command[]
                       onMouseDown={(e) => e.preventDefault()}
                       onMouseEnter={() => setAt(i)}
                       onClick={() => run(c)}
-                      className={`flex w-full items-center gap-3 px-2.5 py-2 text-left text-[13px] ${i === hot ? "bg-brand-pale text-ink" : "text-body"}`}
+                      className={`flex w-full items-center gap-3 px-2.5 py-2 text-left text-[13px] ${i === hot ? "bg-brand-pale text-ink" : "text-muted"}`}
                     >
                       <span className="min-w-0 flex-1 truncate">{c.label}</span>
                       {c.hint ? <span className="font-mono text-[11px] text-muted">{c.hint}</span> : null}
@@ -147,7 +147,7 @@ export function CommandMenu({ commands, shortcuts }: { commands: () => Command[]
                 <span className="aw-micro">{g.title}</span>
                 {g.keys.map(([label, k]) => (
                   <div key={label} className="flex items-center justify-between gap-4 text-[13px]">
-                    <span className="text-body">{label}</span>
+                    <span className="text-muted">{label}</span>
                     <span className="flex shrink-0 gap-1">
                       {k.map((x) => (
                         <kbd key={x} className="rounded-aw-xs border border-rule px-1.5 font-mono text-[11px] text-ink">

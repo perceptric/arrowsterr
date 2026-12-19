@@ -217,9 +217,9 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
         <span className="text-[11px] text-muted">{hint}</span>
       </span>
       {area ? (
-        <textarea value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} rows={id === "schema" ? 5 : 3} className="aw-textarea text-[13px]!" />
+        <textarea value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} rows={id === "schema" ? 5 : 3} className="aw-textarea text-[13px]" />
       ) : (
-        <input value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} className="aw-input py-2! text-[14px]!" />
+        <input value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} className="aw-input py-2 text-[14px]" />
       )}
     </label>
   );

@@ -75,7 +75,7 @@ export function PromptsPage(p: Props) {
             setNewTopic(null);
           }}
         >
-          <input autoFocus value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Topic name, like: review management software" aria-label="Topic name" className="aw-input min-w-64 flex-1 py-2! text-[14px]!" />
+          <input autoFocus value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Topic name, like: review management software" aria-label="Topic name" className="aw-input min-w-64 flex-1 py-2 text-[14px]" />
           <Button type="submit" variant="primary" size="sm" disabled={!newTopic.trim()}>
             Add topic
           </Button>
@@ -161,7 +161,7 @@ function InlineInput({ start, label, onSave, onCancel }: { start: string; label:
         if (e.key === "Enter") done();
         if (e.key === "Escape") onCancel();
       }}
-      className="aw-input min-w-0 flex-1 py-1! text-[14px]!"
+      className="aw-input min-w-0 flex-1 py-1 text-[14px]"
     />
   );
 }
@@ -277,7 +277,7 @@ function Share({ v }: { v: number | null }) {
 function Cell({ c }: { c: EngineCell }) {
   if (c.status !== "named") return null;
   return (
-    <span title={`${c.engine} named you at #${c.position}`} className="aw-tag aw-tag--pos px-1.5! py-0.5! text-[12px]!">
+    <span title={`${c.engine} named you at #${c.position}`} className="aw-tag aw-tag--pos px-1.5 py-0.5 text-[12px]">
       #{c.position}
     </span>
   );
@@ -403,7 +403,7 @@ function Results({
                 {engines.map((e) => (
                   <td key={e}>{loading?.has(e) && top.byEngine[e] == null ? <span className="aw-shimmer h-3 w-14" aria-label={`${e} is still answering`} /> : <Share v={top.byEngine[e]} />}</td>
                 ))}
-                <td className="aw-small whitespace-nowrap">{ago(last)}</td>
+                <td className="aw-small">{ago(last)}</td>
               </tr>
               {showChart ? (
                 <tr>
@@ -448,14 +448,14 @@ function Results({
                           {r.latest.filter((c) => engines.includes(c.engine)).map((c) => (
                             <td key={c.engine}>{loading?.has(c.engine) && c.status === "none" ? <span className="aw-shimmer h-3 w-10" aria-label={`${c.engine} is still answering`} /> : <Cell c={c} />}</td>
                           ))}
-                          <td className="aw-small whitespace-nowrap">{ago(r.latestAt)}</td>
+                          <td className="aw-small">{ago(r.latestAt)}</td>
                         </tr>
                       </Fragment>
                     );
                   })}
               {edit && !isClosed ? (
                 <tr className="print:hidden">
-                  <td colSpan={cols} className="py-1.5!">
+                  <td colSpan={cols} className="py-1.5">
                     <input
                       value={drafts[t.name] ?? ""}
                       onChange={(e) => setDrafts({ ...drafts, [t.name]: e.target.value })}
@@ -470,7 +470,7 @@ function Results({
                       disabled={edit.full}
                       placeholder={edit.full ? `You have used all ${MAX_PROMPTS} prompts` : "+ Add prompt"}
                       aria-label={`Add a prompt to ${t.name}`}
-                      className="tw-bare ml-5 w-[calc(100%-1.25rem)] max-w-xl rounded-aw bg-transparent px-2 py-1 text-[14px] text-ink outline-none placeholder:text-muted hover:bg-surface-2 focus:bg-surface-2"
+                      className="aw-bare ml-5 w-[calc(100%-1.25rem)] max-w-xl rounded-aw bg-transparent px-2 py-1 text-[14px] text-ink outline-none placeholder:text-muted hover:bg-surface-2 focus:bg-surface-2"
                     />
                   </td>
                 </tr>
@@ -654,7 +654,7 @@ function Detail({
                   {day(st.runs[0].at)} to {day(st.runs[st.runs.length - 1].at)}
                 </span>
               ) : null}
-              <span className="flex items-center gap-3 text-[12px] text-body">
+              <span className="flex items-center gap-3 text-[12px] text-muted">
                 <span className="flex items-center gap-1.5">
                   <i className="inline-block h-3 w-3 rounded-aw-xs border border-brand bg-brand" /> Named
                 </span>

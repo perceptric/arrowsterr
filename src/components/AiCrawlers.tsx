@@ -46,7 +46,7 @@ function Setup({ data }: { data: Data | null }) {
   const wp = data?.wordpress;
   return (
     <div className="flex flex-col gap-4 p-5">
-      <p className="text-[14px] text-body">See which AI bots read your site and which key pages they never open. Pick the way that fits your site.</p>
+      <p className="text-[14px] text-muted">See which AI bots read your site and which key pages they never open. Pick the way that fits your site.</p>
       <div className="grid gap-3 md:grid-cols-2">
         <div className="flex flex-col gap-2 rounded-aw border border-rule-faint bg-surface-2 p-4">
           <div className="flex items-center justify-between gap-2">

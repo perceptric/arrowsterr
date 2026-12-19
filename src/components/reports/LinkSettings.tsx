@@ -40,7 +40,7 @@ export function LinkSettings({ auth, link, secure, onSaved }: { auth: RunAuth; l
   return (
     <div className="flex flex-col gap-3 border-t border-rule-faint pt-4">
       <div className="flex items-center gap-2">
-        <span className="aw-label mb-0!">Protect this link</span>
+        <span className="aw-label mb-0">Protect this link</span>
         {!secure ? <span className="aw-tag aw-tag--muted">Pro</span> : null}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">

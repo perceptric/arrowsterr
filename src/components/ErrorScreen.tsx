@@ -12,8 +12,8 @@ export function ErrorScreen({ code, title, children, actions }: { code: string; 
           <div className="aw-frame__body flex flex-col items-center gap-3">
             <Drawing kind="zippie" size={180} />
             <span className="sr-only">{code}</span>
-            <h1 className="aw-h3 mb-0!">{title}</h1>
-            <div className="text-[14px] text-body">{children}</div>
+            <h1 className="aw-h3 mb-0">{title}</h1>
+            <div className="text-[14px] text-muted">{children}</div>
             <div className="mt-2 flex flex-wrap justify-center gap-2">{actions}</div>
           </div>
         </div>

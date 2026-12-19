@@ -138,7 +138,7 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
           onKeyDown={move}
           placeholder="Search"
           aria-label="Search options"
-          className="aw-pop__search"
+          className="aw-pop__search aw-bare"
         />
       ) : null}
       <ul
@@ -228,7 +228,7 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
           Today
         </button>
         {clear ? (
-          <button type="button" className="aw-text-link text-[12px] text-neg!" onClick={() => onPick(null)}>
+          <button type="button" className="aw-text-link text-[12px] text-neg" onClick={() => onPick(null)}>
             {clear}
           </button>
         ) : null}

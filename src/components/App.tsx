@@ -803,7 +803,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           go(p);
         }}
       />
-      <div className="flex min-w-0 flex-1 flex-col md:pr-3 md:pb-3">
+      <div className="flex min-w-0 flex-1 flex-col">
         {!isSettings(page) && !isZippie(page) ? (
           <TopBar
             title={pageTitle(page)}
@@ -875,7 +875,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
             {page === "zippie" ? null : <span className="ml-auto"><AskZippie /></span>}
           </div>
         )}
-        <main className={`aw-page-body min-w-0 flex-1 ${isZippie(page) ? "zp-page-body" : "px-4 py-5 pb-44 sm:px-6"}`}>
+        <main className={`aw-page-body min-w-0 flex-1 ${isZippie(page) ? "zp-page-body" : ""}`}>
           <ErrorBoundary key={page}>
           {limitHit || (plan && plan.status === "read_only" && page !== "billing") ? (
             <div className="aw-callout aw-callout--warn mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -1043,7 +1043,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
             />
           ) : (page as string) === "publishing" ? (
             <div className="flex flex-col gap-6">
-              <h1 className="aw-h2 mb-0!">Integrations</h1>
+              <h1 className="aw-h2 mb-0">Integrations</h1>
               <CmsSettings key={view.brand.id} auth={auth} isAdmin={atLeast(ws.role, "admin")} brand={{ id: view.brand.id, name: view.brand.name }} brands={(brands ?? []).map((b) => ({ id: b.id, name: b.name }))} />
             </div>
           ) : page === "writer" ? (
@@ -1329,7 +1329,7 @@ function Sidebar({
                     onWorkspace(w.id);
                     wsMenu.close();
                   }}
-                  className={`flex h-8 w-full items-center justify-between gap-2 rounded-aw px-2 text-left text-[13px] hover:bg-surface-2 ${w.id === ws.id ? "font-medium text-ink" : "text-body"}`}
+                  className={`flex h-8 w-full items-center justify-between gap-2 rounded-aw px-2 text-left text-[13px] hover:bg-surface-2 ${w.id === ws.id ? "font-medium text-ink" : "text-muted"}`}
                 >
                   <span className="truncate">{w.name}</span>
                   <span className="text-[12px] text-faint">{ROLE_LABEL[w.role]}</span>
@@ -1343,7 +1343,7 @@ function Sidebar({
                   const name = await askText({ title: "New workspace", action: "Create" });
                   if (name) await onNewWorkspace(name);
                 }}
-                className="flex h-8 w-full items-center rounded-aw px-2 text-left text-[13px] text-body hover:bg-surface-2"
+                className="flex h-8 w-full items-center rounded-aw px-2 text-left text-[13px] text-muted hover:bg-surface-2"
               >
                 + New workspace
               </button>
@@ -1354,7 +1354,7 @@ function Sidebar({
                   resetAnalytics();
                   sb.auth.signOut();
                 }}
-                className="flex h-8 w-full items-center rounded-aw px-2 text-left text-[13px] text-body hover:bg-surface-2"
+                className="flex h-8 w-full items-center rounded-aw px-2 text-left text-[13px] text-muted hover:bg-surface-2"
               >
                 Sign out
               </button>
@@ -1423,7 +1423,7 @@ function Sidebar({
                 <NavIcon name={g.icon} />
                 <span>{g.group}</span>
                 {locked ? (
-                  <span className="aw-chip h-4! px-1! text-[10px]!" title="On Pro">
+                  <span className="aw-chip h-4 px-1 text-[10px]" title="On Pro">
                     Pro
                   </span>
                 ) : null}
@@ -1440,7 +1440,7 @@ function Sidebar({
       <div className={`${menu ? "flex" : "hidden"} mt-auto flex-col gap-0.5 pt-4 md:flex`}>
         {plan ? <TaskBar plan={plan} onOpen={() => onPage("billing")} /> : null}
         {plan && (plan.plan === "trial" || plan.status !== "active") ? (
-          <button type="button" onClick={() => onPage("billing")} className="aw-nav-link text-brand!">
+          <button type="button" onClick={() => onPage("billing")} className="aw-nav-link text-brand">
             <span className="flex-1">{plan.status === "past_due" ? "Payment failed" : plan.trialLeft ? `${plan.trialLeft} days of trial left` : plan.plan === "trial" || plan.status !== "active" ? "Pick a plan" : plan.name}</span>
             <span aria-hidden="true">→</span>
           </button>
@@ -1556,7 +1556,7 @@ function TopBar(p: {
                       p.onSwitch(b.id);
                       brandMenu.close();
                     }}
-                    className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-aw px-2 text-left text-[13px] ${b.id === p.active?.id ? "font-medium text-ink" : "text-body"}`}
+                    className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-aw px-2 text-left text-[13px] ${b.id === p.active?.id ? "font-medium text-ink" : "text-muted"}`}
                   >
                     <BrandLogo src={b.logo} name={b.name} size={18} />
                     <span className="truncate">{b.name}</span>
@@ -1585,7 +1585,7 @@ function TopBar(p: {
                     brandMenu.close();
                     p.onAdd();
                   }}
-                  className="mt-1 flex h-8 w-full items-center rounded-aw border-t border-rule-faint px-2 text-left text-[13px] text-body hover:bg-surface-2"
+                  className="mt-1 flex h-8 w-full items-center rounded-aw border-t border-rule-faint px-2 text-left text-[13px] text-muted hover:bg-surface-2"
                 >
                   + Add a brand
                 </button>

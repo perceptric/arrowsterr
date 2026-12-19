@@ -116,7 +116,7 @@ function KitFacts({ kit, domain }: { kit: BrandKit; domain: string }) {
           {kit.voice.tone.length ? (
             <span className="flex flex-wrap justify-center gap-1.5">
               {kit.voice.tone.map((t) => (
-                <span key={t} className="aw-tag bg-paper!">
+                <span key={t} className="aw-tag bg-paper">
                   {t}
                 </span>
               ))}
@@ -173,7 +173,7 @@ export function KitLearn({ auth, website, brandId = null, onDone, onAnother, onS
             </button>
           ) : null}
           {onSkip ? (
-            <button type="button" className="aw-text-link text-muted!" onClick={onSkip}>
+            <button type="button" className="aw-text-link text-muted" onClick={onSkip}>
               Skip for now
             </button>
           ) : null}
@@ -197,7 +197,7 @@ export function KitLearn({ auth, website, brandId = null, onDone, onAnother, onS
     <section className="aw-kit" aria-label="Brand Kit">
       <div className="flex flex-col items-center gap-1 text-center">
         <h1 className="aw-onb__title">Brand Kit</h1>
-        <p className="text-[15px] text-body">{done.saved === false ? NOT_READY : "Every report and article uses this look."}</p>
+        <p className="text-[15px] text-muted">{done.saved === false ? NOT_READY : "Every report and article uses this look."}</p>
       </div>
       <div className="aw-kit__show">
         <KitSpecimen kit={kit} />
@@ -309,7 +309,7 @@ function LearnForm({ website, canEdit, label, onLearn }: { website: string; canE
         if (site.trim()) onLearn(site.trim());
       }}
     >
-      <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="acme.com" aria-label="Website" className="aw-input w-64!" disabled={!canEdit} />
+      <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="acme.com" aria-label="Website" className="aw-input w-64" disabled={!canEdit} />
       <Button type="submit" variant="primary" disabled={!canEdit || !site.trim()}>
         {label}
       </Button>
@@ -340,7 +340,7 @@ export function WorkspaceKitPanel({ sb, auth, canEdit, website, name }: { sb: Su
   }, [rows, own, canEdit, sb, auth.workspaceId, name, reload]);
 
   if (rows === undefined) return <SkeletonRows rows={3} cols={2} />;
-  if (rows === null) return <p className="aw-callout max-w-xl text-[15px]!">{NOT_READY}</p>;
+  if (rows === null) return <p className="aw-callout max-w-xl text-[15px]">{NOT_READY}</p>;
   if (learning)
     return (
       <KitLearn
@@ -356,7 +356,7 @@ export function WorkspaceKitPanel({ sb, auth, canEdit, website, name }: { sb: Su
         onSkip={() => setLearning(null)}
       />
     );
-  if (!own) return canEdit ? <SkeletonRows rows={3} cols={2} /> : <p className="aw-callout max-w-xl text-[15px]!">No Workspace Brand Kit yet.</p>;
+  if (!own) return canEdit ? <SkeletonRows rows={3} cols={2} /> : <p className="aw-callout max-w-xl text-[15px]">No Workspace Brand Kit yet.</p>;
   const starter = !own.learned_at && !own.confirmed_at;
   return (
     <div className="flex flex-col gap-6">
@@ -395,7 +395,7 @@ export function BrandKitSettings({ sb, auth, canEdit, website, brands, clientKit
       <WorkspaceKitPanel sb={sb} auth={auth} canEdit={canEdit} website={website} name={name} />
       {clientKits && brands.length && rows ? (
         <section className="flex flex-col gap-3">
-          <h3 className="aw-h4 mb-0!">Client brands</h3>
+          <h3 className="aw-h4 mb-0">Client brands</h3>
           <div className="aw-frame overflow-x-auto">
             <table className="aw-table aw-table--compact">
               <tbody>
@@ -443,7 +443,7 @@ export function BrandKitPanel({ sb, auth, canEdit, brand }: { sb: SupabaseClient
   const [learning, setLearning] = useState<string | null>(null);
   const [error, setError] = useState("");
   if (rows === undefined) return <SkeletonRows rows={3} cols={2} />;
-  if (rows === null) return <p className="aw-callout max-w-xl text-[15px]!">{NOT_READY}</p>;
+  if (rows === null) return <p className="aw-callout max-w-xl text-[15px]">{NOT_READY}</p>;
   const row = rows.find((r) => r.key === brand.id);
   const ws = rows.find((r) => r.key === "workspace" && (r.learned_at || r.confirmed_at));
 
@@ -514,7 +514,7 @@ function ColorField({ label, value, disabled, onChange }: { label: string; value
       <input type="color" value={hexOk(value) ? value : "#000000"} disabled={disabled} onChange={(e) => onChange(e.target.value)} aria-label={label} />
       <span>
         <small>{label}</small>
-        <input className="aw-num tw-bare" value={value} maxLength={7} disabled={disabled} onChange={(e) => onChange(e.target.value.trim())} aria-label={`${label} hex`} />
+        <input className="aw-num aw-bare" value={value} maxLength={7} disabled={disabled} onChange={(e) => onChange(e.target.value.trim())} aria-label={`${label} hex`} />
       </span>
     </label>
   );
@@ -658,7 +658,7 @@ function KitEditor({ sb, workspaceId, row, canEdit, onLearn }: { sb: SupabaseCli
               <ColorField key={f.id} label={f.label} value={kit.colors[f.id]} disabled={off} onChange={(v) => setColor(f.id, v)} />
             ))}
           </div>
-          {weak.length ? <p className="aw-small text-warn!">{weak.map((k) => COLOR_FIELDS.find((f) => f.id === k)?.label).join(" and ")} hard to read on cards. Saving picks a darker color.</p> : null}
+          {weak.length ? <p className="aw-small text-warn">{weak.map((k) => COLOR_FIELDS.find((f) => f.id === k)?.label).join(" and ")} hard to read on cards. Saving picks a darker color.</p> : null}
         </Part>
 
         <Part title="Typography">

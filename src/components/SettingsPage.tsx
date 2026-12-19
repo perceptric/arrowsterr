@@ -60,7 +60,7 @@ export function SettingsPage({ tab, onTab, children }: { tab: SettingsTab; onTab
   return (
     <div className="flex flex-col gap-6 md:flex-row md:gap-10">
       <nav className="flex shrink-0 flex-col gap-4 md:sticky md:top-6 md:w-52 md:self-start" aria-label="Settings">
-        <h1 className="aw-h2 mb-0!">Settings</h1>
+        <h1 className="aw-h2 mb-0">Settings</h1>
         {SETTINGS_GROUPS.map((g) => (
           <div key={g.label} className="flex flex-col gap-0.5">
             <span className="px-2 pb-1 text-[12px] font-semibold text-muted">{g.label}</span>
@@ -74,7 +74,7 @@ export function SettingsPage({ tab, onTab, children }: { tab: SettingsTab; onTab
         ))}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col gap-6">
-        <h2 className="aw-h3 mb-0!">{title}</h2>
+        <h2 className="aw-h3 mb-0">{title}</h2>
         {children}
       </div>
     </div>

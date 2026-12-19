@@ -290,7 +290,7 @@ export function Venn({ them, you, themLogo, youLogo, counts, tab, onTab }: { the
     <section className="aw-frame flex flex-col">
       <div className="aw-frame__head justify-between">
         <h3 className="aw-h4">Keyword overlap</h3>
-        <span className="flex items-center gap-4 text-[13px] text-body">
+        <span className="flex items-center gap-4 text-[13px] text-muted">
           <span className="flex items-center gap-1.5">
             <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: RIVAL_COLOR }} aria-hidden="true" />
             <Brand name={them} logo={themLogo} />

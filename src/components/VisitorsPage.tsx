@@ -274,7 +274,7 @@ function Journey({ v, domain, load, onClose }: { v: Visitor; domain: string; loa
             ))}
           </div>
           {v.reasons.length ? (
-            <p className="mb-5 text-[13px] text-body">
+            <p className="mb-5 text-[13px] text-muted">
               <span className="aw-label mr-2">Reasons</span>
               {v.reasons.join(" · ")}
             </p>
@@ -291,7 +291,7 @@ function Journey({ v, domain, load, onClose }: { v: Visitor; domain: string; loa
                   <span className="text-[14px] font-medium text-ink">
                     Visit {visits.length - i} · {when(visit.start)}
                   </span>
-                  <span className="flex items-center gap-2 text-[13px] text-body">
+                  <span className="flex items-center gap-2 text-[13px] text-muted">
                     from {visit.source}
                     {visit.sourceKind === "ai" ? <span className="aw-tag aw-tag--brand">AI</span> : null}
                     <span className="text-muted">· {duration(visit.seconds)}</span>
@@ -309,7 +309,7 @@ function Journey({ v, domain, load, onClose }: { v: Visitor; domain: string; loa
                           {s.event ? (ACTION_ICON[s.event] ?? "•") : "→"}
                         </span>
                         {s.event ? (
-                          <span className={`text-[14px] ${action ? "font-medium text-ink" : "text-body"}`}>
+                          <span className={`text-[14px] ${action ? "font-medium text-ink" : "text-muted"}`}>
                             {s.event}
                             {s.path ? <span className="text-muted"> on {s.path}</span> : null}
                           </span>

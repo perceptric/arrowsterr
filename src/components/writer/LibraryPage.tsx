@@ -234,7 +234,7 @@ function Stage({ onBack, title, status, note, children }: { onBack: () => void; 
       <Back onBack={onBack} title="" tag={<Tag tone={status === "failed" ? "neg" : "neutral"}>{status === "failed" ? "Failed" : "Writing"}</Tag>} />
       <header className="flex flex-col gap-3">
         <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{title}</h1>
-        <p className="text-[16px] leading-relaxed text-body">{note}</p>
+        <p className="text-[16px] leading-relaxed text-muted">{note}</p>
       </header>
       {children}
     </div>

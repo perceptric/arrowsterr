@@ -19,7 +19,7 @@ const slug = (s: string) =>
 
 function Status({ error, saved }: { error: string; saved: string }) {
   if (error) return <ErrorNote error={error} />;
-  if (saved) return <p className="aw-callout text-[15px]!">{saved}</p>;
+  if (saved) return <p className="aw-callout text-[15px]">{saved}</p>;
   return null;
 }
 
@@ -353,7 +353,7 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
   return (
     <div className="flex max-w-4xl flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
-        <p className="text-[15px] text-body">The last 50 things Arrowsterr ran for this workspace.</p>
+        <p className="text-[15px] text-muted">The last 50 things Arrowsterr ran for this workspace.</p>
         <BusyButton className="aw-btn aw-btn--secondary aw-btn--sm" onClick={load} done={null}>
           Refresh
         </BusyButton>

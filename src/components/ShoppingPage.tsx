@@ -173,7 +173,7 @@ function StoreRules({ retailers, floor, canEdit, onSave }: { retailers: string[]
                 addName();
               }}
             >
-              <input className="aw-input h-8! w-36 py-1! text-[12.5px]!" value={name} onChange={(e) => setName(e.target.value)} placeholder="Add a store" aria-label="Add a retailer" />
+              <input className="aw-input h-8 w-36 py-1 text-[12.5px]" value={name} onChange={(e) => setName(e.target.value)} placeholder="Add a store" aria-label="Add a retailer" />
             </form>
           ) : null}
         </div>

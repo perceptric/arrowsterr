@@ -174,7 +174,7 @@ type Props = {
 export function CompetitorsPage(props: Props) {
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="aw-h2 mb-0!">Competitors</h1>
+      <h1 className="aw-h2 mb-0">Competitors</h1>
       <AiCompetitors {...props} />
     </div>
   );
@@ -359,7 +359,7 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
           {/* Left: every brand, with search and a box to show it on the chart */}
           <div className="flex min-h-0 flex-col border-rule xl:border-r">
             <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint px-4 py-3">
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search brands" aria-label="Search brands" className="aw-input min-w-40 flex-1 py-1.5! text-[14px]!" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search brands" aria-label="Search brands" className="aw-input min-w-40 flex-1 py-1.5 text-[14px]" />
               {listed.length > SHOWN_ROWS ? (
                 <Button variant="secondary" size="sm" onClick={() => setFull(true)}>
                   View all {listed.length}
@@ -407,7 +407,7 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
 
       {full ? (
         <SidePanel title="All competitors" kicker={`${listed.length} brands · last ${days} days`} onClose={() => setFull(false)}>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search brands" aria-label="Search all brands" className="aw-input max-w-md py-1.5! text-[14px]!" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search brands" aria-label="Search all brands" className="aw-input max-w-md py-1.5 text-[14px]" />
           <div className="overflow-hidden rounded-aw-lg border border-rule">{brandTable(listed, true)}</div>
           {hidden ? <p className="aw-small mt-3">{hidden} more on a bigger plan</p> : null}
         </SidePanel>
@@ -454,7 +454,7 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
               <tbody>
                 {grid.map((g) => (
                   <tr key={g.topic}>
-                    <td className="min-w-48 max-w-80 whitespace-normal!">
+                    <td className="min-w-48 max-w-80 whitespace-normal">
                       <button type="button" onClick={() => onTopic(g.topic)} className="aw-text-link line-clamp-2 text-left leading-snug break-words" title={`Open ${g.topic} on the Prompts page`}>
                         {g.topic}
                       </button>
@@ -464,8 +464,8 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
                       return (
                         <td key={x.name} className={x.isYou ? "bg-brand-pale" : ""}>
                           <span className="flex items-center gap-2">
-                            <span className={`aw-num ${lead ? "font-medium text-ink" : "text-body"}`}>{pct(g.values[x.name])}</span>
-                            {lead ? <span className="aw-tag aw-tag--pos px-1.5! py-0.5! text-[10px]!">Leader</span> : null}
+                            <span className={`aw-num ${lead ? "font-medium text-ink" : "text-muted"}`}>{pct(g.values[x.name])}</span>
+                            {lead ? <span className="aw-tag aw-tag--pos px-1.5 py-0.5 text-[10px]">Leader</span> : null}
                           </span>
                         </td>
                       );

@@ -9,7 +9,7 @@ import { addComment, deleteComment, listActivity, listComments, type Comment, ty
 import { errorText } from "@/lib/errors";
 import type { WriteState } from "@/lib/writeFlow";
 import { DateField, Dropdown } from "../Pickers";
-import { Button, ErrorNote, IconButton, SidePanel, TextArea, toast } from "../ui";
+import { Button, ChipsInput, ErrorNote, IconButton, Prop, SidePanel, TextArea, toast } from "../ui";
 import { Zippie } from "../Zippie";
 import { AssigneePicker, Avatar, PersonPicker, PriorityPicker, StatusPicker, type People } from "./parts";
 
@@ -55,14 +55,8 @@ export function PiecePanel({
   onCluster: (id: string) => void;
 }) {
   const save = (change: PieceChange) => onSave(item, change);
-  const [label, setLabel] = useState("");
   const [blocked, setBlocked] = useState(item.blocked_note ?? "");
 
-  const addLabel = () => {
-    const l = label.trim().slice(0, LABEL_MAX);
-    setLabel("");
-    if (l && !item.labels.includes(l)) save({ labels: [...item.labels, l] });
-  };
   const waitsOptions = [{ id: "", label: "Nothing" }, ...items.filter((i) => i.id !== item.id).map((i) => ({ id: i.id, label: i.keyword }))];
   const clusterOptions = [{ id: "", label: "None" }, ...[...clusters.entries()].map(([id, name]) => ({ id, label: name }))];
 
@@ -73,7 +67,7 @@ export function PiecePanel({
       onClose={onClose}
     >
       <div className="flex flex-col gap-6">
-        <div className="aw-props-list mb-0!">
+        <div className="aw-props-list mb-0">
           <Prop name="Status">
             <StatusPicker value={item.task_status} disabled={!canEdit} onChange={(v) => save({ task_status: v })} />
           </Prop>
@@ -104,30 +98,7 @@ export function PiecePanel({
             <Dropdown label="Waits on" value={item.waits_on ?? ""} options={waitsOptions} disabled={!canEdit} onChange={(v) => save({ waits_on: v || null })} />
           </Prop>
           <Prop name="Labels">
-            <span className="flex flex-wrap items-center gap-1">
-              {item.labels.map((l) => (
-                <span key={l} className="aw-chip">
-                  {l}
-                  {canEdit ? (
-                    <button type="button" className="aw-chip__x" aria-label={`Remove ${l}`} onClick={() => save({ labels: item.labels.filter((x) => x !== l) })}>
-                      ×
-                    </button>
-                  ) : null}
-                </span>
-              ))}
-              {canEdit ? (
-                <input
-                  className="aw-plan-label-in tw-bare"
-                  placeholder="Add label"
-                  aria-label="Add label"
-                  value={label}
-                  maxLength={LABEL_MAX}
-                  onChange={(e) => setLabel(e.target.value)}
-                  onBlur={addLabel}
-                  onKeyDown={(e) => e.key === "Enter" && addLabel()}
-                />
-              ) : null}
-            </span>
+            <ChipsInput label="Add label" placeholder="Add label" empty="Add label" values={item.labels} maxLength={LABEL_MAX} disabled={!canEdit} onChange={(labels) => save({ labels })} />
           </Prop>
         </div>
 
@@ -154,14 +125,6 @@ export function PiecePanel({
   );
 }
 
-function Prop({ name, children }: { name: string; children: React.ReactNode }) {
-  return (
-    <div className="aw-prop">
-      <span className="aw-prop__name">{name}</span>
-      <span className="aw-prop__value flex-1">{children}</span>
-    </div>
-  );
-}
 
 /** What Zippie is doing with the piece, and the one next step: start it, approve it, or send it back with a note. */
 function ZippiePart({
@@ -330,7 +293,7 @@ function Comments({ sb, item, people, workspaceId, userId, canEdit }: { sb: Supa
         {canEdit ? (
           <div className="aw-composer">
             <textarea
-              className="aw-composer__input tw-bare"
+              className="aw-composer__input aw-bare"
               rows={1}
               maxLength={COMMENT_MAX}
               placeholder="Add a comment"

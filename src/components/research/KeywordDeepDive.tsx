@@ -14,7 +14,7 @@ import { writeState } from "@/lib/writeFlow";
 import { openInLibrary } from "../writer/parts";
 import { useWriteActions, WriteButton } from "../writer/WriteButton";
 import type { WriterAccess } from "./shared";
-import { FIELD, fmtCpc, slugify, slugOf, STAGE_LABEL, STATUS_PICK, Tick } from "./shared";
+import { fmtCpc, slugify, slugOf, STAGE_LABEL, STATUS_PICK, Tick } from "./shared";
 import { errorText } from "@/lib/errors";
 import { Button, ErrorNote } from "../ui";
 
@@ -171,7 +171,7 @@ export function KeywordDeepDive({
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule-faint pt-5">
         <span className="text-[13px] text-muted">Added {item.created_at ? new Date(item.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "–"}</span>
         {canEdit ? (
-          <button type="button" className="aw-text-link text-[13px] text-neg!" onClick={onRemove}>
+          <button type="button" className="aw-text-link text-[13px] text-neg" onClick={onRemove}>
             Remove from Editorial Calendar
           </button>
         ) : null}
@@ -197,18 +197,18 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
   // One row: the name on the left, the control on the right, the same width in every row so they line up.
   const row = (label: string, input: React.ReactNode, first = false) => (
     <label key={label} className={`aw-props__row min-h-13 gap-4 ${first ? "" : "border-t border-rule-faint"}`}>
-      <span className="aw-props__label text-[14px]!">{label}</span>
+      <span className="aw-props__label text-[14px]">{label}</span>
       <span className="ml-auto w-full max-w-[320px] min-w-0">{input}</span>
     </label>
   );
   const text = (value: React.ReactNode, muted = false) => <span className={`flex h-9 items-center text-[14px] ${muted ? "text-muted" : "text-ink"}`}>{value}</span>;
-  const box = `${FIELD} h-9 w-full rounded-aw text-[14px]!`;
+  const box = "h-9 w-full rounded-aw text-[14px]";
   const status = statusChoice(item);
   const owners = [...new Set([...(item.owner ? [item.owner] : []), ...members])];
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="aw-frame aw-props bg-white px-3! py-1.5!" aria-label="Plan">
+      <section className="aw-frame aw-props bg-white px-3 py-1.5" aria-label="Plan">
         {row(
           "Status",
           <Dropdown
@@ -257,7 +257,7 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
             onBlur={() => notes !== (item.notes ?? "") && onPatch({ notes: notes || null })}
             rows={4}
             placeholder="The angle, sections it must have, stories or proof to use"
-            className="aw-textarea text-[14px]!"
+            className="aw-textarea text-[14px]"
           />
         </label>
       ) : null}
@@ -270,13 +270,13 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
         ) : (
           <span />
         )}
-        <button type="button" className="aw-text-link text-[14px] text-muted!" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+        <button type="button" className="aw-text-link text-[14px] text-muted" aria-expanded={more} onClick={() => setMore((m) => !m)}>
           {more ? "Fewer details" : "More details"}
         </button>
       </div>
 
       {more ? (
-        <section className="aw-frame aw-props bg-white px-3! py-1.5!" aria-label="More details">
+        <section className="aw-frame aw-props bg-white px-3 py-1.5" aria-label="More details">
           {row("Theme", <input aria-label="Theme" value={theme} disabled={!canEdit} onChange={(e) => setTheme(e.target.value)} onBlur={() => theme !== (item.theme ?? "") && onPatch({ theme: theme.trim() || null })} className={box} />, true)}
           {row(
             "Related keywords",
@@ -328,7 +328,7 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
                 if (next !== slugOf(item)) onPatch({ extra: { ...(item.extra ?? {}), slug: next } });
                 setSlug(next ?? slugOf({ ...item, extra: { ...(item.extra ?? {}), slug: null } }));
               }}
-              className={`${box} font-mono text-[13px]!`}
+              className={`${box} font-mono text-[13px]`}
             />,
           )}
           {row(

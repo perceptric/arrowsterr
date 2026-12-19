@@ -229,7 +229,7 @@ export function OutlineView({
 
       <header className="flex flex-col gap-3">
         <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{head}</h1>
-        {b.job ? <p className="max-w-3xl text-[16px] leading-relaxed text-body">{b.job}</p> : null}
+        {b.job ? <p className="max-w-3xl text-[16px] leading-relaxed text-muted">{b.job}</p> : null}
         <p className="flex flex-wrap gap-x-2 text-[13px] text-muted">
           {facts.map((f, i) => (
             <span key={f} className="aw-num">
@@ -352,7 +352,7 @@ function Section({
             onChange={(e) => setH2(e.target.value)}
             onBlur={() => (h2.trim() && h2.trim() !== card.h2 ? onSave({ h2: h2.trim() }) : setH2(card.h2))}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            className="tw-bare -mx-2 -my-1 min-w-0 flex-1 rounded-aw-sm border-0 bg-transparent px-2 py-1 text-[16px] leading-snug font-medium text-ink outline-none hover:bg-white focus:bg-white"
+            className="aw-bare -mx-2 -my-1 min-w-0 flex-1 rounded-aw-sm border-0 bg-transparent px-2 py-1 text-[16px] leading-snug font-medium text-ink outline-none hover:bg-white focus:bg-white"
           />
           {vol}
           <button type="button" aria-expanded aria-label="Close section" title="Close (Esc)" onClick={onToggle} className="flex">
@@ -399,7 +399,7 @@ function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: Wr
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="truncate text-[13px] text-muted">{[host || "your-site.com", ...v.slug.split("/").filter(Boolean)].join(" › ")}</span>
           <span className="text-[20px] leading-7 text-brand [overflow-wrap:anywhere]">{v.h1.length > 60 ? `${v.h1.slice(0, 58).trim()} …` : v.h1 || "Add a title"}</span>
-          <span className="text-[14px] leading-relaxed text-body">{v.meta.length > 155 ? `${v.meta.slice(0, 152).trim()} …` : v.meta || "Add a meta description."}</span>
+          <span className="text-[14px] leading-relaxed text-muted">{v.meta.length > 155 ? `${v.meta.slice(0, 152).trim()} …` : v.meta || "Add a meta description."}</span>
         </div>
         {disabled ? null : (
           <Button variant="secondary" size="sm" className="shrink-0" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>
@@ -434,7 +434,7 @@ function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: Wr
                 onChange={(e) => setV({ ...v, slug: e.target.value.toLowerCase().replace(/[^a-z0-9/-]+/g, "-").replace(/-{2,}/g, "-") })}
                 onBlur={() => done("slug", "slug", brief.slug)}
                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                className={`aw-input min-w-0 flex-1 ${host ? "rounded-l-none!" : ""}`}
+                className={`aw-input min-w-0 flex-1 ${host ? "rounded-l-none" : ""}`}
               />
             </span>
           </Field>
@@ -458,7 +458,7 @@ function Field({ label, id, count, lo, hi, children }: { label: string; id: stri
   return (
     <div className="flex flex-col gap-1.5">
       <span className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-[13px] text-body">
+        <label htmlFor={id} className="text-[13px] text-muted">
           {label}
         </label>
         {count !== undefined && hi ? (
@@ -511,7 +511,7 @@ function SectionDetail({
   );
   return (
     <div className="flex flex-col gap-7 pt-2 pr-6 pb-7 pl-15">
-      {card.job ? <p className="text-[15.5px] leading-relaxed text-body">{card.job}</p> : null}
+      {card.job ? <p className="text-[15.5px] leading-relaxed text-muted">{card.job}</p> : null}
 
       {searches.length
         ? block(
@@ -607,7 +607,7 @@ function Points({ points, disabled, onSave }: { points: string[]; disabled: bool
                 e.currentTarget.style.height = "auto";
                 e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
               }}
-              className="tw-bare w-full resize-none overflow-hidden rounded-aw-sm border-0 bg-transparent px-2 py-1.5 text-[15px] leading-relaxed text-ink shadow-none outline-none hover:bg-white focus:bg-white focus-visible:outline-none"
+              className="aw-bare w-full resize-none overflow-hidden rounded-aw-sm border-0 bg-transparent px-2 py-1.5 text-[15px] leading-relaxed text-ink shadow-none outline-none hover:bg-white focus:bg-white focus-visible:outline-none"
             />
           </li>
         ))}
@@ -730,7 +730,7 @@ function WriteDialog({
   return (
     <Modal title="Write the draft?" onClose={onClose} width="max-w-md">
       <div className="flex flex-col gap-4">
-        <p className="text-[13px] text-body">The writer drafts every section from this outline. You can edit the draft afterwards.</p>
+        <p className="text-[13px] text-muted">The writer drafts every section from this outline. You can edit the draft afterwards.</p>
         <div className="grid grid-cols-3 gap-2">
           {stat(String(sections), "sections")}
           {stat(`~${words.toLocaleString("en-US")}`, "words")}
@@ -946,7 +946,7 @@ function Coverage({ brief, cards, onAdd }: { brief: WriterBrief; cards: SectionC
               <ul className="flex flex-col">
                 {missingQs.map((x) => (
                   <li key={x.q} className="flex items-center justify-between gap-3 py-2 not-first:border-t not-first:border-rule-faint">
-                    <span className="min-w-0 text-[14px] text-body [overflow-wrap:anywhere]">{x.q}</span>
+                    <span className="min-w-0 text-[14px] text-muted [overflow-wrap:anywhere]">{x.q}</span>
                     {onAdd ? (
                       <Button variant="ghost" size="sm" className="shrink-0" onClick={() => onAdd(x.q)}>
                         Add as H2

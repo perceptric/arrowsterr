@@ -142,5 +142,5 @@ export function Markdown({ text }: { text: string }) {
     blocks.push(<p key={k}>{inline(line.replace(/^>\s?/, ""), k)}</p>);
     i++;
   }
-  return <div className="flex flex-col gap-3 text-[14px] leading-relaxed text-body">{blocks}</div>;
+  return <div className="flex flex-col gap-3 text-[14px] leading-relaxed text-muted">{blocks}</div>;
 }

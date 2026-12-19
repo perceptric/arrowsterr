@@ -97,7 +97,7 @@ export function AnalyticsPage({ view, auth, sb, canEdit }: { view: View; auth: R
 
   const title = (
     <>
-      <h1 className="aw-h2 mb-0!">Analytics</h1>
+      <h1 className="aw-h2 mb-0">Analytics</h1>
       {picked && !setup ? (
         <Seg
           label="Report"
@@ -302,7 +302,7 @@ function Picks({ status, call, onDone }: { status: Status; call: Call; onDone: (
       {!l.list ? (
         <span className="aw-small">Loading from Google...</span>
       ) : l.list.length ? (
-        <Dropdown label={name} value={l.pick} onChange={(v) => set({ ...l, pick: v })} className="aw-dropdown--field h-10! w-full" options={[...l.list, SKIP]} />
+        <Dropdown label={name} value={l.pick} onChange={(v) => set({ ...l, pick: v })} className="aw-dropdown--field h-10 w-full" options={[...l.list, SKIP]} />
       ) : (
         <span className="aw-small">
           {l.error ? "Couldn't load this from Google." : none}{" "}

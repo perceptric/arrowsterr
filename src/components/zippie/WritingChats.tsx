@@ -29,7 +29,7 @@ export function PieceChip({ piece, onOpen }: { piece: WritingPiece; onOpen?: () 
       {body}
     </button>
   ) : (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-aw-sm border border-rule-faint bg-surface-2 px-2 py-0.5 text-[12.5px] text-body">{body}</span>
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-aw-sm border border-rule-faint bg-surface-2 px-2 py-0.5 text-[12.5px] text-muted">{body}</span>
   );
 }
 
@@ -45,7 +45,7 @@ export function StateDot({ piece, label }: { piece: Pick<WritingPiece, "state">;
 
 /** Autopilot's tag on its chats. */
 export function AutopilotTag() {
-  return <span className="flex-none rounded-aw-xs bg-surface-2 px-1.5 text-[11px] font-semibold text-body">Autopilot</span>;
+  return <span className="flex-none rounded-aw-xs bg-surface-2 px-1.5 text-[11px] font-semibold text-muted">Autopilot</span>;
 }
 
 /** The Writer's last five writing chats, under its suggestions. */
@@ -66,7 +66,7 @@ export function RecentWriting() {
           return (
             <li key={t.id} className="not-first:border-t not-first:border-rule-faint">
               <button type="button" className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-surface-2" onClick={() => z.openThread(t.id)}>
-                <span className={`grid h-8 w-8 flex-none place-items-center rounded-aw ${auto ? "bg-surface-2 text-body" : "bg-brand-pale text-brand"}`}>
+                <span className={`grid h-8 w-8 flex-none place-items-center rounded-aw ${auto ? "bg-surface-2 text-muted" : "bg-brand-pale text-brand"}`}>
                   <Icon d={auto ? I.clock : I.chat} size={16} />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">

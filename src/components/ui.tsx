@@ -171,6 +171,78 @@ export function Chip({ on, onClick, className = "", children, title }: { on?: bo
   );
 }
 
+/** One property row, Notion style: a muted name on the left, the value on the right. `top` lines the name up with the first line of a tall value. */
+export function Prop({ name, top = false, children }: { name: string; top?: boolean; children: React.ReactNode }) {
+  return (
+    <div className={`aw-prop ${top ? "aw-prop--top" : ""}`.trim()}>
+      <span className="aw-prop__name">{name}</span>
+      <span className="aw-prop__value flex-1">{children}</span>
+    </div>
+  );
+}
+
+/** A list of short terms as chips: × removes one, typing and Enter (or a comma) adds one. */
+export function ChipsInput({
+  values,
+  onChange,
+  label,
+  placeholder = "Add",
+  empty = "Empty",
+  max = 50,
+  maxLength = 60,
+  disabled = false,
+}: {
+  values: string[];
+  onChange: (next: string[]) => void;
+  label: string;
+  placeholder?: string;
+  /** The hint while there are no chips yet. */
+  empty?: string;
+  max?: number;
+  maxLength?: number;
+  disabled?: boolean;
+}) {
+  const [draft, setDraft] = useState("");
+  const add = (text = draft) => {
+    const terms = text.split(",").map((t) => t.trim().slice(0, maxLength)).filter(Boolean);
+    setDraft("");
+    const next = [...values];
+    for (const t of terms) if (next.length < max && !next.some((v) => v.toLowerCase() === t.toLowerCase())) next.push(t);
+    if (next.length !== values.length) onChange(next);
+  };
+  return (
+    <span className="aw-chips">
+      {values.map((v) => (
+        <span key={v} className="aw-chip">
+          {v}
+          {disabled ? null : (
+            <button type="button" className="aw-chip__x" aria-label={`Remove ${v}`} onClick={() => onChange(values.filter((x) => x !== v))}>
+              ×
+            </button>
+          )}
+        </span>
+      ))}
+      {disabled || values.length >= max ? null : (
+        <input
+          className="aw-chips__add aw-bare"
+          placeholder={values.length ? placeholder : empty}
+          aria-label={label}
+          value={draft}
+          maxLength={maxLength * 4}
+          onChange={(e) => (e.target.value.includes(",") ? add(e.target.value) : setDraft(e.target.value))}
+          onBlur={() => add()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            } else if (e.key === "Backspace" && !draft && values.length) onChange(values.slice(0, -1));
+          }}
+        />
+      )}
+    </span>
+  );
+}
+
 /** A text field. */
 export function Input({ className = "", ...rest }: React.InputHTMLAttributes<HTMLInputElement> & { ref?: React.Ref<HTMLInputElement> }) {
   return <input className={`aw-input ${className}`.trim()} {...rest} />;
@@ -542,9 +614,9 @@ export function Meter({ label, used, limit }: { label: string; used: number; lim
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 100;
   const full = used >= limit;
   return (
-    <div className="aw-card-stat flex flex-col gap-2">
+    <div className="aw-card-stat">
       <span className="aw-small">{label}</span>
-      <span className="aw-num text-[22px] font-medium text-ink">
+      <span className="aw-num">
         {used} <span className="text-[15px] font-normal text-muted">of {limit}</span>
       </span>
       <div

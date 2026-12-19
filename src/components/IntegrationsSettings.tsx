@@ -31,12 +31,12 @@ function ChatHookCard({ kind, on, canEdit, busy, act, ask }: { kind: "teams" | "
       <p className="text-[13px] text-muted">The same visibility and AI Shopping alerts as Slack, sent to one {teams ? "Teams" : "Discord"} channel for the whole workspace.</p>
       {canEdit ? (
         on ? (
-          <button type="button" className="aw-text-link self-start text-[13px] text-neg!" onClick={() => ask({ title: `Disconnect ${name}`, text: `Stop sending alerts to ${name}?`, action: "Disconnect", run: () => act(`${kind}Off`, { action: `${kind}Off` }) })}>
+          <button type="button" className="aw-text-link self-start text-[13px] text-neg" onClick={() => ask({ title: `Disconnect ${name}`, text: `Stop sending alerts to ${name}?`, action: "Disconnect", run: () => act(`${kind}Off`, { action: `${kind}Off` }) })}>
             Disconnect
           </button>
         ) : (
           <div className="flex flex-col gap-2">
-            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={teams ? "https://….logic.azure.com/workflows/…" : "https://discord.com/api/webhooks/…"} aria-label={`${name} webhook URL`} className="aw-input py-2! text-[14px]!" />
+            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={teams ? "https://….logic.azure.com/workflows/…" : "https://discord.com/api/webhooks/…"} aria-label={`${name} webhook URL`} className="aw-input py-2 text-[14px]" />
             <span className="text-[12px] text-muted">
               {teams ? "In Teams, open the channel, click the three dots, then Workflows, and pick \"Send webhook alerts to a channel\". Copy the URL it gives you." : "In Discord, open the channel settings, then Integrations, then Webhooks. Create one and copy its URL."}
             </span>
@@ -75,7 +75,7 @@ function CopyRow({ value, label }: { value: string; label: string }) {
   const [done, setDone] = useState(false);
   return (
     <span className="flex items-center gap-2">
-      <code aria-label={label} className="min-w-0 flex-1 truncate rounded-aw-sm border border-rule bg-surface-2 px-2 py-1.5 text-[12px] text-ink">
+      <code aria-label={label} className="min-w-0 flex-1 truncate rounded-aw-sm border border-rule bg-surface-2 text-ink">
         {value}
       </code>
       <Button
@@ -113,12 +113,12 @@ function McpCard({ off }: { off: boolean }) {
       <p className="text-[13px] text-muted">
         Ask your AI app about your AI visibility, competitors and Content Plan, in plain words. &quot;How did our visibility change this week, and who passed us?&quot; Add this server address to any app that supports MCP.
       </p>
-      {off ? <p className="text-[13px] text-body">Connecting AI apps is on Starter and up.</p> : null}
+      {off ? <p className="text-[13px] text-muted">Connecting AI apps is on Starter and up.</p> : null}
       <CopyRow value={url} label="MCP server address" />
       <div className="flex flex-col divide-y divide-rule-faint border-y border-rule-faint text-[13px]">
         <details className="py-2.5" open>
           <summary className="cursor-pointer font-medium text-ink">Claude (web and desktop)</summary>
-          <ol className="mt-2 ml-4 flex list-decimal flex-col gap-1 text-body">
+          <ol className="mt-2 ml-4 flex list-decimal flex-col gap-1 text-muted">
             <li>Open Settings → Connectors → Add custom connector.</li>
             <li>Name it Arrowsterr and paste the address above.</li>
             <li>Click Connect, sign in to Arrowsterr and pick a workspace. Workspace admins can connect.</li>
@@ -126,18 +126,18 @@ function McpCard({ off }: { off: boolean }) {
         </details>
         <details className="py-2.5">
           <summary className="cursor-pointer font-medium text-ink">ChatGPT</summary>
-          <p className="mt-2 text-body">In Settings → Apps and Connectors, turn on developer mode, create a connector with the address above and choose OAuth. ChatGPT sends you here to approve it.</p>
+          <p className="mt-2 text-muted">In Settings → Apps and Connectors, turn on developer mode, create a connector with the address above and choose OAuth. ChatGPT sends you here to approve it.</p>
         </details>
         <details className="py-2.5">
           <summary className="cursor-pointer font-medium text-ink">Claude Code</summary>
-          <div className="mt-2 flex flex-col gap-2 text-body">
+          <div className="mt-2 flex flex-col gap-2 text-muted">
             <CopyRow value={`claude mcp add --transport http arrowsterr ${url}`} label="Claude Code command" />
             <span>Then type /mcp in Claude Code to sign in.</span>
           </div>
         </details>
         <details className="py-2.5">
           <summary className="cursor-pointer font-medium text-ink">Cursor and other apps</summary>
-          <div className="mt-2 flex flex-col gap-2 text-body">
+          <div className="mt-2 flex flex-col gap-2 text-muted">
             <span>Add this to your MCP settings (in Cursor: ~/.cursor/mcp.json). The app opens a sign-in page the first time.</span>
             <pre className="overflow-x-auto rounded-aw-sm border border-rule bg-surface-2 p-2 text-[12px] text-ink">{cursor}</pre>
             <span>Apps without sign-in can send an API key from below as a header: Authorization: Bearer aw_live_…</span>
@@ -251,7 +251,7 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
                     </Button>
                   ) : null}
                   {isAdmin ? (
-                    <Button variant="ghost" size="sm" className="text-muted!" disabled={Boolean(busy)} onClick={() => setAsking(a)}>
+                    <Button variant="ghost" size="sm" className="text-muted" disabled={Boolean(busy)} onClick={() => setAsking(a)}>
                       {busy === a.slug ? "Removing..." : "Disconnect"}
                     </Button>
                   ) : null}
@@ -362,7 +362,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="aw-h4">Integrations</h2>
-        <p className="max-w-2xl text-[14px] text-body">Use Arrowsterr from Claude, ChatGPT and Cursor, connect your apps to Zippie, get alerts in Slack, Teams or Discord, and connect Zapier or your own tools with the API.</p>
+        <p className="max-w-2xl text-[14px] text-muted">Use Arrowsterr from Claude, ChatGPT and Cursor, connect your apps to Zippie, get alerts in Slack, Teams or Discord, and connect Zapier or your own tools with the API.</p>
       </div>
       {off ? <div className="aw-callout max-w-2xl">{s.mcp ? "Slack, Zapier and the API are on Pro and up." : "AI apps are on Starter and up. Slack, Zapier and the API are on Pro and up."}</div> : null}
       {s.setup ? <div className="aw-callout max-w-2xl">{s.setup}</div> : null}
@@ -386,12 +386,12 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
           <>
             {!s.slack ? (
               <div className="flex flex-col gap-2">
-                <input value={slackUrl} onChange={(e) => setSlackUrl(e.target.value)} placeholder="https://hooks.slack.com/services/…" aria-label="Slack webhook URL" className="aw-input py-2! text-[14px]!" />
+                <input value={slackUrl} onChange={(e) => setSlackUrl(e.target.value)} placeholder="https://hooks.slack.com/services/…" aria-label="Slack webhook URL" className="aw-input py-2 text-[14px]" />
                 <span className="text-[12px] text-muted">In Slack: Apps → Incoming Webhooks → Add to Slack, pick a channel, then copy the Webhook URL.</span>
               </div>
             ) : null}
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-2 text-[13px] text-body">
+              <label className="flex items-center gap-2 text-[13px] text-muted">
                 Default alert size
                 <Dropdown label="Points" value={points} onChange={setPoints} className="aw-dropdown--sm" options={ALERT_POINTS.map((p) => ({ id: p, label: `${p} points` }))} />
               </label>
@@ -400,7 +400,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
                   <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => act("points", { action: "points", points }, "Saved.")}>
                     Save
                   </Button>
-                  <button type="button" className="aw-text-link text-[13px] text-neg!" onClick={() => setAsking({ title: "Disconnect Slack", text: "Stop Slack alerts for brands without their own channel?", action: "Disconnect", run: () => act("off", { action: "slackOff" }) })}>
+                  <button type="button" className="aw-text-link text-[13px] text-neg" onClick={() => setAsking({ title: "Disconnect Slack", text: "Stop Slack alerts for brands without their own channel?", action: "Disconnect", run: () => act("off", { action: "slackOff" }) })}>
                     Disconnect
                   </button>
                 </>
@@ -430,7 +430,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
           <div className="flex flex-col gap-2 rounded-aw bg-brand-pale p-3">
             <span className="text-[13px] font-medium text-ink">Copy your key now. It won&apos;t be shown again.</span>
             <span className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-aw-sm bg-white px-2 py-1.5 text-[12px]">{fresh}</code>
+              <code className="min-w-0 flex-1 truncate rounded-aw-sm bg-white">{fresh}</code>
               <Button variant="secondary" size="sm" onClick={() => navigator.clipboard.writeText(fresh)}>
                 Copy
               </Button>
@@ -451,7 +451,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
                   </span>
                 </span>
                 {isAdmin ? (
-                  <button type="button" className="aw-text-link text-[13px] text-neg!" onClick={() => setAsking({ title: "Revoke key", text: `Revoke "${k.name}"? Anything using it stops working.`, action: "Revoke", run: () => act("revoke", { action: "revoke", id: k.id }) })}>
+                  <button type="button" className="aw-text-link text-[13px] text-neg" onClick={() => setAsking({ title: "Revoke key", text: `Revoke "${k.name}"? Anything using it stops working.`, action: "Revoke", run: () => act("revoke", { action: "revoke", id: k.id }) })}>
                     Revoke
                   </button>
                 ) : null}
@@ -468,7 +468,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
               setKeyName("");
             }}
           >
-            <input value={keyName} onChange={(e) => setKeyName(e.target.value)} placeholder="Key name, like Zapier" aria-label="Key name" className="aw-input py-2! text-[14px]!" />
+            <input value={keyName} onChange={(e) => setKeyName(e.target.value)} placeholder="Key name, like Zapier" aria-label="Key name" className="aw-input py-2 text-[14px]" />
             <Button type="submit" variant="primary" size="sm" className="shrink-0" disabled={Boolean(busy)}>
               Create key
             </Button>
@@ -484,7 +484,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
         ) : null}
         <details className="text-[13px]">
           <summary className="cursor-pointer font-medium text-ink">Endpoints and events</summary>
-          <ul className="mt-2 flex flex-col gap-1 font-mono text-[12px] text-body">
+          <ul className="mt-2 flex flex-col gap-1 font-mono text-[12px] text-muted">
             <li>GET /me</li>
             <li>GET /brands</li>
             <li>GET /visibility?brand_id=…&amp;days=30</li>
@@ -517,7 +517,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
                   <span className="text-muted">{h.source === "zapier" ? "Zapier" : "API"} · {date(h.created_at)}</span>
                 </span>
                 {isAdmin ? (
-                  <button type="button" className="aw-text-link text-[13px] text-neg!" disabled={Boolean(busy)} aria-busy={busy === "unhook" || undefined} onClick={() => act("unhook", { action: "unhook", id: h.id }, "Webhook removed.")}>
+                  <button type="button" className="aw-text-link text-[13px] text-neg" disabled={Boolean(busy)} aria-busy={busy === "unhook" || undefined} onClick={() => act("unhook", { action: "unhook", id: h.id }, "Webhook removed.")}>
                     {busy === "unhook" ? "Removing..." : "Remove"}
                   </button>
                 ) : null}

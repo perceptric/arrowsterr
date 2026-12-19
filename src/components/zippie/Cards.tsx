@@ -381,7 +381,7 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
                       </button>
                     ) : null}
                     {c.status !== "rejected" ? (
-                      <button type="button" className="aw-text-link text-[13px] text-muted!" disabled={Boolean(busy)} onClick={() => act(String(c.id), { action: "review", reject: [c.id] })}>
+                      <button type="button" className="aw-text-link text-[13px] text-muted" disabled={Boolean(busy)} onClick={() => act(String(c.id), { action: "review", reject: [c.id] })}>
                         Skip
                       </button>
                     ) : null}
@@ -413,12 +413,12 @@ function Diff({ c }: { c: Change }) {
         <div className="rounded-aw bg-surface-2 p-3">
           <p className="mb-1 text-[11px] font-medium text-muted uppercase">Now</p>
           <p className="font-medium text-ink">{String(b.title || "No SEO title")}</p>
-          <p className="text-body">{String(b.description || "No meta description")}</p>
+          <p className="text-muted">{String(b.description || "No meta description")}</p>
         </div>
         <div className="rounded-aw bg-brand-pale p-3">
           <p className="mb-1 text-[11px] font-medium text-brand uppercase">Zippie&apos;s version</p>
           <p className="font-medium text-ink">{String(a.title ?? "")}</p>
-          <p className="text-body">{String(a.description ?? "")}</p>
+          <p className="text-muted">{String(a.description ?? "")}</p>
         </div>
       </div>
     );
@@ -430,7 +430,7 @@ function Diff({ c }: { c: Change }) {
           <div key={img.src} className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={img.src} alt="" className="h-12 w-16 shrink-0 rounded-aw object-cover" loading="lazy" />
-            <span className="text-body">“{img.alt}”</span>
+            <span className="text-muted">“{img.alt}”</span>
           </div>
         ))}
       </div>
@@ -442,7 +442,7 @@ function Diff({ c }: { c: Change }) {
         {((a.items as { q: string; a: string }[]) ?? []).map((f) => (
           <div key={f.q}>
             <p className="font-medium text-ink">{f.q}</p>
-            <p className="text-body">{f.a}</p>
+            <p className="text-muted">{f.a}</p>
           </div>
         ))}
       </div>
@@ -452,7 +452,7 @@ function Diff({ c }: { c: Change }) {
     return (
       <ul className="flex flex-col gap-1 text-[13px]">
         {((a.links as { anchor: string; url: string }[]) ?? []).map((l) => (
-          <li key={l.url + l.anchor} className="text-body">
+          <li key={l.url + l.anchor} className="text-muted">
             “{l.anchor}” → <span className="text-ink">{l.url}</span>
           </li>
         ))}
@@ -466,12 +466,12 @@ function Diff({ c }: { c: Change }) {
     } catch {}
     return (
       <details className="text-[13px]">
-        <summary className="cursor-pointer text-body">{c.note || "Structured data"}</summary>
+        <summary className="cursor-pointer text-muted">{c.note || "Structured data"}</summary>
         <pre className="aw-md-code mt-2 max-h-72">{pretty}</pre>
       </details>
     );
   }
-  return <p className="text-[13px] text-body">{c.note}</p>;
+  return <p className="text-[13px] text-muted">{c.note}</p>;
 }
 
 // ─────────────── Right panel: chats and projects ───────────────
@@ -511,7 +511,7 @@ function ProposalCard({ proposal, api, canEdit }: { proposal: Proposal; api: Ret
           </span>
         </span>
       </div>
-      {isSkill && head?.head.description ? <p className="text-[12.5px] text-body wrap-break-word">{head.head.description}</p> : null}
+      {isSkill && head?.head.description ? <p className="text-[12.5px] text-muted wrap-break-word">{head.head.description}</p> : null}
       {open ? <pre className="zp-pcard__pre">{isSkill ? proposal.files[MAIN] : proposal.body}</pre> : null}
       {error ? <ErrorNote error={error} /> : null}
       <div className="flex flex-wrap items-center gap-2">

@@ -113,7 +113,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
                     {brands.length > 1 ? (
                       <Dropdown label="Brand" value={brand.id} onChange={(to) => move(c, to)} className="aw-dropdown--sm" options={brands.map((b) => ({ id: b.id, label: b.name }))} />
                     ) : null}
-                    <Button variant="ghost" size="sm" className="text-neg!" onClick={() => setRemoving(c)}>
+                    <Button variant="ghost" size="sm" className="text-neg" onClick={() => setRemoving(c)}>
                       Disconnect
                     </Button>
                   </div>
@@ -127,7 +127,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
       {list?.some((c) => c.kind === "wordpress") || kind === "wordpress" ? (
         <div className="aw-int-note">
           <CmsLogo kind="wordpress" size={36} />
-          <span className="flex-1 text-[14px] text-body">
+          <span className="flex-1 text-[14px] text-muted">
             <span className="font-medium text-ink">Arrowsterr Connector for WordPress (1.1)</span> carries interactive modules, SEO titles and structured data. Works with Yoast SEO and Rank Math.
           </span>
           <a href="/downloads/arrowsterr-connector.zip" download className="aw-btn aw-btn--secondary aw-btn--sm">

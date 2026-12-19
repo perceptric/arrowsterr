@@ -94,7 +94,7 @@ export function InstallGuide({ snippet, platform }: { snippet: string; platform:
               type="button"
               onClick={() => setPick(x.id)}
               aria-pressed={pick === x.id}
-              className={`border px-3 py-1.5 text-[13px] ${pick === x.id ? "border-ink bg-ink text-white" : "border-rule bg-white text-body hover:border-ink"}`}
+              className={`border px-3 py-1.5 text-[13px] ${pick === x.id ? "border-ink bg-ink text-white" : "border-rule bg-white text-muted hover:border-ink"}`}
             >
               {x.label}
               {x.id === platform && x.id !== "other" ? <span className="ml-1.5 font-mono text-[10px] opacity-70">DETECTED</span> : null}
@@ -113,7 +113,7 @@ export function InstallGuide({ snippet, platform }: { snippet: string; platform:
         <span className="aw-label">2 · Add it to {p.label}</span>
         <ol className="flex flex-col gap-2.5">
           {p.steps.map((s, i) => (
-            <li key={s} className="flex gap-3 text-[14px] text-body">
+            <li key={s} className="flex gap-3 text-[14px] text-muted">
               <span className="aw-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-rule text-[12px] text-ink">{i + 1}</span>
               <span className="pt-0.5">{s}</span>
             </li>

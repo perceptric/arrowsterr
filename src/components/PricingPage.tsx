@@ -123,7 +123,7 @@ export function PricingPage() {
         </header>
 
         <section className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-4 pt-10 pb-12 text-center sm:px-8">
-          <h1 className="aw-display mb-0!">Pricing</h1>
+          <h1 className="aw-display mb-0">Pricing</h1>
           <p className="aw-lede max-w-2xl">Be the brand AI recommends. Tick what you need on any plan: AI Visibility, SEO Research or both. Every plan starts with a 7-day free trial, no card.</p>
           <ul className="flex flex-wrap justify-center gap-2">
             {AIS.map((a) => (
@@ -142,7 +142,7 @@ export function PricingPage() {
           interval={cycle}
           action={(id) =>
             id === "enterprise" ? (
-              <a href={SALES} className="aw-btn aw-btn--block bg-white! text-ink!">
+              <a href={SALES} className="aw-btn aw-btn--block bg-white text-ink">
                 Talk to us
               </a>
             ) : (
@@ -153,7 +153,7 @@ export function PricingPage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-8">
-        <h2 className="aw-h2 mb-2! text-center">Compare plans</h2>
+        <h2 className="aw-h2 mb-2 text-center">Compare plans</h2>
         <p className="mb-6 text-center text-[15px] text-muted">Prices with both toolsets. Untick one on a card above to see its price.</p>
         <div className="overflow-x-auto rounded-aw-lg border border-rule bg-white">
           <table className="w-full min-w-[760px] text-[14px]">
@@ -207,7 +207,7 @@ export function PricingPage() {
       </section>
 
       <section className="mx-auto max-w-3xl px-4 pb-20 sm:px-8">
-        <h2 className="aw-h2 mb-6! text-center">Questions</h2>
+        <h2 className="aw-h2 mb-6 text-center">Questions</h2>
         <div className="aw-faq">
           {FAQ.map((f) => (
             <details key={f.q}>
@@ -225,7 +225,7 @@ export function PricingPage() {
           <LogoStack size={30} />
           <h2 className="text-[32px] leading-tight font-medium text-white sm:text-[40px]">AI visibility</h2>
           <p className="max-w-xl text-[16px] text-white/80">Find out what AI says about you. Your first results in minutes. 7 days free, no card.</p>
-          <Link href="/" className="aw-btn aw-btn--lg bg-white! text-brand!">
+          <Link href="/" className="aw-btn aw-btn--lg bg-white text-brand">
             Try 7 days free
           </Link>
         </div>

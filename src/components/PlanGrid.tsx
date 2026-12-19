@@ -139,7 +139,7 @@ const pickOf = (c?: Choice | null): Pick => ({ visibility: !c || c.mix !== "seo"
 /** A plan's monthly tasks for a mix, before extra steps. */
 export const tasksFor = (id: PlanId, mix: Mix) => (mix === "visibility" ? (VIS_TASKS[id] ?? PLANS[id].tasksPerMonth) : PLANS[id].tasksPerMonth);
 
-const tipBox = "absolute top-full z-40 rounded-aw border border-rule bg-white p-3.5 text-left text-[13px] leading-relaxed font-normal text-body shadow-aw-lg";
+const tipBox = "absolute top-full z-40 rounded-aw border border-rule bg-white p-3.5 text-left text-[13px] leading-relaxed font-normal text-muted shadow-aw-lg";
 
 /** Which (i) tooltip is open on the grid. Only one at a time; a click outside or Escape closes it. */
 const OpenTip = createContext<{ open: string | null; setOpen: (id: string | null) => void }>({ open: null, setOpen: () => {} });
@@ -205,7 +205,7 @@ function Row({ on = true, icon, text, end, logos, tip }: { on?: boolean; icon: R
 
 const Icon = ({ name }: { name: string }) => <NavIcon name={name} />;
 const Logo = ({ l }: { l: { name: string; logo: string } }) => <BrandLogo src={l.logo} name={l.name} size={18} />;
-const Section = ({ children }: { children: React.ReactNode }) => <li className="mt-3 mb-0.5 text-[12px] font-semibold tracking-wide text-muted uppercase">{children}</li>;
+const Section = ({ children }: { children: React.ReactNode }) => <li className="mt-3 mb-0.5 text-[12px] font-semibold text-muted">{children}</li>;
 
 /** "60+ Zippie skills", with an (i) that lists what they cover. */
 function SkillsRow() {
@@ -250,7 +250,7 @@ function Price({ id, pick, interval }: { id: PlanId; pick: Pick; interval: Inter
 
 function Toolset({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
   return (
-    <label className={`flex cursor-pointer items-center gap-2.5 rounded-aw border px-3 py-2.5 text-[14px] font-semibold whitespace-nowrap text-ink select-none ${checked ? "border-brand bg-brand-pale/40" : "border-rule bg-white"}`}>
+    <label className={`flex cursor-pointer items-center gap-2.5 rounded-aw border px-3 py-2.5 text-[14px] font-semibold text-ink select-none ${checked ? "border-brand bg-brand-pale/40" : "border-rule bg-white"}`}>
       <input type="checkbox" checked={checked} onChange={onChange} />
       {label}
     </label>
@@ -348,7 +348,7 @@ function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; in
           more={`${n(TASK_STEP.tasks)} more tasks a month`}
         />
       </div>
-      <div className="mt-5 flex items-center justify-center gap-4 border-y border-dashed border-rule py-3.5 text-[15px] text-body">
+      <div className="mt-5 flex items-center justify-center gap-4 border-y border-dashed border-rule py-3.5 text-[15px] text-muted">
         <span className="flex items-center gap-2">
           <span className="text-brand">
             <Icon name="user" />
@@ -442,7 +442,7 @@ export function PlanGrid({
         </div>
         <div className="flex flex-col gap-5 rounded-aw-lg bg-ink p-6 text-white sm:p-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-medium tracking-wide text-white/60 uppercase">Enterprise</span>
+            <span className="text-[13px] font-medium text-white/60">Enterprise</span>
             <h3 className="text-[24px] font-medium text-white">{PLANS.enterprise.tagline}</h3>
             <p className="text-[15px] text-white/70">
               {n(PLANS.enterprise.prompts)}+ prompts a day and {n(PLANS.enterprise.tasksPerMonth)}+ tasks a month, unlimited seats and brands, SSO, a security review and a named success manager. From ${n(PLANS.enterprise.price)}/mo.

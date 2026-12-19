@@ -367,7 +367,7 @@ export function RangePicker({ main, more, value, custom, onChange }: { main: Ran
             ))}
           </div>
           <div className="aw-rep-form">
-            <span className="aw-label mb-0!">Custom dates</span>
+            <span className="aw-label mb-0">Custom dates</span>
             <DateField label="Start date" value={from} onChange={(v) => setFrom(v ?? "")} clearable={false} placeholder="Start" />
             <DateField label="End date" value={to} onChange={(v) => setTo(v ?? "")} clearable={false} placeholder="End" />
             <Button
@@ -448,7 +448,7 @@ export function AddFilter<D extends string, O extends FilterOp | TableOp = Filte
                 add();
               }}
             >
-              <span className="aw-label mb-0!">{dim.label}</span>
+              <span className="aw-label mb-0">{dim.label}</span>
               <Dropdown label="Condition" value={op} onChange={setOp} options={dim.ops.map((o) => ({ id: o, label: OP_LABEL[o] }))} />
               {list ? (
                 <Dropdown label="Value" value={value} onChange={setValue} options={list.map((v) => ({ id: v, label: v }))} />

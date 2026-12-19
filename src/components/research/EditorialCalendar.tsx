@@ -18,7 +18,7 @@ import { BusyButton, Button, Chevron, ErrorNote, SidePanel, Thinking } from "../
 import { CalendarGrid, TopicSidebar } from "./CalendarGrid";
 import { KeywordDeepDive } from "./KeywordDeepDive";
 import { DayPanel } from "./DayPanel";
-import { byStage, CalendarViewIcon, Difficulty, downloadCsv, FIELD, ListViewIcon, pageError, post, slugify, slugOf, STAGE_LABEL, StageTag, STATUS_PICK, STATUSES, statusLabel, ViewSwitch, type WriterAccess } from "./shared";
+import { byStage, CalendarViewIcon, Difficulty, downloadCsv, ListViewIcon, pageError, post, slugify, slugOf, STAGE_LABEL, StageTag, STATUS_PICK, STATUSES, statusLabel, ViewSwitch, type WriterAccess } from "./shared";
 import { isRunning, PlanProgress, planRows } from "./AgenticResearch";
 import { EmptyScreen } from "../Drawing";
 import { EngineName } from "../Engines";
@@ -352,7 +352,7 @@ export function EditorialCalendar({
       type: "text",
       value: (i) => slugOf(i),
       width: 220,
-      cell: (i) => <span className="font-mono text-[12px] text-body">{slugOf(i)}</span>,
+      cell: (i) => <span className="font-mono text-[12px] text-muted">{slugOf(i)}</span>,
       edit: ed<Edit<CalendarItem>>({ kind: "text", value: (i) => slugOf(i), save: (i, v) => patch(i.id, { extra: { ...(i.extra ?? {}), slug: v ? `/${slugify(v)}` : null } }) }),
     },
     {
@@ -495,7 +495,7 @@ export function EditorialCalendar({
   const head = (
     <header className="flex flex-wrap items-center justify-between gap-3">
       <span className="flex flex-wrap items-center gap-3">
-        <h1 className="aw-h2 mb-0!">{mode === "plan" ? "Opportunities" : "Calendar"}</h1>
+        <h1 className="aw-h2 mb-0">{mode === "plan" ? "Opportunities" : "Calendar"}</h1>
         {built && mode !== "plan" ? <ViewSwitch value={view} onChange={setView} options={VIEWS} /> : null}
       </span>
       {built ? (
@@ -519,8 +519,8 @@ export function EditorialCalendar({
           ) : null}
           {canEdit ? (
             <>
-              <Dropdown label="Posts per week" value={perWeek} onChange={setPerWeek} className={FIELD} options={[1, 2, 3, 4, 5].map((n) => ({ id: n, label: `${n} per week` }))} />
-              <DateField label="Start on" value={start} onChange={(v) => v && setStart(v)} className={FIELD} clearable={false} />
+              <Dropdown label="Posts per week" value={perWeek} onChange={setPerWeek} className="" options={[1, 2, 3, 4, 5].map((n) => ({ id: n, label: `${n} per week` }))} />
+              <DateField label="Start on" value={start} onChange={(v) => v && setStart(v)} className="" clearable={false} />
               <Button
                 variant="primary" size="sm"
                 onClick={undated.length ? autoSchedule : undefined}
@@ -636,7 +636,7 @@ export function EditorialCalendar({
                   </span>
                 </button>
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
-                  <span className="flex flex-wrap items-center gap-2 text-[13px] text-body">
+                  <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
                     {statusTag(i)}
                     <span>{dueText(i)}</span>
                   </span>
@@ -651,7 +651,7 @@ export function EditorialCalendar({
                 <Button variant="primary" size="sm" onClick={() => void actions.actMany(pickedPieces())}>
                   Write drafts
                 </Button>
-                <Dropdown<CalendarStatus | ""> label="Set status" value="" placeholder="Set status" onChange={(st) => st && [...picked].forEach((id) => patch(id, { status: st }))} className={FIELD} options={STATUSES.map((s) => ({ id: s.id, label: s.label }))} />
+                <Dropdown<CalendarStatus | ""> label="Set status" value="" placeholder="Set status" onChange={(st) => st && [...picked].forEach((id) => patch(id, { status: st }))} className="" options={STATUSES.map((s) => ({ id: s.id, label: s.label }))} />
                 <Button variant="secondary" size="sm" onClick={() => remove([...picked])}>
                   Delete
                 </Button>

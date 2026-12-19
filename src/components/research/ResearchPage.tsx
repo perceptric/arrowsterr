@@ -86,7 +86,7 @@ export function ResearchPage({
       {/* Calendar and Opportunities draw their own header, with their actions beside the title. */}
       {tool === "calendar" ? null : (
         <header className="flex flex-col gap-3">
-          <h1 className="aw-h2 mb-0!">Research</h1>
+          <h1 className="aw-h2 mb-0">Research</h1>
           <Tabs
             label="Research"
             value={tool}

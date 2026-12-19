@@ -308,7 +308,7 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
         </span>
         <span className="min-w-0 wrap-break-word">{parsed.title || skill.title}</span>
       </h2>
-      <p className="mt-4 text-[14px] leading-relaxed text-body wrap-break-word">{parsed.head.description || <span className="text-faint">No description yet</span>}</p>
+      <p className="mt-4 text-[14px] leading-relaxed text-muted wrap-break-word">{parsed.head.description || <span className="text-faint">No description yet</span>}</p>
       <dl className="zp-facts">
         <dt>Result</dt>
         <dd>{parsed.head.result || "Answer"}</dd>
@@ -350,7 +350,7 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
               setFiles(next);
               save(next);
             }}
-            className="zp-filebox__edit tw-bare"
+            className="zp-filebox__edit aw-bare"
           />
         ) : file === MAIN || file.endsWith(".md") ? (
           <div className="zp-md">

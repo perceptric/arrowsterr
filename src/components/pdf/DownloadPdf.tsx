@@ -107,7 +107,7 @@ export function DownloadPdf({
             <p className="aw-callout">{errorText(what.error)}</p>
           ) : (
             <div className="flex flex-col gap-1">
-              <h2 className="aw-h3 mb-0!">{what.title}</h2>
+              <h2 className="aw-h3 mb-0">{what.title}</h2>
               <p className="text-[13px] text-muted">
                 {brand.name} · {what.line}
               </p>

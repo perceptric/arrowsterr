@@ -228,7 +228,7 @@ export function Composer({
             }
           }}
           onBlur={() => setTimeout(() => setMenu(null), 150)}
-          className="zp-cbox__input tw-bare"
+          className="zp-cbox__input aw-bare"
         />
         <div className="zp-cbox__bar">
           <button type="button" className="aw-iconbtn" aria-label="Attach a file" title="Attach a file" onClick={() => picker.current?.click()} disabled={files.length >= CHAT_FILES}>

@@ -56,7 +56,7 @@ export function WriterPage({ sb, brand, canEdit, userId, workspaceId }: { sb: Su
   return (
     <div className="flex flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="aw-h2 mb-0!">Writer</h1>
+        <h1 className="aw-h2 mb-0">Writer</h1>
         <span className="flex items-center gap-2">
           <Button variant="secondary" size="sm" disabled={!site} onClick={() => setEditing(true)}>
           <span className={`inline-block h-2 w-2 rounded-full ${auto.on ? "bg-pos" : "bg-faint"}`} aria-hidden="true" />

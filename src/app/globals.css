@@ -76,15 +76,6 @@
   --sh-pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 40px -8px rgb(0 0 0 / 0.7);
   --sh-modal: 0 0 0 1px rgb(255 255 255 / 0.08), 0 32px 64px -16px rgb(0 0 0 / 0.8);
 }
-.aw {
-  margin: 0; padding: 0 0 12px 0; box-sizing: border-box; background: var(--canvas); color: var(--body);
-  font-family: var(--font-sans); font-size: 13px; line-height: 1.5; font-weight: 400; letter-spacing: 0;
-  font-feature-settings: "cv11" 1, "ss01" 1; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
-}
-@media (max-width: 720px) {
-  .aw { padding: 0 0 10px 0; }
-}
-
 /* ── Tailwind theme: the tokens as utilities (bg-brand, text-muted, border-rule, rounded-aw, shadow-aw ...) ── */
 @theme inline {
   --color-brand: var(--signal);
@@ -119,6 +110,24 @@
   --shadow-aw-lg: var(--sh-pop);
 }
 
+@layer base {
+  .aw figure, .aw h1, .aw h2, .aw h3, .aw h4, .aw li, .aw ol, .aw p, .aw table, .aw ul { margin: 0; padding: 0; }
+  .aw img { max-width: 100%; height: auto; display: block; }
+  .aw :where(button, input, select, textarea, [role="tab"], [role="radio"]) { border-radius: var(--r-sm); }
+}
+
+/* ── Components. Everything below sits in Tailwind's components layer, so a utility class on an element always wins ── */
+@layer components {
+.aw {
+  margin: 0; padding: 0 0 12px 0; box-sizing: border-box; background: var(--canvas); color: var(--body);
+  font-family: var(--font-sans); font-size: 13px; line-height: 1.5; font-weight: 400; letter-spacing: 0;
+  font-feature-settings: "cv11" 1, "ss01" 1; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+}
+@media (max-width: 720px) {
+  .aw { padding: 0 0 10px 0; }
+}
+
+
 /* ── Defaults (zero specificity: any rule below overrides them) ── */
 :where(.aw .aw-editor .ProseMirror) { outline: none; }
 :where(.aw strong), :where(.aw b) { color: var(--ink); }
@@ -127,11 +136,6 @@
 
 /* ── Elements ── */
 .aw *, .aw ::after, .aw ::before { box-sizing: border-box; }
-@layer base {
-  .aw figure, .aw h1, .aw h2, .aw h3, .aw h4, .aw li, .aw ol, .aw p, .aw table, .aw ul { margin: 0; padding: 0; }
-  .aw img { max-width: 100%; height: auto; display: block; }
-  .aw :where(button, input, select, textarea, [role="tab"], [role="radio"]) { border-radius: var(--r-sm); }
-}
 .aw a { font-weight: 400; text-underline-offset: 4px; transition: color var(--t), text-decoration-color var(--t); }
 @media (prefers-reduced-motion: reduce) {
   .aw *, .aw ::after, .aw ::before {
@@ -204,7 +208,6 @@
 .aw kbd { letter-spacing: 0; font-family: var(--font-code); }
 .aw b, .aw strong { font-weight: 600; }
 .aw .uppercase:not(svg) { text-transform: none; letter-spacing: 0; }
-.aw .text-body { color: var(--muted); }
 .aw table thead th { text-align: left; font-family: var(--font-sans); white-space: nowrap;
 }
 .aw tr[aria-selected="true"] > td { background: var(--soft); }
@@ -220,8 +223,6 @@
 .aw ::selection { background: var(--signal-soft); color: var(--ink); }
 .aw input[type="radio"] { accent-color: var(--signal); box-shadow: none; border-radius: var(--r-pill); }
 .aw progress { accent-color: var(--signal); }
-.aw .rounded { border-radius: var(--r-md); }
-.aw .rounded-full { border-radius: var(--r-pill); }
 @media (min-width: 768px) {
   .aw div:has(> .aw-page-body) {
     padding: 0; margin: 8px 8px 8px 0; min-height: calc(100vh - 16px); background: var(--panel); border-radius: var(--r-xl); box-shadow: var(--sh-card);
@@ -657,8 +658,9 @@ body { background: var(--canvas); }
 }
 .aw .aw-frame__head h2, .aw .aw-frame__head h3 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
 .aw .aw-frame__body { padding: 16px; }
-.aw .aw-frame > :first-child { border-top-left-radius: calc(var(--r-lg) - 1px); border-top-right-radius: calc(var(--r-lg) - 1px); }
-.aw .aw-frame > :last-child { border-bottom-left-radius: calc(var(--r-lg) - 1px); border-bottom-right-radius: calc(var(--r-lg) - 1px); }
+/* A child that touches the card's edge (a head, a table, a picture) follows its corners. Buttons, fields and tags keep their own. */
+.aw .aw-frame > :where(:first-child:not(button, a, input, textarea, select, label, .aw-btn, .aw-chip, .aw-tag)) { border-top-left-radius: calc(var(--r-lg) - 1px); border-top-right-radius: calc(var(--r-lg) - 1px); }
+.aw .aw-frame > :where(:last-child:not(button, a, input, textarea, select, label, .aw-btn, .aw-chip, .aw-tag)) { border-bottom-left-radius: calc(var(--r-lg) - 1px); border-bottom-right-radius: calc(var(--r-lg) - 1px); }
 .aw .aw-frame > :first-child thead tr:first-child th:first-child { border-top-left-radius: calc(var(--r-lg) - 1px); }
 .aw .aw-frame > :first-child thead tr:first-child th:last-child { border-top-right-radius: calc(var(--r-lg) - 1px); }
 .aw .aw-frame > :last-child tbody:last-child tr:last-child td:first-child { border-bottom-left-radius: calc(var(--r-lg) - 1px); }
@@ -690,19 +692,19 @@ body { background: var(--canvas); }
 .aw .aw-iconbtn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ── aw-input ── */
-/* Fields: 32px, white, 8px corners, a ring; the focus ring is Signal Blue. Bare inputs get the same look. */
+/* Fields: 32px, white, 8px corners, a ring; the focus ring is Signal Blue. Bare inputs get the same look; add aw-bare to opt out. */
 .aw .aw-input, .aw .aw-textarea,
-.aw :is(input:not([type]), input[type="date"], input[type="email"], input[type="number"], input[type="password"], input[type="search"], input[type="tel"], input[type="text"], input[type="time"], input[type="url"], textarea):not(.aw-sheet__input, .tw-bare, .zp-cbox__input, .zp-outline__input, .zp-filebox__edit, .zp-kn-title, .aw-pop__search) {
+.aw :is(input:not([type]), input[type="date"], input[type="email"], input[type="number"], input[type="password"], input[type="search"], input[type="tel"], input[type="text"], input[type="time"], input[type="url"], textarea):not(.aw-bare) {
   min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: var(--panel); box-shadow: var(--sh-input);
   font: 400 13px/20px var(--font-sans); letter-spacing: 0; color: var(--ink); transition: box-shadow var(--t-fast) var(--ease-out);
 }
 .aw .aw-input { width: 100%; }
 .aw .aw-input--hero { min-height: 52px; padding: 0 20px; font-size: 15px; }
-.aw .aw-textarea, .aw textarea:not(.aw-sheet__input, .tw-bare, .zp-cbox__input, .zp-filebox__edit) { min-height: 36px; padding: 8px 12px; }
+.aw .aw-textarea, .aw textarea:not(.aw-bare) { min-height: 36px; padding: 8px 12px; }
 .aw .aw-textarea { width: 100%; resize: vertical; }
-.aw :is(input, textarea):hover:not(:disabled, :focus, .aw-sheet__input, .tw-bare, .zp-cbox__input, .zp-outline__input, .zp-filebox__edit, .zp-kn-title, .aw-pop__search, [type="checkbox"], [type="radio"], [type="range"]) { box-shadow: var(--sh-input-hover); }
-.aw :is(input, textarea):focus:not(.aw-sheet__input, .tw-bare, .zp-cbox__input, .zp-outline__input, .zp-filebox__edit, .zp-kn-title, .aw-pop__search, [type="checkbox"], [type="radio"], [type="range"]) { outline: none; box-shadow: var(--sh-focus); }
-.aw :is(input, textarea):disabled { background: var(--soft); color: var(--faint); cursor: not-allowed; }
+.aw :is(input, textarea):hover:not(:disabled, :focus, .aw-bare, [type="checkbox"], [type="radio"], [type="range"]) { box-shadow: var(--sh-input-hover); }
+.aw :is(input, textarea):focus:not(.aw-bare, [type="checkbox"], [type="radio"], [type="range"]) { outline: none; box-shadow: var(--sh-focus); }
+.aw :is(input, textarea):disabled:not(.aw-bare) { background: var(--soft); color: var(--faint); cursor: not-allowed; }
 .aw ::placeholder { color: var(--faint); }
 .aw select {
   min-height: 32px; padding: 0 36px 0 12px; border: 0; border-radius: var(--r-md); background: var(--panel); box-shadow: var(--sh-input); -webkit-appearance: none; appearance: none;
@@ -854,8 +856,7 @@ body { background: var(--canvas); }
 .aw .aw-plan-tl__today { position: absolute; top: 0; bottom: 8px; width: 1px; background: var(--signal); pointer-events: none; }
 .aw .aw-plan-tl__today span { position: absolute; top: 34px; left: 4px; font-size: 10px; font-weight: 600; color: var(--signal); }
 .aw .aw-plan-zippie { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r-lg); background: var(--soft); }
-.aw .aw-plan-label-in { width: 120px; height: 28px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); outline: none; }
-.aw .aw-plan-label-in::placeholder { color: var(--faint); }
+
 .aw .aw-plan-cmt { display: flex; gap: 10px; }
 .aw .aw-plan-cmt__body { margin: 0; font-size: 13px; line-height: 1.5; color: var(--body); white-space: pre-wrap; overflow-wrap: anywhere; }
 .aw .aw-plan-history { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--body); }
@@ -885,7 +886,8 @@ body { background: var(--canvas); }
   box-shadow: none; background: transparent;
 }
 .aw .aw-meters > .aw-card-stat:first-child { border-top: 0; }
-.aw .aw-card-stat { background: var(--panel); border: 0; border-radius: var(--r-lg); box-shadow: var(--sh-card); padding: 16px 18px; }
+.aw .aw-card-stat { display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 0; border-radius: var(--r-lg); box-shadow: var(--sh-card); padding: 16px 18px; }
+.aw .aw-card-stat > .aw-num { font-size: 22px; font-weight: 500; color: var(--ink); }
 
 /* ── aw-cellpick ── */
 .aw .aw-cellpick { display: inline-flex; align-items: center; gap: 6px; }
@@ -973,11 +975,11 @@ body { background: var(--canvas); }
 
 .aw .aw-design__card.is-on { box-shadow: 0 0 0 2px var(--signal); }
 /* ── aw-dgrid ── */
-.aw table.aw-dgrid.aw-dgrid th { background: var(--panel); }
-.aw table.aw-dgrid.aw-dgrid td { background: var(--panel); }
-.aw table.aw-dgrid.aw-dgrid tbody tr:hover > td { background: var(--soft); }
-.aw table.aw-dgrid.aw-dgrid .aw-dgrid__key { box-shadow: inset -1px 0 0 var(--line-strong); }
-.aw table.aw-dgrid.aw-dgrid tbody td { height: auto; padding: 10px 10px; vertical-align: top; white-space: normal; line-height: 1.45; }
+.aw table.aw-dgrid th { background: var(--panel); }
+.aw table.aw-dgrid td { background: var(--panel); }
+.aw table.aw-dgrid tbody tr:hover > td { background: var(--soft); }
+.aw table.aw-dgrid .aw-dgrid__key { box-shadow: inset -1px 0 0 var(--line-strong); }
+.aw table.aw-dgrid tbody td { height: auto; padding: 10px 10px; vertical-align: top; white-space: normal; line-height: 1.45; }
 
 /* ── aw-display ── */
 .aw .aw-display {
@@ -1087,6 +1089,15 @@ body { background: var(--canvas); }
 .aw .aw-prop:hover { background: var(--soft); }
 .aw .aw-prop__name { display: flex; align-items: center; gap: 8px; width: 160px; flex: none; color: var(--muted); }
 .aw .aw-prop__value { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink); }
+.aw .aw-prop--top { align-items: flex-start; }
+.aw .aw-prop--top .aw-prop__name { min-height: 34px; }
+/* A long text value that reads as plain text and edits in place: no box, grows with its words. */
+.aw .aw-prop__text { display: block; width: 100%; min-height: 34px; padding: 7px 0; border: 0; background: none; font: inherit; line-height: 20px; color: var(--ink); resize: none; field-sizing: content; outline: none; }
+.aw .aw-prop__text::placeholder, .aw .aw-chips__add::placeholder { color: var(--faint); }
+.aw .aw-prop__text--body { min-height: 160px; font-size: 14px; line-height: 22px; color: var(--body); }
+/* ── aw-chips: chips you add and remove in place ── */
+.aw .aw-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 0; }
+.aw .aw-chips__add { flex: 1; min-width: 80px; height: 26px; padding: 0 4px; border: 0; background: none; font: inherit; color: var(--ink); outline: none; }
 .aw .aw-editor .ProseMirror:focus { outline: none; box-shadow: none; }
 .aw .aw-editor .ProseMirror:focus-visible { box-shadow: none; }
 
@@ -1484,7 +1495,7 @@ body { background: var(--canvas); }
   display: grid; place-items: center; width: 72px; height: 72px; font-size: 28px; color: var(--signal); overflow: hidden; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--sh-chip); border: 0;
 }
 @media (max-width: 640px) {
-  .aw .aw-onb__foot > div { flex: 1; flex-wrap: wrap; }
+  .aw .aw-onb__foot > div { flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 8px 14px; }
 }
 .aw .aw-onb__path--3 { grid-template-columns: repeat(3, 1fr); }
 @media (max-width: 640px) {
@@ -1523,11 +1534,11 @@ body { background: var(--canvas); }
 @media (min-width: 768px) {
   .aw .aw-page-body { border: 0; margin: 0; }
 }
+.aw main.aw-page-body { padding: 20px 16px 48px; }
 @media (min-width: 640px) {
   .aw main.aw-page-body { padding: 28px 32px 48px; }
 }
 .aw main.aw-page-body.zp-page-body { padding: 0; display: flex; flex-direction: column; }
-.aw main.aw-page-body.aw-page-body:not(.zp-page-body) { padding-bottom: 48px; }
 
 /* ── aw-page-head ── */
 .aw .aw-page-head {
@@ -1860,10 +1871,10 @@ body { background: var(--canvas); }
   .aw .aw-stat:nth-child(2n+1) { border-left: 0; }
   .aw .aw-stat:nth-child(n+3) { border-top: 1px solid var(--line); }
 }
+.aw .aw-stat + .aw-stat { border-left: 1px solid var(--line); }
 @media (max-width: 720px) {
-  .aw .aw-stat + .aw-stat { border-top: 1px solid var(--line); }
+  .aw .aw-stat + .aw-stat { border-top: 1px solid var(--line); border-left: 0; }
 }
-.aw .aw-stat + .aw-stat { border-left-color: var(--line); border-left: 1px solid var(--line); }
 .aw .aw-stat { padding: 12px 16px; }
 .aw .aw-stat__lab {
   display: flex; align-items: center; gap: 10px;
@@ -2102,8 +2113,8 @@ body { background: var(--canvas); }
 }
 .aw .aw-ws-switch:hover { background: var(--soft); }
 
-/* ── tw-bare ── */
-.aw .aw-kit__color span input.tw-bare { height: auto; border: 0; outline: 0; color: var(--body); background: none; }
+/* ── aw-bare: a field that opts out of the field look ── */
+.aw .aw-kit__color span input.aw-bare { height: auto; border: 0; outline: 0; color: var(--body); background: none; }
 
 /* ── tw-modal ── */
 .aw .tw-modal {
@@ -2221,12 +2232,6 @@ body { background: var(--canvas); }
   .zippie * { animation: none !important; transition: none !important; }
 }
 
-@media (max-width: 640px) {
-  .aw .aw-onb__foot > div { justify-content: flex-end; gap: 8px 14px; }
-}
-@media (max-width: 720px) {
-  .aw .aw-stat + .aw-stat { border-left: 0; }
-}
 /* ── Motion ── */
 @keyframes aw-pulse { 50% { opacity: .3; } }
 @keyframes aw-scroll { from { transform: translateX(0) } to { transform: translateX(-50%) } }
@@ -2245,3 +2250,4 @@ body { background: var(--canvas); }
 @keyframes aw-empty-rise { from { opacity: 0; transform: translateY(6px); } }
 @keyframes aw-iso-drop { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes aw-iso-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+}

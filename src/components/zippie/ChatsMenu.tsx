@@ -85,7 +85,7 @@ export function ChatsMenu({ link, onOpen }: { link?: string; onOpen?: () => void
       )}
       {pop.anchor ? (
         <Pop anchor={pop.anchor} onClose={pop.close} width={MENU_W} label="Chats" align={link ? "start" : "end"}>
-          <input className="aw-pop__search" type="search" placeholder="Search chats" aria-label="Search chats" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+          <input className="aw-pop__search aw-bare" type="search" placeholder="Search chats" aria-label="Search chats" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
           <div className="aw-pop__list zp-chats">
             {chats.writing.length ? (
               <>

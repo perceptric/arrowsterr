@@ -130,7 +130,7 @@ function PasswordField({ id, label, value, onChange, autoComplete, autoFocus, me
           required
           autoFocus={autoFocus}
           aria-describedby={caps ? `${id}-caps` : undefined}
-          className="aw-input pr-11!"
+          className="aw-input pr-11"
         />
         <button
           type="button"
@@ -392,7 +392,7 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
             ) : null}
             {turnstileSiteKey ? <Turnstile siteKey={turnstileSiteKey} round={round} onToken={onToken} /> : null}
             {error ? <ErrorNote error={error} /> : null}
-            {sent ? <p className="aw-callout text-[14px]!">{sent}</p> : null}
+            {sent ? <p className="aw-callout text-[14px]">{sent}</p> : null}
             <Button type="submit" variant="primary" block className="mt-1" disabled={busy}>
               {busy ? "Please wait..." : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : mode === "link" ? "Email me a sign-in link" : "Send reset link"}
             </Button>
@@ -418,7 +418,7 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
               </Button>
             </form>
           ) : null}
-          <div className="flex flex-col gap-3 border-t border-rule-faint pt-5 text-[14px] text-body">
+          <div className="flex flex-col gap-3 border-t border-rule-faint pt-5 text-[14px] text-muted">
             {mode === "signin" ? (
               <>
                 <span>
@@ -486,7 +486,7 @@ export function NewPassword({ sb, onDone }: { sb: SupabaseClient; onDone: () => 
 
   return (
     <Frame>
-      <h1 className="aw-h3 mb-0!">New password</h1>
+      <h1 className="aw-h3 mb-0">New password</h1>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <PasswordField id="new-password" label="New password" value={password} onChange={setPassword} autoComplete="new-password" autoFocus meter />
         {error ? <ErrorNote error={error} /> : null}
@@ -525,8 +525,8 @@ export function CodeCheck({ sb, onDone }: { sb: SupabaseClient; onDone: () => vo
 
   return (
     <Frame>
-      <h1 className="aw-h3 mb-0!">Sign-in code</h1>
-      <p className="text-[15px] text-body">Open your authenticator app and type the 6-digit code for Arrowsterr.</p>
+      <h1 className="aw-h3 mb-0">Sign-in code</h1>
+      <p className="text-[15px] text-muted">Open your authenticator app and type the 6-digit code for Arrowsterr.</p>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <input
           aria-label="6-digit code"

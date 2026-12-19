@@ -151,7 +151,7 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
             }}
             rows={16}
             placeholder="Markdown"
-            className="aw-textarea font-mono text-[13px]!"
+            className="aw-textarea font-mono text-[13px]"
           />
         </label>
         <label className="flex flex-col gap-1.5">
@@ -165,7 +165,7 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
             }}
             rows={3}
             placeholder="https://"
-            className="aw-textarea text-[13px]!"
+            className="aw-textarea text-[13px]"
           />
         </label>
         {canEdit ? (
@@ -208,7 +208,7 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
                 </button>
                 <span className="aw-num text-[12px] text-muted">{size(f.size)}</span>
                 {canEdit ? (
-                  <button type="button" className="aw-text-link text-[13px] text-neg!" disabled={Boolean(busy)} onClick={() => setDropping(f)}>
+                  <button type="button" className="aw-text-link text-[13px] text-neg" disabled={Boolean(busy)} onClick={() => setDropping(f)}>
                     Delete
                   </button>
                 ) : null}

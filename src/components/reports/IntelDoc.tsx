@@ -126,7 +126,7 @@ export function IntelDoc({ r }: { r: IntelSnapshot }) {
                 <a href={x.url} target="_blank" rel="noopener noreferrer" className="font-medium">
                   {x.path}
                 </a>
-                <span className="text-body">
+                <span className="text-muted">
                   ranks #{x.rank} for &quot;{x.keyword}&quot; ({num(x.volume)} searches a month). A content update can lift it into the top 3.
                 </span>
               </li>

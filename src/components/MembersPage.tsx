@@ -127,12 +127,12 @@ export function MembersPage({
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       {error ? <ErrorNote error={error} /> : null}
-      {saved ? <p className="aw-callout text-[15px]!">{saved}</p> : null}
+      {saved ? <p className="aw-callout text-[15px]">{saved}</p> : null}
 
       {section === "workspace" ? (
         <>
       <section className="flex flex-col gap-3">
-        <label className="aw-label mb-0!" htmlFor="ws-name">
+        <label className="aw-label mb-0" htmlFor="ws-name">
           Workspace name
         </label>
         {isAdmin ? (
@@ -160,7 +160,7 @@ export function MembersPage({
       </section>
 
       <section className="flex flex-col gap-3">
-        <span className="aw-label mb-0!">Workspace picture</span>
+        <span className="aw-label mb-0">Workspace picture</span>
         <div className="flex items-center gap-4">
           <WorkspaceAvatar ws={ws} brandLogo={brandLogo} size={56} />
           {isAdmin ? (
@@ -266,7 +266,7 @@ export function MembersPage({
                         <span className="aw-tag">{label(m.role)}</span>
                       )}
                     </td>
-                    <td className="text-right whitespace-nowrap">
+                    <td className="text-right">
                       {m.role === "owner" ? null : self ? (
                         <Button
                           variant="secondary" size="sm"
@@ -324,7 +324,7 @@ export function MembersPage({
             </Button>
           </form>
           {made ? (
-            <div className="aw-callout flex flex-col gap-3 text-[15px]!">
+            <div className="aw-callout flex flex-col gap-3 text-[15px]">
               <span>
                 Send this link to {made.email}. They sign in or create an account with that email to join as {label(made.role)}.
               </span>
@@ -352,7 +352,7 @@ export function MembersPage({
                       <td>
                         <span className="aw-tag">{label(i.role)}</span>
                       </td>
-                      <td className="text-right whitespace-nowrap">
+                      <td className="text-right">
                         <span className="inline-flex gap-2">
                           <CopyButton text={inviteLink(i.token)} />
                           <Button
@@ -381,7 +381,7 @@ export function MembersPage({
         <h2 className="aw-h4">Roles</h2>
         <ul className="aw-list aw-list--tight">
           {ROLES.map((r) => (
-            <li key={r.id} className="text-[15px]!">
+            <li key={r.id} className="text-[15px]">
               <strong>{r.label}:</strong> {r.can}
             </li>
           ))}

@@ -113,8 +113,8 @@ export function Authorize({ config }: { config: SupaConfig }) {
   if (!ask)
     return (
       <Frame>
-        <h1 className="aw-h3 mb-0!">No request</h1>
-        <p className="text-[15px] text-body">Start the connection from your AI app, like Claude or Cursor. It sends you back here to approve it.</p>
+        <h1 className="aw-h3 mb-0">No request</h1>
+        <p className="text-[15px] text-muted">Start the connection from your AI app, like Claude or Cursor. It sends you back here to approve it.</p>
       </Frame>
     );
   if (session === undefined) return <Frame>{null}</Frame>;
@@ -123,7 +123,7 @@ export function Authorize({ config }: { config: SupaConfig }) {
   return (
     <Frame>
       <div className="flex flex-col gap-1.5">
-        <h1 className="aw-h3 mb-0!">Connect {app?.name ?? "this app"} to Arrowsterr</h1>
+        <h1 className="aw-h3 mb-0">Connect {app?.name ?? "this app"} to Arrowsterr</h1>
         {app ? (
           <p className="aw-small">
             It will send you back to <strong className="text-ink">{app.host}</strong>.
@@ -143,7 +143,7 @@ export function Authorize({ config }: { config: SupaConfig }) {
         </div>
       ) : null}
       {error ? <ErrorNote error={error} /> : null}
-      <div className="flex flex-col gap-2 text-[14px] text-body">
+      <div className="flex flex-col gap-2 text-[14px] text-muted">
         <span className="font-medium text-ink">It will be able to:</span>
         <ul className="aw-list aw-list--tight aw-list--dots">
           <li>Read your AI visibility, competitors, prompts and cited sources</li>
@@ -156,7 +156,7 @@ export function Authorize({ config }: { config: SupaConfig }) {
       ) : spaces.length === 0 ? (
         <p className="aw-callout text-[14px]">You need to be an admin of a workspace to connect apps. Ask a workspace admin to connect it, or to make you an admin.</p>
       ) : (
-        <label className="flex flex-col gap-1 text-[13px] text-body">
+        <label className="flex flex-col gap-1 text-[13px] text-muted">
           Workspace
           <Dropdown label="Workspace" value={ws} onChange={setWs} className="aw-dropdown--field w-full" disabled={spaces.length === 1} options={spaces.map((w) => ({ id: w.id, label: w.name }))} />
         </label>

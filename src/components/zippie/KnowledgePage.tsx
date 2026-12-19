@@ -306,7 +306,7 @@ function Page({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted: () => void }) 
           setName(e.target.value);
           if (body !== null) save({ name: e.target.value, content: body });
         }}
-        className="zp-kn-title tw-bare"
+        className="zp-kn-title aw-bare"
       />
       {error ? <ErrorNote error={error} className="mt-2" /> : null}
       <div className="zp-filebox">
@@ -321,7 +321,7 @@ function Page({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted: () => void }) 
               setBody(e.target.value);
               save({ name, content: e.target.value });
             }}
-            className="zp-filebox__edit zp-filebox__edit--prose tw-bare"
+            className="zp-filebox__edit zp-filebox__edit--prose aw-bare"
           />
         ) : (
           <div className="zp-md">{body.trim() ? <Markdown text={body} /> : <p className="text-faint">Nothing here yet.</p>}</div>

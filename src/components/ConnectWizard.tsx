@@ -193,7 +193,7 @@ export function ConnectWizard({
     <Modal title={spec?.label ?? "CMS"} onClose={onClose} width="max-w-xl">
       {done ? (
         <div className="flex flex-col gap-4">
-          <p className="text-[14px] text-body">
+          <p className="text-[14px] text-muted">
             Arrowsterr can now publish to {done.c.name}. {done.check}.
           </p>
           {done.c.kind === "wordpress" ? (
@@ -246,7 +246,7 @@ export function ConnectWizard({
         </div>
       ) : spec.id === "wordpress" && !manual ? (
         <form onSubmit={approveInWordPress} className="flex flex-col gap-4">
-          <p className="text-[14px] text-body">Approve Arrowsterr in WordPress. It takes one click, and you can remove it any time under Users → Profile in WordPress.</p>
+          <p className="text-[14px] text-muted">Approve Arrowsterr in WordPress. It takes one click, and you can remove it any time under Users → Profile in WordPress.</p>
           <ol className="zp-wiz-steps">
             <li>Type your site address.</li>
             <li>Click Connect with WordPress. In the WordPress window, sign in if asked, then click Yes, I approve of this connection.</li>
@@ -254,7 +254,7 @@ export function ConnectWizard({
           </ol>
           <label className="flex flex-col gap-1.5">
             <span className="aw-label">Site address</span>
-            <input autoFocus value={form.siteUrl ?? ""} onChange={(e) => setForm({ ...form, siteUrl: e.target.value })} placeholder="example.com" className="aw-input py-2! text-[14px]!" />
+            <input autoFocus value={form.siteUrl ?? ""} onChange={(e) => setForm({ ...form, siteUrl: e.target.value })} placeholder="example.com" className="aw-input py-2 text-[14px]" />
           </label>
           {error ? <ErrorNote error={error} /> : null}
           <div className="flex items-center justify-between gap-2">
@@ -273,11 +273,11 @@ export function ConnectWizard({
         </form>
       ) : isSignIn(spec.id) && oauth[spec.id] && !manual ? (
         <div className="flex flex-col gap-4">
-          <p className="text-[14px] text-body">{SIGN_IN[spec.id].blurb}</p>
+          <p className="text-[14px] text-muted">{SIGN_IN[spec.id].blurb}</p>
           {spec.id === "shopify" ? (
             <label className="flex flex-col gap-1.5">
               <span className="aw-label">Store address</span>
-              <input autoFocus value={form.shop ?? ""} onChange={(e) => setForm({ ...form, shop: e.target.value })} placeholder="acme.myshopify.com" className="aw-input py-2! text-[14px]!" />
+              <input autoFocus value={form.shop ?? ""} onChange={(e) => setForm({ ...form, shop: e.target.value })} placeholder="acme.myshopify.com" className="aw-input py-2 text-[14px]" />
             </label>
           ) : null}
           {error ? <ErrorNote error={error} /> : null}
@@ -297,7 +297,7 @@ export function ConnectWizard({
         </div>
       ) : (
         <form onSubmit={connect} className="flex flex-col gap-4">
-          <p className="text-[14px] text-body">{guide.blurb}</p>
+          <p className="text-[14px] text-muted">{guide.blurb}</p>
           <ol className="zp-wiz-steps">
             {guide.steps.map((s) => (
               <li key={s}>{s}</li>
@@ -316,7 +316,7 @@ export function ConnectWizard({
                 value={form[f.id] ?? ""}
                 onChange={(e) => setForm({ ...form, [f.id]: e.target.value })}
                 placeholder={f.placeholder}
-                className="aw-input py-2! text-[14px]!"
+                className="aw-input py-2 text-[14px]"
               />
               {i === 0 && link ? (
                 <a href={link.href} target="_blank" rel="noopener noreferrer" className="aw-btn aw-btn--secondary aw-btn--sm mt-1 self-start">

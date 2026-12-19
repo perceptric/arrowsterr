@@ -134,7 +134,7 @@ export function ResearchPanel({ panel, days, auth, canEdit, siteOf, url, onClose
                   <thead>
                     <tr>
                       <th>Keyword</th>
-                      <th className="w-24 text-right!">Searches</th>
+                      <th className="w-24 text-right">Searches</th>
                       <th className="w-24">Difficulty</th>
                       <th className="w-24" aria-label="Add to your Calendar" />
                     </tr>

@@ -313,7 +313,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
         <thead>
           <tr>
             <th>Keyword</th>
-            <th className="w-20 text-right!">Volume</th>
+            <th className="w-20 text-right">Volume</th>
             <th className="w-16">KD</th>
           </tr>
         </thead>
@@ -419,7 +419,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
                   type="button"
                   aria-pressed={on}
                   onClick={() => setGroup(g.word || null)}
-                  className={`flex items-baseline justify-between gap-3 border-b border-rule-faint px-4 py-2 text-left text-[13px] last:border-b-0 ${on ? "bg-brand-pale font-medium text-ink" : "text-body hover:bg-surface-2"}`}
+                  className={`flex items-baseline justify-between gap-3 border-b border-rule-faint px-4 py-2 text-left text-[13px] last:border-b-0 ${on ? "bg-brand-pale font-medium text-ink" : "text-muted hover:bg-surface-2"}`}
                 >
                   <span className="min-w-0 truncate">{g.word || "All keywords"}</span>
                   <span className="aw-num shrink-0 text-muted">{g.count.toLocaleString("en-US")}</span>
@@ -579,8 +579,8 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
                   <tr>
                     <th className="w-12">#</th>
                     <th>URL</th>
-                    <th className="w-32 text-right!">Visits / mo</th>
-                    <th className="w-32 text-right!">Keywords</th>
+                    <th className="w-32 text-right">Visits / mo</th>
+                    <th className="w-32 text-right">Keywords</th>
                     <th className="w-12" aria-label="Open" />
                   </tr>
                 </thead>

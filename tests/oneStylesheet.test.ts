@@ -21,6 +21,23 @@ test("no specificity tricks", () => {
   assert.equal(/:root\s+(:is\()?\.aw/.test(css), false, ":root added to a selector only to win");
 });
 
+test("component rules sit in the components layer, so a utility class always beats them", () => {
+  const start = css.indexOf("\n@layer components {\n");
+  assert.ok(start > 0, "globals.css wraps its rules in @layer components");
+  const before = css.slice(0, start);
+  // Above the layer: the tokens, the Tailwind theme and the base layer, nothing that styles a part.
+  const parts = before.split("\n").filter((l) => /^\.aw\b/.test(l));
+  assert.deepEqual(parts, []);
+});
+
+test("no class repeated to win", () => {
+  assert.deepEqual(css.match(/\.([\w-]+)\.\1(?![\w-])/g) ?? [], []);
+});
+
+test("no rule redefines a Tailwind utility", () => {
+  assert.equal(/\.aw \.text-body\b/.test(css), false, "text-body must mean the body color");
+});
+
 test("!important stays rare", () => {
   const count = css.match(/!important/g)?.length ?? 0;
   assert.ok(count <= 30, `${count} uses of !important. It is for print, reduced motion and beating an inline style.`);
@@ -32,6 +49,7 @@ test("each selector has one rule", () => {
   let depth = 0;
   const seen = new Map<string, number>();
   for (const line of css.split("\n")) {
+    if (line === "@layer components {") continue; // the layer that holds every rule is not a block of its own
     const opens = line.match(/\{/g)?.length ?? 0;
     const closes = line.match(/\}/g)?.length ?? 0;
     if (depth === 0 && /^[.:\[a-z*]/i.test(line) && line.includes("{") && !line.startsWith("@") && !line.startsWith(":where(")) {
@@ -77,4 +95,14 @@ test("screens use the Button component", () => {
     if (/<button\b[^>]*\sclassName="aw-btn aw-btn--(primary|secondary|ghost|danger)[^"]*"/.test(text)) found.push(f);
   }
   assert.deepEqual(found, []);
+});
+
+test("screens don't force Tailwind classes with !", () => {
+  // Since the rules sit in @layer components, a class wins without !. One stays where two classes on the same cell compete.
+  const root = new URL("../src/", import.meta.url);
+  const files = readdirSync(root, { recursive: true }).map(String).filter((f) => f.endsWith(".tsx"));
+  // A Tailwind class ending in "!": matches "text-[13px]!" and "mb-0!", not "x!" or "a.b!".
+  const forced = /(?<=[\s"'`])(?:[a-z0-9-]+:)*-?[a-z]+-[a-z0-9\-[\]./%#]*!(?=[\s"'`])/g;
+  const found = files.flatMap((f) => (readFileSync(new URL(f, root), "utf8").match(forced) ?? []).map((m) => `${f}: ${m}`));
+  assert.deepEqual(found, ["components/research/CalendarGrid.tsx: bg-brand-pale!"]);
 });

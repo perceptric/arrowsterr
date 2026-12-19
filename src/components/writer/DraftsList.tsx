@@ -101,7 +101,7 @@ export function DraftsList({ sb, auth, site, brandId, canEdit, onOpen }: { sb: S
           <p className="aw-small">Zippie writes every article for {site.domain}. Each one arrives ready to publish.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Input type="search" aria-label="Search drafts" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} className="w-56!" />
+          <Input type="search" aria-label="Search drafts" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} className="w-56" />
           <AddContent auth={auth} brandId={brandId} canEdit={canEdit} onAdded={(id) => (id ? onOpen({ kind: "doc", id }) : void load())} />
           <NewDraft auth={auth} siteId={site.id} canEdit={canEdit} primary onStarted={(id) => onOpen({ kind: "piece", id })} />
         </div>

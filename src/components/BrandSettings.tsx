@@ -49,7 +49,7 @@ export function BrandSettings({
   return (
     <div className="flex flex-col gap-6">
       {brands.length > 1 ? (
-        <label className="flex items-center gap-2 text-[13px] text-body">
+        <label className="flex items-center gap-2 text-[13px] text-muted">
           <span className="aw-label">Brand</span>
           <Dropdown label="Brand" value={brand.id} onChange={onBrand} className="aw-dropdown--sm" options={brands.map((b) => ({ id: b.id, label: b.name }))} />
         </label>
@@ -187,12 +187,12 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
         </div>
         {can ? (
           s.slack ? (
-            <button type="button" className="aw-text-link self-start text-[13px] text-neg!" onClick={() => setAsking(true)}>
+            <button type="button" className="aw-text-link self-start text-[13px] text-neg" onClick={() => setAsking(true)}>
               Disconnect
             </button>
           ) : (
             <div className="flex flex-col gap-2">
-              <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.slack.com/services/…" aria-label="Slack webhook URL" className="aw-input py-2! text-[14px]!" />
+              <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.slack.com/services/…" aria-label="Slack webhook URL" className="aw-input py-2 text-[14px]" />
               <Button variant="primary" size="sm" className="self-start" disabled={!url.trim() || Boolean(busy)} onClick={() => act("slack", { action: "brandSlack", url }, "Connected. Check Slack for a test message.")}>
                 {busy === "slack" ? "Testing..." : "Connect and send a test"}
               </Button>

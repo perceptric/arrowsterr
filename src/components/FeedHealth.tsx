@@ -74,7 +74,7 @@ export function FeedHealth({ auth, brandId, canEdit, onCatalog }: { auth: RunAut
     return (
       <Card title="Product feed health">
         <div className="flex flex-col gap-3 p-5">
-          <p className="text-[14px] text-body">Connect Google Merchant Center to see which products Google holds back and the missing details that keep items out of AI shopping answers.</p>
+          <p className="text-[14px] text-muted">Connect Google Merchant Center to see which products Google holds back and the missing details that keep items out of AI shopping answers.</p>
           {data.ready === false ? <p className="aw-small">Google sign-in is not set up on the server yet.</p> : null}
           {canEdit ? (
             <Button variant="primary" size="sm" className="self-start" disabled={data.ready === false} onClick={onCatalog}>

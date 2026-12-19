@@ -542,7 +542,7 @@ export function PlainEditor({
             }}
             placeholder="Untitled"
             aria-label="Article title"
-            className="tw-bare aw-doc-title"
+            className="aw-bare aw-doc-title"
           />
         ) : hasH1 ? null : (
           <input
@@ -593,7 +593,7 @@ const ICON = {
 function ImagePanel({ editor, alt, caption }: { editor: Editor; alt: string; caption: string }) {
   const id = useId();
   const set = (attrs: { alt: string } | { caption: string }) => editor.chain().updateAttributes("image", attrs).run();
-  const input = "aw-input h-8! min-w-0 flex-1 py-0! text-[13px]!";
+  const input = "aw-input h-8 min-w-0 flex-1 py-0 text-[13px]";
   return (
     <div className="aw-props w-full border-t border-rule-faint" role="group" aria-label="Image">
       <div className="aw-props__row">
@@ -701,7 +701,7 @@ function PlainToolbar({ editor, onImage, onComment }: { editor: Editor; onImage:
             onKeyDown={(e) => e.key === "Escape" && setLink(null)}
             placeholder="https://"
             aria-label="Link to"
-            className="aw-input h-8! w-56 py-0! text-[13px]!"
+            className="aw-input h-8 w-56 py-0 text-[13px]"
           />
           <Button type="submit" variant="secondary" size="sm">
             Add link

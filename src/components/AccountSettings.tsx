@@ -16,7 +16,7 @@ import { errorText } from "@/lib/errors";
 /** A saved note or an error, shown at the top of a settings page. */
 function Status({ error, saved }: { error: string; saved: string }) {
   if (error) return <ErrorNote error={error} />;
-  if (saved) return <p className="aw-callout text-[15px]!">{saved}</p>;
+  if (saved) return <p className="aw-callout text-[15px]">{saved}</p>;
   return null;
 }
 
@@ -91,7 +91,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
       <Status error={error} saved={saved} />
 
       <section className="flex flex-col gap-3">
-        <span className="aw-label mb-0!">Photo</span>
+        <span className="aw-label mb-0">Photo</span>
         <div className="flex items-center gap-4">
           <PersonAvatar src={profile?.avatar} name={fullName || email} size={56} />
           {profile === null ? (
@@ -180,7 +180,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
           }, `We sent a link to ${email.trim()}. Open it to finish the change. Until then you still sign in with ${user.email}.`);
         }}
       >
-        <label className="aw-label mb-0!" htmlFor="pf-email">
+        <label className="aw-label mb-0" htmlFor="pf-email">
           Email
         </label>
         <div className="flex gap-3">
@@ -248,7 +248,7 @@ function PasskeySection({ sb }: { sb: SupabaseClient }) {
                   Added {when(k.created_at)} · last used {when(k.last_used_at)}
                 </span>
               </span>
-              <BusyButton className="aw-text-link text-[13px] text-neg!" onClick={() => remove(k.id)} done={null}>
+              <BusyButton className="aw-text-link text-[13px] text-neg" onClick={() => remove(k.id)} done={null}>
                 Remove
               </BusyButton>
             </li>
@@ -434,13 +434,13 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
               }, "2-step sign-in is on. You will need a code each time you sign in.");
             }}
           >
-            <p className="text-[14px] text-body">1. Scan this with your authenticator app.</p>
+            <p className="text-[14px] text-muted">1. Scan this with your authenticator app.</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={setup.qr} alt="QR code for your authenticator app" width={176} height={176} className="rounded-aw border border-rule bg-white p-2" />
             <p className="text-[13px] text-muted">
               Can&apos;t scan? Type this key: <code className="aw-mono break-all text-ink">{setup.secret}</code>
             </p>
-            <label className="text-[14px] text-body" htmlFor="sec-code">
+            <label className="text-[14px] text-muted" htmlFor="sec-code">
               2. Enter the 6-digit code it shows.
             </label>
             <div className="flex gap-3">
@@ -562,10 +562,10 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
     } else recordUndo({ label: "the email change", undo: () => set(was, next), redo: () => set(next, was) });
   }
 
-  if (prefs === null) return <p className="aw-callout max-w-xl text-[15px]!">Email choices turn on once supabase/035_notifications.sql has been run in Supabase → SQL Editor. Until then, every email is on.</p>;
+  if (prefs === null) return <p className="aw-callout max-w-xl text-[15px]">Email choices turn on once supabase/035_notifications.sql has been run in Supabase → SQL Editor. Until then, every email is on.</p>;
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <p className="text-[15px] text-body">
+      <p className="text-[15px] text-muted">
         Emails from <strong className="text-ink">{wsName}</strong>, sent to you only. Each person in the workspace picks their own.
       </p>
       {error ? <ErrorNote error={error} /> : null}

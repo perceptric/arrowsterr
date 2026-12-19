@@ -42,7 +42,7 @@ export function DayPanel({
         <h3 className="aw-h4">Content</h3>
         <ul className="flex flex-col gap-2">
           {items.map((i) => (
-            <li key={i.id} className="aw-frame flex items-center gap-2 border-l-4! pr-3" style={{ borderLeftColor: i.stage ? STAGE_COLORS[i.stage] : "var(--faint)" }}>
+            <li key={i.id} className="aw-frame flex items-center gap-2 border-l-4 pr-3" style={{ borderLeftColor: i.stage ? STAGE_COLORS[i.stage] : "var(--faint)" }}>
               <button type="button" onClick={() => onOpen(i.id)} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-brand-pale/60">
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate text-[15px] font-medium text-ink">{i.keyword}</span>
@@ -74,8 +74,8 @@ export function DayPanel({
               setDraft("");
             }}
           >
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a keyword" aria-label="Add content" className="aw-input h-11! flex-1 py-0!" />
-            <Button type="submit" variant="primary" className="h-11! py-0!" disabled={!draft.trim()}>
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a keyword" aria-label="Add content" className="aw-input h-11 flex-1 py-0" />
+            <Button type="submit" variant="primary" className="h-11 py-0" disabled={!draft.trim()}>
               Add
             </Button>
           </form>

@@ -42,7 +42,7 @@ export function PicksCard({ picks, canEdit, onSend }: { picks: Pick[]; canEdit: 
     <ol className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-white" aria-label="Top picks">
       {picks.map((p, i) => (
         <li key={p.item_id} className="flex items-center gap-3.5 px-4 py-3.5 not-first:border-t not-first:border-rule-faint">
-          <span className={`aw-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${i ? "bg-surface-2 text-body" : "bg-brand text-white"}`}>{i + 1}</span>
+          <span className={`aw-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${i ? "bg-surface-2 text-muted" : "bg-brand text-white"}`}>{i + 1}</span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-[15px] font-medium text-ink [overflow-wrap:anywhere]">{p.keyword}</span>
             <span className="text-[13px] text-muted">{p.why}</span>
@@ -137,7 +137,7 @@ export function PieceCard({ itemId, keyword, api, auth, canEdit, onSend, publish
             </span>
           </span>
         </span>
-        {publish ? <span className="pl-[42px] text-[13px] text-body">Pick the site, draft or live, and the date. Nothing goes out until you press Publish there.</span> : null}
+        {publish ? <span className="pl-[42px] text-[13px] text-muted">Pick the site, draft or live, and the date. Nothing goes out until you press Publish there.</span> : null}
         <span className="flex gap-2 pl-[42px]">
           <Button variant="secondary" size="sm" onClick={() => goTo(`/drafts?item=${itemId}`)}>
             Open
@@ -233,7 +233,7 @@ function OutlineCard({ outline: o, title, itemId, keyword, auth, canEdit, onSend
                     value={s.h2}
                     placeholder="Heading people search for"
                     onChange={(e) => set(i, { h2: e.target.value })}
-                    className="tw-bare zp-outline__input min-w-0 flex-1 text-[15px] font-medium"
+                    className="aw-bare zp-outline__input min-w-0 flex-1 text-[15px] font-medium"
                   />
                   <button type="button" className="aw-iconbtn aw-iconbtn--sm" aria-label="Move up" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>
                     <Icon d={I.arrowUp} size={14} />
@@ -260,7 +260,7 @@ function OutlineCard({ outline: o, title, itemId, keyword, auth, canEdit, onSend
                         value={h}
                         placeholder="Subheading"
                         onChange={(e) => set(i, { h3: s.h3.map((x, j) => (j === k ? e.target.value : x)) })}
-                        className="tw-bare zp-outline__input min-w-0 flex-1 text-[13px] text-body"
+                        className="aw-bare zp-outline__input min-w-0 flex-1 text-[13px] text-muted"
                       />
                       <button type="button" className="aw-iconbtn aw-iconbtn--sm" aria-label="Remove subheading" title="Remove subheading" onClick={() => set(i, { h3: s.h3.filter((_, j) => j !== k) })}>
                         <Icon d={I.x} size={12} />
@@ -276,7 +276,7 @@ function OutlineCard({ outline: o, title, itemId, keyword, auth, canEdit, onSend
               ) : null}
               {!edit && visuals ? <VisualRows visuals={visuals[i] ?? []} /> : null}
               {(edit || !visuals ? s.blocks : []).map((b) => (
-                <span key={b.id} className={`inline-flex items-center gap-2 self-start rounded-aw bg-surface-2 px-2.5 py-1.5 text-[13px] ${b.off ? "text-muted line-through" : "text-body"}`}>
+                <span key={b.id} className={`inline-flex items-center gap-2 self-start rounded-aw bg-surface-2 px-2.5 py-1.5 text-[13px] ${b.off ? "text-muted line-through" : "text-muted"}`}>
                   <Icon d={I.box} size={14} />
                   {b.label}
                   {edit ? (
@@ -402,7 +402,7 @@ export function OutlineEditCard({ briefId, before, sections, why, auth, canEdit 
           <span className="aw-micro">Now</span>
           <ol className="flex flex-col gap-1.5">
             {before.map((h, i) => (
-              <li key={i} className={`flex gap-2.5 text-[14px] ${kept.has(i) ? "text-body" : "text-neg line-through decoration-1"}`}>
+              <li key={i} className={`flex gap-2.5 text-[14px] ${kept.has(i) ? "text-muted" : "text-neg line-through decoration-1"}`}>
                 <span className="aw-num w-4 shrink-0 text-muted">{i + 1}</span>
                 <span className="[overflow-wrap:anywhere]">{h}</span>
               </li>
@@ -556,7 +556,7 @@ export function ReviseCard({ docId, title, edits, canEdit, refresh, auth }: { do
         <div className="flex flex-col gap-1.5 border-t border-rule-faint px-4 py-3">
           <span className="text-[12px] font-medium text-muted">New meta tags</span>
           <span className="text-[14px] font-medium text-ink [overflow-wrap:anywhere]">{refresh.seo.title}</span>
-          <span className="text-[13px] text-body [overflow-wrap:anywhere]">{refresh.seo.description}</span>
+          <span className="text-[13px] text-muted [overflow-wrap:anywhere]">{refresh.seo.description}</span>
           {refresh.seo.why ? <span className="text-[12px] text-muted">{refresh.seo.why}</span> : null}
         </div>
       ) : null}

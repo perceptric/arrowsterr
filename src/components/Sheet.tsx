@@ -327,7 +327,7 @@ function ColumnMenu<T>({
           Hide column
         </button>
         {col.onRemove ? (
-          <button type="button" className="aw-pop__item text-neg!" onClick={() => (col.onRemove!(), onClose())}>
+          <button type="button" className="aw-pop__item text-neg" onClick={() => (col.onRemove!(), onClose())}>
             Delete column
           </button>
         ) : null}
@@ -401,7 +401,7 @@ function TextEditor<T>({ row, col, init, onSave, onDone }: { row: T; col: Col<T>
           onDone();
         }
       }}
-      className="aw-sheet__input"
+      className="aw-sheet__input aw-bare"
     />
   );
 }
@@ -1214,7 +1214,7 @@ export function Sheet<T>({
                   <th
                     key={c.id}
                     style={sized(c)}
-                    className={`relative ${stickyCls(c)} ${box && j + off >= box.c0 && j + off <= box.c1 ? "is-col-on" : ""}`}
+                    className={`${stickyCls(c) || "relative"} ${box && j + off >= box.c0 && j + off <= box.c1 ? "is-col-on" : ""}`}
                     aria-sort={on ? (sort.desc ? "descending" : "ascending") : "none"}
                   >
                     <span className="flex items-center gap-1">

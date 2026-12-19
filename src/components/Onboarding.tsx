@@ -419,7 +419,7 @@ function KitStep({ auth, website, agency, agencySite, onClose }: { auth: RunAuth
         <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!draft.trim()}>
           Learn my brand
         </Button>
-        <button type="button" className="aw-text-link self-start text-muted!" onClick={onClose}>
+        <button type="button" className="aw-text-link self-start text-muted" onClick={onClose}>
           Skip for now
         </button>
       </WelcomeCard>
@@ -518,7 +518,7 @@ function StepHead({ n, logo, kicker, title, children }: { n?: number; logo?: Rea
         {kicker}
       </span>
       <h1 className="aw-onb__title">{title}</h1>
-      {children ? <p className="max-w-2xl text-[15px] text-body">{children}</p> : null}
+      {children ? <p className="max-w-2xl text-[15px] text-muted">{children}</p> : null}
     </div>
   );
 }
@@ -528,7 +528,7 @@ function Footer({ onBack, next, onNext, disabled, note, quick }: { onBack?: () =
   return (
     <div className="aw-onb__foot">
       {onBack ? (
-        <button type="button" className="aw-text-link text-muted!" onClick={onBack}>
+        <button type="button" className="aw-text-link text-muted" onClick={onBack}>
           ← Back
         </button>
       ) : (
@@ -561,8 +561,8 @@ function WelcomeCard({ step, title, lead, children, onSubmit }: { step: string; 
     >
       <span className="aw-onb__kicker">{step}</span>
       <div className="flex flex-col gap-2">
-        <h1 className="aw-h2 mb-0!">{title}</h1>
-        {lead ? <p className="text-[15px] text-body">{lead}</p> : null}
+        <h1 className="aw-h2 mb-0">{title}</h1>
+        {lead ? <p className="text-[15px] text-muted">{lead}</p> : null}
       </div>
       {children}
     </form>
@@ -597,7 +597,7 @@ function AboutStep({ step, init, onBack, onNext }: { step: string; init: About; 
     <WelcomeCard step={step} title="Company" onSubmit={() => ok && onNext({ role, size, type })}>
       <div className="flex flex-col gap-1.5">
         <span className="aw-label">Role</span>
-        <Dropdown label="Your role" value={role} onChange={setRole} placeholder="Pick one" className="aw-dropdown--field h-11! w-full" options={ROLES.map((r) => ({ id: r, label: r }))} />
+        <Dropdown label="Your role" value={role} onChange={setRole} placeholder="Pick one" className="aw-dropdown--field h-11 w-full" options={ROLES.map((r) => ({ id: r, label: r }))} />
       </div>
       <div className="flex flex-col gap-1.5">
         <span className="aw-label">Company size</span>
@@ -623,7 +623,7 @@ function AboutStep({ step, init, onBack, onNext }: { step: string; init: About; 
         Continue
       </Button>
       {onBack ? (
-        <button type="button" className="aw-text-link self-start text-muted!" onClick={onBack}>
+        <button type="button" className="aw-text-link self-start text-muted" onClick={onBack}>
           ← Back
         </button>
       ) : null}
@@ -640,7 +640,7 @@ function WorkspaceStep({ step, init, onBack, onNext }: { step: string; init: str
         Continue
       </Button>
       {onBack ? (
-        <button type="button" className="aw-text-link self-start text-muted!" onClick={onBack}>
+        <button type="button" className="aw-text-link self-start text-muted" onClick={onBack}>
           ← Back
         </button>
       ) : null}
@@ -662,8 +662,8 @@ function SiteStep(p: { seo: boolean; website: string; setWebsite: (v: string) =>
       <form onSubmit={p.onSubmit} className="aw-frame aw-onb__hero">
         <div className="flex flex-col gap-6 p-7 sm:p-10">
           <span className="aw-onb__kicker">Brand setup</span>
-          <h1 className="aw-h2 mb-0!">{p.seo ? "Keyword research" : "AI visibility"}</h1>
-          <p className="text-[16px] text-body">{p.seo ? "Find the keywords that bring you buyers." : "Track your brand in AI search."} Our AI analyst researches your business on its own, then picks the buying topics and prompts worth tracking.</p>
+          <h1 className="aw-h2 mb-0">{p.seo ? "Keyword research" : "AI visibility"}</h1>
+          <p className="text-[16px] text-muted">{p.seo ? "Find the keywords that bring you buyers." : "Track your brand in AI search."} Our AI analyst researches your business on its own, then picks the buying topics and prompts worth tracking.</p>
           <div>
             <label className="aw-label" htmlFor="website">
               Website
@@ -713,7 +713,7 @@ function TopicsStep({ name, logo, topics, setTopics, onBack, onNext, quick }: { 
                   <input type="checkbox" aria-label={`Track ${t.topic}`} checked={t.on} onChange={(e) => setTopics(topics.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} className="h-4 w-4 accent-[#0943B0]" />
                 </td>
                 <td>
-                  <input aria-label="Topic" value={t.topic} onChange={(e) => setTopics(topics.map((x, j) => (j === i ? { ...x, topic: e.target.value } : x)))} className="aw-onb__cell font-medium text-ink!" />
+                  <input aria-label="Topic" value={t.topic} onChange={(e) => setTopics(topics.map((x, j) => (j === i ? { ...x, topic: e.target.value } : x)))} className="aw-onb__cell font-medium text-ink" />
                 </td>
                 <td>
                   <span className="aw-tag">{kindLabel(t.kind)}</span>
@@ -797,7 +797,7 @@ function PromptsStep(p: { plan: PlanTopic[]; setPlan: (v: PlanTopic[]) => void; 
                           set(ti, pi, { text: e.target.value });
                         }}
                         aria-label="Prompt"
-                        className="aw-onb__cell resize-none text-ink!"
+                        className="aw-onb__cell resize-none text-ink"
                       />
                     </span>
                   </td>
@@ -829,10 +829,10 @@ export function DoneStep({ name, logo, seo, engines, prompts, checking, onExit }
       <span className="aw-onb__kicker">Setup</span>
       <h1 className="aw-onb__title">{seo ? name || "Brand" : "First check"}</h1>
       {seo ? (
-        <p className="text-[16px] text-body">{name || "Your brand"} is ready. Open the Content Plan and click Build to plan 12 weeks of revenue-driven content.</p>
+        <p className="text-[16px] text-muted">{name || "Your brand"} is ready. Open the Content Plan and click Build to plan 12 weeks of revenue-driven content.</p>
       ) : (
         <>
-          <p className="text-[16px] text-body">
+          <p className="text-[16px] text-muted">
             {left
               ? `We are asking ${prompts} prompts on ${engines.length} AI models right now. Results fill in as each one answers, in about 10 minutes. You can leave this page while it runs.`
               : `Every AI model answered your ${prompts} prompts. Your dashboard is ready.`}

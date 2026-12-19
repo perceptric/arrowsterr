@@ -296,7 +296,7 @@ function Plan({
               <p className="aw-small">Every piece for {site.domain}: who has it, where it stands and when it&apos;s due.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Input type="search" aria-label="Search pieces" placeholder="Search" value={filter.q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} className="w-56!" />
+              <Input type="search" aria-label="Search pieces" placeholder="Search" value={filter.q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} className="w-56" />
               {canEdit ? <NewPiece siteId={site.id} workspaceId={workspaceId} onAdded={load} /> : null}
             </div>
           </header>
@@ -443,7 +443,7 @@ function Toolbar({
           </span>
         ))}
         {canEdit && naming !== null ? (
-          <Input autoFocus aria-label="View name" placeholder="Name this view" value={naming} maxLength={60} onChange={(e) => setNaming(e.target.value)} onBlur={finish} onKeyDown={(e) => e.key === "Enter" && finish()} className="w-44! h-8!" />
+          <Input autoFocus aria-label="View name" placeholder="Name this view" value={naming} maxLength={60} onChange={(e) => setNaming(e.target.value)} onBlur={finish} onKeyDown={(e) => e.key === "Enter" && finish()} className="w-44 h-8" />
         ) : null}
         {canEdit && naming === null ? (
           <Button variant="ghost" size="sm" onClick={() => setNaming("")}>
@@ -478,7 +478,7 @@ function NewPiece({ siteId, workspaceId, onAdded }: { siteId: string; workspaceI
         Add piece
       </Button>
     );
-  return <Input autoFocus aria-label="New piece keyword" placeholder="Keyword for the piece" value={keyword} onChange={(e) => setKeyword(e.target.value)} onBlur={add} onKeyDown={(e) => e.key === "Enter" && add()} className="w-64!" />;
+  return <Input autoFocus aria-label="New piece keyword" placeholder="Keyword for the piece" value={keyword} onChange={(e) => setKeyword(e.target.value)} onBlur={add} onKeyDown={(e) => e.key === "Enter" && add()} className="w-64" />;
 }
 
 // ─────────────── cluster page ───────────────
@@ -544,7 +544,7 @@ function ClusterView({
           </span>
         </div>
       </header>
-      <div className="aw-props-list mb-0!">
+      <div className="aw-props-list mb-0">
         <div className="aw-prop">
           <span className="aw-prop__name">Owner</span>
           <span className="aw-prop__value flex-1">
