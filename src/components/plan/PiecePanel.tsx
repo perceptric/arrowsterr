@@ -68,25 +68,25 @@ export function PiecePanel({
     >
       <div className="flex flex-col gap-6">
         <div className="aw-props-list mb-0">
-          <Prop name="Status">
+          <Prop name="Status" icon="status">
             <StatusPicker value={item.task_status} disabled={!canEdit} onChange={(v) => save({ task_status: v })} />
           </Prop>
-          <Prop name="Assignee">
+          <Prop name="Assignee" icon="user">
             <AssigneePicker item={item} people={people} disabled={!canEdit} onChange={(k) => onAssign(item, k)} />
           </Prop>
-          <Prop name="Reviewer">
+          <Prop name="Reviewer" icon="eye">
             <PersonPicker label="Reviewer" value={item.reviewer_id} people={people} disabled={!canEdit} onChange={(v) => save({ reviewer_id: v })} />
           </Prop>
-          <Prop name="Start">
+          <Prop name="Start" icon="calendar">
             <DateField label="Start" value={item.start_date ?? ""} disabled={!canEdit} onChange={(v) => save({ start_date: v })} />
           </Prop>
-          <Prop name="Due">
+          <Prop name="Due" icon="clock">
             <DateField label="Due" value={item.due_date ?? ""} disabled={!canEdit} onChange={(v) => save({ due_date: v })} />
           </Prop>
-          <Prop name="Priority">
+          <Prop name="Priority" icon="alert">
             <PriorityPicker value={item.priority} disabled={!canEdit} onChange={(v) => save({ priority: v })} />
           </Prop>
-          <Prop name="Cluster">
+          <Prop name="Cluster" icon="layers">
             <Dropdown label="Cluster" value={item.cluster_id ?? ""} options={clusterOptions} disabled={!canEdit} onChange={(v) => save({ cluster_id: v || null })} />
             {item.cluster_id ? (
               <button type="button" className="aw-text-link shrink-0 text-[12px]" onClick={() => onCluster(item.cluster_id!)}>
@@ -94,10 +94,10 @@ export function PiecePanel({
               </button>
             ) : null}
           </Prop>
-          <Prop name="Waits on">
+          <Prop name="Waits on" icon="chain">
             <Dropdown label="Waits on" value={item.waits_on ?? ""} options={waitsOptions} disabled={!canEdit} onChange={(v) => save({ waits_on: v || null })} />
           </Prop>
-          <Prop name="Labels">
+          <Prop name="Labels" icon="tag">
             <ChipsInput label="Add label" placeholder="Add label" empty="Add label" values={item.labels} maxLength={LABEL_MAX} disabled={!canEdit} onChange={(labels) => save({ labels })} />
           </Prop>
         </div>

@@ -4,6 +4,7 @@
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 import { errorText, splitRef } from "@/lib/errors";
 import { BrandLogo } from "./BrandLogo";
+import { NavIcon } from "./NavIcon";
 
 export const favicon = (domain: string) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
 export const guessDomain = (name: string) => `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}.com`;
@@ -171,11 +172,14 @@ export function Chip({ on, onClick, className = "", children, title }: { on?: bo
   );
 }
 
-/** One property row, Notion style: a muted name on the left, the value on the right. `top` lines the name up with the first line of a tall value. */
-export function Prop({ name, top = false, children }: { name: string; top?: boolean; children: React.ReactNode }) {
+/** One property row, Notion style: an icon and a muted name on the left, the value on the right. `top` lines the name up with the first line of a tall value. */
+export function Prop({ name, icon, top = false, children }: { name: string; icon?: string; top?: boolean; children: React.ReactNode }) {
   return (
     <div className={`aw-prop ${top ? "aw-prop--top" : ""}`.trim()}>
-      <span className="aw-prop__name">{name}</span>
+      <span className="aw-prop__name">
+        {icon ? <NavIcon name={icon} /> : null}
+        {name}
+      </span>
       <span className="aw-prop__value flex-1">{children}</span>
     </div>
   );

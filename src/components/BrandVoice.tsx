@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { cleanVoice, MAX_URLS, sampleUrls, type BrandVoice, type VoiceRow } from "@/lib/brandVoice";
 import type { RunAuth } from "@/lib/runner";
 import { post } from "./research/shared";
+import { NavIcon } from "./NavIcon";
 import { Button, ChipsInput, ErrorNote, IconButton, Prop, Thinking } from "./ui";
 import { errorText } from "@/lib/errors";
 
@@ -151,28 +152,31 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
       {distilling ? <Thinking text="Reading your pages..." /> : null}
 
       <div className="aw-props-list">
-        <Prop name="Tone" top>
+        <Prop name="Tone" icon="voice" top>
           <ChipsInput label="Add a tone word" values={voice.tone} max={5} maxLength={24} disabled={off} onChange={(v) => edit("tone", v)} />
         </Prop>
-        <Prop name="Sentence length" top>
+        <Prop name="Sentence length" icon="lines" top>
           <textarea className="aw-prop__text aw-bare" rows={1} placeholder="Empty" maxLength={200} disabled={off} aria-label="Sentence length" value={voice.sentences} onChange={(e) => edit("sentences", e.target.value)} />
         </Prop>
-        <Prop name="Words to use" top>
+        <Prop name="Words to use" icon="tick" top>
           <ChipsInput label="Add a word to use" values={voice.use} max={20} disabled={off} onChange={(v) => edit("use", v)} />
         </Prop>
-        <Prop name="Words to avoid" top>
+        <Prop name="Words to avoid" icon="x" top>
           <ChipsInput label="Add a word to avoid" values={voice.avoid} max={20} disabled={off} onChange={(v) => edit("avoid", v)} />
         </Prop>
-        <Prop name="Brand names" top>
+        <Prop name="Brand names" icon="tag" top>
           <textarea className="aw-prop__text aw-bare" rows={1} placeholder="Empty" maxLength={300} disabled={off} aria-label="Brand and product names" value={voice.naming} onChange={(e) => edit("naming", e.target.value)} />
         </Prop>
-        <Prop name="Target reader" top>
+        <Prop name="Target reader" icon="user" top>
           <textarea className="aw-prop__text aw-bare" rows={1} placeholder="Empty" maxLength={300} disabled={off} aria-label="Target reader" value={voice.reader} onChange={(e) => edit("reader", e.target.value)} />
         </Prop>
       </div>
 
       <div className="flex items-baseline justify-between">
-        <h3 className="aw-h4">Writing samples</h3>
+        <h3 className="flex items-center gap-2 aw-h4">
+          <NavIcon name="doc" />
+          Writing samples
+        </h3>
         <span className="aw-num text-[12px] text-muted">
           {urls.length} / {MAX_URLS} links
         </span>
@@ -181,6 +185,9 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
         {urls.map((u) => (
           <div key={u} className="aw-prop">
             <span className="aw-prop__value flex-1">
+              <span className="text-muted">
+                <NavIcon name="sources" />
+              </span>
               <a className="aw-text-link truncate" href={u} target="_blank" rel="noopener noreferrer">
                 {shortUrl(u)}
               </a>
