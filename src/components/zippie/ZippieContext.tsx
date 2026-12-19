@@ -41,7 +41,7 @@ type Ctx = {
   /** The panel on the right, open or closed. Remembered on this device. */
   panel: boolean;
   setPanel: (open: boolean) => void;
-  send: (text: string, skillKey?: string | null, opts?: { here?: boolean; files?: PickedFile[] }) => void;
+  send: (text: string, skillKey?: string | null, opts?: { here?: boolean; files?: PickedFile[]; retry?: boolean }) => void;
   /** Send the last message again, after it failed: the failed turn comes off the screen first. */
   retry: () => void;
   openThread: (id: string) => void;
@@ -228,7 +228,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
   );
 
   const send = useCallback(
-    async (text: string, skillKey: string | null = null, opts: { here?: boolean; files?: PickedFile[] } = {}) => {
+    async (text: string, skillKey: string | null = null, opts: { here?: boolean; files?: PickedFile[]; retry?: boolean } = {}) => {
       const message = text.trim();
       if (!message || busy) return;
       if (!onZippiePage) setPanel(true);
@@ -248,7 +248,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
           method: "POST",
           signal: ctrl.signal,
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.token()}` },
-          body: JSON.stringify({ action: "send", workspaceId: auth.workspaceId, threadId, message, files, skill: skillKey, where: at && !onZippiePage ? at : at ? { brand: at.brand, page: at.page === "Writer" ? "Writer" : "Zippie" } : null }),
+          body: JSON.stringify({ action: "send", workspaceId: auth.workspaceId, threadId, message, files, skill: skillKey, retry: opts.retry === true, where: at && !onZippiePage ? at : at ? { brand: at.brand, page: at.page === "Writer" ? "Writer" : "Zippie" } : null }),
         });
         if (!res.ok || !res.body) {
           throw httpError(res.status, await res.json().catch(() => ({})));
@@ -299,7 +299,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
     if (at < 0 || busy) return;
     const last = messages[at];
     setMessages((all) => all.slice(0, at));
-    send(last.sent ?? last.text, lib.skills.find((s) => s.title === last.skill)?.key ?? null, { files: last.files });
+    send(last.sent ?? last.text, lib.skills.find((s) => s.title === last.skill)?.key ?? null, { files: last.files, retry: true });
   }, [busy, lib.skills, messages, send]);
 
   const value: Ctx = {

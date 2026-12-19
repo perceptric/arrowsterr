@@ -138,3 +138,31 @@ export function cleanHistory<T extends { role: string; content: unknown }>(turns
   }
   return out.map((t) => ({ role: t.role, content: t.role === "user" && t.blocks.length === 1 && t.blocks[0].type === "text" ? String(t.blocks[0].text) : t.blocks }));
 }
+
+/**
+ * What a chat agent does after one of Claude's turns:
+ *   tools     run the tools it called
+ *   continue  its reply hit max_tokens: ask it to go on from where it stopped
+ *   nudge     it ended with no words for the person yet (thinking used the turn): ask it to answer now, once
+ *   done      the reply is finished
+ */
+export function afterTurn(stop: string | null, wroteText: boolean, nudged: boolean, continued: number): "tools" | "continue" | "nudge" | "done" {
+  if (stop === "tool_use") return "tools";
+  if (stop === "max_tokens" && continued < 2) return "continue";
+  if (!wroteText && !nudged) return "nudge";
+  return "done";
+}
+
+/** A reply cut at max_tokens can end in a tool call with half its input; send back only the finished blocks. */
+export function cutReply<T extends { type: string }>(content: T[]): T[] {
+  return content.filter((b) => b.type !== "tool_use" && b.type !== "server_tool_use");
+}
+
+/** Resolve with `late()` when `work` takes longer than `ms`. The work itself keeps running. */
+export function withDeadline<T>(work: Promise<T>, ms: number, late: () => T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(late()), Math.max(0, ms));
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}

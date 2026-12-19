@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanHistory, replyText, requestBody, thinkingFix, thinkingOffFor, withoutThinking } from "../src/lib/claudeRequest.ts";
+import { afterTurn, cleanHistory, cutReply, withDeadline, replyText, requestBody, thinkingFix, thinkingOffFor, withoutThinking } from "../src/lib/claudeRequest.ts";
 
 test("a JSON request turns thinking off and keeps the schema, the cache marks and the token limit", () => {
   const b = requestBody("Write the brief.", { schema: { type: "object" }, prefix: "brand and research", system: "editor", maxTokens: 12000 }, "claude-sonnet-5-5");
@@ -104,4 +104,23 @@ test("cleanHistory keeps a finished tool round as it is", () => {
     { role: "assistant", content: [{ type: "text", text: "Two pieces." }] },
   ];
   assert.deepEqual(cleanHistory(turns), turns);
+});
+
+test("afterTurn: tools run, a cut reply goes on twice at most, a reply with no words gets one nudge", () => {
+  assert.equal(afterTurn("tool_use", false, false, 0), "tools");
+  assert.equal(afterTurn("max_tokens", true, false, 0), "continue");
+  assert.equal(afterTurn("max_tokens", true, false, 2), "done");
+  assert.equal(afterTurn("end_turn", false, false, 0), "nudge");
+  assert.equal(afterTurn("end_turn", false, true, 0), "done");
+  assert.equal(afterTurn("end_turn", true, false, 0), "done");
+});
+
+test("cutReply drops a half-written tool call and keeps the words", () => {
+  assert.deepEqual(cutReply([{ type: "text", text: "Checking" }, { type: "tool_use", id: "t", name: "x", input: {} }]), [{ type: "text", text: "Checking" }]);
+});
+
+test("withDeadline answers late() when the work is slow, and the work's result when it is quick", async () => {
+  const slow = new Promise<string>((r) => setTimeout(() => r("done"), 200));
+  assert.equal(await withDeadline(slow, 20, () => "late"), "late");
+  assert.equal(await withDeadline(Promise.resolve("quick"), 1000, () => "late"), "quick");
 });

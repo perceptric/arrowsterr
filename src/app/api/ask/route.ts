@@ -114,6 +114,8 @@ async function handle(request: Request) {
         }
         continue;
       }
+      // Zippie's own notes to itself (a cut reply, an empty one) are saved with no words: they stay out of sight.
+      if (m.role === "user" && !m.text) continue;
       const used = blocks.find((b) => b.type === "tool_use" && b.name === "use_skill") as (Block & { input?: { key?: string } }) | undefined;
       messages.push({ id: m.id, role: m.role, text: m.text, tools: blocks.filter((b) => b.type === "tool_use" && b.name !== "use_skill").map((b) => b.name ?? ""), cards: [], skill: used ? titleOf(used.input?.key) : undefined, created_at: m.created_at });
     }
@@ -121,6 +123,8 @@ async function handle(request: Request) {
     const shown: Out[] = [];
     for (const m of messages) {
       const prev = shown[shown.length - 1];
+      // A message sent again after a failed try (saved before Try again stopped saving it twice) shows once.
+      if (prev && prev.role === "user" && m.role === "user" && prev.text === m.text && !m.tools.length && !m.cards.length) continue;
       if (prev && prev.role === "assistant" && m.role === "assistant") {
         prev.text = [prev.text, m.text].filter(Boolean).join("\n\n");
         prev.tools.push(...m.tools);
@@ -206,7 +210,7 @@ async function handle(request: Request) {
         }
       : null;
     const naming = named ? nameChat(db, thread.id, message, named, line) : Promise.resolve();
-    const work = answer({ db, ws, userId, canEdit, threadId: thread.id, projectId: thread.project_id, where }, message, line, str(body.skill, 120) || null, files)
+    const work = answer({ db, ws, userId, canEdit, threadId: thread.id, projectId: thread.project_id, where }, message, line, str(body.skill, 120) || null, files, body.retry === true && Boolean(body.threadId))
       .then(() => true)
       .catch((e) => {
         const r = report(e, "api/ask");
