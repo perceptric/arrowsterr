@@ -14,7 +14,7 @@ v11 (December 2026) rebuilt the system on the model of Omniscient's: one token s
 
 ## Voice and copy
 Write like the Navigator: the friend in the passenger seat with the map open. Calm about the problem, glad about the win, always pointing somewhere.
-- 9th grade words, short sentences (8 to 14 words), "you" for the reader, "we" only for what Arrowsterr does.
+- 9th grade words and a warm, friendly tone. Mix short and longer sentences (most 12 to 25 words, as in `docs/agentic-writing.md`) and give each tip its reason. "You" for the reader, "we" only for what Arrowsterr does.
 - **Nouns for names.** Page titles, section and card headings, tabs, menu items, field labels and empty-state titles are short nouns: "Sources", "Competitors", "Fixes". Never a phrase or a question such as "Needs you" or "Who AI recommends". The line under the heading explains it.
 - **Verbs for buttons.** "Run check", "Add prompts", "Publish". An action keeps its name through the flow: "Publish" gives "Published".
 - Numbers over adjectives: "Named in 38% of answers". Digits for every number, "38%", "+6.1 pts", "#3", "$99/mo", "3,960".
