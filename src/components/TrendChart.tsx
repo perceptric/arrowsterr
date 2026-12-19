@@ -140,7 +140,7 @@ export function TrendChart({ points, lines, metric, mode, wide = false, legend =
                 onClick={() => setFocus(focus === l.name ? null : l.name)}
               >
                 <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: l.color, opacity: shade(l) }} />
-                {l.isYou ? `${l.name} (you)` : l.name}
+                {l.isYou && lines.some((x) => !x.isYou) ? `${l.name} (you)` : l.name}
               </button>
             </li>
           ))}

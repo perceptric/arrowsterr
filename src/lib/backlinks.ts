@@ -19,6 +19,9 @@ export type BacklinkRow = {
 
 export type AnchorRow = { anchor: string; domains: number; backlinks: number; firstSeen: string | null };
 
+/** A count in a breakdown, like "blogs" and 30,492. */
+export type Share = { name: string; count: number };
+
 export type BacklinkReport = {
   target: string;
   scope: "domain" | "page";
@@ -26,7 +29,10 @@ export type BacklinkReport = {
   backlinks: number;
   domains: number;
   followedDomains: number;
+  followedLinks: number;
   broken: number;
+  sources: Share[]; // the kinds of sites links come from: blogs, news, ecommerce...
+  countries: Share[]; // two-letter codes
   spam: number | null; // 0 to 100
   firstSeen: string | null;
   history: BacklinkMonth[];

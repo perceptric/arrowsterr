@@ -3,13 +3,14 @@ import { cached, DAY } from "./cache";
 import { call } from "./dataforseo";
 import type { Spend } from "./keywords";
 import { bareHost, hostOf } from "./rankChecks";
-import { BACKLINK_ROWS, type AnchorRow, type BacklinkMonth, type BacklinkReport, type BacklinkRow, type ReferringDomain } from "./backlinks";
+import { BACKLINK_ROWS, type Share, type AnchorRow, type BacklinkMonth, type BacklinkReport, type BacklinkRow, type ReferringDomain } from "./backlinks";
 
 const SAVED_DAYS = 30;
 const SAVED_FOR = SAVED_DAYS * DAY;
 const MAX_SPAM = 60; // links from pages scoring higher are left out of the lists
 const RANK_DIVISOR = 10; // DataForSEO ranks run 0 to 1000; the app shows 0 to 100
 const DFS_OK = 20000;
+const SHARES = 5; // rows kept in each breakdown
 const TEXT_MAX = 200; // longest anchor or title kept
 const DATE_LEN = 10; // "2026-12-19"
 const MONTH_LEN = 7; // "2026-12"
@@ -33,6 +34,14 @@ async function task(path: string, body: Raw, spend: Spend): Promise<Raw> {
   if (t?.status_code !== DFS_OK) throw new Error(`DataForSEO: ${t?.status_message ?? "no result"}`);
   return t.result?.[0] ?? {};
 }
+
+/** The largest counts in a breakdown, as rows. Blank names (unknown) are left out. */
+const shares = (o: unknown): Share[] =>
+  Object.entries((o ?? {}) as Record<string, unknown>)
+    .filter((e): e is [string, number] => Boolean(e[0]) && e[0] !== "unknown" && typeof e[1] === "number" && e[1] > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, SHARES)
+    .map(([name, count]) => ({ name, count }));
 
 const items = (r: Raw) => (Array.isArray(r.items) ? (r.items as Raw[]) : []);
 const spamOf = (n: unknown) => (typeof n === "number" ? n : null);
@@ -111,7 +120,10 @@ export async function backlinkReport(target: string, spend: Spend): Promise<Back
     backlinks: num(s.backlinks),
     domains,
     followedDomains: Math.max(0, domains - num(s.referring_domains_nofollow)),
+    followedLinks: Math.max(0, num(s.backlinks) - num((s.referring_links_attributes as Raw | undefined)?.nofollow)),
     broken: num(s.broken_backlinks),
+    sources: shares(s.referring_links_platform_types),
+    countries: shares(s.referring_links_countries).filter((c) => c.name.length === 2 && c.name !== "WW"),
     spam: spamOf(s.backlinks_spam_score),
     firstSeen: day(s.first_seen),
     history,

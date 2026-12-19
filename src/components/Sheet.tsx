@@ -1214,7 +1214,7 @@ export function Sheet<T>({
                   <th
                     key={c.id}
                     style={sized(c)}
-                    className={`${stickyCls(c) || "relative"} ${box && j + off >= box.c0 && j + off <= box.c1 ? "is-col-on" : ""}`}
+                    className={`${stickyCls(c) || "relative"} ${c.type === "number" ? "is-num" : ""} ${box && j + off >= box.c0 && j + off <= box.c1 ? "is-col-on" : ""}`}
                     aria-sort={on ? (sort.desc ? "descending" : "ascending") : "none"}
                   >
                     <span className="flex items-center gap-1">

@@ -1853,6 +1853,8 @@ body { background: var(--canvas); }
 .aw .aw-sort.is-on .aw-sort__arrow { opacity: 1; color: var(--signal); }
 .aw .aw-table--tight .aw-sort { gap: 4px; }
 .aw .aw-sheet .aw-sort { gap: 4px; flex: 1 0 auto; width: auto; }
+/* Number columns line their heading up with their right-aligned numbers, the arrow before the label. */
+.aw .aw-sheet th.is-num .aw-sort { flex-direction: row-reverse; justify-content: flex-start; }
 .aw .aw-sheet .aw-sort__arrow { margin-left: auto; opacity: 0; }
 
 /* ── aw-skel ── */
