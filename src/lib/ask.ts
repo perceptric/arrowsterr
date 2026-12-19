@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { claudeModel } from "./claude";
-import { withoutThinking } from "./claudeRequest";
+import { cleanHistory } from "./claudeRequest";
 import { zippieApps, type ZippieApps } from "./composio";
 import { capsOf, EDITABLE, faqsIn, imagesWithoutAlt, linksIn, listItems } from "./cmsEdit";
 import type { CmsKind } from "./cmsTypes";
@@ -375,12 +375,18 @@ ${canEdit ? "" : "- This person is a viewer: they can ask questions but can't pr
 /** On the Writer page (Plan & Create › Writer), Zippie is the content writer. */
 const WRITER_PAGE = `This is the Writer, where Zippie writes articles from the Editorial Calendar. When the person wants to write without naming a keyword ("write today's top pick", "outline the next 3"), call pick_content first and work from its picks; it shows them as a card with Write buttons, so keep your words short. To write, follow the write-article or write-outline skill: write_article runs research, the outline from real searches (with interactive blocks where they help), then the draft; write_outline stops at the outline for review. Each draft uses one of the month's drafts: ask before starting more than one. write_article, write_outline and writing_status show a card that updates as the writer works, so don't repeat its details. To change an outline's sections (move, rename, merge, add, remove), call writing_status, then edit_outline with the whole new list; a card shows before and after and the person presses Apply. The outline card also has Edit outline for changing it by hand. To change a finished draft, read it with read_draft, then call revise_draft with exact find-and-replace edits; a card shows them and the person presses Apply. To publish, call publish_article; its card opens the Publish panel where the person picks the site, draft or live, and the date. Autopilot (the button at the top) writes on a schedule and can send finished drafts to the site; point people to it when they want articles every day.`;
 
+/** Claude turned the request down for its contents (400), never for load or limits. */
+function refusedChat(e: unknown): boolean {
+  const status = (e as { status?: number } | null)?.status;
+  return status === 400 || /invalid_request_error/.test(e instanceof Error ? e.message : String(e));
+}
+
 /** Load the thread's messages for Claude, starting at a person's turn so tool calls stay paired. */
 async function history(db: SupabaseClient, threadId: string): Promise<Anthropic.MessageParam[]> {
   const { data } = await db.from("ask_messages").select("role, content").eq("thread_id", threadId).order("id", { ascending: false }).limit(40);
   const rows = ((data ?? []) as { role: "user" | "assistant"; content: Anthropic.MessageParam["content"] }[]).reverse();
   const start = rows.findIndex((r) => r.role === "user" && (typeof r.content === "string" || !(r.content as { type: string }[]).some((b) => b.type === "tool_result")));
-  return start < 0 ? [] : withoutThinking(rows.slice(start).map((r): Anthropic.MessageParam => ({ role: r.role, content: r.content })));
+  return start < 0 ? [] : (cleanHistory(rows.slice(start)) as Anthropic.MessageParam[]);
 }
 
 async function save(ctx: AskCtx, role: "user" | "assistant", content: Anthropic.MessageParam["content"], text: string) {
@@ -417,7 +423,7 @@ export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) =
   messages.push({ role: "user", content });
   await save(ctx, "user", content, files.length ? `${message}\n\n${attachedLine(files)}` : message);
 
-  for (let turn = 0; turn < 10; turn++) {
+  const ask = async () => {
     const stream = client.messages.stream({
       model,
       max_tokens: 4000,
@@ -426,7 +432,20 @@ export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) =
       messages,
     });
     stream.on("text", (text) => emit({ type: "text", text }));
-    const msg = await stream.finalMessage();
+    return stream.finalMessage();
+  };
+
+  for (let turn = 0; turn < 10; turn++) {
+    let msg: Anthropic.Message;
+    try {
+      msg = await ask();
+    } catch (e) {
+      // Claude refused the saved chat itself. Answer this message on its own so the chat keeps working.
+      if (turn > 0 || !refusedChat(e)) throw e;
+      console.error("Zippie chat refused, answering without history:", e instanceof Error ? e.message : e);
+      messages.splice(0, messages.length, { role: "user", content });
+      msg = await ask();
+    }
     const u = msg.usage;
     charge("claude", claudeCost(model, (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) * 0.1 + (u.cache_creation_input_tokens ?? 0) * 1.25, u.output_tokens ?? 0));
     messages.push({ role: "assistant", content: msg.content });

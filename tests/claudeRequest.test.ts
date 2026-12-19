@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { replyText, requestBody, thinkingFix, thinkingOffFor, withoutThinking } from "../src/lib/claudeRequest.ts";
+import { cleanHistory, replyText, requestBody, thinkingFix, thinkingOffFor, withoutThinking } from "../src/lib/claudeRequest.ts";
 
 test("a JSON request turns thinking off and keeps the schema, the cache marks and the token limit", () => {
   const b = requestBody("Write the brief.", { schema: { type: "object" }, prefix: "brand and research", system: "editor", maxTokens: 12000 }, "claude-sonnet-5-5");
@@ -65,4 +65,43 @@ test("withoutThinking drops old thinking blocks so a changed system prompt can't
   assert.deepEqual(out[2].content, [{ type: "text", text: "(no reply)" }]);
   assert.equal(out[0], turns[0]);
   assert.equal(out[3], turns[3]);
+});
+
+test("cleanHistory gives a tool call with no saved result a result, so the chat still sends", () => {
+  const out = cleanHistory([
+    { role: "user", content: "Can you make it 12 apps" },
+    { role: "assistant", content: [{ type: "text", text: "Checking." }, { type: "tool_use", id: "t1", name: "get_content_plan", input: {} }] },
+    { role: "user", content: "Hey Zippie how are you today?" },
+  ]);
+  assert.equal(out.length, 3);
+  const next = out[2].content as { type: string; tool_use_id?: string; is_error?: boolean; text?: string }[];
+  assert.equal(next[0].type, "tool_result");
+  assert.equal(next[0].tool_use_id, "t1");
+  assert.equal(next[0].is_error, true);
+  assert.equal(next[1].text, "Hey Zippie how are you today?");
+});
+
+test("cleanHistory drops empty replies, stray results and thinking, and joins turns from the same side", () => {
+  const out = cleanHistory([
+    { role: "assistant", content: [{ type: "text", text: "orphan" }] },
+    { role: "user", content: "first" },
+    { role: "assistant", content: [{ type: "thinking", thinking: "x", signature: "s" }, { type: "text", text: "" }] },
+    { role: "user", content: [{ type: "tool_result", tool_use_id: "gone", content: "x" }] },
+    { role: "user", content: "second" },
+    { role: "assistant", content: [{ type: "text", text: "Hi!" }] },
+  ]);
+  assert.deepEqual(out, [
+    { role: "user", content: [{ type: "text", text: "first" }, { type: "text", text: "second" }] },
+    { role: "assistant", content: [{ type: "text", text: "Hi!" }] },
+  ]);
+});
+
+test("cleanHistory keeps a finished tool round as it is", () => {
+  const turns = [
+    { role: "user", content: "What's next?" },
+    { role: "assistant", content: [{ type: "tool_use", id: "a", name: "get_content_plan", input: {} }] },
+    { role: "user", content: [{ type: "tool_result", tool_use_id: "a", content: "ok" }] },
+    { role: "assistant", content: [{ type: "text", text: "Two pieces." }] },
+  ];
+  assert.deepEqual(cleanHistory(turns), turns);
 });
