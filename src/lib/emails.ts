@@ -8,7 +8,7 @@ export type Footer = EmailParts["footer"];
 type PromptMove = { prompt: string; engines: string[] };
 
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 
 // ─────────────── weekly summary ───────────────
 
@@ -65,12 +65,13 @@ export function weeklyEmail(w: { workspace: string; from: Date; to: Date; brands
   return renderEmail({
     subject,
     preview,
-    eyebrow: `Weekly summary, ${range}`,
+    hero: { kicker: `Weekly summary, ${range}`, scene: { name: "stack", alt: "Zippie, the Arrowsterr mascot, beside layers stacking neatly into place" } },
     title: one ? `${one.name} is in ${pct(one.visibility)} of AI answers` : `Your week in AI answers`,
     ...(one && change !== null ? { sub: { text: `from ${pct(Math.round((one.visibility - change) * 10) / 10)} the week before`, tag: ptsTag(change) } } : !one ? { sub: { text: `${w.brands.length} brands in ${w.workspace}` } } : {}),
     blocks,
-    button: { label: "See this week", url: w.url },
+    button: { label: "See this week →", url: w.url },
     link: { label: "Open Arrowsterr", url: w.appUrl },
+    after: [closing("Have a lovely week, and we'll see you next Monday with a fresh summary."), ...signOff()],
     footer,
   });
 }
@@ -112,7 +113,16 @@ export function alertEmail(a: AlertData, footer: Footer): Email {
   if (a.lost?.length) {
     blocks.push({ t: "label", text: "Lost prompts" }, { t: "rows", items: a.lost.slice(0, 3).map((m) => ({ title: m.prompt, meta: `${list(m.engines)} stopped naming you` })) });
   }
-  return renderEmail({ subject: title, preview, eyebrow: `Visibility alert, ${day(a.day)}`, title, blocks, button: { label: "See what changed", url: a.url }, footer });
+  return renderEmail({
+    subject: title,
+    preview,
+    hero: { kicker: `Visibility alert, ${day(a.day)}`, scene: { name: "phosphor", alt: "Zippie, the Arrowsterr mascot, beside a grid of lights blinking on" } },
+    title,
+    blocks,
+    button: { label: "See what changed →", url: a.url },
+    after: [closing(o || change < 0 ? "Dips like this are common, and they often turn around once a page answers the question better." : "Nice work. Keep doing what got you here."), ...signOff()],
+    footer,
+  });
 }
 
 // ─────────────── content brief ───────────────
@@ -137,10 +147,11 @@ export function briefEmail(b: BriefData, footer: Footer): Email {
     return renderEmail({
       subject: `Your brief for ${kw} didn't finish`,
       preview: `${b.tasks ? `${plural(b.tasks, "task")} ${b.tasks === 1 ? "is" : "are"} back in your plan. ` : ""}Try again in a few minutes.`,
-      eyebrow: "Content brief",
+      hero: { kicker: "Content brief", scene: { name: "patch", alt: "Zippie, the Arrowsterr mascot, beside a patch panel getting its cables plugged back in" } },
       title: `Your brief for ${kw} didn't finish`,
       blocks: [{ t: "p", text: "Sorry about this one. It's usually a short hiccup, so trying again in a few minutes often works." }, { t: "callout", text: plainError(b.error) }, ...(b.tasks ? [{ t: "rows" as const, items: [{ title: "Returned tasks", meta: "Back in this month's plan", tag: { text: plural(b.tasks, "task"), tone: "good" as const } }] }] : [])],
-      button: { label: "Try again", url: b.url },
+      button: { label: "Try again →", url: b.url },
+      after: [closing("If it keeps happening, reply to this email and we'll look into it for you."), ...signOff()],
       footer,
     });
   }
@@ -158,10 +169,11 @@ export function briefEmail(b: BriefData, footer: Footer): Email {
   return renderEmail({
     subject: `Your brief for ${kw} is ready`,
     preview: b.outline?.length ? `${plural(b.outline.length, "section")} in the outline${extras.length ? `, ${list(extras)}` : ""}.` : "Search intent, what to cover and the terms to use.",
-    eyebrow: "Content brief",
+    hero: { kicker: "Content brief", scene: { name: "riffle", alt: "Zippie, the Arrowsterr mascot, beside a box of files flipping open" } },
     title: `Your brief for ${kw} is ready`,
     blocks,
-    button: { label: "Open the brief", url: b.url },
+    button: { label: "Open the brief →", url: b.url },
+    after: [closing("Happy writing! You can ask Zippie to draft any section when you'd like a head start."), ...signOff()],
     footer,
   });
 }
@@ -183,10 +195,11 @@ export function planEmail(p: PlanData, footer: Footer): Email {
     return renderEmail({
       subject: `Your Content Plan for ${p.site} didn't finish`,
       preview: "Your plan credit came back. Try again in a few minutes.",
-      eyebrow: "Content Plan",
+      hero: { kicker: "Content Plan", scene: { name: "patch", alt: "Zippie, the Arrowsterr mascot, beside a patch panel getting its cables plugged back in" } },
       title: `Your Content Plan for ${p.site} didn't finish`,
       blocks: [{ t: "p", text: "Sorry about this one. Your plan credit is back, so you can start again whenever you like." }, { t: "callout", text: plainError(p.error) }, { t: "rows", items: [{ title: "Returned plan credit", meta: "You can start again right away", tag: { text: "1 plan", tone: "good" } }] }],
-      button: { label: "Try again", url: p.url },
+      button: { label: "Try again →", url: p.url },
+      after: [closing("If it keeps happening, reply to this email and we'll look into it for you."), ...signOff()],
       footer,
     });
   }
@@ -220,10 +233,11 @@ export function planEmail(p: PlanData, footer: Footer): Email {
   return renderEmail({
     subject: `Your Content Plan for ${p.site} is ready`,
     preview: pages.length ? `${plural(fresh.length, "page")}, ${num(count("bofu"))} ready to buy.${top ? ` Start with ${top.keyword}.` : ""}` : "Your plan of pages to write and update is waiting.",
-    eyebrow: "Content Plan",
+    hero: { kicker: "Content Plan", scene: { name: "format", alt: "Zippie, the Arrowsterr mascot, smiling beside lines of a page snapping into order" } },
     title: `Your Content Plan for ${p.site} is ready`,
     blocks,
-    button: { label: "Open the Content Plan", url: p.url },
+    button: { label: "Open the Content Plan →", url: p.url },
+    after: [closing("A good rule is to write one page a week, so the plan keeps moving without taking over your week."), ...signOff()],
     footer,
   });
 }
@@ -303,7 +317,7 @@ export function tasksEmail(t: TasksData, footer: Footer): Email {
 
 export type Sign = { name: string; role?: string };
 /** "Talk soon," and who it's from: a real person when one is set (NURTURE_SIGN_NAME), else Zippie and the team. */
-const signOff = (s?: Sign | null): Block[] => [{ t: "sign", lead: "Talk soon,", name: s?.name ?? "Zippie and the Arrowsterr team", ...(s?.role ? { role: s.role } : {}) }];
+export const signOff = (s?: Sign | null): Block[] => [{ t: "sign", lead: "Talk soon,", name: s?.name ?? "Zippie and the Arrowsterr team", ...(s?.role ? { role: s.role } : {}) }];
 const initials = (n: string) =>
   n
     .split(/\s+/)
@@ -312,7 +326,7 @@ const initials = (n: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join("");
 /** The friendly last line under the button. */
-const closing = (text: string): Block => ({ t: "small", text });
+export const closing = (text: string): Block => ({ t: "small", text });
 
 export type WelcomeData = {
   brand?: string | null;
@@ -487,7 +501,7 @@ export function zippieEmail(z: ZippieData, footer: Footer): Email {
   });
 }
 
-export type FirstDraftData = { brand: string; piece?: { keyword: string; volume?: number | null; stage?: string | null } | null; draftsPerBrand: number; voice: boolean; url: string; voiceUrl: string };
+export type FirstDraftData = { brand: string; piece?: { keyword: string; volume?: number | null; stage?: string | null } | null; draftsPerBrand: number; voice: boolean; url: string; voiceUrl: string; trial?: boolean };
 
 export function firstDraftEmail(d: FirstDraftData, footer: Footer): Email {
   const blocks: Block[] = [
@@ -506,9 +520,9 @@ export function firstDraftEmail(d: FirstDraftData, footer: Footer): Email {
   if (!d.voice) blocks.push({ t: "callout", text: "Tip: add a few pages you love under Tone of voice, so the draft sounds like you." });
   return renderEmail({
     subject: d.piece ? `Your first draft: ${d.piece.keyword}` : "Write your first draft with Arrowsterr",
-    preview: `Research, outline and article in ${d.brand}'s voice. Your trial includes ${plural(d.draftsPerBrand, "draft")} per brand.`,
+    preview: d.trial === false ? `Research, outline and article in ${d.brand}'s voice.` : `Research, outline and article in ${d.brand}'s voice. Your trial includes ${plural(d.draftsPerBrand, "draft")} per brand.`,
     title: "Write your first draft in your own voice",
-    sub: { text: `Your trial includes ${plural(d.draftsPerBrand, "draft")} for each brand.` },
+    sub: { text: d.trial === false ? "Start with the top piece on your plan." : `Your trial includes ${plural(d.draftsPerBrand, "draft")} for each brand.` },
     hero: { kicker: "First draft", scene: { name: "laptop", alt: "Zippie, the Arrowsterr mascot, beside a laptop with its lid opening" } },
     blocks,
     button: { label: "Write the draft →", url: d.url },
@@ -800,14 +814,15 @@ export function freeAlarmEmail(f: { spent: number; limit: number; tools: { name:
   return renderEmail({
     subject: "Free tools paused for today",
     preview: `${money(f.spent)} spent, past the $${f.limit} limit.`,
-    eyebrow: "Internal",
+    hero: { kicker: "Internal", scene: { name: "cabinet", alt: "Zippie, the Arrowsterr mascot, thinking beside a rack of server blades sliding out" } },
     title: "Free tools paused for today",
     blocks: [
       { t: "stats", items: [{ label: "Spent today", value: money(f.spent) }, { label: "Daily limit", value: `$${f.limit}` }, { label: "Resumes", value: "00:00", tag: { text: "UTC", tone: "neutral" } }] },
       ...(f.tools.length ? [{ t: "label" as const, text: "By tool" }, { t: "rows" as const, items: f.tools.map((x) => ({ title: x.name, meta: plural(x.runs, "run"), right: money(x.cost) })) }] : []),
       { t: "small", text: "Saved results still work. New paid runs wait until midnight UTC. The limit is FREE_SPEND_DAY." },
     ],
-    button: { label: "Open Arrowsterr", url: f.url },
+    button: { label: "Open Arrowsterr →", url: f.url },
+    after: [closing("Nothing's broken, so there's no rush. The tools pick up again on their own at midnight UTC.")],
     footer: { text: "Sent to FREE_ALERT_EMAIL." },
   });
 }
@@ -818,13 +833,16 @@ export function newDeviceEmail(d: { device: string; ip: string; when: Date; rese
   return renderEmail({
     subject: "New sign-in to your Arrowsterr account",
     preview: `${d.device}, ${when}`,
-    eyebrow: "Security",
+    hero: { kicker: "Security", scene: { name: "phone", alt: "Zippie, the Arrowsterr mascot, beside a phone opening up for a closer look" } },
     title: "New sign-in to your account",
     blocks: [
+      { t: "p", text: "We noticed a sign-in from a device we haven't seen before, so we wanted to check in with you." },
       { t: "rows", items: [{ title: "Device", right: d.device }, { title: "Address", right: d.ip || "Unknown" }, { title: "Time", right: when }] },
-      { t: "small", text: "If this was you, you can ignore this email. If it wasn't, reset your password now and turn on two-step sign-in in Settings, then Password and security." },
+      { t: "p", text: "If this was you, you're all set and there's nothing to do." },
+      { t: "p", text: "If it wasn't, reset your password now, then turn on two-step sign-in under Settings." },
     ],
-    button: { label: "Reset my password", url: d.resetUrl },
+    button: { label: "Reset my password →", url: d.resetUrl },
+    after: [closing("Thanks for helping us keep your account safe."), ...signOff()],
     footer: { text: "Sent to keep your account safe." },
   });
 }
@@ -846,10 +864,13 @@ export function authEmail(kind: AuthKind, a: { url: string; email: string; code?
       return renderEmail({
         subject: "Reset your Arrowsterr password",
         preview: `Choose a new password for ${a.email}. The link works for 1 hour.`,
-        eyebrow: "Account security",
+        hero: { kicker: "Account security", scene: { name: "padlock", alt: "Zippie, the Arrowsterr mascot, beside a padlock clicking open" } },
         title: "Reset your password",
-        blocks: [{ t: "p", text: `We got a request to reset the password for ${a.email}. The link works for 1 hour and only once.` }],
-        button: { label: "Choose a new password", url: a.url },
+        blocks: [
+          { t: "p", text: "Forgot your password? It happens to all of us, and it only takes a minute to fix." },
+          { t: "p", text: `Pick a new password for ${a.email}. The link works once, for 1 hour.` },
+        ],
+        button: { label: "Choose a new password →", url: a.url },
         after: [...code, { t: "small", text: "If you didn't ask for this, your password stays the same. Someone may have typed your email by mistake." }],
         footer,
       });
@@ -857,22 +878,28 @@ export function authEmail(kind: AuthKind, a: { url: string; email: string; code?
       return renderEmail({
         subject: `${a.inviter ? `${a.inviter} invited you` : "You're invited"} to Arrowsterr`,
         preview: "Join your team on Arrowsterr and see what AI says about your brand.",
+        hero: { kicker: "Invite", scene: { name: "lockers", alt: "Zippie, the Arrowsterr mascot, beside a row of lockers, one door swinging open" } },
         title: "You're invited to Arrowsterr",
         blocks: [
-          { t: "p", text: `${a.inviter ? `${a.inviter} invited` : "You were invited"} ${a.email} to a workspace on Arrowsterr. It tracks how ChatGPT, Gemini, Claude and Perplexity talk about your brand, and helps you fix it.` },
+          { t: "p", text: `${a.inviter ? `${a.inviter} invited` : "You were invited"} ${a.email} to their workspace on Arrowsterr. We're glad to have you!` },
+          { t: "p", text: "Arrowsterr shows how ChatGPT, Gemini, Claude and Perplexity talk about your brand." },
+          { t: "p", text: "It also helps you write the pages that get you named more often." },
         ],
-        button: { label: "Accept the invite", url: a.url },
-        after: [ignore("expect this invite")],
+        button: { label: "Accept the invite →", url: a.url },
+        after: [ignore("expect this invite"), ...signOff()],
         footer,
       });
     case "email_change_old":
       return renderEmail({
         subject: "Confirm your new Arrowsterr email",
         preview: `Your email is changing to ${a.newEmail ?? "a new address"}.`,
-        eyebrow: "Account security",
+        hero: { kicker: "Account security", scene: { name: "padlock", alt: "Zippie, the Arrowsterr mascot, beside a padlock clicking open" } },
         title: "Confirm your email change",
-        blocks: [{ t: "p", text: `Someone asked to change this account's email from ${a.email} to ${a.newEmail ?? "a new address"}. Confirm it here to go ahead.` }],
-        button: { label: "Confirm the change", url: a.url },
+        blocks: [
+          { t: "p", text: `Someone asked to change this account's email from ${a.email} to ${a.newEmail ?? "a new address"}.` },
+          { t: "p", text: "If that was you, confirm it here and you're all set." },
+        ],
+        button: { label: "Confirm the change →", url: a.url },
         after: [...code, { t: "small", text: "If you didn't ask for this, don't click the button, and change your password in Settings." }],
         footer,
       });
@@ -880,10 +907,10 @@ export function authEmail(kind: AuthKind, a: { url: string; email: string; code?
       return renderEmail({
         subject: "Confirm your new Arrowsterr email",
         preview: "One click to start using this address on Arrowsterr.",
-        eyebrow: "Account security",
+        hero: { kicker: "Account security", scene: { name: "padlock", alt: "Zippie, the Arrowsterr mascot, beside a padlock clicking open" } },
         title: "Confirm your new email",
-        blocks: [{ t: "p", text: `Confirm ${a.newEmail ?? a.email} as the new email for your Arrowsterr account.` }],
-        button: { label: "Confirm new email", url: a.url },
+        blocks: [{ t: "p", text: `Almost done! Confirm ${a.newEmail ?? a.email} as the new email for your Arrowsterr account.` }],
+        button: { label: "Confirm new email →", url: a.url },
         after: [...code, ignore("ask for this")],
         footer,
       });
@@ -891,9 +918,9 @@ export function authEmail(kind: AuthKind, a: { url: string; email: string; code?
       return renderEmail({
         subject: `${a.code ?? "Your"} is your Arrowsterr security code`,
         preview: "Enter it to finish the change you started.",
-        eyebrow: "Account security",
+        hero: { kicker: "Account security", scene: { name: "padlock", alt: "Zippie, the Arrowsterr mascot, beside a padlock clicking open" } },
         title: "Your security code",
-        blocks: [{ t: "p", text: "Enter this code in Arrowsterr to finish the change you started, like a new password." }],
+        blocks: [{ t: "p", text: "Here's your code. Enter it in Arrowsterr to finish the change you started, like a new password." }],
         after: [...(a.code ? [{ t: "code" as const, label: "Security code", code: a.code }] : []), ignore("start a change")],
         footer,
       });
@@ -902,10 +929,21 @@ export function authEmail(kind: AuthKind, a: { url: string; email: string; code?
       return renderEmail({
         subject: confirm ? "Confirm your email for Arrowsterr" : a.code ? `${a.code} is your Arrowsterr sign-in code` : "Sign in to Arrowsterr",
         preview: a.code ? `Your code is ${a.code}. It works for 1 hour.` : confirm ? "One click to finish setting up." : "One click to sign in.",
+        hero: confirm
+          ? { kicker: "Welcome", scene: { name: "welcome", alt: "Zippie, the Arrowsterr mascot, happy beside tiles sliding into a tree" } }
+          : { kicker: "Sign in", scene: { name: "plug", alt: "Zippie, the Arrowsterr mascot, beside a plug lifting toward a socket" } },
         title: confirm ? "Confirm your email" : "Sign in to Arrowsterr",
-        blocks: [{ t: "p", text: confirm ? `Welcome to Arrowsterr. Confirm ${a.email} to finish setting up your account.` : `Use the button or the code to sign in as ${a.email}. Both work for 1 hour and only once.` }],
-        button: { label: confirm ? "Confirm email" : "Sign in", url: a.url },
-        after: [...code, ignore(confirm ? "sign up" : "ask to sign in")],
+        blocks: confirm
+          ? [
+              { t: "p", text: "Welcome to Arrowsterr! We're so glad you're here." },
+              { t: "p", text: `Confirm ${a.email} to finish setting up, and we'll start checking what AI says about you.` },
+            ]
+          : [
+              { t: "p", text: "Welcome back! Here's your way in." },
+              { t: "p", text: `Use the button or the code to sign in as ${a.email}. Both work once, for 1 hour.` },
+            ],
+        button: { label: confirm ? "Confirm my email →" : "Sign in →", url: a.url },
+        after: [...code, ignore(confirm ? "sign up" : "ask to sign in"), ...(confirm ? signOff() : [])],
         footer,
       });
     }
@@ -928,14 +966,16 @@ export function securityNoticeEmail(kind: string, a: { email: string; detail?: s
   return renderEmail({
     subject: n[0],
     preview: "If this was you, there's nothing to do.",
-    eyebrow: "Account security",
+    hero: { kicker: "Account security", scene: { name: "padlock", alt: "Zippie, the Arrowsterr mascot, beside a padlock clicking shut" } },
     title: n[0],
     blocks: [
-      { t: "p", text: n[1] },
-      { t: "small", text: "If this was you, there's nothing to do. If it wasn't, reset your password now and check Settings, then Password and security." },
+      { t: "p", text: `${n[1]} We like to let you know, just in case.` },
+      { t: "p", text: "If this was you, you're all set and there's nothing to do." },
+      { t: "p", text: "If it wasn't, reset your password now, then check Password and security in Settings." },
     ],
-    button: { label: "Reset my password", url: a.resetUrl },
+    button: { label: "Reset my password →", url: a.resetUrl },
     link: { label: "Open security settings", url: a.settingsUrl },
+    after: [closing("Thanks for helping us keep your account safe."), ...signOff()],
     footer: { text: `Sent by Arrowsterr to ${a.email} to keep your account safe.` },
   });
 }
@@ -962,9 +1002,11 @@ export function inboxEmail(d: InboxData, footer: Footer): Email {
     subject: d.alerts.length === 1 ? d.alerts[0]!.text : `${plural(d.alerts.length, "update")} on your content plan`,
     preview: shown.map((a) => a.text).join(" · "),
     title: "Your content plan inbox",
-    sub: { text: `In ${d.workspace}.` },
-    blocks: [{ t: "rows", items: shown.map((a) => ({ title: a.text, tag: INBOX_TAG[a.kind] })) }, ...(more > 0 ? [{ t: "label" as const, text: `And ${plural(more, "more update")}` }] : [])],
+    sub: { text: `New in ${d.workspace} since you last looked.` },
+    hero: { kicker: "Inbox", scene: { name: "drawer", alt: "Zippie, the Arrowsterr mascot, beside a cabinet with a drawer sliding open" } },
+    blocks: [{ t: "p", text: d.alerts.length === 1 ? "Your team has an update for you." : "Your team has a few updates for you, newest first." }, { t: "rows", items: shown.map((a) => ({ title: a.text, tag: INBOX_TAG[a.kind] })) }, ...(more > 0 ? [{ t: "label" as const, text: `And ${plural(more, "more update")}` }] : [])],
     button: { label: "Open the content plan →", url: d.url },
+    after: [closing("Thanks for keeping things moving. Your team will be glad you checked in."), ...signOff()],
     footer,
   });
 }

@@ -45,7 +45,7 @@ export type HeroVisual =
   | { k: "avatar"; initials: string; name: string; role?: string };
 
 /** The animated scenes in public/emails/: a Hairline figure with Zippie beside it, made by scripts/email-art.mjs. */
-export const SCENES = ["welcome", "plug", "dish", "query", "format", "slow", "vault", "router", "keyboard", "terrain", "cabinet", "relay", "laptop", "loupe", "plot", "branches", "sieve"] as const;
+export const SCENES = ["welcome", "plug", "dish", "query", "format", "slow", "vault", "router", "keyboard", "terrain", "cabinet", "relay", "laptop", "loupe", "plot", "branches", "sieve", "basket", "drawer", "elevator", "exploded", "lockers", "padlock", "patch", "phone", "phosphor", "rail", "rebuild", "riffle", "stack", "terminal", "turntable"] as const;
 export type Scene = (typeof SCENES)[number];
 
 /** A Signal Blue header with the title in white and one big visual, for emails that should stand out. `scene` adds an animated picture on top. */
@@ -197,7 +197,7 @@ function heroHtml(h: Hero, title: string, sub?: { text: string; tag?: Tag }): st
   return `<tr><td bgcolor="#0943B0" style="${HERO_BG};border-radius:11px 11px 0 0;padding:32px 32px 30px">
 ${scene}${h.kicker ? `<div style="padding-bottom:14px"><span style="display:inline-block;background:${W3};color:${W};font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;border-radius:999px;padding:3px 11px">${esc(h.kicker)}</span></div>` : ""}
 <div style="font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.025em;color:${W}">${keep(title)}</div>
-${sub ? `<div style="font-size:15px;line-height:22px;color:${W2};padding-top:8px">${keep(sub.text)}</div>` : ""}
+${sub ? `<div style="font-size:15px;line-height:22px;color:${W2};padding-top:8px">${sub.tag ? `<span style="display:inline-block;background:${W};color:${TONES[sub.tag.tone][1]};font-size:12px;line-height:18px;font-weight:600;border-radius:6px;padding:1px 8px">${esc(sub.tag.text)}</span>&nbsp; ` : ""}${keep(sub.text)}</div>` : ""}
 ${h.visual ? `<div class="m-rise m-d3" style="padding-top:24px">${heroVisual(h.visual)}</div>` : ""}
 </td></tr>`;
 }

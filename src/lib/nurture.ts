@@ -10,8 +10,30 @@ import { entitlement } from "./entitlements";
 import { brandStats } from "./metrics";
 import { emailTips } from "./notify";
 import { isPartnerBrand } from "./partnerBrand";
-import { competitorSites, listOf, pickStep, promptIdeas, RESEARCH_ACTIONS, type NurtureStep } from "./nurturePlan";
-import { PLANS, TASK_COST, type Plan, type PlanId } from "./plans";
+import { competitorSites, listOf, pickJourney, pickStep, promptIdeas, RESEARCH_ACTIONS, RUN_STEPS, UPSELLS, type JourneyState, type JourneyStep, type NurtureStep } from "./nurturePlan";
+import { PLANS, PROMPT_STEP, TASK_COST, type Plan, type PlanId } from "./plans";
+import {
+  alertsApiEmail,
+  autopilotEmail,
+  chatAlertsEmail,
+  competitorsEmail,
+  lastLookEmail,
+  mcpEmail,
+  moreBrandsEmail,
+  promptsFullEmail,
+  publishEmail,
+  reportScheduleEmail,
+  searchConsoleEmail,
+  shoppingEmail,
+  skillsEmail,
+  sourcesEmail,
+  stillHereEmail,
+  teamEmail,
+  voiceEmail,
+  whiteLabelEmail,
+} from "./journeyEmails";
+import { researchToolEmail, type ResearchTool } from "./emails";
+import type { Source } from "./sources";
 import { weekOf, type Metric } from "./visibility";
 
 // Getting-started emails for a new workspace's first weeks, sent to the person who made it. Which one goes out
@@ -199,7 +221,7 @@ async function nurtureOne(db: SupabaseClient, w: Ws): Promise<boolean> {
   const sent = new Set(
     rows
       .filter((r) => r.kind.startsWith("nurture:"))
-      .filter((r) => r.kind !== "nurture:winback" || now - Date.parse(r.sent_at) < WINBACK_EVERY)
+      .filter((r) => (r.kind !== "nurture:winback" && r.kind !== "nurture:pwinback") || now - Date.parse(r.sent_at) < WINBACK_EVERY)
       .map((r) => r.kind.slice("nurture:".length)),
   );
   const sentRecently = rows.some((r) => (r.kind.startsWith("nurture:") || r.kind === "trial3") && now - Date.parse(r.sent_at) < 20 * HOUR);
@@ -217,7 +239,7 @@ async function nurtureOne(db: SupabaseClient, w: Ws): Promise<boolean> {
   const lastSeen = seen?.[0]?.last_seen ? new Date(seen[0].last_seen as string) : null;
   const trialEnd = w.trial_ends_at ? Date.parse(w.trial_ends_at) : null;
 
-  const step = pickStep({
+  const first = pickStep({
     ageHours: (now - Date.parse(w.created_at)) / HOUR,
     plan: e.plan,
     storedPlan: w.plan,
@@ -234,14 +256,47 @@ async function nurtureOne(db: SupabaseClient, w: Ws): Promise<boolean> {
     sent,
     sentRecently,
   });
-  if (!step) return false;
-
-  const mail = await build(db, step, w, { plan: e.limits, brands, prompts, hasAnswers: Boolean(anyMetric?.length), contentPlans: contentPlans ?? 0, lastSeen });
-  if (!mail) return false;
+  const ctx = { plan: e.limits, brands, prompts, hasAnswers: Boolean(anyMetric?.length), contentPlans: contentPlans ?? 0, lastSeen };
+  let step: NurtureStep | JourneyStep | null = first;
+  let mail: ((f: Footer) => Email) | null = null;
+  if (first) mail = await build(db, first, w, ctx);
+  else {
+    // Nothing from the first week: try the rest of the journey (after the trial, the paying run, growing).
+    const daysSince = (pick: (k: string) => boolean) => {
+      const at = rows.filter((r) => r.kind.startsWith("nurture:") && pick(r.kind.slice("nurture:".length))).map((r) => Date.parse(r.sent_at));
+      return at.length ? (now - Math.max(...at)) / DAY : null;
+    };
+    const signals = await journeySignals(db, w, brands, e.limits.seats);
+    const next = pickJourney({
+      ageHours: (now - Date.parse(w.created_at)) / HOUR,
+      plan: e.plan,
+      storedPlan: w.plan,
+      trialEndedHours: w.plan === "trial" && trialEnd !== null && trialEnd < now ? (now - trialEnd) / HOUR : null,
+      open: e.open,
+      brands: brands.length,
+      brandLimit: e.limits.brands,
+      prompts,
+      promptLimit: e.limits.prompts,
+      hasAnswers: Boolean(anyMetric?.length),
+      contentPlans: contentPlans ?? 0,
+      drafts: drafts ?? 0,
+      zippieChats: zippieChats ?? 0,
+      idleDays: lastSeen ? (now - lastSeen.getTime()) / DAY : null,
+      localHour: hourIn(w.timezone),
+      sent,
+      sentRecently,
+      lastRunDays: daysSince((k) => (RUN_STEPS as readonly string[]).includes(k)),
+      lastUpsellDays: daysSince((k) => (UPSELLS as readonly string[]).includes(k)),
+      ...signals,
+    });
+    step = next;
+    if (next) mail = await buildJourney(db, next, w, ctx, signals);
+  }
+  if (!step || !mail) return false;
 
   // The log row goes in first, so two runs at once never send twice. Win-backs repeat at most every 90 days.
   const kind = `nurture:${step}`;
-  const period = step === "winback" ? String(Math.floor(now / WINBACK_EVERY)) : "once";
+  const period = step === "winback" || step === "pwinback" ? String(Math.floor(now / WINBACK_EVERY)) : "once";
   const { error } = await db.from("email_log").insert({ workspace_id: w.id, kind, period });
   if (error) return false;
   const personal = step === "welcome" || step === "help" || step === "nobrand";
@@ -252,6 +307,177 @@ async function nurtureOne(db: SupabaseClient, w: Ws): Promise<boolean> {
   if (n) return true;
   await db.from("email_log").delete().eq("workspace_id", w.id).eq("kind", kind).eq("period", period);
   return false;
+}
+
+type Signals = Omit<JourneyState, "ageHours" | "plan" | "storedPlan" | "trialEndedHours" | "open" | "brands" | "brandLimit" | "prompts" | "promptLimit" | "hasAnswers" | "contentPlans" | "drafts" | "zippieChats" | "idleDays" | "localHour" | "sent" | "sentRecently" | "lastRunDays" | "lastUpsellDays">;
+
+/** What the paying run needs to know: which features the workspace already uses. A missing table counts as unused. */
+async function journeySignals(db: SupabaseClient, w: Ws, brands: BrandRow[], seats: number): Promise<Signals> {
+  const ws = w.id;
+  const ids = brands.map((b) => b.id);
+  const count = async (q: PromiseLike<{ count: number | null; error: unknown }>) => {
+    const { count: n, error } = await q;
+    return error ? 0 : (n ?? 0);
+  };
+  const head = (table: string) => db.from(table).select("*", { count: "exact", head: true }).eq("workspace_id", ws);
+  const since30 = new Date(Date.now() - 30 * DAY).toISOString();
+  const tool = (action: string, since?: string) => {
+    let q = head("cost_ledger").eq("action", action);
+    if (since) q = q.gte("at", since);
+    return count(q);
+  };
+  const [gsc, voices, hooks, reportSchedules, cms, published, keywords, domains, backlinks, gap, skillUses, mcp, members] = await Promise.all([
+    ids.length ? db.from("brands").select("id, gsc_property, shop_on").in("id", ids) : Promise.resolve({ data: [] as unknown[], error: null }),
+    ids.length ? db.from("brand_voices").select("distilled_at").in("brand_id", ids) : Promise.resolve({ data: [] as unknown[], error: null }),
+    db.from("integrations").select("slack_webhook, teams_webhook, discord_webhook").eq("workspace_id", ws).maybeSingle(),
+    count(head("report_schedules").eq("active", true)),
+    count(head("cms_connections")),
+    count(head("calendar_items").not("published_at", "is", null)),
+    tool("keyword research"),
+    tool("domain research"),
+    tool("backlink research"),
+    tool("keyword gap", since30),
+    count(head("skill_uses")),
+    count(head("api_keys").not("last_used_at", "is", null)),
+    count(head("workspace_members")),
+  ]);
+  const brandCols = ((gsc.error ? [] : gsc.data) ?? []) as { id: string; gsc_property?: string | null; shop_on?: boolean }[];
+  const hook = (hooks.error ? null : hooks.data) as { slack_webhook?: string | null; teams_webhook?: string | null; discord_webhook?: string | null } | null;
+  const autopilot = brands.some((b) => Boolean((b.profile?.autopilot as { on?: boolean } | undefined)?.on));
+  const shopOff = brands.some((b) => b.profile?.businessType === "ecommerce" && !brandCols.find((c) => c.id === b.id)?.shop_on);
+  return {
+    competitors: Math.max(0, ...brands.map((b) => listOf(b.profile?.competitors).length)),
+    searchConsole: brandCols.some((b) => Boolean(b.gsc_property)),
+    reportSchedules,
+    chatHook: Boolean(hook?.slack_webhook || hook?.teams_webhook || hook?.discord_webhook),
+    shopOff,
+    voice: ((voices.error ? [] : voices.data) ?? []).some((v) => Boolean((v as { distilled_at?: string | null }).distilled_at)),
+    cms: cms > 0,
+    published,
+    autopilot,
+    research: { keywords, domains, backlinks, gap },
+    skillUses,
+    mcp: mcp > 0,
+    members,
+    seats,
+  };
+}
+
+/** The next plan up, for the upsells. */
+const NEXT: Partial<Record<PlanId, PlanId>> = { foundation: "scale", scale: "agency", agency: "enterprise" };
+
+/** Build the email for one journey step, or null when there's nothing worth sending. */
+async function buildJourney(
+  db: SupabaseClient,
+  step: JourneyStep,
+  w: Ws,
+  ctx: { plan: Plan; brands: BrandRow[]; prompts: number; hasAnswers: boolean; contentPlans: number; lastSeen: Date | null },
+  sig: Signals,
+): Promise<((f: Footer) => Email) | null> {
+  const app = appUrl();
+  const brand = ctx.brands[0];
+  const billing = `${app}/settings/billing`;
+  const next = NEXT[ctx.plan.id] ? PLANS[NEXT[ctx.plan.id]!] : null;
+  const site = brand?.domain || brand?.name || w.name;
+  const competitor = brand ? (competitorSites(brand.profile?.competitors, brand.domain)[0] ?? null) : null;
+  const tool = (t: ResearchTool, cost: number, keyword?: string | null) => (f: Footer) =>
+    researchToolEmail({ tool: t, brand: brand?.name ?? w.name, site, competitor, keyword: keyword ?? null, taskCost: cost, app }, f);
+
+  switch (step) {
+    case "stillhere": {
+      const rows = brand ? await metrics(db, brand.id, 60) : [];
+      const last = [...rows].map((r) => r.day).sort().pop();
+      const week = last ? weekOf(rows, last) : null;
+      return (f) => stillHereEmail({ workspace: w.name, brand: brand?.name ?? null, visibility: week?.visibility ?? null, asOf: last ? new Date(`${last}T12:00:00Z`) : null, url: billing }, f);
+    }
+    case "lastlook":
+      return (f) => lastLookEmail({ workspace: w.name, url: billing }, f);
+    case "pcompetitors": {
+      if (!brand) return null;
+      const runs = await listRuns(db, brand.id, 7).catch(() => []);
+      const look = firstLook(runs.flatMap((r) => r.chats ?? []) as Chat[], brand);
+      const have = new Set(listOf(brand.profile?.competitors).map((x) => x.toLowerCase()));
+      const ideas = (look?.top ?? []).map((t) => t.name).filter((n) => !have.has(n.toLowerCase()));
+      return (f) => competitorsEmail({ brand: brand.name, count: sig.competitors, ideas, url: `${app}/competitors?brand=${brand.id}` }, f);
+    }
+    case "pplan":
+      if (!brand) return null;
+      return (f) => contentPlanEmail({ brand: brand.name, site, trialEnds: null, url: `${app}/calendar` }, f);
+    case "psources": {
+      if (!brand) return null;
+      const runs = await listRuns(db, brand.id, 14).catch(() => []);
+      const tally = new Map<string, number>();
+      for (const c of runs.flatMap((r) => r.chats ?? []) as (Chat & { sources?: Source[] })[]) {
+        for (const d of new Set((c.sources ?? []).map((x) => x.domain).filter(Boolean))) tally.set(d, (tally.get(d) ?? 0) + 1);
+      }
+      const sources = [...tally].sort((a, b) => b[1] - a[1]).map(([domain, n]) => ({ domain, count: n }));
+      return (f) => sourcesEmail({ brand: brand.name, sources, url: `${app}/competitors?brand=${brand.id}` }, f);
+    }
+    case "pvoice":
+      if (!brand) return null;
+      return (f) => voiceEmail({ brand: brand.name, url: `${app}/settings/tone-of-voice` }, f);
+    case "pdraft": {
+      if (!brand) return null;
+      const { data: items } = await db.from("calendar_items").select("keyword, volume, stage").eq("workspace_id", w.id).eq("status", "planned").order("volume", { ascending: false, nullsFirst: false }).limit(30);
+      const rank = (x: { stage?: string | null }) => ["bofu", "mofu", "tofu"].indexOf(x.stage ?? "") + 1 || 4;
+      const piece = ((items ?? []) as { keyword: string; volume: number | null; stage: string | null }[]).sort((a, b) => rank(a) - rank(b))[0] ?? null;
+      return (f) => firstDraftEmail({ brand: brand.name, piece, draftsPerBrand: ctx.plan.draftsPerBrand, voice: sig.voice, url: `${app}/calendar`, voiceUrl: `${app}/settings/tone-of-voice`, trial: false }, f);
+    }
+    case "psearchconsole":
+      if (!brand) return null;
+      return (f) => searchConsoleEmail({ brand: brand.name, url: `${app}/settings/integrations` }, f);
+    case "ppublish": {
+      const { data: d } = await db.from("writer_drafts").select("title").eq("workspace_id", w.id).order("created_at", { ascending: false }).limit(1);
+      const piece = ((d ?? []) as { title?: string | null }[])[0]?.title ?? null;
+      return (f) => publishEmail({ brand: brand?.name ?? w.name, piece, url: `${app}/publish/integrations` }, f);
+    }
+    case "preports":
+      if (!brand) return null;
+      return (f) => reportScheduleEmail({ brand: brand.name, url: `${app}/reports` }, f);
+    case "pskills":
+      return (f) => skillsEmail({ url: `${app}/skills` }, f);
+    case "pautopilot":
+      return (f) => autopilotEmail({ brand: brand?.name ?? w.name, published: sig.published, url: `${app}/calendar` }, f);
+    case "pchat":
+      return (f) => chatAlertsEmail({ url: `${app}/settings/alerts` }, f);
+    case "pshopping":
+      if (!brand) return null;
+      return (f) => shoppingEmail({ brand: brand.name, url: `${app}/ai-shopping` }, f);
+    case "pmcp":
+      return (f) => mcpEmail({ url: `${app}/settings/integrations` }, f);
+    case "pteam":
+      return (f) => teamEmail({ workspace: w.name, seats: sig.seats, url: `${app}/settings/members` }, f);
+    case "rdomains":
+      return tool("domains", TASK_COST.domain);
+    case "rkeywords": {
+      const { data: items } = await db.from("calendar_items").select("keyword").eq("workspace_id", w.id).order("volume", { ascending: false, nullsFirst: false }).limit(1);
+      return tool("keywords", TASK_COST.keyword, ((items ?? []) as { keyword?: string }[])[0]?.keyword ?? null);
+    }
+    case "rbacklinks":
+      return tool("backlinks", TASK_COST.backlinks);
+    case "rgap":
+      return tool("gap", TASK_COST.gap);
+    case "promptsfull":
+      if (!brand) return null;
+      return (f) =>
+        promptsFullEmail(
+          { brand: brand.name, limit: ctx.plan.prompts, addPrompts: PROMPT_STEP.prompts, addPrice: PROMPT_STEP.price, next: next ? { name: next.name, price: next.price, prompts: next.prompts } : null, url: billing },
+          f,
+        );
+    case "morebrands":
+      if (!next) return null;
+      return (f) => moreBrandsEmail({ brands: ctx.brands.length, next: { name: next.name, price: next.price, brands: next.brands }, url: billing }, f);
+    case "whitelabel": {
+      const up = ctx.plan.reports === "whitelabel" ? null : PLANS.agency;
+      if (!up) return null;
+      return (f) => whiteLabelEmail({ schedules: sig.reportSchedules, next: { name: up.name, price: up.price }, url: billing }, f);
+    }
+    case "alertsapi":
+      if (!next) return null;
+      return (f) => alertsApiEmail({ plan: ctx.plan.name, next: { name: next.name, price: next.price }, url: billing }, f);
+    case "pwinback":
+      return build(db, "winback", w, ctx);
+  }
 }
 
 export async function sendNurture(db: SupabaseClient) {

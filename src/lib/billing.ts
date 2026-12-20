@@ -17,7 +17,7 @@ function statusOf(s: string): "active" | "past_due" | "canceled" | null {
 }
 
 /** Find the workspace a subscription belongs to. */
-async function workspaceOf(sub: Subscription) {
+export async function workspaceOf(sub: Subscription) {
   const db = adminClient()!;
   if (sub.metadata?.workspace_id) return sub.metadata.workspace_id;
   const { data } = await db.from("workspaces").select("id").eq("stripe_customer_id", sub.customer).limit(1).maybeSingle();

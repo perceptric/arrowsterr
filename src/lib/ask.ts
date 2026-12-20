@@ -321,7 +321,14 @@ async function runTool(ctx: AskCtx, name: string, args: Record<string, unknown>,
   try {
     if (name === USE_SKILL.name) {
       const r = pickSkillResult(skills, args.key);
-      if (r.ok) emit({ type: "skill", title: r.title });
+      if (r.ok) {
+        emit({ type: "skill", title: r.title });
+        // Logged so the "Zippie has skills" email skips people who already use them. Optional before 112.
+        await ctx.db.from("skill_uses").insert({ workspace_id: ctx.ws, skill: String(args.key).slice(0, 200) }).then(
+          () => null,
+          () => null,
+        );
+      }
       return { text: r.text, ok: r.ok };
     }
     const local = LOCAL.find((t) => t.name === name);

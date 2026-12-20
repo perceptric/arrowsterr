@@ -529,12 +529,17 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
   );
 }
 
-type Prefs = { weekly: boolean; alerts: boolean; jobs: boolean; tips?: boolean };
+type Prefs = { weekly: boolean; alerts: boolean; jobs: boolean; tips?: boolean; milestones?: boolean; monthly?: boolean; updates?: boolean };
+/** Columns that newer migrations add (099_nurture.sql, 112_email_journey.sql). A row shows only once its column exists. */
+const LATER: (keyof Prefs)[] = ["tips", "milestones", "monthly", "updates"];
 const NOTIFY: { id: keyof Prefs; label: string; hint: string }[] = [
   { id: "weekly", label: "Weekly summary", hint: "Monday morning: each brand's AI visibility for the week, against the week before, and the brands AI named most." },
   { id: "alerts", label: "Visibility alerts", hint: "When a brand's AI visibility moves by your alert size, or a competitor overtakes it. Checked after each daily run." },
   { id: "jobs", label: "Content Plan and drafts", hint: "When a Content Plan or a draft you started is ready, or didn't finish." },
-  { id: "tips", label: "Getting-started tips", hint: "A few emails in your first weeks, if you made this workspace: your first answers, prompts to add and what your plan includes." },
+  { id: "tips", label: "Tips and features", hint: "If you made this workspace: getting started, then one feature a week for your first couple of months, picked from what you haven't tried yet." },
+  { id: "milestones", label: "Milestones", hint: "Good news worth a moment: an AI names you for the first time, you pass a competitor, or you have your best week yet." },
+  { id: "monthly", label: "Monthly recap", hint: "The first weekday of each month: your month in AI answers, and what Arrowsterr did for you." },
+  { id: "updates", label: "What's new", hint: "At most once a month, and only when we ship something worth knowing about." },
 ];
 
 /** Which emails you get from this workspace. */
@@ -544,12 +549,15 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
 
   useEffect(() => {
     const read = (cols: string) => sb.from("notification_prefs").select(cols).eq("workspace_id", wsId).eq("user_id", userId).maybeSingle();
-    // Before 099_nurture.sql there's no tips column, so read without it.
-    read("weekly, alerts, jobs, tips").then(async ({ data, error: err }) => {
-      if (!err) return setPrefs((data as Prefs | null) ?? { weekly: true, alerts: true, jobs: true, tips: true });
-      const old = await read("weekly, alerts, jobs");
-      setPrefs(old.error ? null : ((old.data as Prefs | null) ?? { weekly: true, alerts: true, jobs: true }));
-    });
+    // Older databases lack the later columns, so try the newest set first and fall back one migration at a time.
+    const tries = ["weekly, alerts, jobs, tips, milestones, monthly, updates", "weekly, alerts, jobs, tips", "weekly, alerts, jobs"];
+    (async () => {
+      for (const cols of tries) {
+        const { data, error: err } = await read(cols);
+        if (!err) return setPrefs((data as Prefs | null) ?? (Object.fromEntries(cols.split(", ").map((c) => [c, true])) as Prefs));
+      }
+      setPrefs(null);
+    })();
   }, [sb, wsId, userId]);
 
   async function set(next: Prefs, was: Prefs) {
@@ -572,7 +580,7 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
       <div className="aw-table-wrap">
         <table className="aw-table">
           <tbody>
-            {NOTIFY.filter((n) => n.id !== "tips" || !prefs || "tips" in prefs).map((n) => (
+            {NOTIFY.filter((n) => !LATER.includes(n.id) || !prefs || n.id in prefs).map((n) => (
               <tr key={n.id}>
                 <td>
                   <div className="font-medium text-ink">

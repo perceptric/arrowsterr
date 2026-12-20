@@ -128,3 +128,142 @@ export function competitorSites(v: unknown, own?: string | null): { name: string
     .filter((x): x is { name: string; domain: string } => Boolean(x && x.domain.includes(".") && x.domain !== mine && !seen.has(x.domain) && seen.add(x.domain)))
     .map((x) => ({ name: x.name || x.domain, domain: x.domain }));
 }
+
+// ─────────────── after the first week (docs/email-flows-plan.md, sections 3.2, 3.3, 3.6 and 3.7) ───────────────
+// pickJourney runs when pickStep has nothing to send. It covers the trial that ended, the paying run (one feature a
+// week for the first ten weeks, picked by toolset and plan), growing (an upsell at most every 14 days) and the
+// win-back for paying workspaces. Pure, so tests can walk every path. The sender is src/lib/nurture.ts.
+
+export const JOURNEY_STEPS = [
+  "stillhere",
+  "lastlook",
+  "pcompetitors",
+  "pplan",
+  "psources",
+  "pvoice",
+  "rdomains",
+  "pdraft",
+  "psearchconsole",
+  "rkeywords",
+  "ppublish",
+  "preports",
+  "pskills",
+  "rgap",
+  "pautopilot",
+  "pchat",
+  "rbacklinks",
+  "pshopping",
+  "pmcp",
+  "pteam",
+  "promptsfull",
+  "morebrands",
+  "whitelabel",
+  "alertsapi",
+  "pwinback",
+] as const;
+export type JourneyStep = (typeof JOURNEY_STEPS)[number];
+
+/** The paying run in section 3.3, paced at one a week. */
+export const RUN_STEPS: readonly JourneyStep[] = JOURNEY_STEPS.filter((k) => /^(p|r)/.test(k) && k !== "pwinback" && k !== "promptsfull");
+
+/** The upsells in section 3.6. They share one pace: at most one every 14 days. */
+export const UPSELLS: readonly JourneyStep[] = ["promptsfull", "morebrands", "whitelabel", "alertsapi"];
+
+export type JourneyState = {
+  ageHours: number;
+  plan: PlanId;
+  storedPlan: PlanId;
+  trialEndedHours: number | null;
+  /** The toolsets the plan opens (`access()` in plans.ts). */
+  open: { visibility: boolean; seo: boolean };
+  brands: number;
+  brandLimit: number;
+  prompts: number;
+  promptLimit: number;
+  /** The most competitors on any one brand. */
+  competitors: number;
+  hasAnswers: boolean;
+  searchConsole: boolean;
+  reportSchedules: number;
+  chatHook: boolean;
+  /** A brand that sells online and hasn't turned on AI Shopping. */
+  shopOff: boolean;
+  contentPlans: number;
+  voice: boolean;
+  drafts: number;
+  cms: boolean;
+  published: number;
+  autopilot: boolean;
+  research: { keywords: number; domains: number; backlinks: number; gap: number };
+  zippieChats: number;
+  skillUses: number;
+  mcp: boolean;
+  members: number;
+  seats: number;
+  idleDays: number | null;
+  localHour: number;
+  sent: ReadonlySet<string>;
+  sentRecently: boolean;
+  /** Days since the last paying-run email (a "p" or "r" step), or null when none went out. */
+  lastRunDays: number | null;
+  /** Days since the last upsell, or null when none went out. */
+  lastUpsellDays: number | null;
+};
+
+const PRO_UP = new Set<PlanId>(["scale", "agency", "enterprise"]);
+const UPGRADE_UP = new Set<PlanId>(["foundation", "scale"]);
+
+export function pickJourney(s: JourneyState): JourneyStep | null {
+  if (s.sentRecently || s.localHour < 9 || s.localHour >= 18) return null;
+  const days = s.ageHours / 24;
+  const due = (k: JourneyStep) => !s.sent.has(k);
+
+  // After the trial, unpaid: two notes, then nothing more.
+  if (s.storedPlan === "trial" && s.trialEndedHours !== null) {
+    const ended = s.trialEndedHours / 24;
+    if (due("stillhere") && ended >= 14 && ended < 17) return "stillhere";
+    if (due("lastlook") && ended >= 30 && ended < 33) return "lastlook";
+    return null;
+  }
+  if (!PAYING.has(s.plan)) return null;
+
+  // Away for three weeks: the win-back, at most once every 90 days (the sender clears "pwinback" after that).
+  if (due("pwinback") && s.hasAnswers && s.idleDays !== null && s.idleDays >= 21) return "pwinback";
+
+  // The paying run: weeks 1 to 10, one email a week, in the order features build on (section 4).
+  const v = s.open.visibility;
+  const o = s.open.seo;
+  const run: [JourneyStep, boolean][] = [
+    ["pcompetitors", v && s.brands > 0 && s.competitors < 3],
+    ["pplan", o && s.brands > 0 && s.contentPlans === 0],
+    ["psources", v && s.hasAnswers],
+    ["pvoice", o && s.contentPlans > 0 && !s.voice],
+    ["rdomains", o && s.brands > 0 && s.research.domains === 0],
+    ["pdraft", o && s.contentPlans > 0 && s.drafts === 0],
+    ["psearchconsole", s.brands > 0 && !s.searchConsole],
+    ["rkeywords", o && s.research.keywords === 0],
+    ["ppublish", o && s.drafts > 0 && !s.cms],
+    ["preports", v && s.hasAnswers && s.reportSchedules === 0],
+    ["pskills", s.zippieChats > 0 && s.skillUses === 0],
+    ["rgap", o && s.brands > 0 && s.research.gap === 0],
+    ["pautopilot", o && s.published >= 2 && !s.autopilot],
+    ["pchat", v && PRO_UP.has(s.plan) && !s.chatHook],
+    ["rbacklinks", o && s.research.backlinks === 0],
+    ["pshopping", v && s.shopOff],
+    ["pmcp", !s.mcp],
+    ["pteam", s.members === 1 && s.seats > 1],
+  ];
+  if (days < 70 && (s.lastRunDays === null || s.lastRunDays >= 7)) {
+    const next = run.find(([k, when]) => when && due(k));
+    if (next) return next[0];
+  }
+
+  // Growing: only when the need is real, at most one upsell every 14 days.
+  if (s.lastUpsellDays === null || s.lastUpsellDays >= 14) {
+    if (due("promptsfull") && v && s.promptLimit > 0 && s.prompts >= s.promptLimit) return "promptsfull";
+    if (due("morebrands") && s.plan !== "enterprise" && s.brands >= s.brandLimit) return "morebrands";
+    if (due("whitelabel") && UPGRADE_UP.has(s.plan) && s.reportSchedules >= 2) return "whitelabel";
+    if (due("alertsapi") && s.plan === "foundation" && days >= 30 && s.idleDays !== null && s.idleDays <= 7) return "alertsapi";
+  }
+  return null;
+}

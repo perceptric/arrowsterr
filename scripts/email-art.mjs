@@ -40,6 +40,21 @@ export const SCENES = {
   plot: { figure: "plot", lap: LAP, mood: "happy" },
   branches: { figure: "branches", lap: LAP, mood: "idle" },
   sieve: { figure: "sieve", lap: LAP, mood: "thinking" },
+  basket: { figure: "basket", lap: LAP, mood: "happy" },
+  drawer: { figure: "drawer", lap: LAP, mood: "idle" },
+  elevator: { figure: "elevator", lap: LAP, mood: "happy" },
+  exploded: { figure: "exploded", lap: LAP, mood: "happy" },
+  lockers: { figure: "lockers", lap: LAP, mood: "idle" },
+  padlock: { figure: "padlock", lap: LAP, mood: "idle" },
+  patch: { figure: "patch", lap: LAP, mood: "thinking" },
+  phone: { figure: "phone", lap: LAP, mood: "idle" },
+  phosphor: { figure: "phosphor", lap: LAP, mood: "idle" },
+  rail: { figure: "rail", lap: LAP, mood: "happy" },
+  rebuild: { figure: "rebuild", lap: LAP, mood: "happy" },
+  riffle: { figure: "riffle", lap: LAP, mood: "idle" },
+  stack: { figure: "stack", lap: LAP, mood: "idle" },
+  terminal: { figure: "terminal", lap: LAP, mood: "thinking" },
+  turntable: { figure: "turntable", lap: LAP, mood: "happy" },
 };
 
 // The scene: 496 by 200 in the email, drawn at 1.5x: sharp on most screens, and light enough for an inbox.

@@ -211,10 +211,17 @@ An email waits for the step before it. For example, nobody hears about Autopilot
 | Phase | What ships | Why first |
 |---|---|---|
 | 1, **built** | The two fixes in section 1, the trial reorder (3.1), Meet Zippie, Your first draft, "Still in your trial" in the 3-days-left email, `/home?ask=` for Zippie, the `relay` and `laptop` scenes, and the trial's Research email. The four paying Research emails are written (`researchToolEmail`) and wait for the phase 2 picker, which knows each workspace's toolset | The trial decides who pays, and it's short |
-| 2 | The paying run (3.3) with the new picker and the skill-use log | The biggest gap: paying customers hear almost nothing |
-| 3 | Card failed and Before you go (3.7) | Revenue at risk, and only a few emails |
-| 4 | Milestones (3.4) and the monthly recap (3.5) | They need the new categories and some data work |
-| 5 | Growing (3.6), teammates (3.8) and What's new (3.9) | Useful once the rest has shown its numbers |
+| 2, **built** | The paying run (3.3) with the new picker and the skill-use log | The biggest gap: paying customers hear almost nothing |
+| 3, **built** | Card failed and Before you go (3.7) | Revenue at risk, and only a few emails |
+| 4, **built** | Milestones (3.4) and the monthly recap (3.5) | They need the new categories and some data work |
+| 5, **built** | Growing (3.6), teammates (3.8) and What's new (3.9) | Useful once the rest has shown its numbers |
+
+Still to wire up:
+
+- **Your page is working** (3.4) is written and previewed, but it needs clicks for each page from Search Console, which Arrowsterr doesn't store yet.
+- **What's new** sends nothing until someone adds a shipped feature to `WHATS_NEW`.
+- The monthly recap hides its tasks row until tasks are counted for the month.
+- Click tracking and the holdout group (section 6) aren't built.
 
 ---
 
@@ -223,7 +230,7 @@ An email waits for the step before it. For example, nobody hears about Autopilot
 | Item | Beta (50 teams) | Growth (500 teams) |
 |---|---|---|
 | Extra emails: about 10 to 15 a workspace in the first 8 weeks, then a recap and a few milestones a month. Roughly 1,000 and 10,000 a month, inside Resend Pro (check the plan's monthly limit) | $0 (check) | $0 (check) |
-| Two new scene GIFs (`relay`, `laptop`), static files | $0 | $0 |
+| Scene GIFs in `public/emails/` (about 11.5 MB in all), static files served by the app | $0 | $0 |
 | Claude tokens (no AI writes any email) | $0 | $0 |
 | **Added to the monthly bill** | **$0** | **$0** |
 

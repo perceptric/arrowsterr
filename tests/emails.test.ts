@@ -14,8 +14,10 @@ import {
   helpEmail,
   noBrandEmail,
   planEmail,
+  newDeviceEmail,
   promptsEmail,
   researchEmail,
+  securityNoticeEmail,
   researchToolEmail,
   tasksEmail,
   trialEmail,
@@ -41,11 +43,11 @@ const all: Record<string, Email> = {
       to: new Date("2026-11-01T12:00:00Z"),
       url,
       appUrl: "https://app.arrowsterr.com",
-      brands: [{ name: "Acme", visibility: 34, change: 4.2, position: 2.4, sentiment: 72, byEngine: [{ engine: "Gemini", visibility: 29 }, { engine: "ChatGPT", visibility: 41 }], top: [{ name: "Rival", visibility: 62 }], gained: [{ prompt: "best crm", engines: ["ChatGPT", "Claude"] }], lost: [{ prompt: "cheap crm", engines: ["Gemini"] }] }],
+      brands: [{ name: "Acme", visibility: 34, change: 4.2, position: 2.4, sentiment: 72, byEngine: [{ engine: "Gemini", visibility: 29 }, { engine: "ChatGPT", visibility: 41 }], top: [{ name: "Fabrikam", visibility: 62 }], gained: [{ prompt: "best crm", engines: ["ChatGPT", "Claude"] }], lost: [{ prompt: "cheap crm", engines: ["Gemini"] }] }],
     },
     footer,
   ),
-  alert: alertEmail({ brand: "Acme", day: new Date("2026-11-04T12:00:00Z"), you: 28, before: 34, overtaken: { name: "Rival", visibility: 31, before: 28 }, engines: [{ engine: "ChatGPT", now: 30, was: 41 }, { engine: "Claude", now: 33, was: 33 }], lost: [{ prompt: "best crm", engines: ["ChatGPT"] }], url }, footer),
+  alert: alertEmail({ brand: "Acme", day: new Date("2026-11-04T12:00:00Z"), you: 28, before: 34, overtaken: { name: "Fabrikam", visibility: 31, before: 28 }, engines: [{ engine: "ChatGPT", now: 30, was: 41 }, { engine: "Claude", now: 33, was: 33 }], lost: [{ prompt: "best crm", engines: ["ChatGPT"] }], url }, footer),
   briefReady: briefEmail({ ok: true, keyword: "crm", volume: 1900, difficulty: 42, stage: "bofu", outline: ["One", "Two"], terms: 24, questions: 6, url }, footer),
   briefFailed: briefEmail({ ok: false, keyword: "crm", error: "DataForSEO returned 502: Bad Gateway", tasks: 75, url }, footer),
   planReady: planEmail({ ok: true, site: "acme.com", pages: [{ keyword: "learn crm", volume: 5000, stage: "tofu" }, { keyword: "buy crm", volume: 100, stage: "bofu" }], url }, footer),
@@ -59,14 +61,14 @@ const all: Record<string, Email> = {
   welcome: welcomeEmail({ brand: "Acme", steps: [{ title: "Workspace", done: true }, { title: "Brand", done: true }, { title: "First answers", done: false }], trialEnds: new Date("2026-11-26T12:00:00Z"), url, sign: { name: "Sam", role: "Founder" } }, footer),
   welcomeNoBrand: welcomeEmail({ brand: null, steps: [{ title: "Brand", done: false }], url }, footer),
   noBrand: noBrandEmail({ url }, footer),
-  firstLook: firstLookEmail({ brand: "Acme", visibility: 18, answers: 96, top: [{ name: "Rival", visibility: 54 }, { name: "Other", visibility: 20 }], example: { engine: "ChatGPT", prompt: "best crm", names: ["Rival", "Other"], youNamed: false }, url }, footer),
-  firstLookLead: firstLookEmail({ brand: "Acme", visibility: 60, answers: 40, top: [{ name: "Rival", visibility: 30 }], example: null, url }, footer),
-  prompts: promptsEmail({ brand: "Acme", count: 4, limit: 25, ideas: [{ prompt: "Rival alternatives", stage: "bofu" }], url }, footer),
+  firstLook: firstLookEmail({ brand: "Acme", visibility: 18, answers: 96, top: [{ name: "Fabrikam", visibility: 54 }, { name: "Other", visibility: 20 }], example: { engine: "ChatGPT", prompt: "best crm", names: ["Fabrikam", "Other"], youNamed: false }, url }, footer),
+  firstLookLead: firstLookEmail({ brand: "Acme", visibility: 60, answers: 40, top: [{ name: "Fabrikam", visibility: 30 }], example: null, url }, footer),
+  prompts: promptsEmail({ brand: "Acme", count: 4, limit: 25, ideas: [{ prompt: "Fabrikam alternatives", stage: "bofu" }], url }, footer),
   contentPlan: contentPlanEmail({ brand: "Acme", site: "acme.com", trialEnds: new Date("2026-11-26T12:00:00Z"), url }, footer),
   trialOver: trialOverEmail({ workspace: "Acme", cols: ["Trial", "Starter", "Pro"], rows: [{ label: "Prompts", values: ["25", "50", "150"] }], pick: 1, price: 49, annual: 42, url }, footer),
   upgrade: upgradeEmail({ brand: "Acme", visibility: 22.5, prompts: 12, promptLimit: 15, engines: ["ChatGPT", "AI Overview"], missing: ["Claude", "Gemini"], plan: { name: "Starter", price: 49, prompts: 50, competitors: 10 }, url }, footer),
   help: helpEmail({ brand: "Acme", url }, footer),
-  zippie: zippieEmail({ brand: "Acme", competitor: "Rival", question: zippieQuestion("Acme", "Rival"), taskCost: 3, tasks: 500, url: `https://app.arrowsterr.com/home?ask=${encodeURIComponent(zippieQuestion("Acme", "Rival"))}` }, footer),
+  zippie: zippieEmail({ brand: "Acme", competitor: "Fabrikam", question: zippieQuestion("Acme", "Fabrikam"), taskCost: 3, tasks: 500, url: `https://app.arrowsterr.com/home?ask=${encodeURIComponent(zippieQuestion("Acme", "Fabrikam"))}` }, footer),
   draft: firstDraftEmail({ brand: "Acme", piece: { keyword: "best crm for startups", volume: 1900, stage: "bofu" }, draftsPerBrand: 3, voice: false, url, voiceUrl: "https://app.arrowsterr.com/settings/tone-of-voice" }, footer),
   draftVoiced: firstDraftEmail({ brand: "Acme", piece: null, draftsPerBrand: 3, voice: true, url, voiceUrl: "https://app.arrowsterr.com/settings/tone-of-voice" }, footer),
   trialUntried: trialEmail({ workspace: "Acme", days: 3, ends: new Date("2026-11-08T12:00:00Z"), plans: [{ name: "Starter", tagline: "One toolset", price: 39 }], untried: [{ title: "Ask Zippie", meta: "Ask why AI picks a competitor", url: "https://app.arrowsterr.com/home" }], url }, footer),
@@ -76,7 +78,7 @@ const all: Record<string, Email> = {
   rDomains: researchToolEmail({ tool: "domains", brand: "Acme", site: "acme.com", competitor: { name: "Fabrikam", domain: "fabrikam.com" }, taskCost: 10, app: "https://app.arrowsterr.com" }, footer),
   rBacklinks: researchToolEmail({ tool: "backlinks", brand: "Acme", site: "acme.com", competitor: null, taskCost: 10, app: "https://app.arrowsterr.com" }, footer),
   rGap: researchToolEmail({ tool: "gap", brand: "Acme", site: "acme.com", competitor: { name: "Fabrikam", domain: "fabrikam.com" }, taskCost: 25, app: "https://app.arrowsterr.com" }, footer),
-  winBack: winBackEmail({ brand: "Acme", since: new Date("2026-10-19T12:00:00Z"), before: 22.5, now: 15.8, byEngine: [{ engine: "ChatGPT", visibility: 19 }], top: [{ name: "Rival", visibility: 57 }], url }, footer),
+  winBack: winBackEmail({ brand: "Acme", since: new Date("2026-10-19T12:00:00Z"), before: 22.5, now: 15.8, byEngine: [{ engine: "ChatGPT", visibility: 19 }], top: [{ name: "Fabrikam", visibility: 57 }], url }, footer),
 };
 
 test("every email has a subject, a preview line, a plain-text copy, a footer, the logo and no '·'", () => {
@@ -112,7 +114,7 @@ test("the weekly summary leads with the number, sorts AI models and marks your b
 
 test("the alert names who passed you and the biggest move first", () => {
   const a = all.alert;
-  assert.equal(a.subject, "Rival passed Acme in AI answers");
+  assert.equal(a.subject, "Fabrikam passed Acme in AI answers");
   assert.equal(a.preview, "Visibility fell 6 points to 28%, mostly in ChatGPT.");
   assert.match(a.text, /- ChatGPT, 41% to 30% \(-11 pts\)/);
   assert.doesNotMatch(a.text, /- Claude, 33% to 33%/); // no move, no row
@@ -132,8 +134,8 @@ test("the trial emails say the workspace goes read-only until a plan is picked, 
 });
 
 test("getting-started emails use the brand's real numbers and show the answer that skipped it", () => {
-  assert.equal(all.firstLook.subject, "Rival shows up in AI answers more than Acme");
-  assert.match(all.firstLook.text, /ChatGPT, "best crm":\n1\. Rival\n2\. Other\nNot named: Acme/);
+  assert.equal(all.firstLook.subject, "Fabrikam shows up in AI answers more than Acme");
+  assert.match(all.firstLook.text, /ChatGPT, "best crm":\n1\. Fabrikam\n2\. Other\nNot named: Acme/);
   assert.equal(all.firstLookLead.subject, "Acme is in 60% of AI answers so far");
   assert.match(all.welcome.text, /\[x\] Brand\n3\. First answers/);
   assert.match(all.welcome.text, /Free trial until Nov 26/);
@@ -144,28 +146,29 @@ test("getting-started emails use the brand's real numbers and show the answer th
   assert.match(all.trialOver.text, /Trial \| Starter \| Pro\nPrompts: Trial 25, Starter 50, Pro 150/);
   assert.equal(all.upgrade.subject, "You're seeing 2 of 4 AIs for Acme");
   assert.match(all.trialOver.text, /Get Starter, \$49 a month/);
-  assert.match(all.firstLook.text, /Acme 18% vs Rival 54%/);
+  assert.match(all.firstLook.text, /Acme 18% vs Fabrikam 54%/);
   assert.match(all.upgrade.text, /ChatGPT, AI Overview, Claude \(off\), Gemini \(off\)/);
   assert.match(all.firstLook.html, /background-image:linear-gradient/);
   assert.equal(all.winBack.subject, "Acme's AI visibility fell 6.7 points while you were away");
 });
 
-test("getting-started, trial and usage emails open with an animated scene that exists, and the rest stay calm", () => {
+test("every email opens with an animated Zippie scene that exists, and plays motion only for people who allow it", () => {
   for (const name of SCENES) assert.ok(existsSync(new URL(`../public/emails/${name}.gif`, import.meta.url)), `public/emails/${name}.gif`);
-  const animated = ["welcome", "welcomeNoBrand", "noBrand", "firstLook", "firstLookLead", "prompts", "contentPlan", "trialOver", "upgrade", "help", "winBack", "trial", "tasks", "zippie", "draft", "draftVoiced", "trialUntried", "research", "researchBare", "rKeywords", "rDomains", "rBacklinks", "rGap"];
   for (const [name, m] of Object.entries(all)) {
     const scene = /\/emails\/([a-z]+)\.gif" width="494" height="199" alt="Zippie, the Arrowsterr mascot, [^"]+"/.exec(m.html);
-    if (animated.includes(name)) {
-      assert.ok(scene && (SCENES as readonly string[]).includes(scene[1]!), `${name} scene`);
-      // Motion only where it's asked for, and never for people who turned it off.
-      assert.match(m.html, /@media \(prefers-reduced-motion: no-preference\) \{\n@keyframes m-rise/, `${name} motion`);
-    } else {
-      assert.equal(scene, null, `${name} has no scene`);
-      assert.doesNotMatch(m.html, /@keyframes/, `${name} has no motion`);
-    }
+    assert.ok(scene && (SCENES as readonly string[]).includes(scene[1]!), `${name} scene`);
+    assert.match(m.html, /@media \(prefers-reduced-motion: no-preference\) \{\n@keyframes m-rise/, `${name} motion`);
   }
   assert.match(all.welcome.html, /Open your workspace <span class="m-nudge">&rarr;<\/span>/);
   assert.match(all.welcomeNoBrand.html, /\/emails\/plug\.gif/);
+});
+
+test("sign-in and security emails have Zippie too", () => {
+  for (const kind of ["confirm", "magic", "recovery", "invite", "email_change_old", "email_change_new", "reauth"] as const) {
+    assert.match(authEmail(kind, { url, email: "a@b.co", code: "123456", newEmail: "c@d.co" }).html, /\/emails\/[a-z]+\.gif/, kind);
+  }
+  assert.match(securityNoticeEmail("password_changed_notification", { email: "a@b.co", settingsUrl: url, resetUrl: url })!.html, /\/emails\/padlock\.gif/);
+  assert.match(newDeviceEmail({ device: "Chrome on Mac", ip: "1.2.3.4", when: new Date(), resetUrl: url }).html, /\/emails\/phone\.gif/);
 });
 
 test("a hero's big number is never a lone 1", () => {
@@ -173,9 +176,9 @@ test("a hero's big number is never a lone 1", () => {
 });
 
 test("Meet Zippie carries the question into the app, and the first draft nudges the voice only when it's missing", () => {
-  assert.equal(all.zippie.subject, "Ask Zippie why AI picks Rival");
-  assert.match(all.zippie.text, /Why does AI recommend Rival more often than Acme, and what should we change first\?/);
-  assert.match(all.zippie.html, /\/home\?ask=Why%20does%20AI%20recommend%20Rival/);
+  assert.equal(all.zippie.subject, "Ask Zippie why AI picks Fabrikam");
+  assert.match(all.zippie.text, /Why does AI recommend Fabrikam more often than Acme, and what should we change first\?/);
+  assert.match(all.zippie.html, /\/home\?ask=Why%20does%20AI%20recommend%20Fabrikam/);
   assert.match(all.zippie.text, /usually uses 3 tasks of the 500 in your trial/);
   assert.equal(zippieQuestion("Acme"), "What should Acme do first to show up in more AI answers?");
   assert.equal(all.draft.subject, "Your first draft: best crm for startups");
@@ -212,7 +215,7 @@ test("research emails open each competitor's report and say what a lookup costs"
 });
 
 test("emails say competitor, never rival", () => {
-  for (const [name, m] of Object.entries(all)) assert.doesNotMatch(`${m.subject}\n${m.text}`.replace(/\bRival\b/g, ""), /\brivals?\b/i, name);
+  for (const [name, m] of Object.entries(all)) assert.doesNotMatch(`${m.subject}\n${m.text}`, /\brivals?\b/i, name);
 });
 
 test("prose keeps its last two words together, so no word sits alone on the last line", () => {
@@ -276,8 +279,8 @@ const chat = (engine: string, prompt: string, named: string[], answered = true) 
 const run = (at: string, chats: ReturnType<typeof chat>[]) => ({ at, engines: [], chats }) as unknown as Run;
 
 test("promptMoves finds prompts gained and lost, and ignores prompts not asked in both weeks", () => {
-  const before = [run("2026-10-20T08:00:00Z", [chat("ChatGPT", "a", ["Rival"]), chat("Gemini", "b", ["Acme"]), chat("ChatGPT", "c", ["Acme"]), chat("ChatGPT", "d", ["acme"])])];
-  const now = [run("2026-10-27T08:00:00Z", [chat("ChatGPT", "a", ["Acme"]), chat("Claude", "a", ["Acme", "Rival"]), chat("Gemini", "b", ["Rival"]), chat("ChatGPT", "d", ["Acme"]), chat("ChatGPT", "e", ["Acme"]), chat("ChatGPT", "c", [], false)])];
+  const before = [run("2026-10-20T08:00:00Z", [chat("ChatGPT", "a", ["Fabrikam"]), chat("Gemini", "b", ["Acme"]), chat("ChatGPT", "c", ["Acme"]), chat("ChatGPT", "d", ["acme"])])];
+  const now = [run("2026-10-27T08:00:00Z", [chat("ChatGPT", "a", ["Acme"]), chat("Claude", "a", ["Acme", "Fabrikam"]), chat("Gemini", "b", ["Fabrikam"]), chat("ChatGPT", "d", ["Acme"]), chat("ChatGPT", "e", ["Acme"]), chat("ChatGPT", "c", [], false)])];
   const m = promptMoves(now, before, "Acme");
   assert.deepEqual(m.gained, [{ prompt: "a", engines: ["ChatGPT", "Claude"] }]);
   assert.deepEqual(m.lost, [{ prompt: "b", engines: ["Gemini"] }]);

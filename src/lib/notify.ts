@@ -15,16 +15,20 @@ import { weekOf, type Metric } from "./visibility";
 //   weekly: a Monday summary of each brand's AI visibility,
 //   alerts: visibility moved by the alert size, or a competitor overtook a brand (Pro and up),
 //   jobs:   a Content Plan or a brief finished or failed, sent to the person who started it,
-//   tips:   getting-started emails in a new workspace's first weeks, to the person who made it (src/lib/nurture.ts).
+//   tips:   getting-started emails, then the paying run, to the person who made it (src/lib/nurture.ts),
+//   milestones, monthly, updates: good news, the monthly recap and what's new (src/lib/emailJourney.ts, 112_email_journey.sql).
 // Every email carries a one-click unsubscribe link for its kind. What each email says: src/lib/emails.ts.
 // A brand a partner made (src/lib/partnerBrand.ts) is in none of them: its customer never sees Arrowsterr.
 
-export type Kind = "weekly" | "alerts" | "jobs" | "tips";
+export type Kind = "weekly" | "alerts" | "jobs" | "tips" | "milestones" | "monthly" | "updates";
 export const KINDS: Record<Kind, string> = {
   weekly: "the weekly summary",
   alerts: "visibility alerts",
   jobs: "Content Plan, brief and inbox updates",
-  tips: "getting-started tips",
+  tips: "tips and feature emails",
+  milestones: "milestone emails",
+  monthly: "the monthly recap",
+  updates: "what's new emails",
 };
 
 const app = () => process.env.APP_URL?.trim().replace(/\/+$/, "") || "https://app.arrowsterr.com";
@@ -174,6 +178,30 @@ export async function emailTips(db: SupabaseClient, ws: string, userId: string, 
   if (!emailReady()) return 0;
   const people = await recipients(db, ws, "tips", [userId]);
   return sendEach(people, ws, "tips", build, extra);
+}
+
+const billingUrl = () => `${app()}/settings/billing`;
+
+/** Account emails to the workspace's owners and admins (trial, tasks, billing), one each so each is greeted by name. */
+export async function emailAdmins(db: SupabaseClient, ws: string, build: (footer: Footer) => Email) {
+  if (!emailReady()) return false;
+  const { data } = await db.from("workspace_members").select("user_id, email, role").eq("workspace_id", ws).in("role", ["owner", "admin"]);
+  const seen = new Set<string>();
+  const people = ((data ?? []) as { user_id: string; email: string | null }[]).filter((m): m is { user_id: string; email: string } => Boolean(m.email) && !seen.has(m.email!) && Boolean(seen.add(m.email!)));
+  const names = await namesOf(db, people.map((m) => m.user_id)).catch(() => new Map<string, string>());
+  let sent = false;
+  for (const p of people) {
+    const footer: Footer = { name: names.get(p.user_id) ?? null, text: "You get this because you're an admin of this workspace.", links: [{ label: "Billing", url: billingUrl() }] };
+    if (await sendBuilt([p.email], build(footer)).catch(() => false)) sent = true;
+  }
+  return sent;
+}
+
+/** One email per member who keeps this kind on, narrowed to `only` when given. Returns how many went out. */
+export async function emailMembers(db: SupabaseClient, ws: string, kind: Kind, build: (footer: Footer) => Email, only?: string[]) {
+  if (!emailReady()) return 0;
+  const people = await recipients(db, ws, kind, only);
+  return sendEach(people, ws, kind, build);
 }
 
 // ─────────────── weekly summary ───────────────

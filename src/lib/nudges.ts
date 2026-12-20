@@ -1,13 +1,14 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { flatPrompts, topicsOf, type Brand } from "./db";
-import { emailReady, sendBuilt } from "./email";
-import { appUrl, type Email } from "./emailKit";
-import { tasksEmail, trialEmail, type Footer } from "./emails";
+import { emailReady } from "./email";
+import { appUrl } from "./emailKit";
+import { tasksEmail, trialEmail } from "./emails";
 import { entitlement } from "./entitlements";
 import { RESEARCH_ACTIONS, untriedInTrial } from "./nurturePlan";
-import { namesOf } from "./notify";
+import { emailAdmins } from "./notify";
 import { sendNurture } from "./nurture";
+import { sendJourney } from "./emailJourney";
 import { cycleEnd, periodOf, PLANS, SELF_SERVE, TASK_PACKS } from "./plans";
 import { weekOf, type Metric } from "./visibility";
 
@@ -19,16 +20,6 @@ import { weekOf, type Metric } from "./visibility";
 const billing = () => (process.env.APP_URL?.trim().replace(/\/+$/, "") || "https://app.arrowsterr.com") + "/settings/billing";
 const DAY = 864e5;
 
-/** The workspace's owners and admins, once per address, with their names for the greeting. */
-async function admins(db: SupabaseClient, ws: string) {
-  const { data } = await db.from("workspace_members").select("user_id, email, role").eq("workspace_id", ws).in("role", ["owner", "admin"]);
-  const seen = new Set<string>();
-  const people = ((data ?? []) as { user_id: string; email: string | null }[]).filter((m): m is { user_id: string; email: string } => Boolean(m.email) && !seen.has(m.email!) && Boolean(seen.add(m.email!)));
-  const names = await namesOf(db, people.map((m) => m.user_id)).catch(() => new Map<string, string>());
-  return people.map((m) => ({ email: m.email, name: names.get(m.user_id) ?? null }));
-}
-
-const adminFooter = (name?: string | null): Footer => ({ name: name ?? null, text: "You get this because you're an admin of this workspace.", links: [{ label: "Billing", url: billing() }] });
 
 /** Send one email once. The log row goes in first, so two runs at once never send twice. */
 async function once(db: SupabaseClient, ws: string, kind: string, period: string, send: () => Promise<boolean>) {
@@ -43,12 +34,6 @@ async function once(db: SupabaseClient, ws: string, kind: string, period: string
   return false;
 }
 
-/** One email per admin, so each one is greeted by name. True when at least one went out. */
-async function toAdmins(db: SupabaseClient, ws: string, build: (footer: Footer) => Email) {
-  let sent = false;
-  for (const a of await admins(db, ws)) if (await sendBuilt([a.email], build(adminFooter(a.name)))) sent = true;
-  return sent;
-}
 
 /** What the trial found: the first brand's visibility this week, the prompts tracked and the briefs made. */
 async function trialStats(db: SupabaseClient, ws: string) {
@@ -94,7 +79,7 @@ export async function sendNudges(db: SupabaseClient) {
         const ok = await once(db, w.id, "trial3", String(w.trial_ends_at).slice(0, 10), async () => {
           const stats = await trialStats(db, w.id).catch(() => ({}));
           const plans = SELF_SERVE.map((id) => PLANS[id]).map((p) => ({ name: p.name, tagline: p.tagline, price: p.price }));
-          return toAdmins(db, w.id, (f) => trialEmail({ workspace: w.name, days, ends: new Date(w.trial_ends_at), ...stats, plans, url: billing() }, f));
+          return emailAdmins(db, w.id, (f) => trialEmail({ workspace: w.name, days, ends: new Date(w.trial_ends_at), ...stats, plans, url: billing() }, f));
         });
         if (ok) sent++;
       }
@@ -110,7 +95,7 @@ export async function sendNudges(db: SupabaseClient) {
       if (used >= limit * 0.8) {
         const resets = e.anchor ? cycleEnd(new Date(e.anchor), at) : new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1));
         const ok = await once(db, w.id, "tasks80", period, async () =>
-          toAdmins(
+          emailAdmins(
             db,
             w.id,
             (f) => tasksEmail({ workspace: w.name, used: Math.min(used, limit), limit, plan: e.limits.name, resets, packs: TASK_PACKS.map((p) => ({ tasks: p.tasks, price: p.price })), credits: e.credits, url: billing() }, f),
@@ -124,5 +109,9 @@ export async function sendNudges(db: SupabaseClient) {
     console.error("Nurture failed:", e instanceof Error ? e.message : e);
     return { sent: 0 };
   });
-  return { sent: sent + nurture.sent };
+  const journey = await sendJourney(db).catch((e) => {
+    console.error("Journey emails failed:", e instanceof Error ? e.message : e);
+    return { sent: 0 };
+  });
+  return { sent: sent + nurture.sent + journey.sent };
 }
