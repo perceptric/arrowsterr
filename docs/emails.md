@@ -60,7 +60,7 @@ Turn on:
 
 Each one opens with a Signal Blue hero (`hero` in `renderEmail`): an animated scene, a kicker, the title in white and one big visual (a number, a you-vs-them face-off, a progress bar, dots, a before and after, or the sender's initials). Below it: a few warm lines that say why the step helps, one short list, a button and a friendly last line. The kit's blocks for them: `steps` (a checklist with a hint under each step), `answer` (one AI answer as a chat), `compare` (plans side by side), `engines` (each AI as a chip in its own color) and `sign` (a sign-off). The trial and tasks emails use the same hero. Everything else, such as alerts, reports, failed jobs and sign-in emails, keeps the calm look with no scene and no motion.
 
-The copy follows the warm voice in `CLAUDE.md`: it speaks to "you", gives each tip a reason and ends with one next step.
+The copy follows the warm voice in `CLAUDE.md`: it speaks to "you", gives each tip a reason and ends with one next step. Every chunk of text is one or two lines on a phone (110 characters at most), so the email reads at a glance: split a longer thought into two short paragraphs, or cut it. `tests/emails.test.ts` checks this for every email with a hero.
 
 ### Scenes and motion
 

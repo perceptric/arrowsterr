@@ -180,6 +180,13 @@ test("Meet Zippie carries the question into the app, and the first draft nudges 
   assert.doesNotMatch(all.trial.text, /Still in your trial/);
 });
 
+test("emails with a hero read in short chunks: no line of text runs past two lines on a phone", () => {
+  for (const [name, m] of Object.entries(all)) {
+    if (!m.html.includes("/emails/")) continue;
+    for (const line of m.text.split("\n")) if (!/https?:/.test(line)) assert.ok(line.length <= 110, `${name}: ${line.length} chars: ${line}`);
+  }
+});
+
 test("welcome steps keep their hint line", () => {
   const m = welcomeEmail({ brand: "Acme", steps: [{ title: "Brand", meta: "Paste your website", done: true }], url }, footer);
   assert.match(m.text, /\[x\] Brand, Paste your website/);
