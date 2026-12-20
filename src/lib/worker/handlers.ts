@@ -26,6 +26,7 @@ import { agentRunJob } from "../visuals/server";
 import { wpPublishJob } from "../wpSyncServer";
 import { queueReportSends } from "../scheduleServer";
 import { runAutopilots } from "../zippieWriter";
+import { queueZippieTasks } from "../zippieTasksServer";
 import { queueAnalyticsSyncs } from "../seoAnalyticsServer";
 import { queueDraftSyncs } from "../draftImport";
 import { runMigrations } from "../migrationsServer";
@@ -76,6 +77,8 @@ export async function schedule(db: SupabaseClient, job: Job) {
   await queueDraftSyncs(db).catch((e) => console.error("Drafts folder sync failed:", e instanceof Error ? e.message : e));
   // The Writer's Autopilot (zippieWriter.ts): brands whose daily writing is due start their best Calendar pieces.
   await runAutopilots(db).catch((e) => console.error("Writer Autopilot failed:", e instanceof Error ? e.message : e));
+  // Zippie's scheduled tasks (zippieTasksServer.ts): one job for each task due this tick.
+  await queueZippieTasks(db).catch((e) => console.error("Zippie scheduled tasks failed:", e instanceof Error ? e.message : e));
   // The Content plan (109_content_projects.sql): a late alert for each piece past its due date, once a day, then
   // emails for alerts nobody read in the app.
   await lateCheck(db).catch((e) => console.error("Content plan late check failed:", e instanceof Error ? e.message : e));

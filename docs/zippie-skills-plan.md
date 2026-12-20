@@ -156,6 +156,18 @@ That's 52 skills in all: 12 technical SEO, 6 internal linking, 7 on-page, 5 AI v
 
 ---
 
+### 3.x Scheduled tasks and the chats sidebar
+
+Zippie's pages share one sidebar, laid out like Claude's: New chat, Search, Knowledge, Skills and Scheduled on top, then Pinned, Content writing, Scheduled runs and Recents (`ChatsSidebar.tsx`).
+
+Scheduled (`/scheduled`, `ScheduledPage.tsx`) holds tasks Zippie runs on its own. A task is an instruction, an optional skill and when it repeats: only on demand, every day, weekdays, every week or every month, at an hour in a time zone.
+
+- **Run now** sends the instruction into a new chat straight away, so you watch it stream. The chat is that task's run.
+- **On a schedule**, the worker's 10-minute tick queues a `zippie_task` job for each task that's due (`zippieTasksServer.ts`). The job answers as the person who made the task, with their role, in a new chat named like "Weekly AI check · Dec 21". A missed time runs once when the worker is back, and is never caught up one by one.
+- Each run uses tasks, the same as a message to Zippie. When the workspace is out of tasks or read-only, the run is skipped and the task says why.
+- A workspace keeps up to 25 tasks. Only the person who made a task, or an editor, can change it. If its maker leaves the workspace, the task pauses.
+- The pure parts (next run, the when line, checking a task) are in `src/lib/zippieTasks.ts`, tested in `tests/zippieTasks.test.ts`. The table is `supabase/113_zippie_tasks.sql`, which also adds `ask_threads.task_id`. The worker runs that file on its own.
+
 ## 4. The writer persona at onboarding
 
 This step is required. The first draft waits for it.

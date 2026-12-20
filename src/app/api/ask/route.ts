@@ -14,6 +14,7 @@ import { TASK_COST } from "@/lib/plans";
 import { adminClient, isEditor, requireRole } from "@/lib/serverAuth";
 import { errorResponse, report } from "@/lib/errorsServer";
 import { NOT_READY } from "@/lib/errors";
+import { runTitle } from "@/lib/zippieTasks";
 
 export const maxDuration = 300;
 
@@ -29,8 +30,9 @@ type Card = { kind: "changeset" | "setup"; id: string } | { kind: "proposal"; id
 //                                     each writing chat's Calendar pieces (writingChats.ts)
 //   item_chats: { itemId }            the chats that worked on one Calendar piece, newest first
 //   thread: { threadId }              one chat's messages
-//   send: { threadId?, message, where? }  answer one message, streamed as one JSON event per line.
-//                                     where is the brand and page the person asks from
+//   send: { threadId?, message, where?, taskId? }  answer one message, streamed as one JSON event per line.
+//                                     where is the brand and page the person asks from; taskId makes a new chat
+//                                     a run of that scheduled task (Run now)
 //   rename: { threadId, title }       delete: { threadId }
 async function handle(request: Request) {
   const body = await request.json().catch(() => ({}));
@@ -50,7 +52,9 @@ async function handle(request: Request) {
 
   if (body.action === "threads") {
     const list = (cols: string) => db.from("ask_threads").select(cols).eq("workspace_id", ws).order("updated_at", { ascending: false }).limit(100);
-    let { data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at");
+    let { data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at, task_id");
+    // Before 113_zippie_tasks.sql there are no scheduled tasks.
+    if (error && /task_id/.test(error.message)) ({ data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at"));
     // Before 110_chat_pins.sql there is no pin or archive yet.
     // Before migration 110 has run. Matches "column ask_threads.pinned_at does not exist"; rejects "permission denied".
     // https://regex101.com/?regex=pinned_at%7Carchived_at
@@ -191,6 +195,17 @@ async function handle(request: Request) {
       thread = data;
       // Writing chats keep the names the Writer and Autopilot give them (writingChats.ts).
       if (!kind) named = title;
+      // Run now on a scheduled task: the chat is that task's run, named for it (zippieTasks.ts).
+      if (body.taskId) {
+        const { data: task } = await db.from("zippie_tasks").select("id, name, timezone").eq("id", str(body.taskId, 60)).eq("workspace_id", ws).maybeSingle();
+        if (task) {
+          const t = task as { id: string; name: string; timezone: string };
+          named = null;
+          thread.title = runTitle(t.name, Date.now(), t.timezone);
+          await db.from("ask_threads").update({ task_id: t.id, title: thread.title }).eq("id", thread.id);
+          await db.from("zippie_tasks").update({ last_run_at: new Date().toISOString(), last_status: "done", last_error: null, last_thread_id: thread.id }).eq("id", t.id);
+        }
+      }
     }
     const canEdit = await isEditor(auth.sb, ws);
     const out = new TransformStream<string, string>();
