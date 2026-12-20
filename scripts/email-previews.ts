@@ -16,6 +16,8 @@ import {
   noBrandEmail,
   planEmail,
   promptsEmail,
+  researchEmail,
+  researchToolEmail,
   securityNoticeEmail,
   tasksEmail,
   trialEmail,
@@ -116,7 +118,8 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
         { name: "Pro", tagline: "Both toolsets, with the Agentic Writer", price: 179 },
       ],
       untried: [
-        { title: "Ask Zippie", meta: "Ask why AI picks a rival and get an answer from your own data", url: `${app}/home` },
+        { title: "Ask Zippie", meta: "Ask why AI picks a competitor and get an answer from your own data", url: `${app}/home` },
+        { title: "Keyword and competitor research", meta: "What people search on Google, and what your competitors rank for", url: `${app}/research/domains` },
         { title: "A first draft", meta: "Research, outline and article in your brand's voice", url: `${app}/calendar` },
       ],
       url: `${app}/settings/billing`,
@@ -197,7 +200,7 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
     tips,
   ),
   "nurture-3b-zippie": zippieEmail(
-    { brand: "Northwind", rival: "Fabrikam", question: zippieQuestion("Northwind", "Fabrikam"), taskCost: 3, tasks: 500, url: `${app}/home?ask=${encodeURIComponent(zippieQuestion("Northwind", "Fabrikam"))}` },
+    { brand: "Northwind", competitor: "Fabrikam", question: zippieQuestion("Northwind", "Fabrikam"), taskCost: 3, tasks: 500, url: `${app}/home?ask=${encodeURIComponent(zippieQuestion("Northwind", "Fabrikam"))}` },
     tips,
   ),
   "nurture-4-prompts": promptsEmail(
@@ -216,6 +219,24 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
     tips,
   ),
   "nurture-5-content-plan": contentPlanEmail({ brand: "Northwind", site: "northwind.com", trialEnds: new Date("2026-11-26T12:00:00Z"), url: `${app}/calendar` }, tips),
+  "nurture-5a-research": researchEmail(
+    {
+      brand: "Northwind",
+      competitors: [
+        { name: "Fabrikam", domain: "fabrikam.com" },
+        { name: "Contoso", domain: "contoso.com" },
+        { name: "Tailspin", domain: "tailspintoys.com" },
+      ],
+      taskCost: 10,
+      tasks: 500,
+      app,
+    },
+    tips,
+  ),
+  "research-1-keywords": researchToolEmail({ tool: "keywords", brand: "Northwind", site: "northwind.com", keyword: "review management software", taskCost: 10, app }, tips),
+  "research-2-domains": researchToolEmail({ tool: "domains", brand: "Northwind", site: "northwind.com", competitor: { name: "Fabrikam", domain: "fabrikam.com" }, taskCost: 10, app }, tips),
+  "research-3-backlinks": researchToolEmail({ tool: "backlinks", brand: "Northwind", site: "northwind.com", competitor: { name: "Fabrikam", domain: "fabrikam.com" }, taskCost: 10, app }, tips),
+  "research-4-gap": researchToolEmail({ tool: "gap", brand: "Northwind", site: "northwind.com", competitor: { name: "Fabrikam", domain: "fabrikam.com" }, taskCost: 25, app }, tips),
   "nurture-5b-first-draft": firstDraftEmail(
     { brand: "Northwind", piece: { keyword: "best review management software for restaurants", volume: 1900, stage: "bofu" }, draftsPerBrand: 3, voice: false, url: `${app}/calendar`, voiceUrl: `${app}/settings/tone-of-voice` },
     tips,

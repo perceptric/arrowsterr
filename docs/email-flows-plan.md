@@ -27,7 +27,7 @@ Two small fixes ride along with this plan: `docs/emails.md` said the trial "move
 
 - **One ask per email.** Each email teaches one feature and has one button, so the next step is never in doubt.
 - **Triggered by what's missing.** Every email names the table or column that shows the feature is in use, and it's skipped once that's true. Nobody is taught a thing they already do.
-- **Their own data first.** Show the brand's real numbers, rivals, prompts and pages before explaining the feature. A sample is the fallback, and it's labelled as one.
+- **Their own data first.** Show the brand's real numbers, competitors, prompts and pages before explaining the feature. A sample is the fallback, and it's labelled as one.
 - **Only what their plan has.** An email never teaches a feature their plan or toolset (`extras.track`) lacks. Upsells are their own emails, with the price in the email.
 - **A calm pace.** At most one email a day, three a week during the trial and two a week after it, counting every kind except account and security emails. Upsells come at most once every 14 days. Times stay 9:00 to 18:00 in the workspace's time zone.
 - **Order matters.** Some features only make sense after others (section 4). An email waits until the one before it is done or skipped.
@@ -49,9 +49,10 @@ A 7-day trial has room for about six emails, so the order below is a priority li
 | Welcome | 15 minutes after the workspace is made | Always sent | Open your workspace | `welcome` |
 | No brand yet | Day 1 to 4, no brand | `brands` row | Add your brand | `plug` |
 | First look | First answers are in | Sent once | See every answer | `dish` |
-| **New: Meet Zippie** | Day 2 to 5, answers are in, no Zippie chat | `ask_threads` row | Ask Zippie why AI picks your top rival. The button opens `/home?ask=` with that question typed in | `relay` |
+| **New: Meet Zippie** | Day 2 to 5, answers are in, no Zippie chat | `ask_threads` row | Ask Zippie why AI picks your top competitor. The button opens `/home?ask=` with that question typed in | `relay` |
 | Prompt ideas | Day 2 to 6, fewer than 10 prompts | 10 prompts | Add prompts | `query` |
 | Content Plan (moved from day 5 to day 3) | Day 3 or later, no plan | `keyword_runs` row | Make my Content Plan, on Calendar | `format` |
+| **New: See what your competitors rank for** | Day 3 or later, a brand exists, no Research lookup yet | `cost_ledger` keyword, domain, backlink or keyword gap row | Look up the top competitor's website. Each competitor on the brand links to `/research/domains?q=`, with Keyword research, Backlinks and Keyword gap below | `loupe` |
 | **New: Your first draft** | A Content Plan exists, no draft yet. The trial has 3 drafts per brand | `writer_drafts` row | Write the top piece from your plan | `laptop` |
 | 3 days left (exists, richer) | Day 4 | Sent once | Pick a plan. Adds "Still in your trial", a short list built from the same signals | `slow` |
 | Trial ended (exists) | Up to 3 days after the trial ends | Sent once | Pick a plan | `vault` |
@@ -89,7 +90,10 @@ This is the biggest gap today. Each paying workspace gets a short "get the full 
 | **New: Your first draft** | Voice done or skipped, no draft | `writer_drafts` row | Write the top piece from your plan | Starter and up |
 | **New: Publish in one click** | A draft is ready, no CMS connected | `cms_connections` row | Connect WordPress, Webflow, Framer, Shopify or another CMS | Starter and up |
 | **New: Let Zippie keep the calendar full** | Two or more pieces published, Autopilot off | `sites.profile.autopilot.on` | Turn on Autopilot, stopping at the outline or the draft | Starter and up |
-| **New: Find the keywords your rivals own** | No keyword gap run in 30 days | `cost_ledger` keyword gap row | Run a keyword gap against your top rival | Starter and up |
+| **New: Find the searches worth writing for** | No keyword research yet | `cost_ledger` keyword research row | Look up a keyword from the plan, opened at `/research/keywords?q=` (`researchToolEmail`, `plot`) | Starter and up |
+| **New: See what any website ranks for** | No domain research yet | `cost_ledger` domain research row | Look up the top competitor, opened at `/research/domains?q=` (`loupe`) | Starter and up |
+| **New: See who links to your competitors** | No backlink research yet | `cost_ledger` backlink research row | Open Backlinks and look up a competitor (`branches`) | Starter and up |
+| **New: Find the searches your competitors win** | No keyword gap run in 30 days | `cost_ledger` keyword gap row | Run a keyword gap against your top competitor (`sieve`) | Starter and up |
 
 **Both toolsets**
 
@@ -106,7 +110,7 @@ These are short and happy, and they're what makes the product feel alive. They n
 | Email | Sends when | Signal | Scene |
 |---|---|---|---|
 | **New: An AI named you for the first time** | A prompt that never named the brand names it today | `daily_metrics`, first `is_you` per prompt and engine | `dish`, Zippie happy |
-| **New: You passed a rival** | The brand's weekly visibility rises above a competitor's. The reverse alert exists for Pro and up; this good-news version goes to every plan | `weekOf()` in `visibility.ts` | `terrain` |
+| **New: You passed a competitor** | The brand's weekly visibility rises above a competitor's. The reverse alert exists for Pro and up; this good-news version goes to every plan | `weekOf()` in `visibility.ts` | `terrain` |
 | **New: Your best week yet** | Weekly visibility hits the brand's highest so far, after four weeks of history | `daily_metrics` | `terrain` |
 | **New: Your first piece is live** | First `calendar_items.published_at` | Publishing | `format` |
 | **New: Your page is working** | 28 days after publishing, Search Console shows clicks or an AI cites the page | Before-and-after data in Drafts | `dish` |
@@ -206,7 +210,7 @@ An email waits for the step before it. For example, nobody hears about Autopilot
 
 | Phase | What ships | Why first |
 |---|---|---|
-| 1, **built** | The two fixes in section 1, the trial reorder (3.1), Meet Zippie, Your first draft, "Still in your trial" in the 3-days-left email, `/home?ask=` for Zippie, and the `relay` and `laptop` scenes | The trial decides who pays, and it's short |
+| 1, **built** | The two fixes in section 1, the trial reorder (3.1), Meet Zippie, Your first draft, "Still in your trial" in the 3-days-left email, `/home?ask=` for Zippie, the `relay` and `laptop` scenes, and the trial's Research email. The four paying Research emails are written (`researchToolEmail`) and wait for the phase 2 picker, which knows each workspace's toolset | The trial decides who pays, and it's short |
 | 2 | The paying run (3.3) with the new picker and the skill-use log | The biggest gap: paying customers hear almost nothing |
 | 3 | Card failed and Before you go (3.7) | Revenue at risk, and only a few emails |
 | 4 | Milestones (3.4) and the monthly recap (3.5) | They need the new categories and some data work |

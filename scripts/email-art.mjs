@@ -36,6 +36,10 @@ export const SCENES = {
   cabinet: { figure: "cabinet", lap: LAP, mood: "thinking" },
   relay: { figure: "relay", lap: 5 * 2100 + 1800, mood: "happy" },
   laptop: { figure: "laptop", lap: LAP, mood: "idle" },
+  loupe: { figure: "loupe", lap: LAP, mood: "thinking" },
+  plot: { figure: "plot", lap: LAP, mood: "happy" },
+  branches: { figure: "branches", lap: LAP, mood: "idle" },
+  sieve: { figure: "sieve", lap: LAP, mood: "thinking" },
 };
 
 // The scene: 496 by 200 in the email, drawn at 1.5x: sharp on most screens, and light enough for an inbox.

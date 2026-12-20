@@ -41,11 +41,12 @@ The trial is 7 days, so these are tried in order and the first one that's due an
 | 0 | Welcome, with a first-week checklist | 15 minutes after the workspace is made |
 | 1 | Two minutes to your first score | Still no brand |
 | 2 | Here's who AI recommends instead of you | The first answers are in. Shows the real competitors and one answer that skipped the brand |
-| 2 to 5 | Meet Zippie | On the trial, answers are in and nobody has chatted with Zippie (`ask_threads`). The button opens `/home?ask=` with a question about the top rival typed in |
-| 2 to 6 | The questions your buyers ask AI | Fewer than 10 prompts. Suggests prompts from the brand's topics, buyers and rivals |
+| 2 to 5 | Meet Zippie | On the trial, answers are in and nobody has chatted with Zippie (`ask_threads`). The button opens `/home?ask=` with a question about the top competitor typed in |
+| 2 to 6 | The questions your buyers ask AI | Fewer than 10 prompts. Suggests prompts from the brand's topics, buyers and competitors |
 | 3 | Turn your AI gaps into a content plan | On the trial with no Content Plan yet (`keyword_runs`). Opens Calendar, where Build makes the plan |
+| 3+ | See what your competitors rank for | On the trial, a brand exists and nobody has run a keyword, domain, backlink or keyword gap lookup (`cost_ledger`). Lists the brand's competitor websites, each linking to its report at `/research/domains?q=`, then Keyword research, Backlinks and Keyword gap |
 | 3+ | Write your first draft | On the trial, a Content Plan exists and no draft yet (`writer_drafts`). Names the plan's top piece and suggests Tone of voice when it isn't set |
-| 4 | 3 days left on your trial | The trial email (`nudges.ts`). The workspace goes read-only until a plan is picked, and "Still in your trial" lists Zippie, the Content Plan or a draft when nobody has tried them |
+| 4 | 3 days left on your trial | The trial email (`nudges.ts`). The workspace goes read-only until a plan is picked, and "Still in your trial" lists Zippie, the Content Plan, Research or a draft when nobody has tried them |
 | 7+ | Your trial ended. Your data is safe. | The trial ended in the last 3 days. Compares Trial, Starter and Pro |
 | 14 | See every AI, every day | On Free and seen in the last 7 days. Free is no longer sold, so only older Free workspaces get it |
 | 14 | Want a hand setting it up? | On Free and not seen in the last 7 days. Replies go to support |
@@ -61,6 +62,8 @@ Turn on:
 Each one opens with a Signal Blue hero (`hero` in `renderEmail`): an animated scene, a kicker, the title in white and one big visual (a number, a you-vs-them face-off, a progress bar, dots, a before and after, or the sender's initials). Below it: a few warm lines that say why the step helps, one short list, a button and a friendly last line. The kit's blocks for them: `steps` (a checklist with a hint under each step), `answer` (one AI answer as a chat), `compare` (plans side by side), `engines` (each AI as a chip in its own color) and `sign` (a sign-off). The trial and tasks emails use the same hero. Everything else, such as alerts, reports, failed jobs and sign-in emails, keeps the calm look with no scene and no motion.
 
 The copy follows the warm voice in `CLAUDE.md`: it speaks to "you", gives each tip a reason and ends with one next step. Every chunk of text is one or two lines on a phone (110 characters at most), so the email reads at a glance: split a longer thought into two short paragraphs, or cut it. `tests/emails.test.ts` checks this for every email with a hero.
+
+Prose keeps its last two words together with a non-breaking space (`keep()` in `emailKit.ts`), so no single word ends up alone on the last line. Text of three words or fewer is left as it is.
 
 ### Scenes and motion
 
@@ -81,6 +84,10 @@ Each hero scene is a looping GIF in `public/emails/`, served from the app at `/e
 | `cabinet` | `cabinet`: blades slide out | Thinking | Tasks at 80% |
 | `relay` | `relay`: paths light up tile by tile | Happy | Meet Zippie |
 | `laptop` | `laptop`: the lid opens | Idle | Write your first draft |
+| `loupe` | `loupe`: a lens sweeps over a page | Thinking | See what your competitors rank for, and Website research |
+| `plot` | `plot`: bars rise on a chart | Happy | Keyword research |
+| `branches` | `branches`: paths branch out from a row of points | Idle | Backlinks |
+| `sieve` | `sieve`: stacked trays slide apart and back | Thinking | Keyword gap |
 
 To change a scene, edit `SCENES` in `scripts/email-art.mjs` (and in `src/lib/emailKit.ts` for a new name), then run:
 

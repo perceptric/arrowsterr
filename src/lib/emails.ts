@@ -2,7 +2,7 @@
 // The senders (notify.ts, nudges.ts, scheduleServer.ts, freeTools.ts) load the data; scripts/email-previews.ts
 // renders each one with sample data. Look and parts: src/lib/emailKit.ts.
 
-import { day, fileSize, num, pct, plainError, ptsTag, renderEmail, STAGE_TAG, type Block, type Email, type EmailParts, type Tag } from "./emailKit.ts";
+import { day, fileSize, num, pct, plainError, ptsTag, renderEmail, STAGE_TAG, type Block, type Email, type EmailParts, type Scene, type Tag } from "./emailKit.ts";
 
 export type Footer = EmailParts["footer"];
 type PromptMove = { prompt: string; engines: string[] };
@@ -446,15 +446,15 @@ export function promptsEmail(p: PromptsData, footer: Footer): Email {
   });
 }
 
-export type ZippieData = { brand: string; rival?: string | null; question: string; taskCost: number; tasks: number; url: string };
+export type ZippieData = { brand: string; competitor?: string | null; question: string; taskCost: number; tasks: number; url: string };
 
-/** The question Zippie's box opens with: why the top rival leads, or what to do first. */
-export const zippieQuestion = (brand: string, rival?: string | null) =>
-  rival ? `Why does AI recommend ${rival} more often than ${brand}, and what should we change first?` : `What should ${brand} do first to show up in more AI answers?`;
+/** The question Zippie's box opens with: why the top competitor leads, or what to do first. */
+export const zippieQuestion = (brand: string, competitor?: string | null) =>
+  competitor ? `Why does AI recommend ${competitor} more often than ${brand}, and what should we change first?` : `What should ${brand} do first to show up in more AI answers?`;
 
 export function zippieEmail(z: ZippieData, footer: Footer): Email {
   return renderEmail({
-    subject: z.rival ? `Ask Zippie why AI picks ${z.rival}` : `Meet Zippie, your helper inside Arrowsterr`,
+    subject: z.competitor ? `Ask Zippie why AI picks ${z.competitor}` : `Meet Zippie, your helper inside Arrowsterr`,
     preview: "He reads your answers and competitors, so you can ask in plain words.",
     title: "Meet Zippie, your helper inside Arrowsterr",
     sub: { text: `He knows ${z.brand}'s answers, prompts and competitors.` },
@@ -471,6 +471,7 @@ export function zippieEmail(z: ZippieData, footer: Footer): Email {
           { title: "Pull apart a competitor", meta: "Where they're named, and the sources AI trusts for them" },
           { title: "Write a page for a missed question", meta: "A full draft in your brand's voice" },
           { title: "Check a page for problems", meta: "Titles, speed, structured data and links" },
+          { title: "Look up keywords and websites", meta: "Searches a month, and what a competitor ranks for" },
         ],
       },
       { t: "small", text: `A question usually uses ${plural(z.taskCost, "task")} of the ${num(z.tasks)} in your trial, so there's lots of room to explore.` },
@@ -508,6 +509,152 @@ export function firstDraftEmail(d: FirstDraftData, footer: Footer): Email {
     button: { label: "Write the draft →", url: d.url },
     ...(d.voice ? {} : { link: { label: "Set your tone of voice", url: d.voiceUrl } }),
     after: [closing("We'll email you when the draft is ready, so you can get on with your day while it writes.")],
+    footer,
+  });
+}
+
+export type CompetitorSite = { name: string; domain: string };
+export type ResearchData = { brand: string; competitors: CompetitorSite[]; taskCost: number; tasks: number; app: string };
+
+/** Research in the trial: what the brand's competitors rank for on Google, one click from each name. */
+export function researchEmail(d: ResearchData, footer: Footer): Email {
+  const top = d.competitors[0];
+  const domainUrl = (x: string) => `${d.app}/research/domains?q=${encodeURIComponent(x)}`;
+  const blocks: Block[] = [
+    { t: "p", text: "Arrowsterr has Google research too, right next to your AI answers." },
+    { t: "p", text: "It helps to start with a competitor, since their best pages show what your buyers search for." },
+  ];
+  if (d.competitors.length) {
+    blocks.push(
+      { t: "label", text: "Your competitors" },
+      { t: "rows", items: d.competitors.slice(0, 3).map((c) => ({ title: c.domain, meta: c.name.toLowerCase() === c.domain ? "Their keywords, top pages and traffic" : `${c.name}: keywords, top pages and traffic`, url: domainUrl(c.domain) })) },
+    );
+  }
+  blocks.push(
+    { t: "label", text: "Also in Research" },
+    {
+      t: "rows",
+      items: [
+        { title: "Keyword research", meta: "Searches a month, how hard it is to rank, and related ideas", url: `${d.app}/research/keywords` },
+        { title: "Backlinks", meta: "The sites that link to a page, so you know who to ask next", url: `${d.app}/research/backlinks` },
+        { title: "Keyword gap", meta: "Searches a competitor shows up for on Google where you don't", url: `${d.app}/research/competitors` },
+      ],
+    },
+    { t: "small", text: `A lookup uses ${plural(d.taskCost, "task")} of the ${num(d.tasks)} in your trial, so you can try plenty.` },
+  );
+  return renderEmail({
+    subject: top ? `See what ${top.domain} ranks for on Google` : "See what your competitors rank for on Google",
+    preview: "Keywords, top pages and backlinks for any website, inside your trial.",
+    title: "See what your competitors rank for",
+    sub: { text: `Keyword and website research is in your trial for ${d.brand}.` },
+    hero: { kicker: "Research", scene: { name: "loupe", alt: "Zippie, the Arrowsterr mascot, beside a magnifying glass sweeping over a page" } },
+    blocks,
+    button: top ? { label: `Look up ${top.domain} →`, url: domainUrl(top.domain) } : { label: "Open Research →", url: `${d.app}/research/domains` },
+    after: [closing("A good first lookup is your own site, so you have something to compare competitors against.")],
+    footer,
+  });
+}
+
+export const RESEARCH_TOOLS = ["keywords", "domains", "backlinks", "gap"] as const;
+export type ResearchTool = (typeof RESEARCH_TOOLS)[number];
+export type ResearchToolData = { tool: ResearchTool; brand: string; site: string; competitor?: CompetitorSite | null; keyword?: string | null; taskCost: number; app: string };
+
+/** One Research tool for a paying workspace that hasn't used it yet, with its first lookup filled in where the page allows. */
+export function researchToolEmail(d: ResearchToolData, footer: Footer): Email {
+  const q = (path: string, v?: string | null) => `${d.app}/research/${path}${v ? `?q=${encodeURIComponent(v)}` : ""}`;
+  const them = d.competitor?.domain;
+  const cost = `Each lookup uses ${plural(d.taskCost, "task")} from your plan's monthly tasks.`;
+  const tools: Record<ResearchTool, { subject: string; preview: string; title: string; sub: string; scene: Scene; alt: string; blocks: Block[]; button: { label: string; url: string }; after: string }> = {
+    keywords: {
+      subject: d.keyword ? `How many people search "${d.keyword}"?` : "Find the searches worth writing for",
+      preview: "Searches a month, how hard it is to rank, and the questions people ask around it.",
+      title: "Find the searches worth writing for",
+      sub: "Keyword research, part of your Arrowsterr plan.",
+      scene: "plot",
+      alt: "Zippie, the Arrowsterr mascot, beside a chart whose bars rise one by one",
+      blocks: [
+        { t: "p", text: "Type any word or phrase and see how many people search it on Google each month." },
+        { t: "p", text: "You'll also see how hard it is to rank, so you can pick fights you can win." },
+        {
+          t: "rows",
+          items: [
+            { title: "Search volume", meta: "How many people search it each month, and the trend" },
+            { title: "Difficulty", meta: "How hard the top ten are to beat, from 0 to 100" },
+            { title: "Related ideas", meta: "Questions and longer searches you can add to your plan" },
+          ],
+        },
+        { t: "small", text: cost },
+      ],
+      button: { label: d.keyword ? `Look up ${d.keyword} →` : "Open Keyword research →", url: q("keywords", d.keyword) },
+      after: "Tip: longer searches are often easier to rank for, and the people typing them usually know what they want.",
+    },
+    domains: {
+      subject: them ? `What ${them} ranks for on Google` : "See what any website ranks for",
+      preview: "Keywords, top pages and traffic for any website, yours included.",
+      title: "See what any website ranks for",
+      sub: "Website research, part of your Arrowsterr plan.",
+      scene: "loupe",
+      alt: "Zippie, the Arrowsterr mascot, beside a magnifying glass sweeping over a page",
+      blocks: [
+        { t: "p", text: "Paste any website and see the keywords it ranks for, its top pages and its traffic." },
+        { t: "p", text: them ? `Try ${them} first, since their best pages show what your buyers already search for.` : "Try a competitor first, since their best pages show what your buyers already search for." },
+        { t: "callout", text: `Then look up ${d.site}, so you can see both side by side.` },
+        { t: "small", text: cost },
+      ],
+      button: { label: them ? `Look up ${them} →` : "Open Website research →", url: q("domains", them ?? d.site) },
+      after: "A good rule is to start with the pages that bring a competitor the most visits, then plan your version.",
+    },
+    backlinks: {
+      subject: "See who links to your competitors",
+      preview: "The sites that link to a page, the words they use and how that's changed.",
+      title: "See who links to your competitors",
+      sub: "Backlink research, part of your Arrowsterr plan.",
+      scene: "branches",
+      alt: "Zippie, the Arrowsterr mascot, beside a board where paths branch out from a row of points",
+      blocks: [
+        { t: "p", text: "A backlink is a link from another website to yours." },
+        { t: "p", text: "Google and AI both lean on backlinks to decide which sites to trust." },
+        { t: "p", text: "Look up a competitor to see which sites link to them, so you know who's worth asking next." },
+        {
+          t: "rows",
+          items: [
+            { title: "Referring sites", meta: "Every website that links in, strongest first" },
+            { title: "Anchor text", meta: "The words people use when they link" },
+            { title: "Twelve months", meta: "Linking sites won and lost over the last year" },
+          ],
+        },
+        { t: "small", text: cost },
+      ],
+      button: { label: "Open Backlinks →", url: `${d.app}/research/backlinks` },
+      after: them ? `Try ${them} first, then ${d.site}, so the sites that link to them and skip you stand out.` : `Try a competitor first, then ${d.site}, so the gaps stand out.`,
+    },
+    gap: {
+      subject: them ? `The searches ${them} wins and you don't` : "Find the searches your competitors win",
+      preview: "A keyword gap lists what a competitor ranks for on Google where you don't, ready to plan.",
+      title: "Find the searches your competitors win",
+      sub: "Keyword gap, part of your Arrowsterr plan.",
+      scene: "sieve",
+      alt: "Zippie, the Arrowsterr mascot, beside stacked sieve trays sliding apart and back together",
+      blocks: [
+        { t: "p", text: `A keyword gap lists the searches where a competitor shows up on Google and ${d.site} doesn't.` },
+        { t: "p", text: "It's usually the fastest way to fill a Content Plan, since buyers already search those words." },
+        { t: "callout", text: them ? `Pick ${them} on the page, and we'll compare it with ${d.site}.` : `Pick a competitor on the page, and we'll compare it with ${d.site}.` },
+        { t: "small", text: cost },
+      ],
+      button: { label: "Run a keyword gap →", url: `${d.app}/research/competitors` },
+      after: "Tick the keywords you like and add them to your calendar in one go, so nothing gets lost.",
+    },
+  };
+  const t = tools[d.tool];
+  return renderEmail({
+    subject: t.subject,
+    preview: t.preview,
+    title: t.title,
+    sub: { text: t.sub },
+    hero: { kicker: "Research", scene: { name: t.scene, alt: t.alt } },
+    blocks: t.blocks,
+    button: t.button,
+    after: [closing(t.after)],
     footer,
   });
 }

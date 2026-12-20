@@ -9,6 +9,7 @@
 // 2-5  zippie      on the trial, answers are in, nobody has chatted with Zippie yet
 // 2-6  prompts     fewer than 10 prompts
 // 3    plan        on the trial and no Content Plan yet
+// 3+   research    on the trial, a brand exists and nobody has run a keyword, domain, backlink or gap lookup yet
 // 3+   draft       on the trial, a Content Plan exists and no draft yet
 // 4    (trial3)    the existing "3 days left" email (src/lib/nudges.ts)
 // 7+   trialover   the trial just ended and the workspace is read-only until it picks a plan
@@ -21,7 +22,7 @@
 
 import type { PlanId } from "./plans.ts";
 
-export const NURTURE_STEPS = ["welcome", "nobrand", "firstlook", "zippie", "prompts", "plan", "draft", "trialover", "upgrade", "help", "winback"] as const;
+export const NURTURE_STEPS = ["welcome", "nobrand", "firstlook", "zippie", "prompts", "plan", "research", "draft", "trialover", "upgrade", "help", "winback"] as const;
 export type NurtureStep = (typeof NURTURE_STEPS)[number];
 
 export type NurtureState = {
@@ -41,6 +42,8 @@ export type NurtureState = {
   zippieChats: number;
   /** Drafts the Writer has started in the workspace. */
   drafts: number;
+  /** Keyword, domain, backlink and keyword gap lookups the workspace has paid for. */
+  research: number;
   /** Days since the person was last seen in the app, or null when never recorded. */
   idleDays: number | null;
   /** The hour now in the workspace's time zone, 0 to 23. */
@@ -50,6 +53,9 @@ export type NurtureState = {
   /** Another app email (a nurture step or trial3) went out to this workspace in the last 20 hours. */
   sentRecently: boolean;
 };
+
+/** The `cost_ledger` actions that count as using Research. Lookups served from the cache aren't logged, so they don't count. */
+export const RESEARCH_ACTIONS = ["keyword research", "domain research", "backlink research", "keyword gap"];
 
 const PAYING = new Set<PlanId>(["foundation", "scale", "agency", "enterprise", "thrive", "legacy"]);
 
@@ -67,6 +73,7 @@ export function pickStep(s: NurtureState): NurtureStep | null {
   if (PAYING.has(s.plan)) return null;
 
   if (due("plan") && trialOn && s.brands > 0 && s.contentPlans === 0 && days >= 3) return "plan";
+  if (due("research") && trialOn && s.brands > 0 && s.research === 0 && days >= 3) return "research";
   if (due("draft") && trialOn && s.contentPlans > 0 && s.drafts === 0 && days >= 3) return "draft";
   if (due("trialover") && s.storedPlan === "trial" && s.trialEndedHours !== null && s.trialEndedHours < 72) return "trialover";
   if (s.plan === "free" && days >= 14 && days < 18 && due("upgrade") && due("help")) return s.idleDays !== null && s.idleDays <= 7 ? "upgrade" : "help";
@@ -76,25 +83,26 @@ export function pickStep(s: NurtureState): NurtureStep | null {
 
 /**
  * What the trial includes that nobody in the workspace has tried yet, for the "3 days left" email. In the order
- * features build on each other (docs/email-flows-plan.md, section 4), at most three.
+ * features build on each other (docs/email-flows-plan.md, section 4), at most four.
  */
-export function untriedInTrial(c: { zippieChats: number; contentPlans: number; drafts: number }, app: string): { title: string; meta: string; url: string }[] {
+export function untriedInTrial(c: { zippieChats: number; contentPlans: number; research: number; drafts: number }, app: string): { title: string; meta: string; url: string }[] {
   return [
-    ...(c.zippieChats ? [] : [{ title: "Ask Zippie", meta: "Ask why AI picks a rival and get an answer from your own data", url: `${app}/home` }]),
+    ...(c.zippieChats ? [] : [{ title: "Ask Zippie", meta: "Ask why AI picks a competitor and get an answer from your own data", url: `${app}/home` }]),
     ...(c.contentPlans ? [] : [{ title: "Content Plan", meta: "The pages to write so AI quotes you, closest to a sale first", url: `${app}/calendar` }]),
+    ...(c.research ? [] : [{ title: "Keyword and competitor research", meta: "What people search on Google, and what your competitors rank for", url: `${app}/research/domains` }]),
     ...(c.drafts ? [] : [{ title: "A first draft", meta: "Research, outline and article in your brand's voice", url: `${app}/calendar` }]),
-  ].slice(0, 3);
+  ].slice(0, 4);
 }
 
 /** A few prompts worth tracking that the brand doesn't have yet, from its topics, buyers and competitors. */
 export function promptIdeas(b: { name: string; topics: string[]; customers?: string | null; competitors: string[]; existing: string[]; year: number }): { prompt: string; stage: string }[] {
   const topic = b.topics.map((t) => t.trim().toLowerCase()).find((t) => t.length > 2 && t.length < 60);
   const buyer = (b.customers ?? "").split(/[,;]/)[0]?.trim().toLowerCase();
-  const rival = b.competitors.map((c) => c.trim()).find((c) => c && c.toLowerCase() !== b.name.toLowerCase());
+  const competitor = b.competitors.map((c) => c.trim()).find((c) => c && c.toLowerCase() !== b.name.toLowerCase());
   const ideas: { prompt: string; stage: string }[] = [
     ...(topic && buyer && buyer.length < 50 ? [{ prompt: `best ${topic} for ${buyer}`, stage: "bofu" }] : []),
     ...(topic ? [{ prompt: `best ${topic} in ${b.year}`, stage: "bofu" }] : []),
-    ...(rival ? [{ prompt: `${rival} alternatives`, stage: "bofu" }, { prompt: `${b.name} vs ${rival}`, stage: "mofu" }] : []),
+    ...(competitor ? [{ prompt: `${competitor} alternatives`, stage: "bofu" }, { prompt: `${b.name} vs ${competitor}`, stage: "mofu" }] : []),
     { prompt: `is ${b.name} worth it`, stage: "mofu" },
     ...(topic ? [{ prompt: `how to choose ${/^[aeiou]/.test(topic) ? "an" : "a"} ${topic.replace(/s$/, "")}`, stage: "tofu" }] : []),
   ];
@@ -103,6 +111,20 @@ export function promptIdeas(b: { name: string; topics: string[]; customers?: str
   return ideas.filter((i) => !have.has(i.prompt.toLowerCase()) && !seen.has(i.prompt) && seen.add(i.prompt)).slice(0, 4);
 }
 
-/** The items in a brand profile list, which is a comma-separated string or an array. */
+/** A list item's name: a plain string, or the `name` of a card such as a competitor card. */
+const nameOf = (x: unknown) => (x && typeof x === "object" ? String((x as { name?: unknown }).name ?? "") : String(x ?? ""));
+
+/** The items in a brand profile list, which is a comma-separated string or an array of strings or cards. */
 export const listOf = (v: unknown): string[] =>
-  (Array.isArray(v) ? v.map(String) : typeof v === "string" ? v.split(",") : []).map((x) => x.trim()).filter(Boolean);
+  (Array.isArray(v) ? v.map(nameOf) : typeof v === "string" ? v.split(",") : []).map((x) => x.trim()).filter(Boolean);
+
+/** The brand's competitors that have a website, as name and bare domain, from its competitor cards. */
+export function competitorSites(v: unknown, own?: string | null): { name: string; domain: string }[] {
+  const bare = (d: string) => d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+  const mine = own ? bare(own) : "";
+  const seen = new Set<string>();
+  return (Array.isArray(v) ? v : [])
+    .map((x) => (x && typeof x === "object" ? { name: String((x as { name?: unknown }).name ?? "").trim(), domain: bare(String((x as { domain?: unknown }).domain ?? "")) } : null))
+    .filter((x): x is { name: string; domain: string } => Boolean(x && x.domain.includes(".") && x.domain !== mine && !seen.has(x.domain) && seen.add(x.domain)))
+    .map((x) => ({ name: x.name || x.domain, domain: x.domain }));
+}

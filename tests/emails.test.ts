@@ -15,6 +15,8 @@ import {
   noBrandEmail,
   planEmail,
   promptsEmail,
+  researchEmail,
+  researchToolEmail,
   tasksEmail,
   trialEmail,
   trialOverEmail,
@@ -64,10 +66,16 @@ const all: Record<string, Email> = {
   trialOver: trialOverEmail({ workspace: "Acme", cols: ["Trial", "Starter", "Pro"], rows: [{ label: "Prompts", values: ["25", "50", "150"] }], pick: 1, price: 49, annual: 42, url }, footer),
   upgrade: upgradeEmail({ brand: "Acme", visibility: 22.5, prompts: 12, promptLimit: 15, engines: ["ChatGPT", "AI Overview"], missing: ["Claude", "Gemini"], plan: { name: "Starter", price: 49, prompts: 50, competitors: 10 }, url }, footer),
   help: helpEmail({ brand: "Acme", url }, footer),
-  zippie: zippieEmail({ brand: "Acme", rival: "Rival", question: zippieQuestion("Acme", "Rival"), taskCost: 3, tasks: 500, url: `https://app.arrowsterr.com/home?ask=${encodeURIComponent(zippieQuestion("Acme", "Rival"))}` }, footer),
+  zippie: zippieEmail({ brand: "Acme", competitor: "Rival", question: zippieQuestion("Acme", "Rival"), taskCost: 3, tasks: 500, url: `https://app.arrowsterr.com/home?ask=${encodeURIComponent(zippieQuestion("Acme", "Rival"))}` }, footer),
   draft: firstDraftEmail({ brand: "Acme", piece: { keyword: "best crm for startups", volume: 1900, stage: "bofu" }, draftsPerBrand: 3, voice: false, url, voiceUrl: "https://app.arrowsterr.com/settings/tone-of-voice" }, footer),
   draftVoiced: firstDraftEmail({ brand: "Acme", piece: null, draftsPerBrand: 3, voice: true, url, voiceUrl: "https://app.arrowsterr.com/settings/tone-of-voice" }, footer),
-  trialUntried: trialEmail({ workspace: "Acme", days: 3, ends: new Date("2026-11-08T12:00:00Z"), plans: [{ name: "Starter", tagline: "One toolset", price: 39 }], untried: [{ title: "Ask Zippie", meta: "Ask why AI picks a rival", url: "https://app.arrowsterr.com/home" }], url }, footer),
+  trialUntried: trialEmail({ workspace: "Acme", days: 3, ends: new Date("2026-11-08T12:00:00Z"), plans: [{ name: "Starter", tagline: "One toolset", price: 39 }], untried: [{ title: "Ask Zippie", meta: "Ask why AI picks a competitor", url: "https://app.arrowsterr.com/home" }], url }, footer),
+  research: researchEmail({ brand: "Acme", competitors: [{ name: "Fabrikam", domain: "fabrikam.com" }, { name: "contoso.com", domain: "contoso.com" }], taskCost: 10, tasks: 500, app: "https://app.arrowsterr.com" }, footer),
+  researchBare: researchEmail({ brand: "Acme", competitors: [], taskCost: 10, tasks: 500, app: "https://app.arrowsterr.com" }, footer),
+  rKeywords: researchToolEmail({ tool: "keywords", brand: "Acme", site: "acme.com", keyword: "best crm", taskCost: 10, app: "https://app.arrowsterr.com" }, footer),
+  rDomains: researchToolEmail({ tool: "domains", brand: "Acme", site: "acme.com", competitor: { name: "Fabrikam", domain: "fabrikam.com" }, taskCost: 10, app: "https://app.arrowsterr.com" }, footer),
+  rBacklinks: researchToolEmail({ tool: "backlinks", brand: "Acme", site: "acme.com", competitor: null, taskCost: 10, app: "https://app.arrowsterr.com" }, footer),
+  rGap: researchToolEmail({ tool: "gap", brand: "Acme", site: "acme.com", competitor: { name: "Fabrikam", domain: "fabrikam.com" }, taskCost: 25, app: "https://app.arrowsterr.com" }, footer),
   winBack: winBackEmail({ brand: "Acme", since: new Date("2026-10-19T12:00:00Z"), before: 22.5, now: 15.8, byEngine: [{ engine: "ChatGPT", visibility: 19 }], top: [{ name: "Rival", visibility: 57 }], url }, footer),
 };
 
@@ -144,7 +152,7 @@ test("getting-started emails use the brand's real numbers and show the answer th
 
 test("getting-started, trial and usage emails open with an animated scene that exists, and the rest stay calm", () => {
   for (const name of SCENES) assert.ok(existsSync(new URL(`../public/emails/${name}.gif`, import.meta.url)), `public/emails/${name}.gif`);
-  const animated = ["welcome", "welcomeNoBrand", "noBrand", "firstLook", "firstLookLead", "prompts", "contentPlan", "trialOver", "upgrade", "help", "winBack", "trial", "tasks", "zippie", "draft", "draftVoiced", "trialUntried"];
+  const animated = ["welcome", "welcomeNoBrand", "noBrand", "firstLook", "firstLookLead", "prompts", "contentPlan", "trialOver", "upgrade", "help", "winBack", "trial", "tasks", "zippie", "draft", "draftVoiced", "trialUntried", "research", "researchBare", "rKeywords", "rDomains", "rBacklinks", "rGap"];
   for (const [name, m] of Object.entries(all)) {
     const scene = /\/emails\/([a-z]+)\.gif" width="494" height="199" alt="Zippie, the Arrowsterr mascot, [^"]+"/.exec(m.html);
     if (animated.includes(name)) {
@@ -176,7 +184,7 @@ test("Meet Zippie carries the question into the app, and the first draft nudges 
   assert.match(all.draft.text, /Set your tone of voice: /);
   assert.doesNotMatch(all.draftVoiced.text, /Tone of voice|Set your tone of voice/);
   assert.equal(all.draftVoiced.subject, "Write your first draft with Arrowsterr");
-  assert.match(all.trialUntried.text, /Still in your trial\n\n- Ask Zippie, Ask why AI picks a rival https:\/\/app\.arrowsterr\.com\/home/);
+  assert.match(all.trialUntried.text, /Still in your trial\n\n- Ask Zippie, Ask why AI picks a competitor https:\/\/app\.arrowsterr\.com\/home/);
   assert.doesNotMatch(all.trial.text, /Still in your trial/);
 });
 
@@ -185,6 +193,33 @@ test("emails with a hero read in short chunks: no line of text runs past two lin
     if (!m.html.includes("/emails/")) continue;
     for (const line of m.text.split("\n")) if (!/https?:/.test(line)) assert.ok(line.length <= 110, `${name}: ${line.length} chars: ${line}`);
   }
+});
+
+test("research emails open each competitor's report and say what a lookup costs", () => {
+  assert.equal(all.research.subject, "See what fabrikam.com ranks for on Google");
+  assert.match(all.research.html, /href="https:\/\/app\.arrowsterr\.com\/research\/domains\?q=fabrikam\.com"/);
+  assert.match(all.research.text, /- contoso\.com, Their keywords, top pages and traffic/);
+  assert.match(all.research.text, /- fabrikam\.com, Fabrikam: keywords, top pages and traffic/);
+  assert.match(all.research.text, /A lookup uses 10 tasks of the 500 in your trial/);
+  assert.match(all.research.text, /Look up fabrikam\.com/);
+  assert.doesNotMatch(all.researchBare.text, /Your competitors/);
+  assert.match(all.researchBare.text, /Open Research/);
+  assert.match(all.rKeywords.html, /research\/keywords\?q=best%20crm/);
+  assert.match(all.rDomains.html, /research\/domains\?q=fabrikam\.com/);
+  assert.match(all.rBacklinks.text, /Try a competitor first, then acme\.com/);
+  assert.equal(all.rGap.subject, "The searches fabrikam.com wins and you don't");
+  assert.match(all.rGap.text, /Each lookup uses 25 tasks/);
+});
+
+test("emails say competitor, never rival", () => {
+  for (const [name, m] of Object.entries(all)) assert.doesNotMatch(`${m.subject}\n${m.text}`.replace(/\bRival\b/g, ""), /\brivals?\b/i, name);
+});
+
+test("prose keeps its last two words together, so no word sits alone on the last line", () => {
+  assert.match(all.research.html, /so you can try&nbsp;plenty\./);
+  assert.match(all.zippie.html, />Meet Zippie, your helper inside&nbsp;Arrowsterr</);
+  assert.doesNotMatch(all.research.text, /&nbsp;/, "plain text stays plain");
+  assert.match(renderEmail({ subject: "s", preview: "p", title: "Two words", blocks: [], footer }).html, />Two words</, "short titles are left alone");
 });
 
 test("welcome steps keep their hint line", () => {

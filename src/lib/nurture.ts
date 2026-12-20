@@ -4,13 +4,13 @@ import type { Chat } from "./chats";
 import { flatPrompts, listRuns, topicsOf, type Brand } from "./db";
 import type { EmailExtra } from "./email";
 import { appUrl, type Email } from "./emailKit";
-import { contentPlanEmail, firstDraftEmail, firstLookEmail, helpEmail, noBrandEmail, promptsEmail, trialOverEmail, upgradeEmail, welcomeEmail, winBackEmail, zippieEmail, zippieQuestion, type Footer, type Sign } from "./emails";
+import { contentPlanEmail, firstDraftEmail, firstLookEmail, helpEmail, noBrandEmail, promptsEmail, researchEmail, trialOverEmail, upgradeEmail, welcomeEmail, winBackEmail, zippieEmail, zippieQuestion, type Footer, type Sign } from "./emails";
 import { ENGINES } from "./engines";
 import { entitlement } from "./entitlements";
 import { brandStats } from "./metrics";
 import { emailTips } from "./notify";
 import { isPartnerBrand } from "./partnerBrand";
-import { listOf, pickStep, promptIdeas, type NurtureStep } from "./nurturePlan";
+import { competitorSites, listOf, pickStep, promptIdeas, RESEARCH_ACTIONS, type NurtureStep } from "./nurturePlan";
 import { PLANS, TASK_COST, type Plan, type PlanId } from "./plans";
 import { weekOf, type Metric } from "./visibility";
 
@@ -123,17 +123,21 @@ async function build(db: SupabaseClient, step: NurtureStep, w: Ws, ctx: { plan: 
     }
     case "zippie": {
       if (!brand) return null;
-      // The rival AI names most in the first answers, or failing that the first one on the brand's list.
+      // The competitor AI names most in the first answers, or failing that the first one on the brand's list.
       const runs = await listRuns(db, brand.id, 7).catch(() => []);
       const look = firstLook(runs.flatMap((r) => r.chats ?? []) as Chat[], brand);
-      const rival = (look && look.top[0] && look.top[0].visibility > look.visibility ? look.top[0].name : null) ?? listOf(brand.profile?.competitors)[0] ?? null;
-      const question = zippieQuestion(brand.name, rival);
-      return (f) => zippieEmail({ brand: brand.name, rival, question, taskCost: TASK_COST.ai, tasks: ctx.plan.tasksPerMonth, url: `${app}/home?ask=${encodeURIComponent(question)}` }, f);
+      const competitor = (look && look.top[0] && look.top[0].visibility > look.visibility ? look.top[0].name : null) ?? listOf(brand.profile?.competitors)[0] ?? null;
+      const question = zippieQuestion(brand.name, competitor);
+      return (f) => zippieEmail({ brand: brand.name, competitor, question, taskCost: TASK_COST.ai, tasks: ctx.plan.tasksPerMonth, url: `${app}/home?ask=${encodeURIComponent(question)}` }, f);
     }
     case "plan":
       if (!brand) return null;
       // Calendar is where a Content Plan is built (the Build button); /opportunities is an old address for it.
       return (f) => contentPlanEmail({ brand: brand.name, site: brand.domain || brand.name, trialEnds: onTrial, url: `${app}/calendar` }, f);
+    case "research":
+      if (!brand) return null;
+      // The competitors from the brand's profile that have a website, each one click from its report.
+      return (f) => researchEmail({ brand: brand.name, competitors: competitorSites(brand.profile?.competitors, brand.domain), taskCost: TASK_COST.domain, tasks: ctx.plan.tasksPerMonth, app }, f);
     case "draft": {
       if (!brand) return null;
       // The top piece still waiting: ready-to-buy first, then the most searched.
@@ -208,6 +212,7 @@ async function nurtureOne(db: SupabaseClient, w: Ws): Promise<boolean> {
   const { count: contentPlans } = await db.from("keyword_runs").select("id", { count: "exact", head: true }).eq("workspace_id", w.id).neq("status", "failed");
   const { count: zippieChats } = await db.from("ask_threads").select("id", { count: "exact", head: true }).eq("workspace_id", w.id);
   const { count: drafts } = await db.from("writer_drafts").select("id", { count: "exact", head: true }).eq("workspace_id", w.id);
+  const { count: research } = await db.from("cost_ledger").select("id", { count: "exact", head: true }).eq("workspace_id", w.id).in("action", RESEARCH_ACTIONS);
   const { data: seen } = await db.from("login_devices").select("last_seen").eq("user_id", w.created_by).order("last_seen", { ascending: false }).limit(1);
   const lastSeen = seen?.[0]?.last_seen ? new Date(seen[0].last_seen as string) : null;
   const trialEnd = w.trial_ends_at ? Date.parse(w.trial_ends_at) : null;
@@ -223,6 +228,7 @@ async function nurtureOne(db: SupabaseClient, w: Ws): Promise<boolean> {
     contentPlans: contentPlans ?? 0,
     zippieChats: zippieChats ?? 0,
     drafts: drafts ?? 0,
+    research: research ?? 0,
     idleDays: lastSeen ? (now - lastSeen.getTime()) / DAY : null,
     localHour: hourIn(w.timezone),
     sent,

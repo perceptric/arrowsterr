@@ -5,7 +5,7 @@ import { emailReady, sendBuilt } from "./email";
 import { appUrl, type Email } from "./emailKit";
 import { tasksEmail, trialEmail, type Footer } from "./emails";
 import { entitlement } from "./entitlements";
-import { untriedInTrial } from "./nurturePlan";
+import { RESEARCH_ACTIONS, untriedInTrial } from "./nurturePlan";
 import { sendNurture } from "./nurture";
 import { cycleEnd, periodOf, PLANS, SELF_SERVE, TASK_PACKS } from "./plans";
 import { weekOf, type Metric } from "./visibility";
@@ -58,8 +58,13 @@ async function trialStats(db: SupabaseClient, ws: string) {
   const { count } = await db.from("calendar_items").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("brief_status", "done");
   // What's in the trial that nobody has tried yet, so the last days go to the parts they haven't seen.
   const counted = (table: string) => db.from(table).select("id", { count: "exact", head: true }).eq("workspace_id", ws);
-  const [{ count: zippieChats }, { count: contentPlans }, { count: drafts }] = await Promise.all([counted("ask_threads"), counted("keyword_runs").neq("status", "failed"), counted("writer_drafts")]);
-  const untried = untriedInTrial({ zippieChats: zippieChats ?? 0, contentPlans: contentPlans ?? 0, drafts: drafts ?? 0 }, appUrl());
+  const [{ count: zippieChats }, { count: contentPlans }, { count: research }, { count: drafts }] = await Promise.all([
+    counted("ask_threads"),
+    counted("keyword_runs").neq("status", "failed"),
+    counted("cost_ledger").in("action", RESEARCH_ACTIONS),
+    counted("writer_drafts"),
+  ]);
+  const untried = untriedInTrial({ zippieChats: zippieChats ?? 0, contentPlans: contentPlans ?? 0, research: research ?? 0, drafts: drafts ?? 0 }, appUrl());
   return { visibility, prompts, briefs: count ?? 0, untried };
 }
 

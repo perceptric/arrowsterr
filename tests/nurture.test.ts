@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pickStep, promptIdeas, untriedInTrial, type NurtureState } from "../src/lib/nurturePlan.ts";
+import { competitorSites, listOf, pickStep, promptIdeas, untriedInTrial, type NurtureState } from "../src/lib/nurturePlan.ts";
 
-const base: NurtureState = { ageHours: 1, plan: "trial", storedPlan: "trial", trialEndedHours: null, brands: 1, prompts: 12, hasAnswers: false, contentPlans: 0, zippieChats: 0, drafts: 0, idleDays: 0, localHour: 10, sent: new Set(), sentRecently: false };
+const base: NurtureState = { ageHours: 1, plan: "trial", storedPlan: "trial", trialEndedHours: null, brands: 1, prompts: 12, hasAnswers: false, contentPlans: 0, zippieChats: 0, drafts: 0, research: 1, idleDays: 0, localHour: 10, sent: new Set(), sentRecently: false };
 const at = (days: number, more: Partial<NurtureState> = {}, sent: string[] = ["welcome"]): NurtureState => ({ ...base, ageHours: days * 24, sent: new Set(sent), ...more });
 
 test("the welcome goes out 15 minutes in, at any hour, and never after 2 days", () => {
@@ -50,9 +50,38 @@ test("on the trial, Zippie comes after the first look, and the first draft after
 
 test("the trial email lists only what nobody has tried, in the order features build on", () => {
   const app = "https://app.arrowsterr.com";
-  assert.deepEqual(untriedInTrial({ zippieChats: 0, contentPlans: 0, drafts: 0 }, app).map((x) => x.title), ["Ask Zippie", "Content Plan", "A first draft"]);
-  assert.deepEqual(untriedInTrial({ zippieChats: 2, contentPlans: 1, drafts: 0 }, app).map((x) => x.title), ["A first draft"]);
-  assert.deepEqual(untriedInTrial({ zippieChats: 2, contentPlans: 1, drafts: 3 }, app), []);
+  assert.deepEqual(untriedInTrial({ zippieChats: 0, contentPlans: 0, research: 0, drafts: 0 }, app).map((x) => x.title), ["Ask Zippie", "Content Plan", "Keyword and competitor research", "A first draft"]);
+  assert.deepEqual(untriedInTrial({ zippieChats: 2, contentPlans: 1, research: 0, drafts: 0 }, app).map((x) => x.title), ["Keyword and competitor research", "A first draft"]);
+  assert.deepEqual(untriedInTrial({ zippieChats: 2, contentPlans: 1, research: 4, drafts: 3 }, app), []);
+  assert.ok(untriedInTrial({ zippieChats: 0, contentPlans: 1, research: 1, drafts: 1 }, app).every((x) => !/\brivals?\b/i.test(x.meta)), "says competitor");
+});
+
+test("research goes out in the trial once nobody has run a lookup, after the Content Plan and before the first draft", () => {
+  const seen = ["welcome", "firstlook", "zippie", "prompts"];
+  assert.equal(pickStep(at(4, { research: 0 }, [...seen, "plan"])), "research");
+  assert.equal(pickStep(at(4, { research: 0, contentPlans: 1 }, [...seen, "plan"])), "research");
+  assert.equal(pickStep(at(4, { research: 0, contentPlans: 1 }, [...seen, "plan", "research"])), "draft");
+  assert.equal(pickStep(at(4, { research: 2, contentPlans: 1 }, [...seen, "plan"])), "draft");
+  assert.equal(pickStep(at(2, { research: 0 }, [...seen, "plan"])), null); // too early
+  assert.equal(pickStep(at(4, { research: 0, brands: 0 }, [...seen, "plan", "nobrand"])), null); // nothing to look up yet
+  assert.equal(pickStep(at(4, { research: 0, plan: "foundation", storedPlan: "foundation" }, [...seen, "plan"])), null); // paying plans stop after prompts
+});
+
+test("competitor cards give names and websites, never [object Object]", () => {
+  const cards = [
+    { name: "Fabrikam", domain: "https://www.Fabrikam.com/pricing", who: "", howTo: "", price: "", difference: "" },
+    { name: "Acme", domain: "acme.com", who: "", howTo: "", price: "", difference: "" },
+    { name: "No site", domain: "", who: "", howTo: "", price: "", difference: "" },
+    { name: "", domain: "contoso.com", who: "", howTo: "", price: "", difference: "" },
+    { name: "Again", domain: "fabrikam.com", who: "", howTo: "", price: "", difference: "" },
+  ];
+  assert.deepEqual(listOf(cards), ["Fabrikam", "Acme", "No site", "Again"]);
+  assert.deepEqual(listOf("Fabrikam, Contoso"), ["Fabrikam", "Contoso"]);
+  assert.deepEqual(competitorSites(cards, "https://acme.com"), [
+    { name: "Fabrikam", domain: "fabrikam.com" },
+    { name: "contoso.com", domain: "contoso.com" },
+  ]);
+  assert.deepEqual(competitorSites("Fabrikam, Contoso"), []);
 });
 
 test("the trial-over email goes out once, within 3 days of the trial ending", () => {
