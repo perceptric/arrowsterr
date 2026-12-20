@@ -2,7 +2,7 @@
 
 Today's emails stop teaching after the first few days. A new workspace hears about prompts, its first answers and the Content Plan, and a paying customer hears nothing after day 3, so most people never meet Zippie, the Writer, Publishing, Reports, Search Console or AI Shopping. This plan maps every email to the step of the journey it helps, triggers each one on what the workspace hasn't done yet, and skips it the moment they do.
 
-Written December 20, 2026. A plan only: nothing here is built yet. Feature facts come from `src/lib/plans.ts`, `src/lib/nurturePlan.ts` and the tables named in each row. The look and voice are the ones already in `docs/emails.md` and `CLAUDE.md`.
+Written December 20, 2026. **Phase 1 is built** (section 8); the rest is a plan. Feature facts come from `src/lib/plans.ts`, `src/lib/nurturePlan.ts` and the tables named in each row. The look and voice are the ones already in `docs/emails.md` and `CLAUDE.md`.
 
 ---
 
@@ -19,7 +19,7 @@ Written December 20, 2026. A plan only: nothing here is built yet. Feature facts
 | Preferences | `weekly`, `alerts`, `jobs`, `tips` in `notification_prefs` | There's nowhere to put milestones, a monthly recap or product news |
 | Measurement | `email_log` records sends; PostHog isn't read server-side | We can't yet tell which email led someone to use a feature |
 
-Two small fixes ride along with this plan, whatever else ships: `docs/emails.md` still says the trial "moves to Free" (it goes read-only), and the Content Plan email links to `/opportunities`, an old alias that now opens Calendar. It should open `/content-plan`.
+Two small fixes ride along with this plan: `docs/emails.md` said the trial "moves to Free" (it goes read-only), and the Content Plan email linked to `/opportunities`, an old address for Calendar. Calendar is where the Build button makes a plan, so the email now links to `/calendar`. Both are fixed in phase 1.
 
 ---
 
@@ -49,11 +49,11 @@ A 7-day trial has room for about six emails, so the order below is a priority li
 | Welcome | 15 minutes after the workspace is made | Always sent | Open your workspace | `welcome` |
 | No brand yet | Day 1 to 4, no brand | `brands` row | Add your brand | `plug` |
 | First look | First answers are in | Sent once | See every answer | `dish` |
-| **New: Meet Zippie** | Day 2 to 5, answers are in, no Zippie chat | `ask_threads` row | Ask Zippie why AI picks your top rival. The button should open Zippie with that question typed in, which needs a link that fills the chat box (not built yet) | New `zippie` scene |
+| **New: Meet Zippie** | Day 2 to 5, answers are in, no Zippie chat | `ask_threads` row | Ask Zippie why AI picks your top rival. The button opens `/home?ask=` with that question typed in | `relay` |
 | Prompt ideas | Day 2 to 6, fewer than 10 prompts | 10 prompts | Add prompts | `query` |
-| Content Plan (moved from day 5 to day 3) | Day 3 or later, S toolset, no plan | `keyword_runs` row | Make my Content Plan | `format` |
-| **New: Your first draft** | A Content Plan exists, no draft yet. The trial has 3 drafts per brand | `writer_drafts` row | Write the top piece from your plan | New `draft` scene |
-| 3 days left (exists, richer) | Day 4 | Sent once | Pick a plan. Adds "What you haven't tried yet", a short checklist built from the same signals | `slow` |
+| Content Plan (moved from day 5 to day 3) | Day 3 or later, no plan | `keyword_runs` row | Make my Content Plan, on Calendar | `format` |
+| **New: Your first draft** | A Content Plan exists, no draft yet. The trial has 3 drafts per brand | `writer_drafts` row | Write the top piece from your plan | `laptop` |
+| 3 days left (exists, richer) | Day 4 | Sent once | Pick a plan. Adds "Still in your trial", a short list built from the same signals | `slow` |
 | Trial ended (exists) | Up to 3 days after the trial ends | Sent once | Pick a plan | `vault` |
 
 ### 3.2 After the trial, unpaid: keep the door open
@@ -186,9 +186,7 @@ An email waits for the step before it. For example, nobody hears about Autopilot
 | Skill-use log | "Zippie has skills" can't tell whether a skill was used | Record `use_skill` calls with the skill name |
 | First-time-named per prompt | For "An AI named you for the first time" | A query over `daily_metrics`, or a small table of first wins |
 | Click tracking | To know which email led to which feature | UTM tags on buttons, read in PostHog |
-| A link that opens Zippie with a question | Meet Zippie's button | A `q` parameter on `/home` that fills the chat box |
 | Holdout group | To prove the emails help | 10% of new workspaces skip the section 3.3 flow for 8 weeks; compare feature use and paid conversion |
-| Two scenes | Meet Zippie and Your first draft | `zippie` (Zippie on his own, waving) and `draft` (Hairline `stack` or `terminal`), made with `npm run email-art` |
 
 ---
 
@@ -208,7 +206,7 @@ An email waits for the step before it. For example, nobody hears about Autopilot
 
 | Phase | What ships | Why first |
 |---|---|---|
-| 1 | The two fixes in section 1, the trial reorder (3.1), Meet Zippie and Your first draft | The trial decides who pays, and it's short |
+| 1, **built** | The two fixes in section 1, the trial reorder (3.1), Meet Zippie, Your first draft, "Still in your trial" in the 3-days-left email, `/home?ask=` for Zippie, and the `relay` and `laptop` scenes | The trial decides who pays, and it's short |
 | 2 | The paying run (3.3) with the new picker and the skill-use log | The biggest gap: paying customers hear almost nothing |
 | 3 | Card failed and Before you go (3.7) | Revenue at risk, and only a few emails |
 | 4 | Milestones (3.4) and the monthly recap (3.5) | They need the new categories and some data work |
@@ -221,7 +219,7 @@ An email waits for the step before it. For example, nobody hears about Autopilot
 | Item | Beta (50 teams) | Growth (500 teams) |
 |---|---|---|
 | Extra emails: about 10 to 15 a workspace in the first 8 weeks, then a recap and a few milestones a month. Roughly 1,000 and 10,000 a month, inside Resend Pro (check the plan's monthly limit) | $0 (check) | $0 (check) |
-| Two new scene GIFs, static files | $0 | $0 |
+| Two new scene GIFs (`relay`, `laptop`), static files | $0 | $0 |
 | Claude tokens (no AI writes any email) | $0 | $0 |
 | **Added to the monthly bill** | **$0** | **$0** |
 

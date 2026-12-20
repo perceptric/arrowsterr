@@ -8,6 +8,7 @@ import {
   authEmail,
   briefEmail,
   contentPlanEmail,
+  firstDraftEmail,
   firstLookEmail,
   freeAlarmEmail,
   helpEmail,
@@ -21,6 +22,8 @@ import {
   weeklyEmail,
   welcomeEmail,
   winBackEmail,
+  zippieEmail,
+  zippieQuestion,
   type Footer,
 } from "../src/lib/emails.ts";
 import { promptMoves } from "../src/lib/metrics.ts";
@@ -61,6 +64,10 @@ const all: Record<string, Email> = {
   trialOver: trialOverEmail({ workspace: "Acme", cols: ["Trial", "Starter", "Pro"], rows: [{ label: "Prompts", values: ["25", "50", "150"] }], pick: 1, price: 49, annual: 42, url }, footer),
   upgrade: upgradeEmail({ brand: "Acme", visibility: 22.5, prompts: 12, promptLimit: 15, engines: ["ChatGPT", "AI Overview"], missing: ["Claude", "Gemini"], plan: { name: "Starter", price: 49, prompts: 50, competitors: 10 }, url }, footer),
   help: helpEmail({ brand: "Acme", url }, footer),
+  zippie: zippieEmail({ brand: "Acme", rival: "Rival", question: zippieQuestion("Acme", "Rival"), taskCost: 3, tasks: 500, url: `https://app.arrowsterr.com/home?ask=${encodeURIComponent(zippieQuestion("Acme", "Rival"))}` }, footer),
+  draft: firstDraftEmail({ brand: "Acme", piece: { keyword: "best crm for startups", volume: 1900, stage: "bofu" }, draftsPerBrand: 3, voice: false, url, voiceUrl: "https://app.arrowsterr.com/settings/tone-of-voice" }, footer),
+  draftVoiced: firstDraftEmail({ brand: "Acme", piece: null, draftsPerBrand: 3, voice: true, url, voiceUrl: "https://app.arrowsterr.com/settings/tone-of-voice" }, footer),
+  trialUntried: trialEmail({ workspace: "Acme", days: 3, ends: new Date("2026-11-08T12:00:00Z"), plans: [{ name: "Starter", tagline: "One toolset", price: 39 }], untried: [{ title: "Ask Zippie", meta: "Ask why AI picks a rival", url: "https://app.arrowsterr.com/home" }], url }, footer),
   winBack: winBackEmail({ brand: "Acme", since: new Date("2026-10-19T12:00:00Z"), before: 22.5, now: 15.8, byEngine: [{ engine: "ChatGPT", visibility: 19 }], top: [{ name: "Rival", visibility: 57 }], url }, footer),
 };
 
@@ -137,7 +144,7 @@ test("getting-started emails use the brand's real numbers and show the answer th
 
 test("getting-started, trial and usage emails open with an animated scene that exists, and the rest stay calm", () => {
   for (const name of SCENES) assert.ok(existsSync(new URL(`../public/emails/${name}.gif`, import.meta.url)), `public/emails/${name}.gif`);
-  const animated = ["welcome", "welcomeNoBrand", "noBrand", "firstLook", "firstLookLead", "prompts", "contentPlan", "trialOver", "upgrade", "help", "winBack", "trial", "tasks"];
+  const animated = ["welcome", "welcomeNoBrand", "noBrand", "firstLook", "firstLookLead", "prompts", "contentPlan", "trialOver", "upgrade", "help", "winBack", "trial", "tasks", "zippie", "draft", "draftVoiced", "trialUntried"];
   for (const [name, m] of Object.entries(all)) {
     const scene = /\/emails\/([a-z]+)\.gif" width="494" height="199" alt="Zippie, the Arrowsterr mascot, [^"]+"/.exec(m.html);
     if (animated.includes(name)) {
@@ -155,6 +162,22 @@ test("getting-started, trial and usage emails open with an animated scene that e
 
 test("a hero's big number is never a lone 1", () => {
   for (const [name, m] of Object.entries(all)) assert.doesNotMatch(m.html, /font-size:(60|64)px[^>]*>1</, name);
+});
+
+test("Meet Zippie carries the question into the app, and the first draft nudges the voice only when it's missing", () => {
+  assert.equal(all.zippie.subject, "Ask Zippie why AI picks Rival");
+  assert.match(all.zippie.text, /Why does AI recommend Rival more often than Acme, and what should we change first\?/);
+  assert.match(all.zippie.html, /\/home\?ask=Why%20does%20AI%20recommend%20Rival/);
+  assert.match(all.zippie.text, /usually uses 3 tasks of the 500 in your trial/);
+  assert.equal(zippieQuestion("Acme"), "What should Acme do first to show up in more AI answers?");
+  assert.equal(all.draft.subject, "Your first draft: best crm for startups");
+  assert.match(all.draft.text, /- best crm for startups, 1,900 searches a month \(Ready to buy\)/);
+  assert.match(all.draft.text, /Tone of voice/);
+  assert.match(all.draft.text, /Set your tone of voice: /);
+  assert.doesNotMatch(all.draftVoiced.text, /Tone of voice|Set your tone of voice/);
+  assert.equal(all.draftVoiced.subject, "Write your first draft with Arrowsterr");
+  assert.match(all.trialUntried.text, /Still in your trial\n\n- Ask Zippie, Ask why AI picks a rival https:\/\/app\.arrowsterr\.com\/home/);
+  assert.doesNotMatch(all.trial.text, /Still in your trial/);
 });
 
 test("welcome steps keep their hint line", () => {

@@ -28,6 +28,7 @@ export function Composer({
   big = false,
   slim = false,
   autoFocus = false,
+  initial = "",
 }: {
   skills: Skill[];
   busy: boolean;
@@ -41,8 +42,10 @@ export function Composer({
   /** One row: the chips, the text and the buttons side by side. The chat bar floating on every page uses it. */
   slim?: boolean;
   autoFocus?: boolean;
+  /** Words already typed in when the box first shows, such as a question an email link carried. */
+  initial?: string;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial);
   const [skill, setSkill] = useState<Pick<Skill, "key" | "title"> | null>(null);
   const [withHere, setWithHere] = useState(true);
   const [menu, setMenu] = useState<{ q: string; i: number } | null>(null);

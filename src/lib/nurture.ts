@@ -4,14 +4,14 @@ import type { Chat } from "./chats";
 import { flatPrompts, listRuns, topicsOf, type Brand } from "./db";
 import type { EmailExtra } from "./email";
 import { appUrl, type Email } from "./emailKit";
-import { contentPlanEmail, firstLookEmail, helpEmail, noBrandEmail, promptsEmail, trialOverEmail, upgradeEmail, welcomeEmail, winBackEmail, type Footer, type Sign } from "./emails";
+import { contentPlanEmail, firstDraftEmail, firstLookEmail, helpEmail, noBrandEmail, promptsEmail, trialOverEmail, upgradeEmail, welcomeEmail, winBackEmail, zippieEmail, zippieQuestion, type Footer, type Sign } from "./emails";
 import { ENGINES } from "./engines";
 import { entitlement } from "./entitlements";
 import { brandStats } from "./metrics";
 import { emailTips } from "./notify";
 import { isPartnerBrand } from "./partnerBrand";
 import { listOf, pickStep, promptIdeas, type NurtureStep } from "./nurturePlan";
-import { PLANS, type Plan, type PlanId } from "./plans";
+import { PLANS, TASK_COST, type Plan, type PlanId } from "./plans";
 import { weekOf, type Metric } from "./visibility";
 
 // Getting-started emails for a new workspace's first weeks, sent to the person who made it. Which one goes out
@@ -121,9 +121,32 @@ async function build(db: SupabaseClient, step: NurtureStep, w: Ws, ctx: { plan: 
       const ideas = promptIdeas({ name: brand.name, topics: topicNames(brand), customers: typeof brand.profile?.customers === "string" ? brand.profile.customers : null, competitors: listOf(brand.profile?.competitors), existing, year: new Date().getUTCFullYear() });
       return (f) => promptsEmail({ brand: brand.name, count: existing.length, limit: ctx.plan.prompts, ideas, url: `${app}/prompts?brand=${brand.id}` }, f);
     }
+    case "zippie": {
+      if (!brand) return null;
+      // The rival AI names most in the first answers, or failing that the first one on the brand's list.
+      const runs = await listRuns(db, brand.id, 7).catch(() => []);
+      const look = firstLook(runs.flatMap((r) => r.chats ?? []) as Chat[], brand);
+      const rival = (look && look.top[0] && look.top[0].visibility > look.visibility ? look.top[0].name : null) ?? listOf(brand.profile?.competitors)[0] ?? null;
+      const question = zippieQuestion(brand.name, rival);
+      return (f) => zippieEmail({ brand: brand.name, rival, question, taskCost: TASK_COST.ai, tasks: ctx.plan.tasksPerMonth, url: `${app}/home?ask=${encodeURIComponent(question)}` }, f);
+    }
     case "plan":
       if (!brand) return null;
-      return (f) => contentPlanEmail({ brand: brand.name, site: brand.domain || brand.name, trialEnds: onTrial, url: `${app}/opportunities` }, f);
+      // Calendar is where a Content Plan is built (the Build button); /opportunities is an old address for it.
+      return (f) => contentPlanEmail({ brand: brand.name, site: brand.domain || brand.name, trialEnds: onTrial, url: `${app}/calendar` }, f);
+    case "draft": {
+      if (!brand) return null;
+      // The top piece still waiting: ready-to-buy first, then the most searched.
+      const { data: items } = await db.from("calendar_items").select("keyword, volume, stage").eq("workspace_id", w.id).eq("status", "planned").order("volume", { ascending: false, nullsFirst: false }).limit(30);
+      const rank = (x: { stage?: string | null }) => ["bofu", "mofu", "tofu"].indexOf(x.stage ?? "") + 1 || 4;
+      const piece = ((items ?? []) as { keyword: string; volume: number | null; stage: string | null }[]).sort((a, b) => rank(a) - rank(b))[0] ?? null;
+      const { data: voice } = await db.from("brand_voices").select("distilled_at").eq("brand_id", brand.id).maybeSingle();
+      return (f) =>
+        firstDraftEmail(
+          { brand: brand.name, piece, draftsPerBrand: ctx.plan.draftsPerBrand, voice: Boolean((voice as { distilled_at?: string | null } | null)?.distilled_at), url: `${app}/calendar`, voiceUrl: `${app}/settings/tone-of-voice` },
+          f,
+        );
+    }
     case "trialover": {
       const cols = [PLANS.trial, PLANS.foundation, PLANS.scale];
       return (f) => trialOverEmail({ workspace: w.name, cols: ["Trial", PLANS.foundation.name, PLANS.scale.name], rows: planRows(cols), pick: 1, price: PLANS.foundation.price, annual: PLANS.foundation.annual, url: `${app}/settings/billing` }, f);
@@ -183,6 +206,8 @@ async function nurtureOne(db: SupabaseClient, w: Ws): Promise<boolean> {
   const prompts = brands.reduce((n, b) => n + promptsOf(b).length, 0);
   const { data: anyMetric } = brands.length ? await db.from("daily_metrics").select("day").in("brand_id", brands.map((b) => b.id)).limit(1) : { data: [] };
   const { count: contentPlans } = await db.from("keyword_runs").select("id", { count: "exact", head: true }).eq("workspace_id", w.id).neq("status", "failed");
+  const { count: zippieChats } = await db.from("ask_threads").select("id", { count: "exact", head: true }).eq("workspace_id", w.id);
+  const { count: drafts } = await db.from("writer_drafts").select("id", { count: "exact", head: true }).eq("workspace_id", w.id);
   const { data: seen } = await db.from("login_devices").select("last_seen").eq("user_id", w.created_by).order("last_seen", { ascending: false }).limit(1);
   const lastSeen = seen?.[0]?.last_seen ? new Date(seen[0].last_seen as string) : null;
   const trialEnd = w.trial_ends_at ? Date.parse(w.trial_ends_at) : null;
@@ -196,6 +221,8 @@ async function nurtureOne(db: SupabaseClient, w: Ws): Promise<boolean> {
     prompts,
     hasAnswers: Boolean(anyMetric?.length),
     contentPlans: contentPlans ?? 0,
+    zippieChats: zippieChats ?? 0,
+    drafts: drafts ?? 0,
     idleDays: lastSeen ? (now - lastSeen.getTime()) / DAY : null,
     localHour: hourIn(w.timezone),
     sent,

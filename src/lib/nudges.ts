@@ -2,9 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { flatPrompts, topicsOf, type Brand } from "./db";
 import { emailReady, sendBuilt } from "./email";
-import type { Email } from "./emailKit";
+import { appUrl, type Email } from "./emailKit";
 import { tasksEmail, trialEmail, type Footer } from "./emails";
 import { entitlement } from "./entitlements";
+import { untriedInTrial } from "./nurturePlan";
 import { sendNurture } from "./nurture";
 import { cycleEnd, periodOf, PLANS, SELF_SERVE, TASK_PACKS } from "./plans";
 import { weekOf, type Metric } from "./visibility";
@@ -55,7 +56,11 @@ async function trialStats(db: SupabaseClient, ws: string) {
     visibility = weekOf((rows ?? []) as Metric[], today)?.visibility ?? null;
   }
   const { count } = await db.from("calendar_items").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("brief_status", "done");
-  return { visibility, prompts, briefs: count ?? 0 };
+  // What's in the trial that nobody has tried yet, so the last days go to the parts they haven't seen.
+  const counted = (table: string) => db.from(table).select("id", { count: "exact", head: true }).eq("workspace_id", ws);
+  const [{ count: zippieChats }, { count: contentPlans }, { count: drafts }] = await Promise.all([counted("ask_threads"), counted("keyword_runs").neq("status", "failed"), counted("writer_drafts")]);
+  const untried = untriedInTrial({ zippieChats: zippieChats ?? 0, contentPlans: contentPlans ?? 0, drafts: drafts ?? 0 }, appUrl());
+  return { visibility, prompts, briefs: count ?? 0, untried };
 }
 
 export async function sendNudges(db: SupabaseClient) {

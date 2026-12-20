@@ -23,7 +23,7 @@ What each email says lives in `src/lib/emails.ts` (pure builders) and `src/lib/r
 | Brief ready or failed | `worker/handlers.ts` `brief` | The person who started it |
 | Content Plan ready or failed | `worker/handlers.ts` `plan` | The person who started it |
 | Trial ending, tasks at 80% | `nudges.ts` | Admins |
-| Getting started (9 emails, below) | `nurture.ts`, run from `nudges.ts` | The person who made the workspace, if they kept tips on |
+| Getting started (11 emails, below) | `nurture.ts`, run from `nudges.ts` | The person who made the workspace, if they kept tips on |
 | Scheduled report | `scheduleServer.ts` | The schedule's list |
 | Free tools paused | `freeTools.ts` | `FREE_ALERT_EMAIL` |
 | Confirm, sign-in link, reset password | The sign-in service | The person signing in |
@@ -34,20 +34,24 @@ Failed jobs never show a vendor or database error. `plainError` turns it into on
 
 New workspaces get a short run of emails in their first weeks. Each one asks for one thing and is skipped once that thing is done. Which one goes out when is in `src/lib/nurturePlan.ts` (pure, tested in `tests/nurture.test.ts`); `src/lib/nurture.ts` loads the data and sends.
 
+The trial is 7 days, so these are tried in order and the first one that's due and not done goes out. The full plan for every flow, built in phases, is `docs/email-flows-plan.md`.
+
 | Day | Email | Sends when |
 |---|---|---|
 | 0 | Welcome, with a first-week checklist | 15 minutes after the workspace is made |
 | 1 | Two minutes to your first score | Still no brand |
 | 2 | Here's who AI recommends instead of you | The first answers are in. Shows the real competitors and one answer that skipped the brand |
-| 3 | The questions your buyers ask AI | Fewer than 10 prompts. Suggests prompts from the brand's topics, buyers and rivals |
-| 4 | 3 days left on your trial | The existing trial email (`nudges.ts`), unchanged except it now says the workspace moves to Free |
-| 5 | Turn your AI gaps into a content plan | On the trial with no Content Plan yet (Free has none) |
-| 7+ | You're on the Free plan now | The trial ended in the last 3 days. Compares Trial, Free and Starter |
-| 14 | See every AI, every day | On Free and seen in the last 7 days |
+| 2 to 5 | Meet Zippie | On the trial, answers are in and nobody has chatted with Zippie (`ask_threads`). The button opens `/home?ask=` with a question about the top rival typed in |
+| 2 to 6 | The questions your buyers ask AI | Fewer than 10 prompts. Suggests prompts from the brand's topics, buyers and rivals |
+| 3 | Turn your AI gaps into a content plan | On the trial with no Content Plan yet (`keyword_runs`). Opens Calendar, where Build makes the plan |
+| 3+ | Write your first draft | On the trial, a Content Plan exists and no draft yet (`writer_drafts`). Names the plan's top piece and suggests Tone of voice when it isn't set |
+| 4 | 3 days left on your trial | The trial email (`nudges.ts`). The workspace goes read-only until a plan is picked, and "Still in your trial" lists Zippie, the Content Plan or a draft when nobody has tried them |
+| 7+ | Your trial ended. Your data is safe. | The trial ended in the last 3 days. Compares Trial, Starter and Pro |
+| 14 | See every AI, every day | On Free and seen in the last 7 days. Free is no longer sold, so only older Free workspaces get it |
 | 14 | Want a hand setting it up? | On Free and not seen in the last 7 days. Replies go to support |
 | 21+ | Your AI visibility changed while you were away | Not seen for 21 days. At most once every 90 days |
 
-Rules: one a day at most, never on a day the trial email went out, only 9:00 to 18:00 in the workspace's time zone (the welcome goes out right away), and paying workspaces only get the setup emails (days 0 to 3). Someone making a second workspace isn't new, so only their first gets these. Each send is logged in `email_log` as `nurture:<step>`.
+Rules: one a day at most, never on a day the trial email went out, only 9:00 to 18:00 in the workspace's time zone (the welcome goes out right away), and paying workspaces only get the setup emails (welcome, no brand, first look and prompts). Someone making a second workspace isn't new, so only their first gets these. Each send is logged in `email_log` as `nurture:<step>`.
 
 Turn on:
 
@@ -75,6 +79,8 @@ Each hero scene is a looping GIF in `public/emails/`, served from the app at `/e
 | `keyboard` | `keyboard`: keys press down | Idle | Want a hand setting up? |
 | `terrain` | `terrain`: pillars rise and fall | Idle | While you were away |
 | `cabinet` | `cabinet`: blades slide out | Thinking | Tasks at 80% |
+| `relay` | `relay`: paths light up tile by tile | Happy | Meet Zippie |
+| `laptop` | `laptop`: the lid opens | Idle | Write your first draft |
 
 To change a scene, edit `SCENES` in `scripts/email-art.mjs` (and in `src/lib/emailKit.ts` for a new name), then run:
 
@@ -116,7 +122,7 @@ Edit the builders in `src/lib/emails.ts` (`authEmail`), run `npm run emails` and
 | Item | Beta (50 teams) | Growth (500 teams) |
 |---|---|---|
 | Resend Pro, already paid for the weekly and report emails (`docs/reports.md`). Sign-in emails add about 150 and 1,500 a month, inside the plan. | $0 (check) | $0 (check) |
-| Logo PNGs and scene GIFs (3.7 MB in all), static files | $0 | $0 |
+| Logo PNGs and scene GIFs (4.5 MB in all), static files | $0 | $0 |
 | Weekly detail (position, sentiment, prompts gained and lost) from saved runs, once a week per brand | $0 | $0 |
 | Alert detail (each AI's move, prompts lost) from saved runs, only on alert days | $0 | $0 |
 | Claude tokens (no AI in any email) | $0 | $0 |

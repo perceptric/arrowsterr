@@ -45,7 +45,7 @@ export type HeroVisual =
   | { k: "avatar"; initials: string; name: string; role?: string };
 
 /** The animated scenes in public/emails/: a Hairline figure with Zippie beside it, made by scripts/email-art.mjs. */
-export const SCENES = ["welcome", "plug", "dish", "query", "format", "slow", "vault", "router", "keyboard", "terrain", "cabinet"] as const;
+export const SCENES = ["welcome", "plug", "dish", "query", "format", "slow", "vault", "router", "keyboard", "terrain", "cabinet", "relay", "laptop"] as const;
 export type Scene = (typeof SCENES)[number];
 
 /** A Signal Blue header with the title in white and one big visual, for emails that should stand out. `scene` adds an animated picture on top. */

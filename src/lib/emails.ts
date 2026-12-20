@@ -236,6 +236,8 @@ export type TrialData = {
   prompts?: number;
   briefs?: number;
   plans: { name: string; tagline: string; price: number }[];
+  /** Things the trial includes that nobody in the workspace has tried yet, each with why it's worth a look. */
+  untried?: { title: string; meta: string; url: string }[];
   url: string;
 };
 
@@ -250,6 +252,7 @@ export function trialEmail(t: TrialData, footer: Footer): Email {
     { t: "p", text: `We hope the trial has been useful for ${t.workspace}. It ends on ${day(t.ends)}. After that the workspace is read-only until you pick a plan, and your prompts stop being checked. Nothing is deleted, so you can come back to it anytime.` },
   ];
   if (found.length) blocks.push({ t: "label", text: "What your trial found" }, { t: "stats", items: found });
+  if (t.untried?.length) blocks.push({ t: "label", text: "Still in your trial" }, { t: "rows", items: t.untried.map((x) => ({ title: x.title, meta: x.meta, url: x.url })) });
   blocks.push({ t: "label", text: "Plans" }, { t: "rows", items: t.plans.map((p) => ({ title: p.name, meta: p.tagline, right: `$${num(p.price)} a month` })) });
   return renderEmail({
     subject: `${left} left on your Arrowsterr trial`,
@@ -430,6 +433,76 @@ export function promptsEmail(p: PromptsData, footer: Footer): Email {
     ],
     button: { label: "Add prompts →", url: p.url },
     after: [closing("A good rule is to add the ones that sound like your buyers and skip the rest.")],
+    footer,
+  });
+}
+
+export type ZippieData = { brand: string; rival?: string | null; question: string; taskCost: number; tasks: number; url: string };
+
+/** The question Zippie's box opens with: why the top rival leads, or what to do first. */
+export const zippieQuestion = (brand: string, rival?: string | null) =>
+  rival ? `Why does AI recommend ${rival} more often than ${brand}, and what should we change first?` : `What should ${brand} do first to show up in more AI answers?`;
+
+export function zippieEmail(z: ZippieData, footer: Footer): Email {
+  return renderEmail({
+    subject: z.rival ? `Ask Zippie why AI picks ${z.rival}` : `Meet Zippie, your helper inside Arrowsterr`,
+    preview: "He reads your answers and competitors, so you can ask in plain words.",
+    title: "Meet Zippie, your helper inside Arrowsterr",
+    sub: { text: `He knows ${z.brand}'s answers, prompts and competitors.` },
+    hero: { kicker: "Meet Zippie", scene: { name: "relay", alt: "Zippie, the Arrowsterr mascot, smiling beside a hub whose paths light up tile by tile" } },
+    blocks: [
+      {
+        t: "p",
+        text: `Zippie is the assistant built into Arrowsterr. He reads everything your workspace has gathered, so you can ask a question the way you'd ask a teammate and get an answer grounded in ${z.brand}'s own data. A good first question is the one below. We've typed it in for you.`,
+      },
+      { t: "label", text: "Your first question" },
+      { t: "callout", text: z.question },
+      { t: "label", text: "What else he can do" },
+      {
+        t: "rows",
+        items: [
+          { title: "Pull apart a competitor", meta: "Where they're named, and the sources AI trusts for them" },
+          { title: "Write a page for a missed question", meta: "A full draft in your brand's voice" },
+          { title: "Check a page for problems", meta: "Titles, speed, structured data and links" },
+        ],
+      },
+      { t: "small", text: `A question usually uses ${plural(z.taskCost, "task")} of the ${num(z.tasks)} in your trial, so there's lots of room to explore.` },
+    ],
+    button: { label: "Ask Zippie →", url: z.url },
+    after: [closing("Zippie never changes your site on his own. You approve every fix before it goes live.")],
+    footer,
+  });
+}
+
+export type FirstDraftData = { brand: string; piece?: { keyword: string; volume?: number | null; stage?: string | null } | null; draftsPerBrand: number; voice: boolean; url: string; voiceUrl: string };
+
+export function firstDraftEmail(d: FirstDraftData, footer: Footer): Email {
+  const blocks: Block[] = [
+    {
+      t: "p",
+      text: `Your Content Plan is ready, and the quickest way to see what it can do is to turn its top piece into a real draft. The Writer looks at what Google and AI already show for the topic, builds an outline and then writes the article in ${d.brand}'s voice, so you start from something solid instead of a blank page.`,
+    },
+  ];
+  if (d.piece) {
+    blocks.push(
+      { t: "label", text: "Top of your plan" },
+      {
+        t: "rows",
+        items: [{ title: d.piece.keyword, ...(d.piece.volume ? { meta: `${num(d.piece.volume)} searches a month` } : {}), ...(d.piece.stage && STAGE_TAG[d.piece.stage] ? { tag: STAGE_TAG[d.piece.stage] } : {}) }],
+      },
+    );
+  }
+  if (!d.voice) blocks.push({ t: "callout", text: "A tip before you start: add a few pages you're proud of under Tone of voice. The Writer learns from them, so the draft sounds like you from the first line." });
+  return renderEmail({
+    subject: d.piece ? `Your first draft: ${d.piece.keyword}` : "Write your first draft with Arrowsterr",
+    preview: `Research, outline and article in ${d.brand}'s voice. Your trial includes ${plural(d.draftsPerBrand, "draft")} per brand.`,
+    title: "Write your first draft in your own voice",
+    sub: { text: `Your trial includes ${plural(d.draftsPerBrand, "draft")} for each brand.` },
+    hero: { kicker: "First draft", scene: { name: "laptop", alt: "Zippie, the Arrowsterr mascot, beside a laptop with its lid opening" } },
+    blocks,
+    button: { label: "Write the draft →", url: d.url },
+    ...(d.voice ? {} : { link: { label: "Set your tone of voice", url: d.voiceUrl } }),
+    after: [closing("We'll email you when the draft is ready, so you can get on with your day while it writes.")],
     footer,
   });
 }

@@ -8,6 +8,7 @@ import {
   authEmail,
   briefEmail,
   contentPlanEmail,
+  firstDraftEmail,
   firstLookEmail,
   freeAlarmEmail,
   helpEmail,
@@ -23,6 +24,8 @@ import {
   weeklyEmail,
   welcomeEmail,
   winBackEmail,
+  zippieEmail,
+  zippieQuestion,
   type Footer,
 } from "../src/lib/emails.ts";
 import type { Email } from "../src/lib/emailKit.ts";
@@ -112,6 +115,10 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
         { name: "Starter", tagline: "One toolset: AI Visibility or Organic Research", price: 39 },
         { name: "Pro", tagline: "Both toolsets, with the Agentic Writer", price: 179 },
       ],
+      untried: [
+        { title: "Ask Zippie", meta: "Ask why AI picks a rival and get an answer from your own data", url: `${app}/home` },
+        { title: "A first draft", meta: "Research, outline and article in your brand's voice", url: `${app}/calendar` },
+      ],
       url: `${app}/settings/billing`,
     },
     admin,
@@ -189,6 +196,10 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
     },
     tips,
   ),
+  "nurture-3b-zippie": zippieEmail(
+    { brand: "Northwind", rival: "Fabrikam", question: zippieQuestion("Northwind", "Fabrikam"), taskCost: 3, tasks: 500, url: `${app}/home?ask=${encodeURIComponent(zippieQuestion("Northwind", "Fabrikam"))}` },
+    tips,
+  ),
   "nurture-4-prompts": promptsEmail(
     {
       brand: "Northwind",
@@ -204,7 +215,11 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
     },
     tips,
   ),
-  "nurture-5-content-plan": contentPlanEmail({ brand: "Northwind", site: "northwind.com", trialEnds: new Date("2026-11-26T12:00:00Z"), url: `${app}/opportunities` }, tips),
+  "nurture-5-content-plan": contentPlanEmail({ brand: "Northwind", site: "northwind.com", trialEnds: new Date("2026-11-26T12:00:00Z"), url: `${app}/calendar` }, tips),
+  "nurture-5b-first-draft": firstDraftEmail(
+    { brand: "Northwind", piece: { keyword: "best review management software for restaurants", volume: 1900, stage: "bofu" }, draftsPerBrand: 3, voice: false, url: `${app}/calendar`, voiceUrl: `${app}/settings/tone-of-voice` },
+    tips,
+  ),
   "nurture-6-trial-over": trialOverEmail(
     {
       workspace: "Northwind",
