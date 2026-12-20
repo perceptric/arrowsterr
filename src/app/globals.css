@@ -1789,7 +1789,7 @@ body { background: var(--canvas); }
 .aw .zp-chatsbar__new.is-on { background: var(--signal-soft); color: var(--signal-strong); }
 .aw .zp-chatsbar__list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 24px; }
 .aw .zp-chatsbar__group { display: flex; flex-direction: column; gap: 1px; }
-.aw .zp-chatsbar__label { padding: 14px 8px 4px; font-size: 11px; font-weight: 500; color: var(--faint); }
+.aw .zp-chatsbar__label { padding: 16px 8px 6px; font-size: 12px; font-weight: 600; color: var(--ink); }
 .aw .zp-chatsbar__toggle { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; }
 .aw .zp-chatsbar__toggle:hover { color: var(--ink); }
 .aw .zp-chatsbar__none { padding: 12px 8px; font-size: 12px; color: var(--muted); }
@@ -1798,7 +1798,7 @@ body { background: var(--canvas); }
   .aw .zp-chatsbar { position: static; width: 100%; height: auto; max-height: 280px; border-right: 0; border-bottom: 1px solid var(--line); }
 }
 
-/* ── zp-task (Scheduled: Zippie's scheduled tasks) ── */
+/* ── zp-task (Automations: jobs Zippie runs on demand or on a schedule) ── */
 .aw .zp-tasks { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
 .aw .zp-task { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--sh-card); }
 .aw .zp-task__name { font-size: 14px; font-weight: 500; color: var(--ink); }

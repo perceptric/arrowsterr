@@ -1,4 +1,4 @@
-// Zippie's scheduled tasks: a saved instruction Zippie runs on its own, on a schedule or whenever you press Run now.
+// Zippie's automations (stored as zippie_tasks): a saved job Zippie runs whenever you press Run, or on a schedule.
 // Each run is a new chat, marked with the task (ask_threads.task_id), so the answer waits in Zippie Chats.
 // Pure, shared by the server, the browser and tests. zippieTasksServer.ts does the reading, writing and running.
 import { nextAt, validZone, WEEKDAYS, MAX_MONTHDAY } from "./schedules.ts";
@@ -25,7 +25,7 @@ export const REPEATS: { id: Repeat; label: string }[] = [
   { id: "weekly", label: "Every week" },
   { id: "monthly", label: "Every month" },
 ];
-/** How many tasks one workspace may keep. Each run uses tasks like any message to Zippie. */
+/** How many automations one workspace may keep. Each run uses tasks like any message to Zippie. */
 export const MAX_TASKS = 25;
 export const MAX_PROMPT = 4000;
 export const MAX_NAME = 80;
@@ -43,10 +43,10 @@ export function nextTaskRun(w: TaskWhen, after: Date | number): Date | null {
 
 const th = (n: number) => (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
 
-/** "Every day at 09:00", "Weekdays at 08:00", "Every Monday at 09:00", "Monthly on the 1st at 14:00", "Run it yourself". */
+/** "Every day at 09:00", "Weekdays at 08:00", "Every Monday at 09:00", "Monthly on the 1st at 14:00", "Runs when you press Run". */
 export function taskWhenLine(w: TaskWhen) {
   const hour = `${String(w.hour).padStart(2, "0")}:00`;
-  if (w.repeat === "manual") return "Runs when you press Run now";
+  if (w.repeat === "manual") return "Runs when you press Run";
   if (w.repeat === "daily") return `Every day at ${hour}`;
   if (w.repeat === "weekdays") return `Weekdays at ${hour}`;
   if (w.repeat === "weekly") return `Every ${WEEKDAYS[w.weekday ?? 1]} at ${hour}`;

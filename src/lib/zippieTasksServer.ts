@@ -52,7 +52,7 @@ async function runTask(db: SupabaseClient, ws: string, task: ZippieTask) {
   // The person who made it left the workspace: the task stops until someone else saves it again.
   if (!by || !member) {
     await db.from("zippie_tasks").update({ active: false, next_run_at: null }).eq("id", task.id);
-    return void (await mark(db, task.id, { last_status: "failed", last_error: "The person who made this task is no longer in the workspace, so it's paused." }));
+    return void (await mark(db, task.id, { last_status: "failed", last_error: "The person who made this automation left the workspace, so its schedule is paused. Save it again to take it over." }));
   }
   if (!process.env.ANTHROPIC_API_KEY) return void (await mark(db, task.id, { last_status: "failed", last_error: "Zippie isn't set up on the server yet." }));
   const took = await take(ws, "tasks", TASK_COST.ai, { refundIfFree: false });

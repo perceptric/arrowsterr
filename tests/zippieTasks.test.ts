@@ -22,7 +22,7 @@ test("the when line reads like a person wrote it", () => {
   assert.equal(taskWhenLine(at("weekdays")), "Weekdays at 09:00");
   assert.equal(taskWhenLine(at("weekly", { weekday: 1 })), "Every Monday at 09:00");
   assert.equal(taskWhenLine(at("monthly", { monthday: 2, hour: 14 })), "Monthly on the 2nd at 14:00");
-  assert.equal(taskWhenLine(at("manual")), "Runs when you press Run now");
+  assert.equal(taskWhenLine(at("manual")), "Runs when you press Run");
 });
 
 test("a task is checked before it's saved", () => {

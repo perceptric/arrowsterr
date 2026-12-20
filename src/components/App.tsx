@@ -76,7 +76,7 @@ import { ChatsSidebar, CHATSBAR_W } from "./zippie/ChatsSidebar";
 import { WriterPage } from "./zippie/WriterPage";
 import { KnowledgePage, KnowledgePanel, TREE_W } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
-import { ScheduledPage } from "./zippie/ScheduledPage";
+import { AutomationsPage } from "./zippie/AutomationsPage";
 import { useZippie, ZippieProvider } from "./zippie/ZippieContext";
 import { LibraryPage } from "./writer/LibraryPage";
 import { ContentPlanPage, PlanTabs } from "./plan/ContentPlanPage";
@@ -89,10 +89,10 @@ import { Button, ErrorBoundary, ErrorNote } from "./ui";
 
 export type { Brand } from "@/lib/db";
 type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "backlinks" | "gap" | ContentPage | "summary" | ZippiePageId | SettingsTab;
-type ZippiePageId = "zippie" | "skills" | "knowledge" | "scheduled";
-/** Zippie's own pages: Home is the chat; Knowledge, Skills and Scheduled open from the chats sidebar (docs/zippie-skills-plan.md). */
-const ZIPPIE_PAGES: Page[] = ["zippie", "skills", "knowledge", "scheduled"];
-const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Zippie Chats", skills: "Skills", knowledge: "Knowledge", scheduled: "Scheduled" };
+type ZippiePageId = "zippie" | "skills" | "knowledge" | "automations";
+/** Zippie's own pages: Home is the chat; Knowledge, Skills and Automations open from the chats sidebar (docs/zippie-skills-plan.md). */
+const ZIPPIE_PAGES: Page[] = ["zippie", "skills", "knowledge", "automations"];
+const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Zippie Chats", skills: "Skills", knowledge: "Knowledge", automations: "Automations" };
 const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
 const RESEARCH: Page[] = ["keywords", "domain", "backlinks", "gap", "calendar"];
 const VISIBILITY: Page[] = ["prompts", "competitors"];
@@ -119,7 +119,7 @@ const SLUGS: Record<Page, string> = {
   zippie: "/home",
   skills: "/skills",
   knowledge: "/knowledge",
-  scheduled: "/scheduled",
+  automations: "/automations",
   profile: "/settings/profile",
   security: "/settings/security",
   notifications: "/settings/notifications",
@@ -147,6 +147,7 @@ const ALIASES: Record<string, Page> = {
   "/zippie": "zippie",
   "/zippie/skills": "skills",
   "/zippie/knowledge": "knowledge",
+  "/scheduled": "automations",
   "/ask": "zippie",
   "/traffic": "traffic",
   "/agent": "zippie",
@@ -772,8 +773,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
     ? { brand: active, current, previous, filter, topics: topicList, engines: model === "All" ? modelList : [model], days }
     : null;
   // The Skills page is a catalog, so chats started there carry no page.
-  // The Skills and Scheduled pages are catalogs, so chats started there carry no page.
-  const zippieWhere = { brand: active?.name ?? null, page: page === "skills" || page === "scheduled" ? "" : pageTitle(page).label };
+  // The Skills and Automations pages are catalogs, so chats started there carry no page.
+  const zippieWhere = { brand: active?.name ?? null, page: page === "skills" || page === "automations" ? "" : pageTitle(page).label };
 
   return (
     <ZippieProvider key={ws.id} auth={auth} canEdit={canEdit} where={zippieWhere} brandId={active?.id ?? null} onZippiePage={page === "zippie" || page === "writer"}>
@@ -949,7 +950,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           ) : null}
           <ErrorNote error={error} onClose={() => setError("")} className="mb-5" />
           {isZippie(page) ? (
-            // Zippie's pages share the chats sidebar, like Claude's: New chat, Search, Knowledge, Skills and Scheduled.
+            // Zippie's pages share the chats sidebar, like Claude's: New chat, Search, Knowledge, Skills and Automations.
             <div className="zp-chatsplit">
               <ChatsSidebar page={page} onPage={go} />
               <div className="flex min-w-0 flex-1 flex-col">
@@ -957,8 +958,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                   <SkillsPage />
                 ) : page === "knowledge" ? (
                   <KnowledgePage />
-                ) : page === "scheduled" ? (
-                  <ScheduledPage onChat={() => go("zippie")} />
+                ) : page === "automations" ? (
+                  <AutomationsPage onChat={() => go("zippie")} />
                 ) : (
                   <ZippieHome
                     nudge

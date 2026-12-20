@@ -4,7 +4,7 @@ import { adminClient, isEditor, requireRole } from "@/lib/serverAuth";
 import { cleanTask, MAX_TASKS, nextTaskRun } from "@/lib/zippieTasks";
 import { before113, TASK_COLS } from "@/lib/zippieTasksServer";
 
-// Zippie's scheduled tasks (src/lib/zippieTasks.ts). Everyone who can chat with Zippie can make one; it runs as them.
+// Zippie's automations (src/lib/zippieTasks.ts). Everyone who can chat with Zippie can make one; it runs as them.
 // Only the person who made a task, or an editor, can change it.
 //   list: {}                    the workspace's tasks, newest first, with each task's recent runs (their chats)
 //   save: { id?, task }         add a task, or change one. Its next run is worked out here
@@ -42,8 +42,8 @@ export async function POST(request: Request) {
       return data as Parameters<typeof nextTaskRun>[0] & { id: string; created_by: string | null } | null;
     };
     const mayChange = async (t: { created_by: string | null }) => t.created_by === auth.userId || (await isEditor(auth.sb, ws));
-    const gone = () => Response.json({ error: "That task is gone." }, { status: 404 });
-    const notYours = () => Response.json({ error: "Only the person who made this task, or an editor, can change it." }, { status: 403 });
+    const gone = () => Response.json({ error: "That automation is gone." }, { status: 404 });
+    const notYours = () => Response.json({ error: "Only the person who made this automation, or an editor, can change it." }, { status: 403 });
 
     if (body.action === "delete") {
       const t = await mine();
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
         return error ? errorResponse(error, "api/zippie-tasks") : Response.json({ task: data });
       }
       const { count } = await db.from("zippie_tasks").select("id", { count: "exact", head: true }).eq("workspace_id", ws);
-      if ((count ?? 0) >= MAX_TASKS) return Response.json({ error: `A workspace can keep ${MAX_TASKS} tasks. Delete one you no longer need to make room.` }, { status: 429 });
+      if ((count ?? 0) >= MAX_TASKS) return Response.json({ error: `A workspace can keep ${MAX_TASKS} automations. Delete one you no longer need to make room.` }, { status: 429 });
       const { data, error } = await db.from("zippie_tasks").insert({ ...fields, workspace_id: ws, created_by: auth.userId }).select(TASK_COLS).single();
       if (before113(error)) return Response.json({ error: NOT_READY }, { status: 500 });
       return error ? errorResponse(error, "api/zippie-tasks") : Response.json({ task: data });

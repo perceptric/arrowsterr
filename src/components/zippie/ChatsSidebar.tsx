@@ -1,7 +1,7 @@
 "use client";
 
 // Zippie Chats' own sidebar, beside the chat and on Zippie's other pages, laid out like Claude's: New chat, Search,
-// Knowledge, Skills and Scheduled on top, then Pinned, Content writing, Scheduled runs and Recents.
+// Knowledge, Skills and Automations on top, then Pinned, Content writing, Automation runs and Recents.
 // Each chat has a menu with Pin, Rename, Copy link, Archive and Delete. Archived chats sit in their own list at the end.
 
 import { useEffect, useRef, useState } from "react";
@@ -19,11 +19,11 @@ const CHAT_PARAM = "chat";
 const MENU_W = 200;
 /** The sidebar's width (zp-chatsbar in globals.css), so the chat bar on Zippie's other pages sits beside it. */
 export const CHATSBAR_W = 264;
-/** Scheduled runs shown in the list; the rest are on the Scheduled page. */
+/** Automation runs shown in the list; the rest are on the Automations page. */
 const RUNS_SHOWN = 5;
 
 /** Zippie's pages, each a row at the top of the sidebar. */
-export type ZippieSpot = "zippie" | "skills" | "knowledge" | "scheduled";
+export type ZippieSpot = "zippie" | "skills" | "knowledge" | "automations";
 
 export function ChatsSidebar({ page, onPage }: { page: ZippieSpot; onPage: (p: ZippieSpot) => void }) {
   const z = useZippie();
@@ -56,7 +56,7 @@ export function ChatsSidebar({ page, onPage }: { page: ZippieSpot; onPage: (p: Z
   const live = found.filter((t) => !t.archived_at);
   const archived = found.filter((t) => t.archived_at);
   const pinned = live.filter((t) => t.pinned_at).sort((a, b) => (b.pinned_at ?? "").localeCompare(a.pinned_at ?? ""));
-  // Scheduled tasks' runs get their own group, so a daily task never buries the chats people start.
+  // Automations' runs get their own group, so a daily one never buries the chats people start.
   const runs = live.filter((t) => !t.pinned_at && t.task_id);
   const chats = splitChats(
     live.filter((t) => !t.pinned_at && !t.task_id),
@@ -99,7 +99,7 @@ export function ChatsSidebar({ page, onPage }: { page: ZippieSpot; onPage: (p: Z
         )}
         <Spot icon={I.book} label="Knowledge" count={z.lib.knowledge.length} on={page === "knowledge"} onClick={() => onPage("knowledge")} />
         <Spot icon={I.box} label="Skills" count={z.lib.skills.filter(chatSkill).length} on={page === "skills"} onClick={() => onPage("skills")} />
-        <Spot icon={I.clock} label="Scheduled" on={page === "scheduled"} onClick={() => onPage("scheduled")} />
+        <Spot icon={I.bolt} label="Automations" on={page === "automations"} onClick={() => onPage("automations")} />
       </div>
       <nav className="zp-chatsbar__list">
         {pinned.length ? (
@@ -117,7 +117,7 @@ export function ChatsSidebar({ page, onPage }: { page: ZippieSpot; onPage: (p: Z
           </Group>
         ) : null}
         {runs.length ? (
-          <Group label="Scheduled runs">
+          <Group label="Automation runs">
             {runs.slice(0, words ? undefined : RUNS_SHOWN).map((t) => (
               <Row key={t.id} t={t} onOpen={() => onPage("zippie")} />
             ))}
