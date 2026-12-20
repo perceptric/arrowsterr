@@ -2,7 +2,7 @@
 // The senders (notify.ts, nudges.ts, scheduleServer.ts, freeTools.ts) load the data; scripts/email-previews.ts
 // renders each one with sample data. Look and parts: src/lib/emailKit.ts.
 
-import { day, fileSize, num, pct, plainError, ptsTag, renderEmail, STAGE_TAG, type Block, type Email, type EmailParts, type Scene, type Tag } from "./emailKit.ts";
+import { day, fileSize, firstName, num, pct, plainError, ptsTag, renderEmail, STAGE_TAG, type Block, type Email, type EmailParts, type Scene, type Tag } from "./emailKit.ts";
 
 export type Footer = EmailParts["footer"];
 type PromptMove = { prompt: string; engines: string[] };
@@ -28,7 +28,7 @@ export function weeklyEmail(w: { workspace: string; from: Date; to: Date; brands
   const range = `${day(w.from)} to ${day(w.to)}`;
   const one = w.brands.length === 1 ? w.brands[0] : null;
   const lead = one ?? [...w.brands].sort((a, b) => b.visibility - a.visibility)[0];
-  const blocks: Block[] = [];
+  const blocks: Block[] = [{ t: "p", text: one ? `Here's how ${one.name} did in AI answers this week. It only takes a minute to read.` : "Here's how your brands did in AI answers this week. It only takes a minute to read." }];
   for (const b of w.brands) {
     if (!one) blocks.push({ t: "label", text: b.name });
     blocks.push({
@@ -96,6 +96,7 @@ export function alertEmail(a: AlertData, footer: Footer): Email {
   const title = o ? `${o.name} passed ${a.brand} in AI answers` : `${a.brand}'s AI visibility ${change < 0 ? "fell" : "rose"} ${Math.abs(change)} points`;
   const preview = `Visibility ${change < 0 ? "fell" : change > 0 ? "rose" : "held"}${change ? ` ${Math.abs(change)} points` : ""} to ${pct(a.you)}${biggest ? `, mostly in ${biggest.engine}` : ""}.`;
   const blocks: Block[] = [
+    { t: "p", text: o || change < 0 ? "Heads up: something moved in today's AI answers. Here's what changed, so you can act early." : "Good news from today's check! Here's what moved." },
     {
       t: "stats",
       items: [
@@ -138,7 +139,7 @@ export function briefEmail(b: BriefData, footer: Footer): Email {
       preview: `${b.tasks ? `${plural(b.tasks, "task")} ${b.tasks === 1 ? "is" : "are"} back in your plan. ` : ""}Try again in a few minutes.`,
       eyebrow: "Content brief",
       title: `Your brief for ${kw} didn't finish`,
-      blocks: [{ t: "callout", text: plainError(b.error) }, ...(b.tasks ? [{ t: "rows" as const, items: [{ title: "Returned tasks", meta: "Back in this month's plan", tag: { text: plural(b.tasks, "task"), tone: "good" as const } }] }] : [])],
+      blocks: [{ t: "p", text: "Sorry about this one. It's usually a short hiccup, so trying again in a few minutes often works." }, { t: "callout", text: plainError(b.error) }, ...(b.tasks ? [{ t: "rows" as const, items: [{ title: "Returned tasks", meta: "Back in this month's plan", tag: { text: plural(b.tasks, "task"), tone: "good" as const } }] }] : [])],
       button: { label: "Try again", url: b.url },
       footer,
     });
@@ -150,7 +151,7 @@ export function briefEmail(b: BriefData, footer: Footer): Email {
     ...(b.difficulty !== null && b.difficulty !== undefined ? [{ label: "Difficulty", value: String(b.difficulty) }] : []),
     ...(stage ? [{ label: "Stage", value: stage.text }] : []),
   ];
-  const blocks: Block[] = [];
+  const blocks: Block[] = [{ t: "p", text: "Your brief is done! It has everything you need to start writing with confidence." }];
   if (stats.length) blocks.push({ t: "stats", items: stats });
   if (b.outline?.length) blocks.push({ t: "label", text: "Outline" }, { t: "rows", items: b.outline.slice(0, 5).map((h, i) => ({ title: `${i + 1}. ${h}` })) });
   blocks.push({ t: "small", text: `Also inside: search intent${extras.length ? `, ${list(extras)}` : " and the terms to use"}.` });
@@ -184,7 +185,7 @@ export function planEmail(p: PlanData, footer: Footer): Email {
       preview: "Your plan credit came back. Try again in a few minutes.",
       eyebrow: "Content Plan",
       title: `Your Content Plan for ${p.site} didn't finish`,
-      blocks: [{ t: "callout", text: plainError(p.error) }, { t: "rows", items: [{ title: "Returned plan credit", meta: "You can start again right away", tag: { text: "1 plan", tone: "good" } }] }],
+      blocks: [{ t: "p", text: "Sorry about this one. Your plan credit is back, so you can start again whenever you like." }, { t: "callout", text: plainError(p.error) }, { t: "rows", items: [{ title: "Returned plan credit", meta: "You can start again right away", tag: { text: "1 plan", tone: "good" } }] }],
       button: { label: "Try again", url: p.url },
       footer,
     });
@@ -195,6 +196,7 @@ export function planEmail(p: PlanData, footer: Footer): Email {
   const first = [...pages].sort((a, b) => (STAGE_ORDER[a.stage] ?? 3) - (STAGE_ORDER[b.stage] ?? 3) || b.volume - a.volume).slice(0, 5);
   const blocks: Block[] = [];
   if (pages.length) {
+    blocks.push({ t: "p", text: "Good news: your Content Plan is done! Start at the top, since those pages are closest to a sale." });
     blocks.push({
       t: "stats",
       items: [
@@ -212,7 +214,7 @@ export function planEmail(p: PlanData, footer: Footer): Email {
       items: first.map((x) => ({ title: x.keyword, meta: x.update ? "Update this page" : `${num(x.volume)} searches a month`, tag: x.update ? { text: "Update", tone: "spark" as const } : (STAGE_TAG[x.stage] ?? { text: x.stage, tone: "neutral" as const }) })),
     });
   } else {
-    blocks.push({ t: "p", text: `Arrowsterr finished researching ${p.site}. Your plan of pages to write and update is waiting, bottom of the funnel first.` });
+    blocks.push({ t: "p", text: `Arrowsterr finished researching ${p.site}. Your plan of pages to write and update is waiting, closest to a sale first.` });
   }
   const top = first.find((x) => !x.update);
   return renderEmail({
@@ -249,7 +251,7 @@ export function trialEmail(t: TrialData, footer: Footer): Email {
     ...(t.briefs ? [{ label: "Briefs", value: num(t.briefs) }] : []),
   ];
   const blocks: Block[] = [
-    { t: "p", text: `We hope the trial's been useful for ${t.workspace}! It ends on ${day(t.ends)}.` },
+    { t: "p", text: `We hope you've enjoyed exploring Arrowsterr with ${t.workspace}! It ends on ${day(t.ends)}.` },
     { t: "p", text: "After that the workspace is read-only until you pick a plan, and prompts stop being checked." },
     { t: "p", text: "Nothing is deleted, so you can come back anytime." },
   ];
@@ -264,7 +266,7 @@ export function trialEmail(t: TrialData, footer: Footer): Email {
     hero: { kicker: "Trial", scene: { name: "slow", alt: "Zippie, the Arrowsterr mascot, beside a conveyor belt that slows down" } },
     blocks,
     button: { label: "Pick a plan →", url: t.url },
-    after: [{ t: "small", text: "Not sure which plan fits? Write to support@arrowsterr.com and we'll help you choose." }],
+    after: [{ t: "small", text: "Not sure which plan fits? Write to support@arrowsterr.com and we'll help you choose." }, ...signOff()],
     footer,
   });
 }
@@ -289,6 +291,7 @@ export function tasksEmail(t: TasksData, footer: Footer): Email {
       { t: "rows", items: t.packs.map((p) => ({ title: `${num(p.tasks)} tasks`, meta: "Never expire", right: `$${num(p.price)}` })) },
     ],
     button: { label: "Buy tasks →", url: t.url },
+    after: [closing("Thanks for putting Arrowsterr to work. It's great to see your team using it so much."), ...signOff()],
     footer,
   });
 }
@@ -299,7 +302,8 @@ export function tasksEmail(t: TasksData, footer: Footer): Email {
 // lines that say why the step helps, one short list, a button and a friendly last line. Voice: CLAUDE.md, warm voice.
 
 export type Sign = { name: string; role?: string };
-const signOff = (s?: Sign | null): Block[] => (s ? [{ t: "sign", name: s.name, ...(s.role ? { role: s.role } : {}) }] : []);
+/** "Talk soon," and who it's from: a real person when one is set (NURTURE_SIGN_NAME), else Zippie and the team. */
+const signOff = (s?: Sign | null): Block[] => [{ t: "sign", lead: "Talk soon,", name: s?.name ?? "Zippie and the Arrowsterr team", ...(s?.role ? { role: s.role } : {}) }];
 const initials = (n: string) =>
   n
     .split(/\s+/)
@@ -319,9 +323,10 @@ export type WelcomeData = {
 };
 
 export function welcomeEmail(w: WelcomeData, footer: Footer): Email {
+  const hi = firstName(footer.name) ? `, ${firstName(footer.name)}` : "";
   const done = w.steps.filter((x) => x.done).length;
   return renderEmail({
-    subject: w.brand ? `Welcome! Your first AI answers for ${w.brand} are on the way` : "See what ChatGPT says about your brand",
+    subject: w.brand ? `Welcome${hi}! Your first AI answers for ${w.brand} are on the way` : hi ? `Welcome${hi}! See what ChatGPT says about your brand` : "See what ChatGPT says about your brand",
     preview: w.brand ? "First numbers from every AI, usually within a day." : "Add your website to see how often AI names you.",
     title: w.brand ? `Welcome! ${w.brand}'s first AI answers land within a day` : "Welcome! Let's see what AI says about you",
     sub: { text: w.trialEnds ? `Free trial until ${day(w.trialEnds)}. No card needed.` : "Here's your first week." },
@@ -388,8 +393,8 @@ export function firstLookEmail(f: FirstLookData, footer: Footer): Email {
   const blocks: Block[] =
     behind && leader
       ? [
-          { t: "p", text: "Your first answers are in! A first look is meant to show the gaps, so don't be discouraged." },
-          { t: "p", text: `${leader.name} leads for now. Below is one answer where AI skipped ${f.brand}.` },
+          { t: "p", text: "Your first answers are in! A first look usually shows a few gaps, and that's what it's for." },
+          { t: "p", text: `${leader.name} leads for now. Here's one answer where AI skipped ${f.brand}, so you can see what to fix.` },
         ]
       : [
           { t: "p", text: `Your first answers are in, and ${f.brand} leads so far!` },
@@ -421,7 +426,7 @@ export function firstLookEmail(f: FirstLookData, footer: Footer): Email {
     },
     blocks,
     button: { label: "See every answer →", url: f.url },
-    after: [closing("Pages that answer questions like these are usually how brands climb.")],
+    after: [closing("Pages that answer questions like these are usually how brands climb."), ...signOff()],
     footer,
   });
 }
@@ -436,12 +441,12 @@ export function promptsEmail(p: PromptsData, footer: Footer): Email {
     sub: { text: "More prompts, truer score." },
     hero: { kicker: "Prompts", scene: { name: "query", alt: "Zippie, the Arrowsterr mascot, thinking beside a big question mark" }, visual: { k: "big", value: `${num(p.count)}/${num(p.limit)}`, label: "prompts tracked" } },
     blocks: [
-      { t: "p", text: `${p.brand} tracks ${plural(p.count, "prompt")} right now.` },
+      { t: "p", text: `${p.brand} tracks ${plural(p.count, "prompt")} so far, which is a good start.` },
       { t: "p", text: "A few more give you a truer score, since one answer can swing a small sample a lot." },
       ...(p.ideas.length ? [{ t: "label" as const, text: "Prompt ideas" }, { t: "rows" as const, items: p.ideas.map((x) => ({ title: x.prompt, tag: STAGE_TAG[x.stage] ?? { text: x.stage, tone: "neutral" as const } })) }] : []),
     ],
     button: { label: "Add prompts →", url: p.url },
-    after: [closing("A good rule is to add the ones that sound like your buyers and skip the rest.")],
+    after: [closing("A good rule is to add the ones that sound like your buyers and skip the rest."), ...signOff()],
     footer,
   });
 }
@@ -477,7 +482,7 @@ export function zippieEmail(z: ZippieData, footer: Footer): Email {
       { t: "small", text: `A question usually uses ${plural(z.taskCost, "task")} of the ${num(z.tasks)} in your trial, so there's lots of room to explore.` },
     ],
     button: { label: "Ask Zippie →", url: z.url },
-    after: [closing("Zippie never changes your site on his own. You approve every fix before it goes live.")],
+    after: [closing("Zippie never changes your site on his own. You approve every fix before it goes live."), ...signOff()],
     footer,
   });
 }
@@ -508,7 +513,7 @@ export function firstDraftEmail(d: FirstDraftData, footer: Footer): Email {
     blocks,
     button: { label: "Write the draft →", url: d.url },
     ...(d.voice ? {} : { link: { label: "Set your tone of voice", url: d.voiceUrl } }),
-    after: [closing("We'll email you when the draft is ready, so you can get on with your day while it writes.")],
+    after: [closing("We'll email you when the draft is ready, so you can get on with your day while it writes."), ...signOff()],
     footer,
   });
 }
@@ -550,7 +555,7 @@ export function researchEmail(d: ResearchData, footer: Footer): Email {
     hero: { kicker: "Research", scene: { name: "loupe", alt: "Zippie, the Arrowsterr mascot, beside a magnifying glass sweeping over a page" } },
     blocks,
     button: top ? { label: `Look up ${top.domain} →`, url: domainUrl(top.domain) } : { label: "Open Research →", url: `${d.app}/research/domains` },
-    after: [closing("A good first lookup is your own site, so you have something to compare competitors against.")],
+    after: [closing("A good first lookup is your own site, so you have something to compare competitors against."), ...signOff()],
     footer,
   });
 }
@@ -654,7 +659,7 @@ export function researchToolEmail(d: ResearchToolData, footer: Footer): Email {
     hero: { kicker: "Research", scene: { name: t.scene, alt: t.alt } },
     blocks: t.blocks,
     button: t.button,
-    after: [closing(t.after)],
+    after: [closing(t.after), ...signOff()],
     footer,
   });
 }
@@ -679,7 +684,7 @@ export function contentPlanEmail(c: { brand: string; site: string; trialEnds?: D
       },
     ],
     button: { label: "Make my Content Plan →", url: c.url },
-    after: [closing("It takes one click to start, and we'll email you when it's ready.")],
+    after: [closing("It takes one click to start, and we'll email you when it's ready."), ...signOff()],
     footer,
   });
 }
@@ -699,7 +704,7 @@ export function trialOverEmail(t: TrialOverData, footer: Footer): Email {
       { t: "compare", cols: t.cols, rows: t.rows, pick: t.pick },
     ],
     button: { label: `Get ${t.cols[t.pick]}, $${num(t.price)} a month →`, url: t.url },
-    after: [closing("Questions about plans or pricing? Reply anytime and we'll help you choose.")],
+    after: [closing("Questions about plans or pricing? Reply anytime and we'll help you choose."), ...signOff()],
     footer,
   });
 }
@@ -728,7 +733,7 @@ export function upgradeEmail(u: UpgradeData, footer: Footer): Email {
       },
     ],
     button: { label: `Get ${u.plan.name}, $${num(u.plan.price)} a month →`, url: u.url },
-    after: [closing("Happy with Free for now? That's completely fine, and your weekly checks keep running.")],
+    after: [closing("Happy with Free for now? That's completely fine, and your weekly checks keep running."), ...signOff()],
     footer,
   });
 }
@@ -749,7 +754,7 @@ export function helpEmail(h: { brand?: string | null; url: string; sign?: Sign |
       { t: "p", text: `Tell us ${h.brand ? `what ${h.brand} sells` : "your website"} and who buys it. We'll set up your prompts and competitors.` },
     ],
     button: { label: "Open Arrowsterr →", url: h.url },
-    after: [closing("Prefer to explore on your own? You can ask Zippie in the app anytime.")],
+    after: [closing("Prefer to explore on your own? You can ask Zippie in the app anytime."), ...signOff(h.sign)],
     footer,
   });
 }
@@ -760,7 +765,7 @@ export function winBackEmail(w: WinBackData, footer: Footer): Email {
   const change = Math.round((w.now - w.before) * 10) / 10;
   const moved = Math.abs(change) >= 0.5;
   const blocks: Block[] = [
-    { t: "p", text: "It's been a little while, so here's a quick catch-up." },
+    { t: "p", text: "It's been a little while, and we've missed you! Here's a quick catch-up." },
     ...((moved
       ? [
           { t: "p", text: `${w.brand} went from ${pct(w.before)} to ${pct(w.now)} of AI answers since the week of ${day(w.since)}.` },
@@ -783,7 +788,7 @@ export function winBackEmail(w: WinBackData, footer: Footer): Email {
     },
     blocks,
     button: { label: "See what changed →", url: w.url },
-    after: [closing("We kept everything running while you were away. Welcome back!")],
+    after: [closing("We kept everything running while you were away. Welcome back!"), ...signOff()],
     footer,
   });
 }

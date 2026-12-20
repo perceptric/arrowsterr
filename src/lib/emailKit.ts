@@ -31,7 +31,7 @@ export type Block =
   /** A side-by-side table, like plans. `pick` is the column to highlight. */
   | { t: "compare"; cols: string[]; rows: { label: string; values: string[] }[]; pick?: number }
   /** A sign-off from a person, for notes that should read like one. */
-  | { t: "sign"; name: string; role?: string }
+  | { t: "sign"; name: string; role?: string; lead?: string }
   /** AI engines as colored chips; the ones that are off show dimmed. */
   | { t: "engines"; items: { name: string; on: boolean }[] };
 
@@ -65,7 +65,11 @@ export type EmailParts = {
   /** Blocks under the button, like a sign-in code. */
   after?: Block[];
   /** Why the person gets this email, and the links to stop or change it. */
-  footer: { text: string; links?: Link[] };
+  /**
+   * The words under the email, plus who it's for. `name` is the reader's first name: when it's set (or null for
+   * someone whose name we don't know), the email opens with "Hi Sam," or "Hi there,". Left out, there's no greeting.
+   */
+  footer: { text: string; links?: Link[]; name?: string | null };
   /** A Brand Kit's name and color in place of the Arrowsterr logo (white-label reports). */
   maker?: { name: string; color: string };
   /** A Signal Blue header carrying the title, the sub line and one big visual. */
@@ -331,7 +335,7 @@ function blockHtml(b: Block): string {
       return `<tr><td style="padding-top:8px">${table(head + rows)}</td></tr>`;
     }
     case "sign":
-      return `<tr><td style="padding-top:18px"><div class="c-ink" style="font-size:15px;line-height:22px;color:${C.ink};font-weight:500">${esc(b.name)}</div>${b.role ? `<div class="c-ink2" style="font-size:13px;line-height:18px;color:${C.ink2}">${esc(b.role)}</div>` : ""}</td></tr>`;
+      return `<tr><td style="padding-top:18px">${b.lead ? `<div class="c-ink" style="font-size:15px;line-height:22px;color:${C.ink};padding-bottom:2px">${esc(b.lead)}</div>` : ""}<div class="c-ink" style="font-size:15px;line-height:22px;color:${C.ink};font-weight:500">${esc(b.name)}</div>${b.role ? `<div class="c-ink2" style="font-size:13px;line-height:18px;color:${C.ink2}">${esc(b.role)}</div>` : ""}</td></tr>`;
   }
 }
 
@@ -362,7 +366,7 @@ function blockText(b: Block): string[] {
     case "compare":
       return [b.cols.join(" | "), ...b.rows.map((r) => `${r.label}: ${r.values.map((v, i) => `${b.cols[i]} ${v}`).join(", ")}`), ""];
     case "sign":
-      return [b.name, ...(b.role ? [b.role] : []), ""];
+      return [...(b.lead ? [b.lead] : []), b.name, ...(b.role ? [b.role] : []), ""];
     case "engines":
       return [b.items.map((x) => `${x.name}${x.on ? "" : " (off)"}`).join(", "), ""];
   }
@@ -393,6 +397,8 @@ const buttonLabel = (label: string) => {
 /** One email from its parts: subject, preview line, HTML body and plain-text copy. */
 export function renderEmail(e: EmailParts): Email {
   const subject = oneLine(e.subject).slice(0, 200);
+  const greet: Block[] = e.footer.name !== undefined ? [{ t: "p", text: `Hi ${firstName(e.footer.name) || "there"},` }] : [];
+  const blocks = [...greet, ...e.blocks];
   const preview = oneLine(e.preview).slice(0, 200);
   const app = appUrl();
   const brand = e.maker
@@ -418,15 +424,15 @@ ${
   e.hero
     ? `<tr><td class="c-panel" style="background:${C.panel};border:1px solid ${C.line};border-radius:12px;padding:0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${FONT}">${heroHtml(e.hero, e.title, e.sub)}
-<tr><td style="padding:${e.blocks.length ? 28 : 4}px 32px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${FONT}">
-${e.blocks.map(blockHtml).join("\n")}
+<tr><td style="padding:${blocks.length ? 28 : 4}px 32px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${FONT}">
+${blocks.map(blockHtml).join("\n")}
 ${btn}${(e.after ?? []).map(blockHtml).join("\n")}
 </table></td></tr></table></td></tr>`
     : `<tr><td class="c-panel" style="background:${C.panel};border:1px solid ${C.line};${e.maker ? "" : `border-top:3px solid ${C.signal};`}border-radius:12px;padding:32px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${FONT}">
 ${e.eyebrow ? `<tr><td class="c-ink2" style="font-size:13px;line-height:18px;color:${C.ink2};padding-bottom:8px">${esc(e.eyebrow)}</td></tr>` : ""}
 <tr><td class="c-ink" style="font-size:24px;line-height:31px;font-weight:600;letter-spacing:-0.02em;color:${C.ink};padding-bottom:${e.sub ? 8 : 14}px">${keep(e.title)}</td></tr>
-${sub}${e.blocks.map(blockHtml).join("\n")}
+${sub}${blocks.map(blockHtml).join("\n")}
 ${btn}${(e.after ?? []).map(blockHtml).join("\n")}
 </table></td></tr>`
 }
@@ -442,7 +448,7 @@ ${e.maker ? "" : `<tr><td class="c-ink2" style="font-size:12px;line-height:18px;
     ...(e.sub ? [`${e.sub.tag ? `${e.sub.tag.text} ` : ""}${e.sub.text}`] : []),
     ...(e.hero?.visual ? [heroText(e.hero.visual)] : []),
     "",
-    ...e.blocks.flatMap(blockText),
+    ...blocks.flatMap(blockText),
     ...(e.button ? [`${e.button.label}: ${e.button.url}`, ""] : []),
     ...(e.link ? [`${e.link.label}: ${e.link.url}`, ""] : []),
     ...(e.after ?? []).flatMap(blockText),
@@ -455,6 +461,17 @@ ${e.maker ? "" : `<tr><td class="c-ink2" style="font-size:12px;line-height:18px;
 }
 
 // ─────────────── small helpers the emails share ───────────────
+
+/**
+ * The first name to greet someone by, from whatever name they gave: "sam lee" is "Sam", "Dr. Ana Ruiz" is "Ana".
+ * Empty when it doesn't look like a name (an email address, a handle with digits), so the email says "Hi there,".
+ */
+export function firstName(full: string | null | undefined): string {
+  const words = oneLine(full ?? "").split(" ").filter((w) => !/^(mr|mrs|ms|mx|dr|prof)\.?$/i.test(w));
+  const w = (words[0] ?? "").replace(/^[^\p{L}]+|[^\p{L}'-]+$/gu, "");
+  if (!w || w.length > 24 || /[@\d_]/.test(full ?? "") || !/^\p{L}[\p{L}'-]*$/u.test(w)) return "";
+  return w === w.toLowerCase() || w === w.toUpperCase() ? w[0]!.toUpperCase() + w.slice(1).toLowerCase() : w;
+}
 
 /** "+4.2 pts", "-6 pts", "+1 pt". */
 export const ptsTag = (n: number): Tag => {

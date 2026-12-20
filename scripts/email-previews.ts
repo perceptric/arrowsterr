@@ -34,10 +34,10 @@ import type { Email } from "../src/lib/emailKit.ts";
 import { reportEmail } from "../src/lib/reportEmail.ts";
 
 const app = "https://app.arrowsterr.com";
-const footer: Footer = { text: "You get the weekly summary for this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
-const tips: Footer = { text: "You get getting-started tips because you made this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
+const footer: Footer = { name: "Alex Morgan", text: "You get the weekly summary for this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
+const tips: Footer = { name: "Alex Morgan", text: "You get getting-started tips because you made this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
 const sign = { name: "Sam Reed", role: "Founder, Arrowsterr" };
-const admin: Footer = { text: "You get this because you're an admin of this workspace.", links: [{ label: "Billing", url: `${app}/settings/billing` }] };
+const admin: Footer = { name: "Alex Morgan", text: "You get this because you're an admin of this workspace.", links: [{ label: "Billing", url: `${app}/settings/billing` }] };
 
 const samples: Record<string, Email | { subject: string; html: string; text: string }> = {
   weekly: weeklyEmail(

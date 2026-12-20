@@ -45,7 +45,25 @@ export function signedOk(user: string, ws: string, kind: string, sig: string) {
 
 export const unsubscribeUrl = (user: string, ws: string, kind: Kind) => `${app()}/api/notifications/unsubscribe?u=${user}&w=${ws}&k=${kind}&s=${sign(user, ws, kind)}`;
 
-type Person = { user_id: string; email: string };
+type Person = { user_id: string; email: string; name?: string | null };
+
+/**
+ * Each person's name for the greeting: the one they set in Settings, or the one from signing up (Google gives one).
+ * A person with neither is left out, so their email says "Hi there,".
+ */
+export async function namesOf(db: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  if (!ids.length) return names;
+  const { data } = await db.from("profiles").select("id, full_name").in("id", ids);
+  for (const p of (data ?? []) as { id: string; full_name: string | null }[]) if (p.full_name?.trim()) names.set(p.id, p.full_name.trim());
+  for (const id of ids.filter((x) => !names.has(x))) {
+    const { data: u } = await db.auth.admin.getUserById(id).catch(() => ({ data: null }));
+    const meta = (u?.user?.user_metadata ?? {}) as Record<string, unknown>;
+    const name = [meta.full_name, meta.name, meta.given_name].find((v): v is string => typeof v === "string" && v.trim().length > 0);
+    if (name) names.set(id, name.trim());
+  }
+  return names;
+}
 
 /** Members who get this kind of email: everyone, minus those who turned it off. Narrowed to `only` when given. */
 async function recipients(db: SupabaseClient, ws: string, kind: Kind, only?: string[]): Promise<Person[]> {
@@ -55,7 +73,9 @@ async function recipients(db: SupabaseClient, ws: string, kind: Kind, only?: str
   const { data: prefs, error } = await db.from("notification_prefs").select(`user_id, ${kind}`).eq("workspace_id", ws);
   // Before 035_notifications.sql there are no choices yet, so everyone gets everything.
   const off = new Set(error ? [] : ((prefs ?? []) as unknown as Record<string, unknown>[]).filter((p) => p[kind] === false).map((p) => String(p.user_id)));
-  return ((members ?? []) as Person[]).filter((m) => m.email && !off.has(m.user_id));
+  const people = ((members ?? []) as Person[]).filter((m) => m.email && !off.has(m.user_id));
+  const names = await namesOf(db, people.map((m) => m.user_id)).catch(() => new Map<string, string>());
+  return people.map((m) => ({ ...m, name: names.get(m.user_id) ?? null }));
 }
 
 /** Send one email per person, each with their own unsubscribe link. Returns how many went out. */
@@ -64,6 +84,7 @@ async function sendEach(people: Person[], ws: string, kind: Kind, build: (footer
   for (const p of people) {
     const url = unsubscribeUrl(p.user_id, ws, kind);
     const footer: Footer = {
+      name: p.name ?? null,
       text: `You get ${KINDS[kind]} for this workspace.`,
       links: [
         { label: "Unsubscribe", url },

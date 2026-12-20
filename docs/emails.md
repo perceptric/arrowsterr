@@ -63,6 +63,8 @@ Each one opens with a Signal Blue hero (`hero` in `renderEmail`): an animated sc
 
 The copy follows the warm voice in `CLAUDE.md`: it speaks to "you", gives each tip a reason and ends with one next step. Every chunk of text is one or two lines on a phone (110 characters at most), so the email reads at a glance: split a longer thought into two short paragraphs, or cut it. `tests/emails.test.ts` checks this for every email with a hero.
 
+Every email sent to one person opens with "Hi Sam," using the first name from their profile, or from signing up (Google gives one). When there's no name, or it looks like an email address or a handle, it says "Hi there," instead (`firstName()` in `emailKit.ts`, names loaded by `namesOf()` in `notify.ts`). The welcome subject uses the name too. Getting-started, trial, usage and Research emails end with "Talk soon," and who it's from: the person in `NURTURE_SIGN_NAME` when it's set, otherwise "Zippie and the Arrowsterr team". Weekly summaries, alerts, briefs and Content Plans open with one friendly line before the numbers.
+
 Prose keeps its last two words together with a non-breaking space (`keep()` in `emailKit.ts`), so no single word ends up alone on the last line. Text of three words or fewer is left as it is.
 
 ### Scenes and motion

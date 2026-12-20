@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import type { Run } from "../src/lib/chats.ts";
-import { plainError, ptsTag, renderEmail, SCENES, type Email } from "../src/lib/emailKit.ts";
+import { firstName, plainError, ptsTag, renderEmail, SCENES, type Email } from "../src/lib/emailKit.ts";
 import {
   alertEmail,
   authEmail,
@@ -220,6 +220,30 @@ test("prose keeps its last two words together, so no word sits alone on the last
   assert.match(all.zippie.html, />Meet Zippie, your helper inside&nbsp;Arrowsterr</);
   assert.doesNotMatch(all.research.text, /&nbsp;/, "plain text stays plain");
   assert.match(renderEmail({ subject: "s", preview: "p", title: "Two words", blocks: [], footer }).html, />Two words</, "short titles are left alone");
+});
+
+test("emails sent to a person greet them by first name, and say hi there when the name is unknown", () => {
+  const to = (name: string | null) => ({ ...footer, name });
+  const named = welcomeEmail({ brand: "Acme", steps: [], trialEnds: null, url }, to("sam lee"));
+  assert.match(named.text, /\nHi Sam,\n/);
+  assert.match(named.html, />Hi Sam,</);
+  assert.equal(named.subject, "Welcome, Sam! Your first AI answers for Acme are on the way");
+  assert.match(welcomeEmail({ brand: "Acme", steps: [], trialEnds: null, url }, to(null)).text, /\nHi there,\n/);
+  assert.equal(welcomeEmail({ brand: "Acme", steps: [], trialEnds: null, url }, to(null)).subject, "Welcome! Your first AI answers for Acme are on the way");
+  assert.doesNotMatch(all.weekly.text, /Hi /, "no greeting when the email isn't for one person");
+  assert.equal(firstName("Dr. Ana Ruiz"), "Ana");
+  assert.equal(firstName("JOHN"), "John");
+  assert.equal(firstName("Mary-Jane Watson"), "Mary-Jane");
+  assert.equal(firstName("McKenzie"), "McKenzie");
+  assert.equal(firstName("sam@acme.com"), "");
+  assert.equal(firstName("user_123"), "");
+  assert.equal(firstName("  "), "");
+});
+
+test("getting-started, trial and usage emails sign off warmly", () => {
+  for (const name of ["welcome", "firstLook", "prompts", "contentPlan", "trial", "tasks", "trialOver", "upgrade", "help", "winBack", "zippie", "draft", "research", "rGap"]) {
+    assert.match(all[name]!.text, /Talk soon,\n(Zippie and the Arrowsterr team|.+)/, name);
+  }
 });
 
 test("welcome steps keep their hint line", () => {
