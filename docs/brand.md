@@ -74,7 +74,7 @@ Article text in the editor reads at 15px with a 1.7 line height.
 - App shell: the `canvas` shell with 8px of room, the 232px sidebar on the shell, and the page as one white panel (16px corners, `--sh-card`). Side panels and rails split from the page with a `--line` hairline.
 
 ## Motion
-Three speeds and two curves: `--t-fast` 120ms for small things, `--t` 150ms for hover and color, `--t-slow` 280ms for panels and dialogs; `--ease-out` for most things and `--ease-spring` for pops. Only transform, opacity, color and shadow animate. Buttons shrink to 98% when pressed, icon buttons to 94%. Nothing moves to decorate. "Reduce motion" turns all of it off.
+Three speeds and two curves: `--t-fast` 120ms for small things, `--t` 150ms for hover and color, `--t-slow` 280ms for panels and dialogs; `--ease-out` for most things and `--ease-spring` for pops. Only transform, opacity, color and shadow animate. Buttons shrink to 98% when pressed, icon buttons to 94%. Nothing moves to decorate. "Reduce motion" turns all of it off. Getting-started, trial and usage emails are the one place motion is there for delight: a looping scene with Zippie and a short rise-in (`docs/emails.md`). Alerts, reports, errors and sign-in emails stay still.
 
 ## Components
 Each part is one class family in `globals.css` and one component in `src/components/ui.tsx`. Use the component; write the class only where the component can't go (a link that looks like a button uses `buttonClass()`).
@@ -106,7 +106,7 @@ Outline line icons with `currentColor`: 14px in tags, 16px by default, 20px in p
 The **Climb and Spark**: an outer chevron in Signal Blue, an inner chevron in Sky and a four-point sparkle in Signal Blue above. The wordmark sets "Arrowsterr" in `--ink`, Inter 600, −0.02em. Files are in `public/brand/` (color and white versions of the logo and the mark). Use 24px in the sidebar, 28px in emails, 40px on deck covers, never under 16px. Never recolor or reorder the chevrons, fill the sparkle with gold, or set the name in a font as a logo.
 
 ## Zippie
-Zippie is the AI assistant and the mascot: a small navy character with a gold spark. In the app, Zippie is the chat (Ask Zippie, the Zippie panel and Skills). The character appears on empty states, onboarding and the 404 page, never next to errors or in charts.
+Zippie is the AI assistant and the mascot: a small navy character with a gold spark. In the app, Zippie is the chat (Ask Zippie, the Zippie panel and Skills). The character appears on empty states, onboarding, the 404 page and the scenes at the top of getting-started, trial and usage emails, never next to errors or in charts.
 
 ## Accessibility
 - Body text meets 4.5:1 and large text 3:1. `--faint` and `--sky` never carry text that has to be read.

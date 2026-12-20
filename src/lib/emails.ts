@@ -246,16 +246,20 @@ export function trialEmail(t: TrialData, footer: Footer): Email {
     ...(t.prompts ? [{ label: "Prompts tracked", value: num(t.prompts) }] : []),
     ...(t.briefs ? [{ label: "Briefs", value: num(t.briefs) }] : []),
   ];
-  const blocks: Block[] = [{ t: "p", text: `Your trial for ${t.workspace} ends on ${day(t.ends)}. After that the workspace is read-only until you pick a plan, and your prompts stop being checked. Nothing is deleted.` }];
+  const blocks: Block[] = [
+    { t: "p", text: `We hope the trial has been useful for ${t.workspace}. It ends on ${day(t.ends)}. After that the workspace is read-only until you pick a plan, and your prompts stop being checked. Nothing is deleted, so you can come back to it anytime.` },
+  ];
   if (found.length) blocks.push({ t: "label", text: "What your trial found" }, { t: "stats", items: found });
   blocks.push({ t: "label", text: "Plans" }, { t: "rows", items: t.plans.map((p) => ({ title: p.name, meta: p.tagline, right: `$${num(p.price)} a month` })) });
   return renderEmail({
     subject: `${left} left on your Arrowsterr trial`,
     preview: "Pick a plan to keep every AI checked daily. Nothing is deleted.",
-    eyebrow: "Trial",
     title: `${left} left on your trial`,
+    sub: { text: `Your trial ends on ${day(t.ends)}.` },
+    hero: { kicker: "Trial", scene: { name: "slow", alt: "Zippie, the Arrowsterr mascot, beside a conveyor belt that slows down" } },
     blocks,
-    button: { label: "Pick a plan", url: t.url },
+    button: { label: "Pick a plan →", url: t.url },
+    after: [{ t: "small", text: "Not sure which plan fits? Write to support@arrowsterr.com and we'll help you choose." }],
     footer,
   });
 }
@@ -268,22 +272,25 @@ export function tasksEmail(t: TasksData, footer: Footer): Email {
   return renderEmail({
     subject: `${num(left)} tasks left this month`,
     preview: `You've used ${share}% of ${t.plan}'s tasks. They reset ${day(t.resets)}.`,
-    eyebrow: "Usage",
     title: `${num(left)} tasks left this month`,
+    sub: { text: `Your team in ${t.workspace} has been busy.` },
+    hero: { kicker: "Usage", scene: { name: "cabinet", alt: "Zippie, the Arrowsterr mascot, beside a rack of server blades sliding out" } },
     blocks: [
+      { t: "p", text: `You've used ${share}% of this month's tasks on ${t.plan}. They reset on ${day(t.resets)}, so if you have big plans before then, a task pack is the easy way to keep going. Pack tasks never expire, so nothing goes to waste.` },
       { t: "meter", used: t.used, limit: t.limit, left: `${num(t.used)} of ${num(t.limit)} used on ${t.plan}`, right: `Resets ${day(t.resets)}` },
       ...(t.credits ? [{ t: "small" as const, text: `You also have ${plural(t.credits, "pack task")}.` }] : []),
       { t: "label", text: "Task packs" },
       { t: "rows", items: t.packs.map((p) => ({ title: `${num(p.tasks)} tasks`, meta: "Never expire", right: `$${num(p.price)}` })) },
     ],
-    button: { label: "Buy tasks", url: t.url },
+    button: { label: "Buy tasks →", url: t.url },
     footer,
   });
 }
 
 // ─────────────── getting started (src/lib/nurture.ts) ───────────────
 // The first weeks of a new workspace: one email at a time, each with one thing to do, skipped once it's done.
-// Each one opens with a Signal Blue hero (a title and one big visual), then one short list and a button.
+// Each one opens with a Signal Blue hero (an animated scene with Zippie, a title and one big visual), a few warm
+// lines that say why the step helps, one short list, a button and a friendly last line. Voice: CLAUDE.md, warm voice.
 
 export type Sign = { name: string; role?: string };
 const signOff = (s?: Sign | null): Block[] => (s ? [{ t: "sign", name: s.name, ...(s.role ? { role: s.role } : {}) }] : []);
@@ -294,6 +301,8 @@ const initials = (n: string) =>
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("");
+/** The friendly last line under the button. */
+const closing = (text: string): Block => ({ t: "small", text });
 
 export type WelcomeData = {
   brand?: string | null;
@@ -306,14 +315,26 @@ export type WelcomeData = {
 export function welcomeEmail(w: WelcomeData, footer: Footer): Email {
   const done = w.steps.filter((x) => x.done).length;
   return renderEmail({
-    subject: w.brand ? `Your first AI answers for ${w.brand} are on the way` : "See what ChatGPT says about your brand",
-    preview: w.brand ? "First numbers from every AI within a day." : "Add your website to see how often AI names you.",
-    title: w.brand ? `${w.brand}'s first AI answers land within a day` : "Let's see what AI says about you",
+    subject: w.brand ? `Welcome! Your first AI answers for ${w.brand} are on the way` : "See what ChatGPT says about your brand",
+    preview: w.brand ? "First numbers from every AI, usually within a day." : "Add your website to see how often AI names you.",
+    title: w.brand ? `Welcome! ${w.brand}'s first AI answers land within a day` : "Welcome! Let's see what AI says about you",
     sub: { text: w.trialEnds ? `Free trial until ${day(w.trialEnds)}. No card needed.` : "Here's your first week." },
-    hero: { kicker: "Welcome", visual: { k: "progress", done, total: w.steps.length, label: `${done} of ${w.steps.length} done` } },
-    blocks: [{ t: "steps", items: w.steps.map((x) => ({ title: x.title, done: x.done })) }],
-    button: { label: w.brand ? "Open Arrowsterr →" : "Add your brand →", url: w.url },
-    after: signOff(w.sign),
+    hero: {
+      kicker: "Welcome",
+      scene: w.brand ? { name: "welcome", alt: "Zippie, the Arrowsterr mascot, smiling beside tiles that slide into place" } : { name: "plug", alt: "Zippie, the Arrowsterr mascot, beside a plug lifting toward a socket" },
+      visual: { k: "progress", done, total: w.steps.length, label: `${done} of ${w.steps.length} done` },
+    },
+    blocks: [
+      {
+        t: "p",
+        text: w.brand
+          ? `We're so glad you're here. Arrowsterr is already asking each AI about ${w.brand}, and your first answers usually arrive within a day. While you wait, it helps to look over your prompts, because the questions you track shape your score.`
+          : "We're so glad you're here. Add your website and Arrowsterr suggests the prompts and competitors for you, so you'll have your first score without starting from a blank page.",
+      },
+      { t: "steps", items: w.steps },
+    ],
+    button: { label: w.brand ? "Open your workspace →" : "Add your brand →", url: w.url },
+    after: [closing("If you get stuck on anything, just reply and our team will help."), ...signOff(w.sign)],
     footer,
   });
 }
@@ -321,22 +342,23 @@ export function welcomeEmail(w: WelcomeData, footer: Footer): Email {
 export function noBrandEmail(n: { url: string; sign?: Sign | null }, footer: Footer): Email {
   return renderEmail({
     subject: "Your first AI visibility score takes 2 minutes",
-    preview: "Paste your website. Arrowsterr picks the prompts and competitors.",
+    preview: "Paste your website. Arrowsterr suggests the prompts and competitors.",
     title: "2 minutes to your first AI visibility score",
     sub: { text: "Your workspace is ready. It just needs a brand." },
-    hero: { kicker: "Quick setup", visual: { k: "big", value: "2 min", label: "from your website to your first score" } },
+    hero: { kicker: "Quick setup", scene: { name: "plug", alt: "Zippie, the Arrowsterr mascot, beside a plug lifting toward a socket" }, visual: { k: "big", value: "2 min", label: "from your website to your first score" } },
     blocks: [
+      { t: "p", text: "All it takes is your website. Arrowsterr reads it and suggests the questions your buyers ask AI, along with the competitors worth watching. You can change any of them later, so there's no pressure to get it perfect." },
       {
         t: "steps",
         items: [
-          { title: "Website", done: false },
-          { title: "Prompts and competitors", done: false },
-          { title: "First AI answers", done: false },
+          { title: "Website", meta: "Paste your homepage address", done: false },
+          { title: "Prompts and competitors", meta: "Suggested for you, and easy to edit", done: false },
+          { title: "First AI answers", meta: "Usually within a day", done: false },
         ],
       },
     ],
     button: { label: "Add your brand →", url: n.url },
-    after: signOff(n.sign),
+    after: [closing("Happy to help if anything feels unclear. Just reply to this email."), ...signOff(n.sign)],
     footer,
   });
 }
@@ -353,7 +375,15 @@ export type FirstLookData = {
 export function firstLookEmail(f: FirstLookData, footer: Footer): Email {
   const leader = f.top[0];
   const behind = Boolean(leader && leader.visibility > f.visibility);
-  const blocks: Block[] = [];
+  const blocks: Block[] = [
+    {
+      t: "p",
+      text:
+        behind && leader
+          ? `Your first answers are in. A first look is meant to show you the gaps, so don't be discouraged: ${leader.name} leads for now, and below is one answer where AI skipped ${f.brand}. Pages that answer questions like this one are usually how brands climb.`
+          : `Your first answers are in, and it's a lovely start. ${f.brand} leads so far, which is worth protecting, because AI answers shift from week to week.`,
+    },
+  ];
   if (f.top.length) {
     blocks.push({ t: "label", text: "Top brands" });
     blocks.push({ t: "bars", items: [...f.top.slice(0, 3).map((t) => ({ name: t.name, value: t.visibility, muted: true })), { name: f.brand, value: f.visibility, you: true }].sort((a, b) => b.value - a.value) });
@@ -375,10 +405,12 @@ export function firstLookEmail(f: FirstLookData, footer: Footer): Email {
     sub: { text: `From your first ${num(f.answers)} AI answers.` },
     hero: {
       kicker: "First look",
+      scene: { name: "dish", alt: "Zippie, the Arrowsterr mascot, beside a satellite dish turning to listen" },
       visual: leader ? { k: "duel", you: { name: f.brand, value: pct(f.visibility) }, them: { name: leader.name, value: pct(leader.visibility) } } : { k: "big", value: pct(f.visibility), label: "of AI answers name you" },
     },
     blocks,
     button: { label: "See every answer →", url: f.url },
+    after: [closing("Every answer is in the app, with the sources AI leaned on. It's a great place to start.")],
     footer,
   });
 }
@@ -391,9 +423,13 @@ export function promptsEmail(p: PromptsData, footer: Footer): Email {
     preview: `${p.brand} tracks ${plural(p.count, "prompt")}. A few more give you a truer score.`,
     title: "Add the questions your buyers ask AI",
     sub: { text: "More prompts, truer score." },
-    hero: { kicker: "Prompts", visual: { k: "big", value: `${num(p.count)}/${num(p.limit)}`, label: "prompts tracked" } },
-    blocks: p.ideas.length ? [{ t: "label", text: "Prompt ideas" }, { t: "rows", items: p.ideas.map((x) => ({ title: x.prompt, tag: STAGE_TAG[x.stage] ?? { text: x.stage, tone: "neutral" as const } })) }] : [],
+    hero: { kicker: "Prompts", scene: { name: "query", alt: "Zippie, the Arrowsterr mascot, thinking beside a big question mark" }, visual: { k: "big", value: `${num(p.count)}/${num(p.limit)}`, label: "prompts tracked" } },
+    blocks: [
+      { t: "p", text: `Right now ${p.brand} tracks ${plural(p.count, "prompt")}. A few more give you a truer score, because with only a handful, one answer can swing the number a lot. Here are some ideas from your topics and competitors to get you going.` },
+      ...(p.ideas.length ? [{ t: "label" as const, text: "Prompt ideas" }, { t: "rows" as const, items: p.ideas.map((x) => ({ title: x.prompt, tag: STAGE_TAG[x.stage] ?? { text: x.stage, tone: "neutral" as const } })) }] : []),
+    ],
     button: { label: "Add prompts →", url: p.url },
+    after: [closing("A good rule is to add the ones that sound like your buyers and skip the rest.")],
     footer,
   });
 }
@@ -404,18 +440,20 @@ export function contentPlanEmail(c: { brand: string; site: string; trialEnds?: D
     preview: `The pages to write for ${c.site}, closest to a sale first.`,
     title: "Get the pages to write so AI quotes you",
     sub: { text: c.trialEnds ? `In your trial until ${day(c.trialEnds)}.` : `Planned for ${c.site} in one click.` },
-    hero: { kicker: "Content Plan", visual: { k: "big", value: "1", label: `free Content Plan for ${c.site}` } },
+    hero: { kicker: "Content Plan", scene: { name: "format", alt: "Zippie, the Arrowsterr mascot, smiling beside lines of a page snapping into order" }, visual: { k: "big", value: "1", label: `free Content Plan for ${c.site}` } },
     blocks: [
+      { t: "p", text: `A Content Plan turns the questions where AI skips ${c.brand} into a list of pages to write, starting with the ones closest to a sale. That way your first hour of writing goes where it can help the most.` },
       {
         t: "rows",
         items: [
-          { title: "New pages", tag: STAGE_TAG.bofu },
-          { title: "Page updates", tag: { text: "Update", tone: "spark" } },
-          { title: "Briefs", tag: { text: "Ready", tone: "good" } },
+          { title: "New pages", meta: "For questions where AI names someone else", tag: STAGE_TAG.bofu },
+          { title: "Page updates", meta: "Small changes to pages you already have", tag: { text: "Update", tone: "spark" } },
+          { title: "Briefs", meta: "An outline for each page, ready to write from", tag: { text: "Ready", tone: "good" } },
         ],
       },
     ],
     button: { label: "Make my Content Plan →", url: c.url },
+    after: [closing("It takes one click to start, and we'll email you when it's ready.")],
     footer,
   });
 }
@@ -428,9 +466,13 @@ export function trialOverEmail(t: TrialOverData, footer: Footer): Email {
     preview: `${t.workspace} is read-only until you pick a plan. Nothing was deleted.`,
     title: "Your trial ended. Your data is safe.",
     sub: { text: `${t.workspace} is read-only until you pick a plan. Nothing was deleted.` },
-    hero: { kicker: "Trial end", visual: { k: "big", value: "100%", label: "of your brands, prompts and history kept" } },
-    blocks: [{ t: "compare", cols: t.cols, rows: t.rows, pick: t.pick }],
+    hero: { kicker: "Trial end", scene: { name: "vault", alt: "Zippie, the Arrowsterr mascot, beside a vault door with its dial turning" }, visual: { k: "big", value: "100%", label: "of your brands, prompts and history kept" } },
+    blocks: [
+      { t: "p", text: "Thank you for trying Arrowsterr. Everything you set up is still here, so whenever you're ready, you can pick up right where you left off. If you're weighing your options, the table below lines up what each plan includes." },
+      { t: "compare", cols: t.cols, rows: t.rows, pick: t.pick },
+    ],
     button: { label: `Get ${t.cols[t.pick]}, $${num(t.price)} a month →`, url: t.url },
+    after: [closing("Questions about plans or pricing? Reply anytime and we'll help you choose.")],
     footer,
   });
 }
@@ -445,8 +487,9 @@ export function upgradeEmail(u: UpgradeData, footer: Footer): Email {
     preview: `${list(u.missing)} also answer your buyers.`,
     title: `You're seeing ${seen} of ${all} AIs`,
     sub: { text: `Free checks ${list(u.engines)}, once a week.` },
-    hero: { kicker: "Your plan", visual: { k: "dots", on: seen, total: all, label: `${u.plan.name} checks all ${all}, every day` } },
+    hero: { kicker: "Your plan", scene: { name: "router", alt: "Zippie, the Arrowsterr mascot, smiling beside a router with its antennas turning" }, visual: { k: "dots", on: seen, total: all, label: `${u.plan.name} checks all ${all}, every day` } },
     blocks: [
+      { t: "p", text: `Each AI picks its own favorites, so a brand that does well in ${u.engines[0] ?? "one AI"} can still be missing from ${u.missing[0] ?? "another"}. With ${u.plan.name} you'll see all ${all} of them each day, so a change never catches you by surprise.` },
       { t: "engines", items: [...u.engines.map((n) => ({ name: n, on: true })), ...u.missing.map((n) => ({ name: n, on: false }))] },
       {
         t: "rows",
@@ -457,6 +500,7 @@ export function upgradeEmail(u: UpgradeData, footer: Footer): Email {
       },
     ],
     button: { label: `Get ${u.plan.name}, $${num(u.plan.price)} a month →`, url: u.url },
+    after: [closing("Happy with Free for now? That's completely fine, and your weekly checks keep running.")],
     footer,
   });
 }
@@ -467,9 +511,17 @@ export function helpEmail(h: { brand?: string | null; url: string; sign?: Sign |
     preview: "Reply with your website. We'll set it up for you.",
     title: "Want us to set it up for you?",
     sub: { text: "Just reply to this email." },
-    hero: { kicker: "Setup help", ...(h.sign ? { visual: { k: "avatar" as const, initials: initials(h.sign.name), name: h.sign.name, ...(h.sign.role ? { role: h.sign.role } : {}) } } : {}) },
-    blocks: [{ t: "p", text: `Tell us ${h.brand ? `what ${h.brand} sells` : "your website"} and who buys it. We'll pick your prompts and competitors and send back what we find.` }],
+    hero: {
+      kicker: "Setup help",
+      scene: { name: "keyboard", alt: "Zippie, the Arrowsterr mascot, beside a keyboard with its keys pressing down" },
+      ...(h.sign ? { visual: { k: "avatar" as const, initials: initials(h.sign.name), name: h.sign.name, ...(h.sign.role ? { role: h.sign.role } : {}) } } : {}),
+    },
+    blocks: [
+      { t: "p", text: "Getting started can take a little time, and that's completely normal. We'd love to make it easier for you." },
+      { t: "p", text: `Tell us ${h.brand ? `what ${h.brand} sells` : "your website"} and who buys it. We'll pick your prompts and competitors and send back what we find.` },
+    ],
     button: { label: "Open Arrowsterr →", url: h.url },
+    after: [closing("Prefer to explore on your own? You can ask Zippie in the app anytime.")],
     footer,
   });
 }
@@ -479,15 +531,27 @@ export type WinBackData = { brand: string; since: Date; before: number; now: num
 export function winBackEmail(w: WinBackData, footer: Footer): Email {
   const change = Math.round((w.now - w.before) * 10) / 10;
   const moved = Math.abs(change) >= 0.5;
-  const blocks: Block[] = [];
+  const blocks: Block[] = [
+    {
+      t: "p",
+      text: moved
+        ? `It's been a little while, so here's a quick catch-up. ${w.brand} went from ${pct(w.before)} to ${pct(w.now)} of AI answers since the week of ${day(w.since)}. Answers shift often, and the app shows which prompts moved, so you'll know where to look first.`
+        : `It's been a little while, so here's a quick catch-up. ${w.brand} is in ${pct(w.now)} of AI answers this week, about where it was. The app shows which prompts are close to naming you, which makes a nice place to start.`,
+    },
+  ];
   if (w.top.length) blocks.push({ t: "label", text: "Who AI names most this week" }, { t: "bars", items: [...w.top.slice(0, 3).map((t) => ({ name: t.name, value: t.visibility, muted: true })), { name: w.brand, value: w.now, you: true }].sort((a, b) => b.value - a.value) });
   return renderEmail({
     subject: moved ? `${w.brand}'s AI visibility ${change > 0 ? "rose" : "fell"} ${Math.abs(change)} points while you were away` : `${w.brand} is in ${pct(w.now)} of AI answers this week`,
     preview: `From ${pct(w.before)} the week of ${day(w.since)} to ${pct(w.now)} now.`,
     title: moved ? `Your AI visibility ${change > 0 ? "rose" : "fell"} while you were away` : "Here's where you stand in AI answers",
-    hero: { kicker: "Recap", visual: { k: "change", from: { label: `Week of ${day(w.since)}`, value: pct(w.before) }, to: { label: "This week", value: pct(w.now) }, tag: ptsTag(change) } },
+    hero: {
+      kicker: "Recap",
+      scene: { name: "terrain", alt: "Zippie, the Arrowsterr mascot, beside a field of pillars rising and falling" },
+      visual: { k: "change", from: { label: `Week of ${day(w.since)}`, value: pct(w.before) }, to: { label: "This week", value: pct(w.now) }, tag: ptsTag(change) },
+    },
     blocks,
     button: { label: "See what changed →", url: w.url },
+    after: [closing("We kept everything running while you were away. Welcome back!")],
     footer,
   });
 }

@@ -99,10 +99,10 @@ async function build(db: SupabaseClient, step: NurtureStep, w: Ws, ctx: { plan: 
     case "welcome": {
       const steps = [
         { title: "Workspace", done: true },
-        { title: "Brand", done: ctx.brands.length > 0 },
-        { title: "First answers", done: ctx.hasAnswers },
-        { title: "10 prompts", done: ctx.prompts >= 10 },
-        { title: "Content Plan", done: ctx.contentPlans > 0 },
+        { title: "Brand", meta: "Paste your website and Arrowsterr does the rest", done: ctx.brands.length > 0 },
+        { title: "First answers", meta: "From every AI, usually within a day", done: ctx.hasAnswers },
+        { title: "10 prompts", meta: "The questions your buyers ask AI", done: ctx.prompts >= 10 },
+        { title: "Content Plan", meta: "The pages to write so AI quotes you", done: ctx.contentPlans > 0 },
       ];
       return (f) => welcomeEmail({ brand: brand?.name ?? null, steps, trialEnds: onTrial, url: brand ? `${app}/prompts?brand=${brand.id}` : `${app}/onboarding`, sign }, f);
     }

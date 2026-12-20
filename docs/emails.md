@@ -54,7 +54,37 @@ Turn on:
 1. Run `supabase/099_nurture.sql` (adds the Getting-started tips switch to Settings, then Notifications).
 2. Optional settings: `NURTURE_SIGN_NAME` and `NURTURE_SIGN_ROLE` sign the welcome, no-brand and help emails and send them from that person's name. `NURTURE_REPLY_TO` sets where replies go (default support@arrowsterr.com). `NURTURE_START` sets the first workspace date that gets them (default 2026-11-19), so older workspaces never do. `NURTURE_OFF=1` stops them.
 
-Each one opens with a Signal Blue hero (`hero` in `renderEmail`): a kicker, the title in white and one big visual (a number, a you-vs-them face-off, a progress bar, dots, a before and after, or the sender's initials). Below it: one short list and a button. The kit's blocks for them: `steps` (a checklist), `answer` (one AI answer as a chat), `compare` (plans side by side), `engines` (each AI as a chip in its own color) and `sign` (a sign-off). The other emails keep the calm look.
+Each one opens with a Signal Blue hero (`hero` in `renderEmail`): an animated scene, a kicker, the title in white and one big visual (a number, a you-vs-them face-off, a progress bar, dots, a before and after, or the sender's initials). Below it: a few warm lines that say why the step helps, one short list, a button and a friendly last line. The kit's blocks for them: `steps` (a checklist with a hint under each step), `answer` (one AI answer as a chat), `compare` (plans side by side), `engines` (each AI as a chip in its own color) and `sign` (a sign-off). The trial and tasks emails use the same hero. Everything else, such as alerts, reports, failed jobs and sign-in emails, keeps the calm look with no scene and no motion.
+
+The copy follows the warm voice in `CLAUDE.md`: it speaks to "you", gives each tip a reason and ends with one next step.
+
+### Scenes and motion
+
+Each hero scene is a looping GIF in `public/emails/`, served from the app at `/emails/<scene>.gif`. It shows one line figure from [Hairline](https://github.com/lucasmarkes/hairline) (MIT, © 2026 Lucas Marques) in Signal Blue, with Zippie beside it. The emails link to these files, so scenes show up once an app that includes them is deployed.
+
+| Scene | Hairline figure | Zippie | Email |
+|---|---|---|---|
+| `welcome` | `settle`: tiles slide into a tree | Happy | Welcome |
+| `plug` | `plug`: a plug lifts toward its socket | Idle | Welcome without a brand, no brand yet |
+| `dish` | `dish`: a dish turns to listen | Idle | First look |
+| `query` | `query`: a question mark turns | Thinking | Prompt ideas |
+| `format` | `format`: crooked lines snap square | Happy | Content Plan |
+| `slow` | `slow`: a belt slows down | Idle | 3 days left on your trial |
+| `vault` | `vault`: a vault dial turns | Idle | Trial ended, your data is safe |
+| `router` | `router`: antennas turn | Happy | You're seeing 2 of 6 AIs |
+| `keyboard` | `keyboard`: keys press down | Idle | Want a hand setting up? |
+| `terrain` | `terrain`: pillars rise and fall | Idle | While you were away |
+| `cabinet` | `cabinet`: blades slide out | Thinking | Tasks at 80% |
+
+To change a scene, edit `SCENES` in `scripts/email-art.mjs` (and in `src/lib/emailKit.ts` for a new name), then run:
+
+```bash
+npm run email-art
+```
+
+It draws Zippie from `src/components/Zippie.tsx` and his motion from `globals.css`, plays the figure in Chromium on a paused clock, and records one lap of its loop at 10 frames a second, 1.5x size. Each GIF loops without a jump and weighs 220 to 450 KB. It needs Playwright's Chromium and ffmpeg, and it uses gifsicle to shrink the files when it's installed. Outlook for Windows shows the first frame, so each scene still reads as a picture there.
+
+On top of the GIFs, getting-started emails carry a little CSS motion for the apps that play it (Apple Mail and iOS Mail): the hero rises in, bars grow, checks and AI chips pop, list rows arrive one after another and the button glows softly while its arrow nudges. It sits inside `prefers-reduced-motion: no-preference`, and every element starts where it ends, so Gmail, Outlook and anyone who turned motion off see the finished email.
 
 ## Previews
 
@@ -86,7 +116,7 @@ Edit the builders in `src/lib/emails.ts` (`authEmail`), run `npm run emails` and
 | Item | Beta (50 teams) | Growth (500 teams) |
 |---|---|---|
 | Resend Pro, already paid for the weekly and report emails (`docs/reports.md`). Sign-in emails add about 150 and 1,500 a month, inside the plan. | $0 (check) | $0 (check) |
-| Logo PNGs, static files | $0 | $0 |
+| Logo PNGs and scene GIFs (3.7 MB in all), static files | $0 | $0 |
 | Weekly detail (position, sentiment, prompts gained and lost) from saved runs, once a week per brand | $0 | $0 |
 | Alert detail (each AI's move, prompts lost) from saved runs, only on alert days | $0 | $0 |
 | Claude tokens (no AI in any email) | $0 | $0 |

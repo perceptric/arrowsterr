@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { test } from "node:test";
 import type { Run } from "../src/lib/chats.ts";
-import { plainError, ptsTag, renderEmail, type Email } from "../src/lib/emailKit.ts";
+import { plainError, ptsTag, renderEmail, SCENES, type Email } from "../src/lib/emailKit.ts";
 import {
   alertEmail,
   authEmail,
@@ -132,6 +133,30 @@ test("getting-started emails use the brand's real numbers and show the answer th
   assert.match(all.upgrade.text, /ChatGPT, AI Overview, Claude \(off\), Gemini \(off\)/);
   assert.match(all.firstLook.html, /background-image:linear-gradient/);
   assert.equal(all.winBack.subject, "Acme's AI visibility fell 6.7 points while you were away");
+});
+
+test("getting-started, trial and usage emails open with an animated scene that exists, and the rest stay calm", () => {
+  for (const name of SCENES) assert.ok(existsSync(new URL(`../public/emails/${name}.gif`, import.meta.url)), `public/emails/${name}.gif`);
+  const animated = ["welcome", "welcomeNoBrand", "noBrand", "firstLook", "firstLookLead", "prompts", "contentPlan", "trialOver", "upgrade", "help", "winBack", "trial", "tasks"];
+  for (const [name, m] of Object.entries(all)) {
+    const scene = /\/emails\/([a-z]+)\.gif" width="494" height="199" alt="Zippie, the Arrowsterr mascot, [^"]+"/.exec(m.html);
+    if (animated.includes(name)) {
+      assert.ok(scene && (SCENES as readonly string[]).includes(scene[1]!), `${name} scene`);
+      // Motion only where it's asked for, and never for people who turned it off.
+      assert.match(m.html, /@media \(prefers-reduced-motion: no-preference\) \{\n@keyframes m-rise/, `${name} motion`);
+    } else {
+      assert.equal(scene, null, `${name} has no scene`);
+      assert.doesNotMatch(m.html, /@keyframes/, `${name} has no motion`);
+    }
+  }
+  assert.match(all.welcome.html, /Open your workspace <span class="m-nudge">&rarr;<\/span>/);
+  assert.match(all.welcomeNoBrand.html, /\/emails\/plug\.gif/);
+});
+
+test("welcome steps keep their hint line", () => {
+  const m = welcomeEmail({ brand: "Acme", steps: [{ title: "Brand", meta: "Paste your website", done: true }], url }, footer);
+  assert.match(m.text, /\[x\] Brand, Paste your website/);
+  assert.match(m.html, />Paste your website</);
 });
 
 test("sign-in emails carry the code, and the code block is left out without one", () => {
