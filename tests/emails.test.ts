@@ -125,7 +125,7 @@ test("getting-started emails use the brand's real numbers and show the answer th
   assert.match(all.welcome.text, /Sam\nFounder/);
   assert.equal(all.welcomeNoBrand.subject, "See what ChatGPT says about your brand");
   assert.match(all.prompts.text, /4\/25 prompts tracked/);
-  assert.match(all.contentPlan.text, /In your trial until Nov 26\./);
+  assert.match(all.contentPlan.text, /One Content Plan for acme\.com is in your trial, until Nov 26\./);
   assert.match(all.trialOver.text, /Trial \| Starter \| Pro\nPrompts: Trial 25, Starter 50, Pro 150/);
   assert.equal(all.upgrade.subject, "You're seeing 2 of 4 AIs for Acme");
   assert.match(all.trialOver.text, /Get Starter, \$49 a month/);
@@ -151,6 +151,10 @@ test("getting-started, trial and usage emails open with an animated scene that e
   }
   assert.match(all.welcome.html, /Open your workspace <span class="m-nudge">&rarr;<\/span>/);
   assert.match(all.welcomeNoBrand.html, /\/emails\/plug\.gif/);
+});
+
+test("a hero's big number is never a lone 1", () => {
+  for (const [name, m] of Object.entries(all)) assert.doesNotMatch(m.html, /font-size:(60|64)px[^>]*>1</, name);
 });
 
 test("welcome steps keep their hint line", () => {

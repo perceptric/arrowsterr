@@ -439,8 +439,8 @@ export function contentPlanEmail(c: { brand: string; site: string; trialEnds?: D
     subject: "Turn your AI gaps into a content plan",
     preview: `The pages to write for ${c.site}, closest to a sale first.`,
     title: "Get the pages to write so AI quotes you",
-    sub: { text: c.trialEnds ? `In your trial until ${day(c.trialEnds)}.` : `Planned for ${c.site} in one click.` },
-    hero: { kicker: "Content Plan", scene: { name: "format", alt: "Zippie, the Arrowsterr mascot, smiling beside lines of a page snapping into order" }, visual: { k: "big", value: "1", label: `free Content Plan for ${c.site}` } },
+    sub: { text: c.trialEnds ? `One Content Plan for ${c.site} is in your trial, until ${day(c.trialEnds)}.` : `Planned for ${c.site} in one click.` },
+    hero: { kicker: "Content Plan", scene: { name: "format", alt: "Zippie, the Arrowsterr mascot, smiling beside lines of a page snapping into order" } },
     blocks: [
       { t: "p", text: `A Content Plan turns the questions where AI skips ${c.brand} into a list of pages to write, starting with the ones closest to a sale. That way your first hour of writing goes where it can help the most.` },
       {
