@@ -303,12 +303,7 @@ function Ring({ score, size = 104, stroke }: { score: number; size?: number; str
 }
 
 function StageTag({ stage }: { stage: Stage }) {
-  return (
-    <Tag tone={STAGE_TONE[stage]}>
-      <span className="mr-1.5 inline-block size-1.5 rounded-full bg-current align-middle" aria-hidden="true" />
-      {stage}
-    </Tag>
-  );
+  return <Tag tone={STAGE_TONE[stage]}>{stage}</Tag>;
 }
 
 function Trend({ a }: { a: Account }) {
