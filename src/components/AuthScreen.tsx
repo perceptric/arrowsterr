@@ -96,9 +96,15 @@ function Showcase() {
         </ul>
       </div>
 
-      <div className="relative z-[2] mt-auto flex max-w-[620px] flex-col gap-3 p-12">
+      <div className="relative z-[2] mt-auto flex flex-col gap-3 p-12">
         <p className="text-[15px] text-white/70">Did you know?</p>
-        <p className="text-[32px] leading-[1.15] font-semibold tracking-[-0.025em] text-white">Arrowsterr grants your favorite AI access to a database of <em>8.4 billion keywords</em>.</p>
+        {/* One phrase a line, so "your favorite AI" and "8.4 billion keywords" never split. The size follows the
+            window, so the longest line still fits beside the form. */}
+        <p className="text-[clamp(22px,2.15vw,34px)] leading-[1.15] font-semibold tracking-[-0.025em] text-white">
+          <span className="block">Arrowsterr grants your favorite AI</span>
+          <span className="block">access to a database of</span>
+          <em className="block">8.4 billion keywords.</em>
+        </p>
       </div>
     </aside>
   );
