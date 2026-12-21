@@ -31,7 +31,7 @@ import { Copy, PLATFORMS, snippetFor } from "./InstallGuide";
 import { NavIcon } from "./NavIcon";
 import { Dropdown } from "./Pickers";
 import { Sheet, type Col } from "./Sheet";
-import { Button, buttonClass, Card, Chevron, Chip, ErrorNote, favicon, IconButton, Input, Prop, Seg, SidePanel, Tabs, Tag, Thinking, toast, type TagTone } from "./ui";
+import { Button, buttonClass, Card, Chevron, ErrorNote, favicon, IconButton, Input, Prop, Seg, SidePanel, Tabs, Tag, Thinking, toast, type TagTone } from "./ui";
 
 // Visibility › Visitors (docs/visitors.md): which companies visit the brand's site and what they read, the way
 // Claritia's Visitors works. Before the tag is in, a setup checklist of four steps beside a preview of
@@ -393,7 +393,8 @@ function BuilderMark({ id, label, size = 18 }: { id: string; label: string; size
 function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandDomain: string; call: Call; onSite: (s: Site) => void; onLive: () => void }) {
   const [step, setStep] = useState<Step>(feed.site ? "builder" : "site");
   const [domain, setDomain] = useState(feed.site?.domain ?? brandDomain ?? "");
-  const [platform, setPlatform] = useState<string | null>(null);
+  const [platform, setPlatform] = useState("");
+  const [builderDone, setBuilderDone] = useState(false);
   const [method, setMethod] = useState<Method>("self");
   const [tagDone, setTagDone] = useState(false);
   const [email, setEmail] = useState("");
@@ -407,7 +408,7 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
   const p = PLATFORMS.find((x) => x.id === platform) ?? PLATFORMS[PLATFORMS.length - 1];
   const where = p.id === "other" ? "your site's <head>" : p.label;
 
-  const done: Record<Step, boolean> = { site: !!site, builder: platform !== null, tag: tagDone, live: false };
+  const done: Record<Step, boolean> = { site: !!site, builder: builderDone, tag: tagDone, live: false };
   const doneCount = STEPS.filter((s) => done[s.id]).length;
   const summary: Record<Step, React.ReactNode> = {
     site: site ? (
@@ -416,7 +417,7 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
         {site.domain}
       </span>
     ) : null,
-    builder: platform ? (
+    builder: builderDone ? (
       <span className="inline-flex items-center gap-2">
         <BuilderMark id={p.id} label={p.label} size={16} />
         {p.id === "other" ? "Something else" : p.label}
@@ -493,22 +494,27 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
     ) : s === "builder" ? (
       <div className="flex flex-col gap-3">
         <p className="aw-small">{`What is ${site?.domain ?? "your site"} built with? We'll show the steps for it.`}</p>
-        <div className="flex flex-wrap gap-2">
-          {PLATFORMS.map((x) => (
-            <Chip
-              key={x.id}
-              on={platform === x.id}
-              onClick={() => {
-                setPlatform(x.id);
-                next({ builder: true });
-              }}
-            >
-              <span className="inline-flex items-center gap-2">
-                <BuilderMark id={x.id} label={x.label} />
-                {x.id === "other" ? "Something else" : x.label}
-              </span>
-            </Chip>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="min-w-0 flex-1 rounded-aw shadow-aw-sm">
+            <Dropdown
+              label="Site builder"
+              value={platform}
+              onChange={setPlatform}
+              placeholder="Choose a site builder"
+              className="aw-dropdown--field h-9 w-full"
+              options={PLATFORMS.map((x) => ({ id: x.id, label: x.id === "other" ? "Something else" : x.label, icon: BUILDER_LOGO[x.id] }))}
+            />
+          </span>
+          <Button
+            variant="primary"
+            disabled={!platform}
+            onClick={() => {
+              setBuilderDone(true);
+              next({ builder: true });
+            }}
+          >
+            Continue
+          </Button>
         </div>
       </div>
     ) : s === "tag" ? (
