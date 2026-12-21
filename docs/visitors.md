@@ -70,7 +70,15 @@ A touch counts in full on its day and half as much every 14 days after, so an ac
 
 ## Before it's live
 
-Run `supabase/116_site_visits.sql` (the app does this on its own when it deploys) and set `MOLTSETS_API_KEY` on the web app. Without the key, visits come in as Unknown, which is safe but less useful.
+The database part takes care of itself: the app runs `supabase/116_site_visits.sql` on its own within 10 minutes of deploying (README, Migrations run on their own).
+
+The one step you'll do by hand is adding `MOLTSETS_API_KEY`, the suite's MoltSets key (the same one Claritia and Omniscient use), to the web app on the OVH server. Until it's there, visits still come in, but every company shows as Unknown, so it's safe to deploy first and add the key after.
+
+1. SSH into the OVH server, the same way RiseLocale's deploy does (`ubuntu@149.56.19.140`).
+2. Open the web app's `.env`, usually `/docker/arrowsterr-web/.env`, and add a line `MOLTSETS_API_KEY=...`. It helps to use an editor such as `nano` here instead of `echo`, so the key doesn't end up in your shell history. If the file isn't there, `docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' <web container>` shows the folder the app was started from.
+3. In that folder, run `docker compose up -d`. Compose sees that the settings changed and restarts the web container with the key.
+
+The worker doesn't need the key, because company lookups only happen when a visit comes in to the web app.
 
 ## Running cost
 
