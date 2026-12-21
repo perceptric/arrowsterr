@@ -31,10 +31,10 @@ import { Copy, PLATFORMS, snippetFor } from "./InstallGuide";
 import { NavIcon } from "./NavIcon";
 import { Dropdown } from "./Pickers";
 import { Sheet, type Col } from "./Sheet";
-import { Button, buttonClass, Card, Chevron, ErrorNote, favicon, Field, IconButton, Input, Prop, SidePanel, Tabs, Tag, Thinking, toast, type TagTone } from "./ui";
+import { Button, buttonClass, Card, Chevron, Chip, ErrorNote, favicon, IconButton, Input, Prop, Seg, SidePanel, Tabs, Tag, Thinking, toast, type TagTone } from "./ui";
 
 // Visibility › Visitors (docs/visitors.md): which companies visit the brand's site and what they read, the way
-// Claritia's Visitors works. Before the tag is in, a setup wizard with one question per screen beside a preview of
+// Claritia's Visitors works. Before the tag is in, a setup checklist of four steps beside a preview of
 // what's coming. After, the key numbers, the top accounts, then two views: Accounts (every company's visits in one
 // line, with a score out of 100 and a stage) and Visits (one visitor on one day). A person's name shows only when
 // they filled in a form on the site themselves. Nothing moves until a click.
@@ -358,13 +358,18 @@ function PagePath({ paths, max = 5 }: { paths: string[]; max?: number }) {
 
 // ─────────────── setup ───────────────
 
-// One question per screen under a progress bar, with Back at the top: your site, what it's built with, how the tag
-// goes in, then the tag (or the email to a developer), then a check that the tag is live. A preview of the visits to
-// come sits beside it, so it's clear what the tag is for.
+// Setup as one checklist, as a Notion getting-started page: every step shows with its number, a finished step folds
+// to one line with a check, what was picked and Change, and only the step you're on opens. Your site, what it's
+// built with, adding the tag (yourself or by email to a developer), then a check that the tag is live. An example of
+// the visits to come sits beside it, so it's clear what the tag is for.
 
-type Screen = "site" | "built" | "how" | "copy" | "developer" | "live";
-const STEP: Record<Screen, number> = { site: 1, built: 2, how: 3, copy: 4, developer: 4, live: 5 };
-const BACK: Record<Screen, Screen | null> = { site: null, built: "site", how: "built", copy: "how", developer: "how", live: "how" };
+type Step = "site" | "builder" | "tag" | "live";
+const STEPS: { id: Step; title: string }[] = [
+  { id: "site", title: "Your site" },
+  { id: "builder", title: "Site builder" },
+  { id: "tag", title: "Add the tag" },
+  { id: "live", title: "Go live" },
+];
 const BUILDER_LOGO: Record<string, string> = {
   wordpress: "/logos/wordpress.png",
   shopify: "/logos/shopify.png",
@@ -374,11 +379,23 @@ const BUILDER_LOGO: Record<string, string> = {
   squarespace: favicon("squarespace.com"),
   gtm: favicon("tagmanager.google.com"),
 };
+type Method = "self" | "developer";
+
+function BuilderMark({ id, label, size = 18 }: { id: string; label: string; size?: number }) {
+  if (BUILDER_LOGO[id]) return <Logo domain={id} name={label} size={size} src={BUILDER_LOGO[id]} />;
+  return (
+    <span className="flex shrink-0 items-center justify-center rounded-aw-xs bg-surface-2 text-muted [&_svg]:size-3" style={{ width: size, height: size }} aria-hidden="true">
+      <NavIcon name="code" />
+    </span>
+  );
+}
 
 function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandDomain: string; call: Call; onSite: (s: Site) => void; onLive: () => void }) {
-  const [screen, setScreen] = useState<Screen>(feed.site ? "built" : "site");
+  const [step, setStep] = useState<Step>(feed.site ? "builder" : "site");
   const [domain, setDomain] = useState(feed.site?.domain ?? brandDomain ?? "");
-  const [platform, setPlatform] = useState("other");
+  const [platform, setPlatform] = useState<string | null>(null);
+  const [method, setMethod] = useState<Method>("self");
+  const [tagDone, setTagDone] = useState(false);
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [busy, setBusy] = useState(false);
@@ -388,7 +405,26 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
   const site = feed.site;
   const tag = site ? snippetFor(window.location.origin, feed.websiteId, site.domain, site.key) : "";
   const p = PLATFORMS.find((x) => x.id === platform) ?? PLATFORMS[PLATFORMS.length - 1];
-  const where = p.id === "other" ? "your site" : p.label;
+  const where = p.id === "other" ? "your site's <head>" : p.label;
+
+  const done: Record<Step, boolean> = { site: !!site, builder: platform !== null, tag: tagDone, live: false };
+  const doneCount = STEPS.filter((s) => done[s.id]).length;
+  const summary: Record<Step, React.ReactNode> = {
+    site: site ? (
+      <span className="inline-flex items-center gap-2">
+        <Logo domain={site.domain} size={16} />
+        {site.domain}
+      </span>
+    ) : null,
+    builder: platform ? (
+      <span className="inline-flex items-center gap-2">
+        <BuilderMark id={p.id} label={p.label} size={16} />
+        {p.id === "other" ? "Something else" : p.label}
+      </span>
+    ) : null,
+    tag: tagDone ? (method === "developer" && sentTo ? `Emailed to ${sentTo}` : "Added") : null,
+    live: null,
+  };
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -401,18 +437,22 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
       setBusy(false);
     }
   };
-  const go = (s: Screen) => {
+  const go = (s: Step) => {
     setErr("");
     setNote("");
-    setScreen(s);
+    setStep(s);
   };
-  const back = BACK[screen];
+  // After a step, open the first one that isn't finished yet.
+  const next = (after: Partial<Record<Step, boolean>> = {}) => {
+    const d = { ...done, ...after };
+    go(STEPS.find((s) => !d[s.id])?.id ?? "live");
+  };
 
   const saveSite = () =>
     run(async () => {
       const out = await call({ action: "site", domain: typed });
       onSite(out.site as Site);
-      go("built");
+      next({ site: true });
     });
   const check = () =>
     run(async () => {
@@ -428,175 +468,211 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
       setSentTo(String(out.sent ?? email));
     });
 
+  const body = (s: Step) =>
+    s === "site" ? (
+      <div className="flex flex-col gap-3">
+        <p className="aw-small">The domain your visitors land on.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="relative flex min-w-0 flex-1 items-center">
+            <span className="pointer-events-none absolute left-2.5">
+              {typed ? (
+                <Logo domain={typed} size={18} />
+              ) : (
+                <span className="flex size-[18px] items-center justify-center text-faint [&_svg]:size-4">
+                  <NavIcon name="globe" />
+                </span>
+              )}
+            </span>
+            <Input aria-label="Domain" className="h-9 pl-10" value={domain} placeholder="acme.com" autoFocus onChange={(e) => setDomain(e.target.value)} onKeyDown={(e) => e.key === "Enter" && typed && void saveSite()} />
+          </span>
+          <Button variant="primary" disabled={!typed || busy} onClick={() => void saveSite()}>
+            {busy ? "Saving..." : "Continue"}
+          </Button>
+        </div>
+      </div>
+    ) : s === "builder" ? (
+      <div className="flex flex-col gap-3">
+        <p className="aw-small">{`What is ${site?.domain ?? "your site"} built with? We'll show the steps for it.`}</p>
+        <div className="flex flex-wrap gap-2">
+          {PLATFORMS.map((x) => (
+            <Chip
+              key={x.id}
+              on={platform === x.id}
+              onClick={() => {
+                setPlatform(x.id);
+                next({ builder: true });
+              }}
+            >
+              <span className="inline-flex items-center gap-2">
+                <BuilderMark id={x.id} label={x.label} />
+                {x.id === "other" ? "Something else" : x.label}
+              </span>
+            </Chip>
+          ))}
+        </div>
+      </div>
+    ) : s === "tag" ? (
+      <div className="flex flex-col gap-4">
+        <div>
+          <Seg
+            label="Who adds the tag"
+            value={method}
+            onChange={setMethod}
+            options={[
+              { id: "self", label: "Add it myself" },
+              { id: "developer", label: "Email my developer" },
+            ]}
+          />
+        </div>
+        {method === "self" ? (
+          <>
+            {feed.websiteId ? <p className="aw-small">Already have the Arrowsterr tag? Swap it for this one, so analytics and Visitors share one line.</p> : null}
+            <div className="overflow-hidden rounded-aw-lg bg-surface-2">
+              <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-2">
+                <span className="aw-micro text-muted">{`Paste into ${where}`}</span>
+                <Copy text={tag} />
+              </div>
+              <pre className="m-0 px-4 py-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{tag}</pre>
+            </div>
+            <ol className="flex flex-col gap-2.5">
+              {p.steps.map((x, i) => (
+                <li key={x} className="flex gap-3 text-[13px] text-body">
+                  <span className="aw-num flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[11px] font-semibold text-muted">{i + 1}</span>
+                  <span>{x}</span>
+                </li>
+              ))}
+            </ol>
+            <span>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setTagDone(true);
+                  next({ tag: true });
+                }}
+              >
+                Continue
+              </Button>
+            </span>
+          </>
+        ) : sentTo ? (
+          <>
+            <p className="flex items-center gap-2 text-[13px] text-ink">
+              <span className="flex text-pos [&_svg]:size-4" aria-hidden="true">
+                <NavIcon name="check" />
+              </span>
+              Sent to {sentTo}. Once they&apos;ve added it, check that it&apos;s live.
+            </p>
+            <span>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setTagDone(true);
+                  next({ tag: true });
+                }}
+              >
+                Continue
+              </Button>
+            </span>
+          </>
+        ) : (
+          <>
+            <p className="aw-small">We&apos;ll email them the tag, where it goes and a short note on what it does.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input aria-label="Developer's email" type="email" className="h-9 min-w-0 flex-1" value={email} placeholder="dev@acme.com" onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === "Enter" && email.includes("@") && void sendMail()} />
+              <Button variant="primary" disabled={!email.includes("@") || busy} onClick={() => void sendMail()}>
+                {busy ? "Sending..." : "Send email"}
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    ) : (
+      <div className="flex flex-col gap-4">
+        <p className="aw-small">{`Once the tag is published, we'll find it on ${site?.domain}. Your first visitor shows up seconds after that.`}</p>
+        <span className="flex flex-wrap gap-2">
+          <Button variant="primary" disabled={busy} onClick={() => void check()}>
+            {busy ? "Checking..." : "Check now"}
+          </Button>
+          <a className={buttonClass("secondary")} href={`https://${site?.domain}`} target="_blank" rel="noreferrer">
+            Open {site?.domain}
+          </a>
+        </span>
+        {note ? <p className="aw-callout aw-callout--warn text-[13px]">{note}</p> : null}
+      </div>
+    );
+
   return (
     <div className="grid overflow-hidden rounded-aw-xl bg-paper shadow-aw lg:grid-cols-[minmax(0,1fr)_420px]">
-      <div className="flex min-h-[460px] flex-col gap-7 p-8 sm:p-10">
-        <div className="flex items-center gap-3">
-          <span className="flex size-8 items-center">
-            {back ? (
-              <IconButton label="Go back" size="sm" onClick={() => go(back)}>
-                <Chevron dir="left" size={16} className="" />
-              </IconButton>
-            ) : null}
-          </span>
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label="Setup" aria-valuenow={STEP[screen]} aria-valuemin={1} aria-valuemax={5}>
-            <div className="h-full rounded-full bg-brand transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${(STEP[screen] / 5) * 100}%` }} />
+      <div className="flex flex-col gap-6 p-7 sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 className="aw-h3">Set up Visitors</h2>
+            <p className="aw-small">It takes about 5 minutes, with access to your site&apos;s code or someone who has it.</p>
           </div>
-          <span className="aw-micro aw-num w-16 text-right text-muted">{`Step ${STEP[screen]} of 5`}</span>
+          <span className="aw-num flex items-center gap-2 pt-1 text-[12px] text-muted">
+            <span className="h-1 w-16 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+              <span className="block h-full rounded-full bg-brand transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(doneCount / STEPS.length) * 100}%` }} />
+            </span>
+            {`${doneCount} of ${STEPS.length} done`}
+          </span>
         </div>
 
-        <div key={screen} className="flex max-w-[480px] animate-[aw-rise_280ms_ease-out] flex-col gap-6 motion-reduce:animate-none">
-          {screen === "site" ? (
-            <>
-              <StepHead title="Your site" sub="Start with the domain your visitors land on. You'll see the companies that come by, the pages they read and who fills in your forms." />
-              <Field label="Domain" htmlFor="visitors-domain">
-                <span className="relative flex items-center">
-                  <span className="pointer-events-none absolute left-2">{typed ? <Logo domain={typed} size={20} /> : <span className="flex size-5 items-center justify-center text-faint [&_svg]:size-4"><NavIcon name="globe" /></span>}</span>
-                  <Input id="visitors-domain" className="h-10 pl-10 text-[14px]" value={domain} placeholder="acme.com" autoFocus onChange={(e) => setDomain(e.target.value)} onKeyDown={(e) => e.key === "Enter" && typed && void saveSite()} />
+        <ol className="flex flex-col">
+          {STEPS.map((s, i) => {
+            const open = step === s.id;
+            const isDone = done[s.id] && !open;
+            const reachable = i === 0 || STEPS.slice(0, i).every((x) => done[x.id]);
+            return (
+              <li key={s.id} className="relative flex gap-4 pb-2 last:pb-0">
+                {i < STEPS.length - 1 ? <span className="absolute top-8 bottom-0 left-[13px] w-px bg-rule" aria-hidden="true" /> : null}
+                <span
+                  className={`aw-num relative z-[1] mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold [&_svg]:size-3.5 ${
+                    isDone ? "bg-pos-bg text-pos" : open ? "bg-brand text-white" : "bg-surface-2 text-faint"
+                  }`}
+                  aria-hidden="true"
+                >
+                  {isDone ? (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M5 12.5l4.5 4.5L19 7.5" />
+                    </svg>
+                  ) : (
+                    i + 1
+                  )}
                 </span>
-              </Field>
-              <span>
-                <Button variant="primary" size="lg" disabled={!typed || busy} onClick={() => void saveSite()}>
-                  Continue
-                </Button>
-              </span>
-            </>
-          ) : screen === "built" ? (
-            <>
-              <StepHead title="Site builder" sub={`What is ${site?.domain ?? "your site"} built with? We'll show the steps for it.`} />
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {PLATFORMS.map((x) => (
-                  <button
-                    key={x.id}
-                    type="button"
-                    aria-pressed={platform === x.id}
-                    onClick={() => {
-                      setPlatform(x.id);
-                      go("how");
-                    }}
-                    className={`flex flex-col items-center gap-2.5 rounded-aw-lg px-2 py-4 text-center text-[12px] font-medium transition-colors ${platform === x.id ? "bg-brand-pale text-brand shadow-aw-sm" : "bg-paper text-body shadow-aw-sm hover:bg-surface-2"}`}
-                  >
-                    {BUILDER_LOGO[x.id] ? (
-                      <Logo domain={x.id} name={x.label} size={36} src={BUILDER_LOGO[x.id]} />
-                    ) : (
-                      <span className="flex size-9 items-center justify-center rounded-aw bg-surface-2 text-muted [&_svg]:size-4">
-                        <NavIcon name="code" />
+                <div className={`flex min-w-0 flex-1 flex-col py-2.5 ${open ? "pb-6" : ""}`}>
+                  <div className="flex min-h-6 items-center justify-between gap-3">
+                    <span className={`text-[14px] font-semibold ${open || isDone ? "text-ink" : "text-faint"}`}>{s.title}</span>
+                    {isDone ? (
+                      <span className="flex min-w-0 items-center gap-3 text-[13px] text-muted">
+                        <span className="truncate">{summary[s.id]}</span>
+                        <Button variant="ghost" size="sm" onClick={() => go(s.id)}>
+                          Change
+                        </Button>
                       </span>
-                    )}
-                    {x.id === "other" ? "Something else" : x.label}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : screen === "how" ? (
-            <>
-              <StepHead title="Install" sub="The tag is one line of code. Pick whoever has access to the site." />
-              <div className="flex flex-col gap-2.5">
-                <Choice icon="code" title="Add it yourself" sub={`Copy one line into ${p.id === "other" ? "your site's header" : p.label}. It takes about 2 minutes.`} onClick={() => go("copy")} />
-                <Choice icon="send" title="Send it to your developer" sub="We'll email them the tag and where it goes." onClick={() => go("developer")} />
-              </div>
-            </>
-          ) : screen === "copy" ? (
-            <>
-              <StepHead title={`Tag for ${where}`} sub={feed.websiteId ? "Already have the Arrowsterr tag? Swap it for this one, so analytics and Visitors share one line." : undefined} />
-              <div className="overflow-hidden rounded-aw-lg bg-surface-2">
-                <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-2">
-                  <span className="aw-micro text-muted">{"Paste into <head>"}</span>
-                  <Copy text={tag} />
+                    ) : !open && reachable ? (
+                      <Button variant="ghost" size="sm" onClick={() => go(s.id)}>
+                        Open
+                      </Button>
+                    ) : null}
+                  </div>
+                  {open ? (
+                    <div key={s.id} className="mt-3 animate-[aw-rise_240ms_ease-out] motion-reduce:animate-none">
+                      {body(s.id)}
+                      {err ? (
+                        <p className="mt-3 text-[13px] text-neg" role="alert">
+                          {err}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
-                <pre className="m-0 px-4 py-3.5 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{tag}</pre>
-              </div>
-              <ol className="flex flex-col gap-3">
-                {p.steps.map((s, i) => (
-                  <li key={s} className="flex gap-3 text-[13px] text-body">
-                    <span className="aw-num flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-pale text-[12px] font-semibold text-brand">{i + 1}</span>
-                    <span className="pt-0.5">{s}</span>
-                  </li>
-                ))}
-              </ol>
-              <span>
-                <Button variant="primary" size="lg" onClick={() => go("live")}>
-                  Continue
-                </Button>
-              </span>
-            </>
-          ) : screen === "developer" ? (
-            <>
-              <StepHead title="Developer" sub={sentTo ? undefined : "We'll send them the tag, where it goes and a short note on what it does."} />
-              {sentTo ? (
-                <div className="flex items-center gap-3 rounded-aw-lg bg-pos-bg px-4 py-3.5 text-[13px] text-ink">
-                  <span className="flex size-7 items-center justify-center rounded-full bg-paper text-pos shadow-aw-sm [&_svg]:size-4">
-                    <NavIcon name="check" />
-                  </span>
-                  Sent to {sentTo}. Once they&apos;ve added it, check that it&apos;s live.
-                </div>
-              ) : (
-                <Field label="Their email" htmlFor="visitors-dev">
-                  <Input id="visitors-dev" className="h-10 text-[14px]" type="email" value={email} placeholder="dev@acme.com" autoFocus onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === "Enter" && email.includes("@") && void sendMail()} />
-                </Field>
-              )}
-              <span>
-                {sentTo ? (
-                  <Button variant="primary" size="lg" onClick={() => go("live")}>
-                    Continue
-                  </Button>
-                ) : (
-                  <Button variant="primary" size="lg" disabled={!email.includes("@") || busy} onClick={() => void sendMail()}>
-                    {busy ? "Sending..." : "Send email"}
-                  </Button>
-                )}
-              </span>
-            </>
-          ) : (
-            <>
-              <Radar domain={site?.domain ?? ""} />
-              <StepHead title="Go live" sub={`Once the tag is published, we'll find it on ${site?.domain}. Your first visitor shows up seconds after that.`} />
-              <span className="flex flex-wrap gap-2">
-                <Button variant="primary" size="lg" disabled={busy} onClick={() => void check()}>
-                  {busy ? "Checking..." : "Check now"}
-                </Button>
-                <a className={buttonClass("secondary", "lg")} href={`https://${site?.domain}`} target="_blank" rel="noreferrer">
-                  Open {site?.domain}
-                </a>
-              </span>
-              {note ? <p className="rounded-aw-lg bg-warn-bg px-4 py-3 text-[13px] text-ink">{note}</p> : null}
-            </>
-          )}
-          {err ? (
-            <p className="text-[13px] text-neg" role="alert">
-              {err}
-            </p>
-          ) : null}
-        </div>
+              </li>
+            );
+          })}
+        </ol>
       </div>
       <Preview />
     </div>
-  );
-}
-
-function StepHead({ title, sub }: { title: string; sub?: string }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <h2 className="aw-h2">{title}</h2>
-      {sub ? <p className="text-[14px] leading-relaxed text-muted">{sub}</p> : null}
-    </div>
-  );
-}
-
-function Choice({ icon, title, sub, onClick }: { icon: string; title: string; sub: string; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="group flex items-center gap-4 rounded-aw-lg bg-paper p-4 text-left shadow-aw transition-colors hover:bg-surface-2">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-pale text-brand [&_svg]:size-[18px]">
-        <NavIcon name={icon} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[14px] font-semibold text-ink">{title}</span>
-        <span className="text-[12px] text-muted">{sub}</span>
-      </span>
-      <span className="text-faint transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none">
-        <Chevron dir="right" size={16} className="" />
-      </span>
-    </button>
   );
 }
 

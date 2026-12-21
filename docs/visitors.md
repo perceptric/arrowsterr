@@ -6,7 +6,7 @@ Here's what you'll find on this page: how a visit is counted, where the company 
 
 ## How it works
 
-1. **The tag.** The Arrowsterr tag (`/t/script.js`) now has a small beacon at the end (`src/lib/visitsScript.ts`). It does nothing until the tag carries the site's key in `data-site`. The setup wizard on the Visitors page makes the key and gives you the full tag, so analytics and Visitors share one line.
+1. **The tag.** The Arrowsterr tag (`/t/script.js`) now has a small beacon at the end (`src/lib/visitsScript.ts`). It does nothing until the tag carries the site's key in `data-site`. The setup checklist on the Visitors page makes the key and gives you the full tag, so analytics and Visitors share one line.
 2. **A page view.** The beacon sends each page view, including a single-page app's moves, to `/api/visits/<key>` as a tiny text message. It also sends the time the page was in front when someone leaves it. The route answers with an empty 204 straight away and does the work afterwards, so the site never waits.
 3. **One row a day.** The server keeps one row per visitor per site per day in `site_visits` (`supabase/116_site_visits.sql`). A visitor is a one-way hash of their address, browser, site and day, so the same person on another day counts as someone new. No cookies, no device IDs and no stitching across days.
 4. **What doesn't count.** Bots, link previews, prefetches, Do Not Track and Global Privacy Control are dropped. A page only counts when it comes from the site's own domain or one of its subdomains. Each key is capped at 600 views a minute and each address at 60.
@@ -63,7 +63,7 @@ A touch counts in full on its day and half as much every 14 days after, so an ac
 - `src/lib/visitsScript.ts`: the beacon added to `/t/script.js`.
 - `src/app/api/visits/[key]/route.ts`: what the beacon posts to.
 - `src/app/api/visitors/route.ts`: the page's data, the site key, the live tag check and the email to a developer.
-- `src/components/VisitorsPage.tsx`: the setup wizard, Accounts, Visits and the panels.
+- `src/components/VisitorsPage.tsx`: the setup checklist, Accounts, Visits and the panels.
 - `public/avatars/notionists-1.svg` to `notionists-24.svg`: the drawn faces for people. These are drawings from the Notionists set by Zoish, shared under CC0 (free to use with no credit needed), and made with DiceBear. Each person who fills in a form gets one picked from their email (`avatarOf` in `src/lib/visitorAccounts.ts`), so the same person always has the same face. Nothing is fetched from another site, and the drawing says nothing about what the real person looks like.
 - `public/logos/{google,perplexity,claude}.svg`: source logos for the setup example, from Simple Icons, also CC0.
 - `tests/visitors.test.ts`: the rules above, MoltSets with a fake fetch, the server with a fake database, and the beacon in a fake page.
