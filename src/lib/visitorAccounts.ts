@@ -36,6 +36,20 @@ const time = (v: unknown) => {
 /** A person's name as shown: their name, else the part of their email before the @. */
 export const personName = (name: string, email: string) => name.trim() || email.split("@")[0] || "Someone";
 
+/** How many drawn avatars ship in public/avatars (the CC0 Notionists set). */
+export const AVATARS = 24;
+
+/** A person's drawn avatar, picked from their email, so the same person always gets the same face. Nothing is fetched
+ * from anywhere else, and the picture says nothing about the real person. */
+export function avatarOf(email: string): string {
+  let h = 2166136261;
+  for (const c of email.trim().toLowerCase()) {
+    h ^= c.codePointAt(0)!;
+    h = Math.imul(h, 16777619);
+  }
+  return `/avatars/notionists-${((h >>> 0) % AVATARS) + 1}.svg`;
+}
+
 /** site_visits rows as visits, newest first. Rows that aren't visits are left out. */
 export function visitsFrom(rows: unknown): Visit[] {
   if (!Array.isArray(rows)) return [];

@@ -6,6 +6,7 @@ import type { View } from "@/lib/view";
 import { errorText, httpError } from "@/lib/errors";
 import { useStash } from "@/lib/stash";
 import {
+  avatarOf,
   buildAccounts,
   cameFrom,
   criteriaOf,
@@ -233,22 +234,22 @@ function Face({ name, size = 24, src }: { name: string; size?: number; src?: str
   );
 }
 
-function Faces({ names, max = 3 }: { names: string[]; max?: number }) {
+function Faces({ people, max = 3 }: { people: { name: string; email: string }[]; max?: number }) {
   return (
     <span className="flex items-center">
-      {names.slice(0, max).map((n, i) => (
-        <span key={n} className={i ? "-ml-1.5" : ""}>
-          <Face name={n} size={22} />
+      {people.slice(0, max).map((p, i) => (
+        <span key={p.email} className={i ? "-ml-1.5" : ""}>
+          <Face name={p.name} size={22} src={avatarOf(p.email)} />
         </span>
       ))}
-      {names.length > max ? <span className="aw-num ml-1.5 text-[12px] text-muted">+{names.length - max}</span> : null}
+      {people.length > max ? <span className="aw-num ml-1.5 text-[12px] text-muted">+{people.length - max}</span> : null}
     </span>
   );
 }
 
 /** Who a visit is, as a mark: the person, else the company, else a pin for a place. */
 function VisitorMark({ v, size = 28 }: { v: Visit; size?: number }) {
-  if (v.person) return <Face name={v.person.name} size={size} />;
+  if (v.person) return <Face name={v.person.name} size={size} src={avatarOf(v.person.email)} />;
   if (v.company) return <Logo domain={v.company.domain} name={v.company.name} size={size} />;
   return (
     <span className="flex shrink-0 items-center justify-center rounded-full bg-surface-2 text-faint" style={{ width: size, height: size }} aria-hidden="true">
@@ -891,7 +892,7 @@ function Visits({
       cell: (a) =>
         a.people.length ? (
           <span className="flex min-w-0 items-center gap-2">
-            <Faces names={a.people.map((p) => p.name)} />
+            <Faces people={a.people} />
             <span className="truncate">{a.people.map((p) => p.name).join(", ")}</span>
           </span>
         ) : null,
@@ -1100,7 +1101,7 @@ function Board({ accounts, onOpen }: { accounts: Account[]; onOpen: (domain: str
                   </span>
                   {a.reasons[0] ? <span className="text-[12px] text-body">{a.reasons[0].label}</span> : null}
                   <span className="flex items-center justify-between gap-2 text-[12px] text-muted">
-                    {a.people.length ? <Faces names={a.people.map((p) => p.name)} /> : <span>{count(a.visits, "visit", "visits")}</span>}
+                    {a.people.length ? <Faces people={a.people} /> : <span>{count(a.visits, "visit", "visits")}</span>}
                     <span>{ago(a.lastSeen)}</span>
                   </span>
                 </button>
@@ -1335,7 +1336,7 @@ function AccountPanel({ a, onVisit, onClose }: { a: Account; onVisit: (id: strin
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-1.5">
                 {a.people.map((p) => (
                   <span key={p.email} className="inline-flex items-center gap-1.5">
-                    <Face name={p.name} size={20} />
+                    <Face name={p.name} size={20} src={avatarOf(p.email)} />
                     {p.name}
                   </span>
                 ))}
@@ -1454,7 +1455,7 @@ function People({ a }: { a: Account }) {
         const theirs = a.touches.filter((t) => t.who === p.name);
         return (
           <li key={p.email} className={ROW}>
-            <Face name={p.name} size={24} />
+            <Face name={p.name} size={24} src={avatarOf(p.email)} />
             <span className="flex min-w-0 flex-1 items-baseline gap-2">
               <span className="text-[13px] font-medium text-ink">{p.name}</span>
               <a href={`mailto:${p.email}`} className="truncate text-[12px] text-muted hover:underline">

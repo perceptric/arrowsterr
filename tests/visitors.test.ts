@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 import { test } from "node:test";
 import { parseHTML } from "linkedom";
-import { buildAccounts, criteriaOf, relatedVisits, scoreOf, stageOf, storyOf, visitsFrom, type Touch, type Visit } from "../src/lib/visitorAccounts.ts";
+import { AVATARS, avatarOf, buildAccounts, criteriaOf, relatedVisits, scoreOf, stageOf, storyOf, visitsFrom, type Touch, type Visit } from "../src/lib/visitorAccounts.ts";
 import { cleanDomain, cleanPath, hasTag, isBot, isCompanyDomain, Limiter, publicIp, sourceOf, trackerTag } from "../src/lib/visits.ts";
 import { VISITS } from "../src/lib/visitsScript.ts";
 
@@ -323,4 +323,16 @@ test("no key, Global Privacy Control or consent(false) sends nothing", async () 
   (p.win.Arrowsterr as { consent: (y: boolean) => void }).consent(false);
   p.document.getElementById("f")!.dispatchEvent(new p.document.defaultView.Event("submit", { bubbles: true }));
   assert.equal((await p.sent()).filter((s) => s.body.k === "fill").length, 0);
+});
+
+test("a person's avatar comes from their email and stays the same", () => {
+  const a = avatarOf("Jane@Stripe.com");
+  assert.equal(a, avatarOf(" jane@stripe.com "));
+  assert.match(a, /^\/avatars\/notionists-\d+\.svg$/);
+  const used = new Set(Array.from({ length: 200 }, (_, i) => avatarOf(`person${i}@acme.com`)));
+  assert.ok(used.size > AVATARS / 2, "spreads people across the set");
+  for (const src of used) {
+    const n = Number(src.match(/(\d+)\.svg$/)![1]);
+    assert.ok(n >= 1 && n <= AVATARS);
+  }
 });

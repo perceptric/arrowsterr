@@ -64,7 +64,8 @@ A touch counts in full on its day and half as much every 14 days after, so an ac
 - `src/app/api/visits/[key]/route.ts`: what the beacon posts to.
 - `src/app/api/visitors/route.ts`: the page's data, the site key, the live tag check and the email to a developer.
 - `src/components/VisitorsPage.tsx`: the setup wizard, Accounts, Visits and the panels.
-- `public/avatars/notionists-*.svg` and `public/logos/{google,perplexity,claude}.svg`: the pictures in the setup example. The avatars are drawings from the Notionists set by Zoish, shared under CC0 (free to use with no credit needed), made with DiceBear. The three logos come from Simple Icons, also CC0. The example uses drawings so no real person's face shows up.
+- `public/avatars/notionists-1.svg` to `notionists-24.svg`: the drawn faces for people. These are drawings from the Notionists set by Zoish, shared under CC0 (free to use with no credit needed), and made with DiceBear. Each person who fills in a form gets one picked from their email (`avatarOf` in `src/lib/visitorAccounts.ts`), so the same person always has the same face. Nothing is fetched from another site, and the drawing says nothing about what the real person looks like.
+- `public/logos/{google,perplexity,claude}.svg`: source logos for the setup example, from Simple Icons, also CC0.
 - `tests/visitors.test.ts`: the rules above, MoltSets with a fake fetch, the server with a fake database, and the beacon in a fake page.
 
 ## Before it's live
