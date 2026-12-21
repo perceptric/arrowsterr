@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui";
+import { trackerTag } from "@/lib/visits";
 
 export const PLATFORMS: { id: string; label: string; steps: string[] }[] = [
   {
@@ -58,8 +59,8 @@ export const PLATFORMS: { id: string; label: string; steps: string[] }[] = [
   },
 ];
 
-export function snippetFor(origin: string, websiteId: string, domain: string) {
-  return `<script defer src="${origin}/t/script.js" data-website-id="${websiteId}" data-host-url="${origin}/t" data-domains="${domain},www.${domain}"></script>`;
+export function snippetFor(origin: string, websiteId: string, domain: string, siteKey?: string | null) {
+  return trackerTag(origin, { websiteId, domain, siteKey });
 }
 
 export function Copy({ text, label = "Copy code" }: { text: string; label?: string }) {

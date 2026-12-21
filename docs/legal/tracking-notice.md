@@ -14,16 +14,17 @@ We use Arrowsterr to understand how people find and use this website, including 
 
 In most cases, no. The script sets no cookies and stores nothing on the visitor's device, so the EU cookie consent rule (ePrivacy) usually does not apply to it. Customers still need to mention it in their privacy policy, as above. Some countries' regulators read the rules more strictly. A customer who already asks for consent for all analytics can load the script only after consent.
 
-## With Visitor ID turned on
+## With Visitors on
 
-The paragraph above is still true when Visitor ID is off, which is the default. If you turn Visitor ID on in Visitors, add this paragraph too, so your visitors know what changed. The Visitor ID settings panel shows the same text with a copy button, and it drops the sentence about forms when People is off.
+Everything above stays true until you add your Visitors key to the tag (the `data-site` part). Once it's there, add this paragraph too, so your visitors know what changed.
 
 ---
 
 **Company and contact matching**
 
-We also use Arrowsterr to see which companies visit this website. It looks up the company that owns the network you browse from. It never stores your full IP address. When you send us a form, Arrowsterr reads the email address you entered (and no other field) so we can connect your visit to your enquiry. You can ask us to delete this at any time. Arrowsterr respects Global Privacy Control, and in the EU, the UK and Switzerland it only does this after you agree in our cookie banner.
+We also use Arrowsterr to see which companies visit this website. Arrowsterr asks a data partner which company owns the network you browse from, and keeps only a scrambled version of your IP address, never the address itself. When you send us a form, Arrowsterr reads the email address and name you entered (and no other field), so we can connect your visit to your enquiry. It keeps visits for 90 days, and you can ask us to delete yours at any time. Arrowsterr respects Global Privacy Control and Do Not Track.
 
 ---
 
-Here's why the wording matters: reading a form's email ties a visit to a named person, which is personal data under the GDPR and similar laws. Your legal basis is usually legitimate interest outside the EU, the UK and Switzerland, and consent inside them. That's why Arrowsterr waits for your consent tool to say yes there. It's worth a quick check with whoever handles privacy for you before you turn People on.
+Here's why the wording matters: an email from a form ties a visit to a named person, which is personal data under the GDPR and similar laws. Outside the EU, the UK and Switzerland, your legal basis is usually legitimate interest. Inside them, you'll usually want consent first. The easy way is to call `Arrowsterr.consent(false)` when the page loads and `Arrowsterr.consent(true)` once your cookie banner says yes. That call stores one small "off" flag in the browser, which counts as a strictly necessary setting. It's worth a quick check with whoever handles privacy for you before you add the key.
+

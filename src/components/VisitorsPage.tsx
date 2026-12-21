@@ -1,152 +1,94 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { KEY_ACTIONS, visitsOf, type Label, type SourceKind, type Step, type Visitor } from "@/lib/journey";
 import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
-import { explain, SOURCE_LABEL, type IdentifiedVisitor } from "@/lib/visitorId";
-import { Sheet, type Col } from "./Sheet";
-import { useStash } from "@/lib/stash";
-import { AiCrawlers } from "./AiCrawlers";
-import { askConfirm } from "./Dialogs";
-import { EmptyScreen } from "./Drawing";
-import { Copy, InstallGuide, snippetFor } from "./InstallGuide";
-import { Button, Card, ChipsInput, ErrorNote, favicon, Field, Seg, SidePanel, StatStrip, Switch, Tabs, Tag, Thinking, toast, type TagTone } from "./ui";
 import { errorText, httpError } from "@/lib/errors";
+import { useStash } from "@/lib/stash";
+import {
+  buildAccounts,
+  cameFrom,
+  criteriaOf,
+  duration,
+  formName,
+  isIntent,
+  pageName,
+  relatedVisits,
+  storyOf,
+  visitsFrom,
+  type Account,
+  type Milestone,
+  type Stage,
+  type Touch,
+  type Visit,
+} from "@/lib/visitorAccounts";
+import { cleanDomain } from "@/lib/visits";
+import { AiCrawlers } from "./AiCrawlers";
+import { EmptyScreen } from "./Drawing";
+import { Copy, PLATFORMS, snippetFor } from "./InstallGuide";
+import { NavIcon } from "./NavIcon";
+import { Sheet, type Col } from "./Sheet";
+import { Button, buttonClass, Card, Chip, ErrorNote, favicon, Field, IconButton, Input, Prop, Seg, SidePanel, StatStrip, Tabs, Tag, Thinking, toast, type TagTone } from "./ui";
 
-// Visibility › Visitors: every visitor to the brand's site, with the company and person behind them when
-// Visitor ID knows (docs/visitor-id.md). Two views: People (one row per visitor) and Companies (visitors grouped
-// by company). Opening a visitor shows their path and, in plain words, how we know who they are.
+// Visibility › Visitors (docs/visitors.md): which companies visit the brand's site and what they read, the way
+// Claritia's Visitors works. Before the tag is in, a setup wizard with one question per screen. After, two views:
+// Accounts (every company's visits in one line, with a score out of 100 and a stage) and Visits (one visitor on one
+// day). A person's name shows only when they filled in a form on the site themselves. Nothing moves until a click.
 
-type Settings = { companies: boolean; people: boolean; teamDomains: string[]; blocked: string[] };
-type ListData = { visitors: IdentifiedVisitor[]; detail: string; settings: Settings; websiteId: string; vendor: { ready: boolean; companyData: boolean } };
+type Site = { domain: string; key: string; seen_at: string | null };
+type Feed = { site: Site | null; domain: string; websiteId: string; visits: unknown[] };
 type Call = (body: Record<string, unknown>) => Promise<Record<string, unknown>>;
+type ViewKey = "accounts" | "visits";
+type Show = "all" | "forms" | "companies" | "ai" | "unknown";
+type StageShow = "all" | Stage;
 
-const LABEL_TONE: Record<Label, TagTone> = { Hot: "neg", Warm: "warn", Cold: "muted" };
-const KIND: Record<SourceKind, string> = { ai: "AI", search: "Search", social: "Social", referral: "Link", direct: "Direct" };
-const ACTION_ICON: Record<string, string> = { "Form submit": "📝", "Booking click": "📅", "Email click": "✉️", "Phone click": "📞", "CTA click": "👆", "Outbound click": "↗", "Scrolled 50%": "⇣", "Scrolled 90%": "⇊", Identified: "🪪" };
-const HIDDEN_EVENTS = new Set(["Consent"]);
+const STAGE_TONE: Record<Stage, TagTone> = { "Ready to buy": "pos", Engaged: "brand", Aware: "muted" };
+const SHOWS: [Show, string][] = [
+  ["all", "All"],
+  ["forms", "Filled a form"],
+  ["companies", "With a company"],
+  ["ai", "From AI"],
+  ["unknown", "Unknown"],
+];
+const inShow = (s: Show, v: Visit) =>
+  s === "forms" ? !!v.person : s === "companies" ? !!v.company : s === "ai" ? v.source === "AI" : s === "unknown" ? !v.company : true;
 
 const regionName = (() => {
   try {
     const n = new Intl.DisplayNames(["en"], { type: "region" });
-    return (c: string | null) => (c ? (n.of(c.toUpperCase()) ?? c) : "");
+    return (c: string) => (c ? (n.of(c.toUpperCase()) ?? c) : "");
   } catch {
-    return (c: string | null) => c ?? "";
+    return (c: string) => c;
   }
 })();
-const flag = (c: string | null) => (c && /^[a-z]{2}$/i.test(c) ? String.fromCodePoint(...[...c.toUpperCase()].map((ch) => 127397 + ch.charCodeAt(0))) : "");
-const duration = (sec: number) => {
-  if (sec < 1) return "–";
-  const m = Math.floor(sec / 60);
-  const s = Math.round(sec % 60);
-  return m ? `${m}m ${s}s` : `${s}s`;
-};
-const ago = (iso: string) => {
-  const d = (Date.now() - Date.parse(iso)) / 1000;
-  if (!Number.isFinite(d)) return "–";
-  if (d < 3600) return `${Math.max(1, Math.round(d / 60))}m ago`;
-  if (d < 86400) return `${Math.round(d / 3600)}h ago`;
-  return `${Math.round(d / 86400)}d ago`;
-};
-const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-
-const known = (v: IdentifiedVisitor) => (v.match.state === "linked" || v.match.state === "shared") && Boolean(v.match.person);
-const team = (v: IdentifiedVisitor) => v.match.state === "team";
-/** The visitor's name: the person's email when we know it, else their fun name. */
-const nameOf = (v: IdentifiedVisitor) => (known(v) ? v.match.person!.email : v.name);
-
-/** The visitor's avatar: their emoji on their color. */
-export function Avatar({ v, size = 26 }: { v: Pick<Visitor, "emoji" | "color" | "name">; size?: number }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center"
-      style={{ width: size, height: size, background: `${v.color}1f`, boxShadow: `inset 0 0 0 1px ${v.color}55`, fontSize: size * 0.55 }}
-    >
-      {v.emoji}
-    </span>
-  );
+const placeOf = (x: { city: string; country: string }) => [x.city, regionName(x.country)].filter(Boolean).join(", ");
+const nameOf = (v: Visit) => v.person?.name ?? v.company?.name ?? (v.country ? `Unknown, ${regionName(v.country)}` : "Unknown");
+const clock = (ms: number) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+const DAY_MS = 86_400_000;
+function dayLabel(ms: number, now: number) {
+  const days = Math.floor(now / DAY_MS) - Math.floor(ms / DAY_MS);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return new Date(ms).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
-
-/** The tag beside a known person: how they were matched, or that a browser was shared. */
-function PersonTag({ v }: { v: IdentifiedVisitor }) {
-  if (team(v)) return <Tag tone="muted">Your team</Tag>;
-  if (!known(v)) return null;
-  const p = v.match.person!;
-  return (
-    <>
-      <Tag tone={p.source === "identify_signed" ? "pos" : p.source === "form" ? "brand" : "warn"}>{SOURCE_LABEL[p.source]}</Tag>
-      {v.match.state === "shared" ? <Tag tone="warn">Shared</Tag> : null}
-    </>
-  );
+function ago(ms: number) {
+  const s = Math.round((Date.now() - ms) / 1000);
+  if (s < 45) return "just now";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} hr ago`;
+  return new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
+const sourceText = (x: { source: Visit["source"]; referrer: string }) => (x.source === "Direct" ? "Direct" : x.referrer || x.source);
 
-function CompanyCell({ v }: { v: IdentifiedVisitor }) {
-  if (!v.company) return <span className="text-muted">Unknown{v.country ? ` · ${regionName(v.country)}` : ""}</span>;
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={favicon(v.company.domain)} alt="" width={16} height={16} className="shrink-0 rounded-aw-xs" />
-      <span className="truncate">{v.company.name}</span>
-      {v.company.source !== "email" ? <Tag tone="muted">By network</Tag> : null}
-    </span>
-  );
-}
-
-type Preset = "all" | "company" | "known" | "ai" | "unknown" | "team";
-const PRESETS: { id: Preset; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "company", label: "With a company" },
-  { id: "known", label: "Known people" },
-  { id: "ai", label: "From AI" },
-  { id: "unknown", label: "Unknown" },
-  { id: "team", label: "Your team" },
-];
-const presetOf: Record<Preset, (v: IdentifiedVisitor) => boolean> = {
-  all: (v) => !team(v),
-  company: (v) => !team(v) && Boolean(v.company),
-  known: (v) => !team(v) && known(v),
-  ai: (v) => !team(v) && v.sourceKind === "ai",
-  unknown: (v) => !team(v) && !v.company && !known(v),
-  team,
-};
-
-type CompanyRow = { domain: string; name: string; source: string; visitors: IdentifiedVisitor[]; people: number; visits: number; views: number; best: IdentifiedVisitor; intent: string[]; lastAt: string };
-function companiesOf(vs: IdentifiedVisitor[]): CompanyRow[] {
-  const by = new Map<string, IdentifiedVisitor[]>();
-  for (const v of vs) if (v.company) by.set(v.company.domain, [...(by.get(v.company.domain) ?? []), v]);
-  return [...by].map(([domain, list]) => {
-    const best = [...list].sort((a, b) => b.score - a.score)[0];
-    const fromEmail = list.find((v) => v.company?.source === "email");
-    return {
-      domain,
-      name: (fromEmail ?? best).company!.name,
-      source: fromEmail ? "Email" : "Network",
-      visitors: list,
-      people: new Set(list.filter(known).map((v) => v.match.person!.id)).size,
-      visits: list.reduce((n, v) => n + v.visits, 0),
-      views: list.reduce((n, v) => n + v.views, 0),
-      best,
-      intent: [...new Set(list.flatMap((v) => v.intentPages))],
-      lastAt: list.map((v) => v.lastAt).sort().pop() ?? "",
-    };
-  });
-}
-
-/** Every visitor to the brand's website, with the company and person behind them when Visitor ID knows. */
 export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAuth; canEdit: boolean }) {
   const { brand, days } = view;
-  const [saved, setSaved] = useStash<Record<number, ListData>>(`visitors:${brand.id}`, {});
-  const data = saved[days] ?? null;
+  const [feed, setFeed] = useStash<Feed | null>(`visitors:${brand.id}`, null);
   const [error, setError] = useState("");
-  const [needsConnect, setNeedsConnect] = useState(false);
-  const [open, setOpen] = useState<IdentifiedVisitor | null>(null);
-  const [company, setCompany] = useState<CompanyRow | null>(null);
-  const [panel, setPanel] = useState<"settings" | "install" | null>(null);
-  const [preset, setPreset] = useState<Preset>("all");
-  const [tab, setTab] = useState<"people" | "companies">("people");
-  const [tick, setTick] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [tagOpen, setTagOpen] = useState(false);
 
   const call: Call = useCallback(
     async (body) => {
@@ -156,716 +98,910 @@ export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAut
         body: JSON.stringify({ ...body, workspaceId: auth.workspaceId, brandId: brand.id }),
       });
       const out = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (out.error === "connect") setNeedsConnect(true);
-        throw httpError(res.status, out.message ? { ...out, error: out.message } : out);
-      }
+      if (!res.ok) throw httpError(res.status, out);
       return out;
     },
     [auth, brand.id],
   );
-  const reload = useCallback(() => setTick((t) => t + 1), []);
-
-  useEffect(() => {
-    let live = true;
-    // Loading from the server when the page or period changes is the point of this effect.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    call({ action: "list", days })
-      .then((d) => {
-        if (!live) return;
-        setNeedsConnect(false);
-        setSaved((x) => ({ ...x, [days]: d as unknown as ListData }));
-        // Keep an open visitor in step with what the server now says about them.
-        setOpen((o) => (o ? ((d as unknown as ListData).visitors.find((v) => v.id === o.id) ?? o) : o));
-      })
-      .catch((e) => live && setError(errorText(e)));
-    return () => {
-      live = false;
-    };
-  }, [call, days, setSaved, tick]);
-
-  const all = useMemo(() => data?.visitors ?? [], [data]);
-  const rows = useMemo(() => all.filter(presetOf[preset]), [all, preset]);
-  const companies = useMemo(() => companiesOf(rows), [rows]);
-
-  if (needsConnect)
-    return (
-      <div className="flex flex-col gap-5">
-        <h1 className="aw-h2">Visitors</h1>
-        <EmptyScreen
-          drawing="visitors"
-          title="See who visits your site"
-          action={
-            canEdit ? (
-              <Button variant="primary" onClick={() => setPanel("install")}>
-                Connect your website
-              </Button>
-            ) : null
-          }
-        >
-          Add a small code to your site, and you&apos;ll see every visitor&apos;s path, which companies they work at and, when they fill in a form, who they are.
-        </EmptyScreen>
-        <AiCrawlers auth={auth} brand={brand} days={days} />
-        {panel === "install" ? <InstallPanel call={call} domain={brand.domain} onClose={() => setPanel(null)} onDone={reload} /> : null}
-      </div>
-    );
-  if (!data) return error ? <ErrorNote error={error} /> : <Thinking text="Meeting your visitors..." />;
-
-  const counted = all.filter((v) => !team(v));
-  const off = !data.settings.companies && !data.settings.people;
-
-  const cols: Col<IdentifiedVisitor>[] = [
-    {
-      id: "name",
-      label: "Visitor",
-      type: "text",
-      value: nameOf,
-      width: 260,
-      cell: (v) => (
-        <span className="flex min-w-0 items-center gap-2">
-          <Avatar v={v} size={22} />
-          <span className="truncate">{nameOf(v)}</span>
-          <PersonTag v={v} />
-        </span>
-      ),
-    },
-    { id: "company", label: "Company", type: "text", value: (v) => v.company?.name ?? "", width: 200, cell: (v) => <CompanyCell v={v} /> },
-    {
-      id: "score",
-      label: "Buyer score",
-      type: "number",
-      value: (v) => v.score,
-      cell: (v) => (
-        <span className="flex items-center justify-end gap-2" title={v.reasons.join("\n")}>
-          <Tag tone={LABEL_TONE[v.label]}>{v.label}</Tag>
-          <span className="aw-num">{v.score}</span>
-        </span>
-      ),
-    },
-    {
-      id: "source",
-      label: "First source",
-      type: "text",
-      value: (v) => v.source,
-      cell: (v) => (
-        <span className="flex items-center gap-2">
-          {v.source}
-          {v.sourceKind === "ai" ? <Tag tone="brand">AI</Tag> : null}
-        </span>
-      ),
-    },
-    { id: "kind", label: "Source type", type: "list", value: (v) => KIND[v.sourceKind], options: Object.values(KIND) },
-    { id: "country", label: "Country", type: "list", value: (v) => regionName(v.country), cell: (v) => (v.country ? `${flag(v.country)} ${regionName(v.country)}` : <span className="text-muted">–</span>) },
-    { id: "city", label: "City", type: "text", value: (v) => v.city },
-    { id: "device", label: "Device", type: "list", value: (v) => v.device },
-    { id: "visits", label: "Visits", type: "number", value: (v) => v.visits },
-    { id: "views", label: "Pages", type: "number", value: (v) => v.views },
-    { id: "time", label: "Time on site", type: "number", value: (v) => Math.round(v.seconds), cell: (v) => duration(v.seconds) },
-    {
-      id: "actions",
-      label: "Key actions",
-      type: "text",
-      value: (v) => v.actions.join(", "),
-      cell: (v) =>
-        v.actions.length ? (
-          <span className="flex gap-1" title={v.actions.join("\n")}>
-            {v.actions.map((a) => (
-              <span key={a} aria-label={a}>
-                {ACTION_ICON[a] ?? "•"}
-              </span>
-            ))}
-            <span className="text-[12px] text-muted">{v.actions.length === 1 ? v.actions[0] : `${v.actions.length} actions`}</span>
-          </span>
-        ) : (
-          <span className="text-muted">–</span>
-        ),
-    },
-    { id: "intent", label: "Buying pages", type: "text", value: (v) => v.intentPages.join(", ") },
-    { id: "entry", label: "Landing page", type: "text", value: (v) => v.entry },
-    { id: "first", label: "First seen", type: "date", value: (v) => v.firstAt, cell: (v) => when(v.firstAt) },
-    { id: "last", label: "Last seen", type: "date", value: (v) => v.lastAt, cell: (v) => ago(v.lastAt) },
-  ];
-
-  const companyCols: Col<CompanyRow>[] = [
-    {
-      id: "name",
-      label: "Company",
-      type: "text",
-      value: (c) => c.name,
-      width: 240,
-      cell: (c) => (
-        <span className="flex min-w-0 items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={favicon(c.domain)} alt="" width={16} height={16} className="shrink-0 rounded-aw-xs" />
-          <span className="truncate">{c.name}</span>
-          <span className="truncate text-[12px] text-muted">{c.domain}</span>
-        </span>
-      ),
-    },
-    {
-      id: "score",
-      label: "Top buyer score",
-      type: "number",
-      value: (c) => c.best.score,
-      cell: (c) => (
-        <span className="flex items-center justify-end gap-2">
-          <Tag tone={LABEL_TONE[c.best.label]}>{c.best.label}</Tag>
-          <span className="aw-num">{c.best.score}</span>
-        </span>
-      ),
-    },
-    { id: "visitors", label: "Visitors", type: "number", value: (c) => c.visitors.length },
-    { id: "people", label: "Known people", type: "number", value: (c) => c.people },
-    { id: "visits", label: "Visits", type: "number", value: (c) => c.visits },
-    { id: "views", label: "Pages", type: "number", value: (c) => c.views },
-    { id: "intent", label: "Buying pages", type: "text", value: (c) => c.intent.join(", ") },
-    { id: "how", label: "Matched by", type: "list", value: (c) => c.source, options: ["Email", "Network"] },
-    { id: "last", label: "Last seen", type: "date", value: (c) => c.lastAt, cell: (c) => ago(c.lastAt) },
-  ];
-
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="aw-h2">Visitors</h1>
-        <span className="flex gap-2">
-          {canEdit ? (
-            <Button variant="secondary" size="sm" onClick={() => setPanel("install")}>
-              Show install code
-            </Button>
-          ) : null}
-          <Button variant="secondary" size="sm" onClick={() => setPanel("settings")}>
-            Open Visitor ID settings
-          </Button>
-        </span>
-      </div>
-      {error ? <ErrorNote error={error} /> : null}
-
-      {off ? (
-        <Card>
-          <EmptyScreen
-            drawing="visitors"
-            title="See which companies visit your site"
-            fill={false}
-            action={
-              <Button variant="primary" onClick={() => setPanel("settings")}>
-                Set up Visitor ID
-              </Button>
-            }
-          >
-            Visitor ID matches visitors to the company they work at, from the network they browse on. With people on, it also reads the email from forms they send, so you know who
-            looked at your pricing page before they asked for a demo. It never uses cookies or fingerprints, and it checks for privacy signals and consent first.
-          </EmptyScreen>
-        </Card>
-      ) : null}
-
-      <StatStrip
-        stats={[
-          { label: "Visitors", value: counted.length.toLocaleString("en-US") },
-          { label: "Companies", value: new Set(counted.map((v) => v.company?.domain).filter(Boolean)).size.toLocaleString("en-US") },
-          { label: "Known people", value: new Set(counted.filter(known).map((v) => v.match.person!.id)).size.toLocaleString("en-US") },
-          { label: "Hot buyers", value: counted.filter((v) => v.label === "Hot").length.toLocaleString("en-US"), tone: "neg" },
-        ]}
-      />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs
-          label="View"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { id: "people", label: "People" },
-            { id: "companies", label: "Companies" },
-          ]}
-        />
-        <Seg label="Show" value={preset} onChange={setPreset} options={PRESETS} />
-      </div>
-
-      <Card title={`Last ${days} days`}>
-        {tab === "people" ? (
-          <Sheet id="visitors-people" label="Visitors" rows={rows} cols={cols} rowKey={(v) => v.id} sort={{ key: "score", desc: true }} onOpen={setOpen} />
-        ) : (
-          <Sheet id="visitors-companies" label="Companies" rows={companies} cols={companyCols} rowKey={(c) => c.domain} sort={{ key: "score", desc: true }} onOpen={setCompany} />
-        )}
-      </Card>
-
-      <AiCrawlers auth={auth} brand={brand} days={days} />
-
-      {company ? (
-        <CompanyPanel
-          c={company}
-          onClose={() => setCompany(null)}
-          onOpen={(v) => {
-            setCompany(null);
-            setOpen(v);
-          }}
-        />
-      ) : null}
-      {open ? <Journey v={open} domain={brand.domain} canEdit={canEdit} call={call} onChanged={reload} onClose={() => setOpen(null)} /> : null}
-      {panel === "settings" ? <SettingsPanel data={data} domain={brand.domain} canEdit={canEdit} call={call} onClose={() => setPanel(null)} onSaved={reload} /> : null}
-      {panel === "install" ? <InstallPanel call={call} domain={brand.domain} onClose={() => setPanel(null)} onDone={reload} /> : null}
-    </div>
-  );
-}
-
-/** One company: its visitors, known people first. */
-function CompanyPanel({ c, onClose, onOpen }: { c: CompanyRow; onClose: () => void; onOpen: (v: IdentifiedVisitor) => void }) {
-  const list = [...c.visitors].sort((a, b) => Number(known(b)) - Number(known(a)) || b.score - a.score);
-  const unknown = c.visitors.filter((v) => !known(v)).length;
-  return (
-    <SidePanel kicker="Company" title={c.name} onClose={onClose} narrow>
-      <div className="flex flex-col gap-4">
-        <span className="flex items-center gap-2 text-[13px] text-muted">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={favicon(c.domain)} alt="" width={16} height={16} className="rounded-aw-xs" />
-          <a href={`https://${c.domain}`} target="_blank" rel="noopener noreferrer">
-            {c.domain}
-          </a>
-          · {c.visits} visits · {c.views} pages
-        </span>
-        <ul className="flex flex-col">
-          {list.map((v) => (
-            <li key={v.id}>
-              <button type="button" onClick={() => onOpen(v)} className="flex w-full items-center gap-3 border-b border-rule-faint py-2.5 text-left">
-                <Avatar v={v} size={26} />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="flex items-center gap-2 truncate text-[14px] text-ink">
-                    {nameOf(v)}
-                    <PersonTag v={v} />
-                  </span>
-                  <span className="truncate text-[12px] text-muted">
-                    {v.visits === 1 ? "1 visit" : `${v.visits} visits`} · {v.intentPages.length ? v.intentPages.join(", ") : v.views === 1 ? "1 page" : `${v.views} pages`} · {ago(v.lastAt)}
-                  </span>
-                </span>
-                <Tag tone={LABEL_TONE[v.label]}>{v.label}</Tag>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {unknown ? <p className="aw-small">{unknown === 1 ? "1 visitor from this company hasn't told us who they are yet." : `${unknown} visitors from this company haven't told us who they are yet.`}</p> : null}
-      </div>
-    </SidePanel>
-  );
-}
-
-/** One visitor's full path: who they are and how we know, then every visit, where it came from, each page and action. */
-function Journey({ v, domain, canEdit, call, onChanged, onClose }: { v: IdentifiedVisitor; domain: string; canEdit: boolean; call: Call; onChanged: () => void; onClose: () => void }) {
-  const [steps, setSteps] = useState<Step[] | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState("");
-
-  useEffect(() => {
-    let live = true;
-    call({ action: "journey", sessionId: v.id })
-      .then((d) => live && setSteps((d as { steps: Step[] }).steps.filter((s) => !s.event || !HIDDEN_EVENTS.has(s.event))))
-      .catch((e) => live && setError(errorText(e)));
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
-    return () => {
-      live = false;
-      window.removeEventListener("keydown", esc);
-    };
-  }, [v.id, call, onClose]);
-
-  const act = async (name: string, ask: { title: string; text: string; action: string }, body: Record<string, unknown>, done: string) => {
-    if (!(await askConfirm(ask))) return;
-    setBusy(name);
-    try {
-      await call(body);
-      toast(done);
-      onChanged();
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy("");
-    }
-  };
-
-  const visits = steps ? visitsOf(steps, domain).reverse() : [];
-  const how = explain(v, when);
-  const person = known(v) ? v.match.person! : null;
-
-  return (
-    <>
-      <div className="aw-drawer-back" onClick={onClose} aria-hidden="true" />
-      <aside className="aw-drawer" role="dialog" aria-modal="true" aria-label={`Journey of ${nameOf(v)}`}>
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rule px-6 py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <Avatar v={v} size={44} />
-            <div className="flex min-w-0 flex-col gap-1">
-              <h2 className="aw-h3 flex flex-wrap items-center gap-2">
-                <span className="truncate">{nameOf(v)}</span>
-                <PersonTag v={v} />
-              </h2>
-              <span className="text-[13px] text-muted">
-                {[v.company?.name, [v.city, regionName(v.country)].filter(Boolean).join(", ") || "Unknown place"].filter(Boolean).join(" · ")} · {[v.device, v.browser, v.os].filter(Boolean).join(" · ")}
-              </span>
-            </div>
-          </div>
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Close
-          </Button>
-        </div>
-
-        <div className="flex-1 overflow-auto px-6 py-5">
-          <StatStrip
-            stats={[
-              { label: "Buyer score", value: `${v.score} · ${v.label}` },
-              { label: "Visits", value: String(v.visits) },
-              { label: "Pages", value: String(v.views) },
-              { label: "Time on site", value: duration(v.seconds) },
-            ]}
-          />
-
-          {how.company || how.person ? (
-            <section className="mt-5 flex flex-col gap-3 rounded-aw-lg bg-surface-2 p-4" aria-label="How we know">
-              <span className="aw-label">How we know</span>
-              {v.company ? (
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <p className="min-w-0 flex-1 text-[13px] text-ink">
-                    <span className="font-medium">{v.company.name}</span> <span className="text-muted">({v.company.domain})</span>. {how.company}
-                  </p>
-                  {canEdit && v.company.source !== "email" && v.net ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={Boolean(busy)}
-                      onClick={() =>
-                        act(
-                          "block",
-                          { title: `Stop matching this network to ${v.company!.name}?`, text: "Visitors from this network will show as unknown, unless they tell you who they are.", action: "Stop matching" },
-                          { action: "block", net: v.net },
-                          "Network won't be matched again",
-                        )
-                      }
-                    >
-                      Mark wrong company
-                    </Button>
-                  ) : null}
-                </div>
-              ) : null}
-              {how.person ? (
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <p className="min-w-0 flex-1 text-[13px] text-ink">{how.person}</p>
-                  {canEdit && v.match.state !== "none" && v.match.state !== "team" ? (
-                    <span className="flex gap-2">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={Boolean(busy)}
-                        onClick={() =>
-                          act(
-                            "unlink",
-                            { title: "Unlink this visitor?", text: "Their visits stay, but they'll show as anonymous again. A new form or sign-in links them again.", action: "Unlink" },
-                            { action: "unlink", sessionId: v.id },
-                            "Visitor unlinked",
-                          )
-                        }
-                      >
-                        Unlink person
-                      </Button>
-                      {person ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={Boolean(busy)}
-                          onClick={() =>
-                            act(
-                              "erase",
-                              { title: `Erase ${person.email}?`, text: "This deletes the person and every record of them giving their email, on every browser. Use it when someone asks you to delete their data. It can't be undone.", action: "Erase" },
-                              { action: "erase", personId: person.id },
-                              "Person erased",
-                            )
-                          }
-                        >
-                          Erase person
-                        </Button>
-                      ) : null}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-              {v.match.people.length > 1 ? (
-                <ul className="flex flex-col gap-1 text-[12px] text-muted">
-                  {v.match.people.map((p) => (
-                    <li key={p.id}>
-                      {p.email} · {SOURCE_LABEL[p.source]} · {when(p.at)}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </section>
-          ) : null}
-
-          {v.reasons.length ? (
-            <p className="my-5 text-[13px] text-muted">
-              <span className="aw-label mr-2">Reasons</span>
-              {v.reasons.join(" · ")}
-            </p>
-          ) : (
-            <div className="h-5" />
-          )}
-
-          {error ? <ErrorNote error={error} /> : null}
-          {!steps && !error ? <p className="aw-small">Loading the journey...</p> : null}
-          {steps && !steps.length ? <p className="aw-small">No pages recorded for this visitor yet.</p> : null}
-
-          <ol className="flex flex-col gap-5">
-            {visits.map((visit, i) => (
-              <li key={visit.id} className="overflow-hidden rounded-aw-lg border border-rule">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-surface-2 px-4 py-2.5">
-                  <span className="text-[14px] font-medium text-ink">
-                    Visit {visits.length - i} · {when(visit.start)}
-                  </span>
-                  <span className="flex items-center gap-2 text-[13px] text-muted">
-                    from {visit.source}
-                    {visit.sourceKind === "ai" ? <Tag tone="brand">AI</Tag> : null}
-                    <span className="text-muted">· {duration(visit.seconds)}</span>
-                  </span>
-                </div>
-                <ol className="flex flex-col">
-                  {visit.steps.map((s, j) => {
-                    const action = s.event && (KEY_ACTIONS.includes(s.event) || s.event === "Identified");
-                    return (
-                      <li key={`${s.at}${j}`} className={`flex items-start gap-3 border-b border-rule-faint px-4 py-2 last:border-b-0 ${action ? "bg-brand-pale" : ""}`}>
-                        <span className="aw-num w-16 shrink-0 pt-0.5 text-[11px] text-muted">{new Date(s.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</span>
-                        <span aria-hidden="true" className="w-5 shrink-0 text-center">
-                          {s.event ? (ACTION_ICON[s.event] ?? "•") : "→"}
-                        </span>
-                        {s.event ? (
-                          <span className={`text-[14px] ${action ? "font-medium text-ink" : "text-muted"}`}>
-                            {s.event === "Identified" && person && v.match.people.length === 1 ? `Identified as ${person.email}` : s.event}
-                            {s.path ? <span className="text-muted"> on {s.path}</span> : null}
-                          </span>
-                        ) : (
-                          <a href={`https://${domain}${s.path ?? ""}${s.query ? `?${s.query.replace(/^\?/, "")}` : ""}`} target="_blank" rel="noopener noreferrer" className="min-w-0 text-[14px]">
-                            <span className="block truncate">{s.title || s.path || "/"}</span>
-                            {s.title && s.path ? <span className="block truncate text-[12px] text-muted">{s.path}</span> : null}
-                          </a>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </aside>
-    </>
-  );
-}
-
-const PRIVACY_NOTE = (people: boolean) =>
-  `We also use Arrowsterr to see which companies visit this website. It looks up the company that owns the network you browse from. It never stores your full IP address.${
-    people
-      ? " When you send us a form, Arrowsterr reads the email address you entered (and no other field) so we can connect your visit to your enquiry. You can ask us to delete this at any time."
-      : ""
-  } Arrowsterr respects Global Privacy Control, and in the EU, the UK and Switzerland it only does this after you agree in our cookie banner.`;
-
-function serverSnippet(websiteId: string) {
-  return `// On your server, after someone signs in. Keep the secret out of the browser.
-import { createHmac } from "node:crypto";
-
-export function arrowsterrIdentify(userId, email) {
-  const iat = Math.floor(Date.now() / 1000);
-  const token = createHmac("sha256", process.env.ARROWSTERR_IDENTIFY_SECRET)
-    .update(\`v1|${websiteId}|\${userId}|\${email.toLowerCase()}|\${iat}\`)
-    .digest("base64url");
-  return { userId, email, iat, token };
-}
-
-// In the page, with what arrowsterrIdentify returned:
-window.arrowsterr = window.arrowsterr || function () { (window.arrowsterr.q = window.arrowsterr.q || []).push(arguments); };
-arrowsterr("identify", signed);`;
-}
-
-/** One setting: its name and what it does, with the switch on the right. */
-function Toggle({ on, onChange, disabled, title, children }: { on: boolean; onChange: (v: boolean) => void; disabled: boolean; title: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-4">
-      <span className="flex flex-col gap-0.5">
-        <span className="text-[14px] font-medium text-ink">{title}</span>
-        <span className="aw-small">{children}</span>
-      </span>
-      <Switch on={on} onChange={onChange} disabled={disabled} label={`${title}: ${on ? "on" : "off"}`} />
-    </div>
-  );
-}
-
-/** Visitor ID's settings: what it may do, your team's domains, the sign-in secret and the privacy note. */
-function SettingsPanel({ data, domain, canEdit, call, onClose, onSaved }: { data: ListData; domain: string; canEdit: boolean; call: Call; onClose: () => void; onSaved: () => void }) {
-  const own = domain.toLowerCase().replace(/^www\./, "");
-  const [companies, setCompanies] = useState(data.settings.companies);
-  const [people, setPeople] = useState(data.settings.people);
-  const [teamDomains, setTeam] = useState(data.settings.teamDomains.filter((d) => d !== own));
-  const [blocked, setBlocked] = useState(data.settings.blocked);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [secret, setSecret] = useState<{ secret: string | null; old: boolean } | null>(null);
-  const [shown, setShown] = useState(false);
-
-  useEffect(() => {
-    if (!canEdit) return;
-    let live = true;
-    call({ action: "secret", op: "read" })
-      .then((s) => live && setSecret(s as { secret: string | null; old: boolean }))
-      .catch(() => live && setSecret({ secret: null, old: false }));
-    return () => {
-      live = false;
-    };
-  }, [call, canEdit]);
-
-  const save = async () => {
+  const load = useCallback(async () => {
     setBusy(true);
-    setError("");
     try {
-      await call({ action: "settings", companies, people, teamDomains, blocked });
-      toast("Visitor ID saved");
-      onSaved();
-      onClose();
+      setFeed((await call({ action: "feed" })) as unknown as Feed);
+      setError("");
     } catch (e) {
       setError(errorText(e));
     } finally {
       setBusy(false);
     }
-  };
-  const rotate = async (op: "rotate" | "drop_old") => {
-    const ask =
-      op === "rotate"
-        ? secret?.secret
-          ? { title: "Make a new secret?", text: "The old one keeps working until you stop it, so you can update your server first.", action: "Make new secret", danger: false }
-          : null
-        : { title: "Stop the old secret?", text: "Sign-ins signed with it will count as unverified from now on.", action: "Stop old secret" };
-    if (ask && !(await askConfirm(ask))) return;
-    try {
-      setSecret((await call({ action: "secret", op })) as { secret: string | null; old: boolean });
-      setShown(op === "rotate");
-    } catch (e) {
-      setError(errorText(e));
-    }
-  };
+  }, [call, setFeed]);
+  useEffect(() => {
+    // Reading the brand's visits when the page opens is the point of this effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+
+  if (!feed) return error ? <ErrorNote error={error} onRetry={() => void load()} /> : <Thinking text="Reading your visitors..." />;
+  const live = !!feed.site?.seen_at || feed.visits.length > 0;
+
+  if (!live || adding)
+    return (
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="aw-h2">Visitors</h1>
+          {adding ? (
+            <Button variant="secondary" size="sm" onClick={() => setAdding(false)}>
+              Go back to visits
+            </Button>
+          ) : null}
+        </div>
+        {error ? <ErrorNote error={error} /> : null}
+        {canEdit ? (
+          <Setup
+            feed={feed}
+            brandDomain={brand.domain}
+            call={call}
+            onSite={(site) => setFeed({ ...feed, site })}
+            onLive={() => {
+              setAdding(false);
+              void load();
+            }}
+          />
+        ) : (
+          <Card>
+            <EmptyScreen drawing="visitors" title="See which companies visit your site" fill={false}>
+              An editor on your team can add the tag, then you&apos;ll see the companies that visit.
+            </EmptyScreen>
+          </Card>
+        )}
+        <AiCrawlers auth={auth} brand={brand} days={days} />
+      </div>
+    );
 
   return (
-    <SidePanel
-      kicker="Visitors"
-      title="Visitor ID"
-      onClose={onClose}
-      footer={
-        canEdit ? (
-          <Button variant="primary" onClick={save} disabled={busy}>
-            {busy ? "Saving..." : "Save changes"}
-          </Button>
-        ) : null
-      }
-    >
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-3">
-          <Toggle on={companies} onChange={setCompanies} disabled={!canEdit} title="Companies">
-            Match visitors to the company that owns their network. Phone, home, VPN and cloud networks are never matched.
-          </Toggle>
-          {companies && !data.vendor.ready ? <ErrorNote error="Company matching needs IPINFO_TOKEN on the server. Until it's added, only work emails name a company." /> : null}
-          {companies && data.vendor.ready && !data.vendor.companyData ? (
-            <p className="aw-small">Your IPinfo plan has no company data, so companies come from work emails and from networks your own known visitors use.</p>
+    <>
+      <Visits
+        visits={visitsFrom(feed.visits)}
+        site={feed.site}
+        busy={busy}
+        error={error}
+        canEdit={canEdit}
+        onRefresh={() => void load()}
+        onShowTag={() => setTagOpen(true)}
+        onChangeSite={() => setAdding(true)}
+      />
+      <div className="mt-5">
+        <AiCrawlers auth={auth} brand={brand} days={days} />
+      </div>
+      {tagOpen && feed.site ? <TagPanel feed={feed} site={feed.site} onClose={() => setTagOpen(false)} /> : null}
+    </>
+  );
+}
+
+// ─────────────── setup ───────────────
+
+// One question per screen under a progress bar, with Back at the top: your site, what it's built with, how the tag
+// goes in, then the tag (or the email to a developer), then a check that the tag is live.
+
+type Screen = "site" | "built" | "how" | "copy" | "developer" | "live";
+const PROGRESS: Record<Screen, number> = { site: 15, built: 35, how: 55, copy: 75, developer: 75, live: 95 };
+const BACK: Record<Screen, Screen | null> = { site: null, built: "site", how: "built", copy: "how", developer: "how", live: "how" };
+
+function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandDomain: string; call: Call; onSite: (s: Site) => void; onLive: () => void }) {
+  const [screen, setScreen] = useState<Screen>(feed.site ? "built" : "site");
+  const [domain, setDomain] = useState(feed.site?.domain ?? brandDomain ?? "");
+  const [platform, setPlatform] = useState("other");
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [note, setNote] = useState("");
+  const typed = cleanDomain(domain);
+  const site = feed.site;
+  const tag = site ? snippetFor(window.location.origin, feed.websiteId, site.domain, site.key) : "";
+  const p = PLATFORMS.find((x) => x.id === platform) ?? PLATFORMS[PLATFORMS.length - 1];
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setErr("");
+    try {
+      await fn();
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const go = (s: Screen) => {
+    setErr("");
+    setNote("");
+    setScreen(s);
+  };
+  const back = BACK[screen];
+
+  const saveSite = () =>
+    run(async () => {
+      const out = await call({ action: "site", domain: typed });
+      onSite(out.site as Site);
+      go("built");
+    });
+  const check = () =>
+    run(async () => {
+      const out = await call({ action: "check" });
+      if (out.found) {
+        toast(`The tag is live on ${site?.domain}`);
+        onLive();
+      } else setNote(typeof out.error === "string" ? out.error : `We didn't find the tag on ${site?.domain} yet. Publishing can take a few minutes, so try again shortly.`);
+    });
+  const sendMail = () =>
+    run(async () => {
+      const out = await call({ action: "developer", email });
+      setSentTo(String(out.sent ?? email));
+    });
+
+  return (
+    <Card>
+      <div className="mx-auto flex w-full max-w-[560px] flex-col gap-6 py-4">
+        <div className="flex items-center gap-3">
+          {back ? (
+            <IconButton label="Go back" onClick={() => go(back)}>
+              ←
+            </IconButton>
           ) : null}
-          <Toggle on={people} onChange={setPeople} disabled={!canEdit} title="People">
-            Read the email from forms visitors send, and sign-ins your site passes to arrowsterr(&quot;identify&quot;). No other field ever leaves the page.
-          </Toggle>
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label="Setup" aria-valuenow={PROGRESS[screen]} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full bg-brand transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${PROGRESS[screen]}%` }} />
+          </div>
         </div>
 
-        <Field label="Your team's email domains" hint={`${own} always counts as your team. Your team's visits are kept apart, so they never look like buyers.`}>
-          <ChipsInput values={teamDomains} onChange={setTeam} label="Team domains" placeholder="Add a domain" empty="agency.com" max={19} disabled={!canEdit} />
-        </Field>
-
-        {blocked.length ? (
-          <Field label="Networks marked as the wrong company" hint="Remove one to match it again.">
-            <ChipsInput values={blocked} onChange={(next) => setBlocked(next.filter((n) => blocked.includes(n)))} label="Blocked networks" disabled={!canEdit} />
-          </Field>
-        ) : null}
-
-        {canEdit && people ? (
-          <Field label="Sign-in secret" hint="Sign your users' emails on your server, so a sign-in counts as Verified. Without a signature it counts as Unverified.">
-            <span className="flex flex-wrap items-center gap-2">
-              {secret ? secret.secret ? <Tag tone="pos">Set</Tag> : <Tag tone="muted">Not set</Tag> : null}
-              {secret?.old ? <Tag tone="warn">Old secret still works</Tag> : null}
-              {secret?.secret ? (
-                <Button variant="ghost" size="sm" onClick={() => setShown(!shown)}>
-                  {shown ? "Hide secret" : "Show secret"}
-                </Button>
-              ) : null}
-              {secret?.old ? (
-                <Button variant="ghost" size="sm" onClick={() => rotate("drop_old")}>
-                  Stop old secret
-                </Button>
-              ) : null}
-              <Button variant="secondary" size="sm" onClick={() => rotate("rotate")} disabled={!secret}>
-                {secret?.secret ? "Make new secret" : "Make secret"}
+        {screen === "site" ? (
+          <Step title="What's your site?" sub="You'll see every company that visits it, the pages they read and who filled in your forms.">
+            <Field label="Domain" htmlFor="visitors-domain">
+              <span className="flex items-center gap-2">
+                {typed ? <Logo domain={typed} size={20} /> : null}
+                <Input id="visitors-domain" value={domain} placeholder="acme.com" onChange={(e) => setDomain(e.target.value)} onKeyDown={(e) => e.key === "Enter" && typed && void saveSite()} />
+              </span>
+            </Field>
+            <span>
+              <Button variant="primary" disabled={!typed || busy} onClick={() => void saveSite()}>
+                Continue
               </Button>
             </span>
-            {secret?.secret && shown ? (
-              <div className="mt-2 flex flex-col gap-3">
-                <div className="flex items-center gap-3 rounded-aw bg-surface-2 p-3">
-                  <code className="min-w-0 flex-1 break-all font-mono text-[12px]">ARROWSTERR_IDENTIFY_SECRET={secret.secret}</code>
-                  <Copy text={`ARROWSTERR_IDENTIFY_SECRET=${secret.secret}`} label="Copy secret" />
-                </div>
-                <div className="flex flex-col gap-2 rounded-aw bg-surface-2 p-3">
-                  <pre className="overflow-auto font-mono text-[11.5px] leading-relaxed">{serverSnippet(data.websiteId)}</pre>
-                  <span>
-                    <Copy text={serverSnippet(data.websiteId)} />
-                  </span>
-                </div>
-              </div>
-            ) : null}
-          </Field>
-        ) : null}
-
-        {companies || people ? (
-          <Field label="Privacy policy" hint="Add this to your privacy policy, after the paragraph about Arrowsterr's analytics.">
-            <div className="flex flex-col gap-2 rounded-aw bg-surface-2 p-3">
-              <p className="text-[13px] text-ink">{PRIVACY_NOTE(people)}</p>
-              <span>
-                <Copy text={PRIVACY_NOTE(people)} label="Copy text" />
-              </span>
+          </Step>
+        ) : screen === "built" ? (
+          <Step title={`What's ${site?.domain ?? "your site"} built with?`}>
+            <div className="flex flex-wrap gap-2">
+              {PLATFORMS.map((x) => (
+                <Chip key={x.id} on={platform === x.id} onClick={() => setPlatform(x.id)}>
+                  {x.label}
+                </Chip>
+              ))}
             </div>
-          </Field>
+            <span>
+              <Button variant="primary" onClick={() => go("how")}>
+                Continue
+              </Button>
+            </span>
+          </Step>
+        ) : screen === "how" ? (
+          <Step title="How should the tag go in?">
+            <Choice icon="code" title="Add it yourself" sub={`Copy one line into ${p.id === "other" ? "your site's header" : p.label}.`} onClick={() => go("copy")} />
+            <Choice icon="send" title="Send it to your developer" sub="We'll email them the tag and where it goes." onClick={() => go("developer")} />
+          </Step>
+        ) : screen === "copy" ? (
+          <Step title={`Add the tag to ${p.id === "other" ? "your site" : p.label}`}>
+            <div className="flex flex-col gap-3 rounded-aw-lg bg-surface-2 p-4 sm:flex-row sm:items-center">
+              <code className="min-w-0 flex-1 font-mono text-[12px] leading-relaxed [overflow-wrap:anywhere] text-ink">{tag}</code>
+              <Copy text={tag} />
+            </div>
+            {feed.websiteId ? <p className="aw-small">Already have the Arrowsterr tag? Swap it for this one, so analytics and Visitors share one line.</p> : null}
+            <ol className="flex flex-col gap-2.5">
+              {p.steps.map((s, i) => (
+                <li key={s} className="flex gap-3 text-[13px] text-body">
+                  <span className="aw-num flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[12px] text-ink">{i + 1}</span>
+                  <span className="pt-0.5">{s}</span>
+                </li>
+              ))}
+            </ol>
+            <span>
+              <Button variant="primary" onClick={() => go("live")}>
+                Continue
+              </Button>
+            </span>
+          </Step>
+        ) : screen === "developer" ? (
+          <Step title="Who adds code to your site?">
+            {sentTo ? (
+              <p className="text-[13px] text-body">Sent to {sentTo}. Once they&apos;ve added it, check that it&apos;s live.</p>
+            ) : (
+              <Field label="Their email" htmlFor="visitors-dev">
+                <Input id="visitors-dev" type="email" value={email} placeholder="dev@acme.com" onChange={(e) => setEmail(e.target.value)} />
+              </Field>
+            )}
+            <span>
+              {sentTo ? (
+                <Button variant="primary" onClick={() => go("live")}>
+                  Continue
+                </Button>
+              ) : (
+                <Button variant="primary" disabled={!email.includes("@") || busy} onClick={() => void sendMail()}>
+                  Send email
+                </Button>
+              )}
+            </span>
+          </Step>
+        ) : (
+          <Step title="Check the tag is live">
+            <p className="flex items-center gap-2 text-[13px] text-body">
+              <Beacon />
+              {site?.domain}
+            </p>
+            <span className="flex flex-wrap gap-2">
+              <Button variant="primary" disabled={busy} onClick={() => void check()}>
+                {busy ? "Checking..." : "Check now"}
+              </Button>
+              <a className={buttonClass("secondary")} href={`https://${site?.domain}`} target="_blank" rel="noreferrer">
+                Open {site?.domain}
+              </a>
+            </span>
+            {note ? <p className="text-[13px] text-muted">{note}</p> : null}
+          </Step>
+        )}
+        {err ? (
+          <p className="text-[13px] text-neg" role="alert">
+            {err}
+          </p>
         ) : null}
+      </div>
+    </Card>
+  );
+}
 
-        {error ? <ErrorNote error={error} /> : null}
+function Step({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="aw-h3">{title}</h2>
+        {sub ? <p className="text-[13px] text-muted">{sub}</p> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Choice({ icon, title, sub, onClick }: { icon: string; title: string; sub: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex items-center gap-3 rounded-aw-lg bg-paper p-4 text-left shadow-aw hover:bg-surface-2">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-aw bg-surface-2 text-ink">
+        <NavIcon name={icon} />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-[13px] font-medium text-ink">{title}</span>
+        <span className="text-[12px] text-muted">{sub}</span>
+      </span>
+    </button>
+  );
+}
+
+/** The green live dot. It holds still under reduced motion. */
+function Beacon() {
+  return (
+    <span className="relative flex size-2" aria-hidden="true">
+      <span className="absolute inline-flex size-full animate-ping rounded-full bg-pos opacity-60 motion-reduce:animate-none" />
+      <span className="relative inline-flex size-2 rounded-full bg-pos" />
+    </span>
+  );
+}
+
+function TagPanel({ feed, site, onClose }: { feed: Feed; site: Site; onClose: () => void }) {
+  const tag = snippetFor(window.location.origin, feed.websiteId, site.domain, site.key);
+  return (
+    <SidePanel title="Arrowsterr tag" kicker={site.domain} onClose={onClose} narrow>
+      <div className="flex flex-col gap-3">
+        <code className="rounded-aw-lg bg-surface-2 p-4 font-mono text-[12px] leading-relaxed [overflow-wrap:anywhere] text-ink">{tag}</code>
+        <span>
+          <Copy text={tag} />
+        </span>
       </div>
     </SidePanel>
   );
 }
 
-/** Connect the website: add it to tracking, then the code to paste and the steps for each site builder. */
-function InstallPanel({ call, domain, onClose, onDone }: { call: Call; domain: string; onClose: () => void; onDone: () => void }) {
-  const [websiteId, setWebsiteId] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    let live = true;
-    call({ action: "connect" })
-      .then((d) => live && setWebsiteId(String(d.websiteId)))
-      .catch((e) => live && setError(errorText(e)));
-    return () => {
-      live = false;
-    };
-  }, [call]);
-  return (
-    <SidePanel
-      kicker="Visitors"
-      title="Install code"
-      onClose={onClose}
-      footer={
-        <Button
-          variant="primary"
-          onClick={() => {
-            onDone();
-            onClose();
-          }}
-        >
-          Check for visits
+// ─────────────── the visits ───────────────
+
+function Visits({
+  visits,
+  site,
+  busy,
+  error,
+  canEdit,
+  onRefresh,
+  onShowTag,
+  onChangeSite,
+}: {
+  visits: Visit[];
+  site: Site | null;
+  busy: boolean;
+  error: string;
+  canEdit: boolean;
+  onRefresh: () => void;
+  onShowTag: () => void;
+  onChangeSite: () => void;
+}) {
+  const [viewKey, setViewKey] = useState<ViewKey>("accounts");
+  const [show, setShow] = useState<Show>("all");
+  const [stage, setStage] = useState<StageShow>("all");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [openDomain, setOpenDomain] = useState<string | null>(null);
+
+  // Scores are worked out at the newest moment on screen, so they move only when a visit or a form fill lands.
+  const accounts = useMemo(() => {
+    const now = visits.reduce((m, v) => Math.max(m, v.last, v.person?.at ?? 0), 0);
+    return now ? buildAccounts(visits, now) : [];
+  }, [visits]);
+  const open = visits.find((v) => v.id === openId) ?? null;
+  const openAccount = accounts.find((a) => a.domain === openDomain) ?? null;
+  const countStage = (s: Stage) => accounts.filter((a) => a.stage === s).length;
+  const people = new Set(visits.filter((v) => v.person).map((v) => v.person!.email)).size;
+
+  const head = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <span className="flex flex-wrap items-center gap-3">
+        <h1 className="aw-h2">Visitors</h1>
+        {site ? (
+          <span className="flex items-center gap-2 text-[12px] text-muted">
+            <Beacon />
+            {site.domain}
+          </span>
+        ) : null}
+      </span>
+      <span className="flex flex-wrap gap-2">
+        <Button variant="secondary" size="sm" disabled={busy} onClick={onRefresh}>
+          {busy ? "Refreshing..." : "Refresh"}
         </Button>
-      }
-    >
-      {error ? <ErrorNote error={error} /> : websiteId ? <InstallGuide snippet={snippetFor(window.location.origin, websiteId, domain)} platform="other" /> : <Thinking text="Getting your code..." />}
+        {canEdit ? (
+          <>
+            <Button variant="secondary" size="sm" onClick={onShowTag}>
+              Show the tag
+            </Button>
+            <Button variant="ghost" size="sm" onClick={onChangeSite}>
+              Change site
+            </Button>
+          </>
+        ) : null}
+      </span>
+    </div>
+  );
+
+  if (!visits.length)
+    return (
+      <div className="flex flex-col gap-5">
+        {head}
+        <Card>
+          <div className="flex flex-col items-center gap-2 py-16 text-center" role="status">
+            <span className="flex items-center gap-2 text-[14px] font-medium text-ink">
+              <Beacon />
+              Listening for visits
+            </span>
+            <p className="text-[12px] text-muted">{site?.domain}</p>
+          </div>
+        </Card>
+      </div>
+    );
+
+  const visitCols: Col<Visit>[] = [
+    {
+      id: "visitor",
+      label: "Visitor",
+      type: "text",
+      value: nameOf,
+      width: 280,
+      cell: (v) => (
+        <span className="flex min-w-0 items-center gap-2">
+          <VisitorMark v={v} />
+          <span className={`min-w-0 break-words ${v.company || v.person ? "text-ink" : "text-muted"}`}>{nameOf(v)}</span>
+          {v.person ? <Tag tone="pos">Form</Tag> : null}
+        </span>
+      ),
+    },
+    { id: "company", label: "Company", type: "text", value: (v) => v.company?.name ?? "", cell: (v) => (v.person && v.company ? v.company.name : <span className="text-muted">{v.company?.domain ?? "–"}</span>) },
+    { id: "pages", label: "Pages", type: "text", value: (v) => v.pages.map((p) => pageName(p.path)).join(", "), width: 320, cell: (v) => <PagePath paths={v.pages.map((p) => p.path)} /> },
+    { id: "active", label: "Active", type: "number", value: (v) => v.active, cell: (v) => duration(v.active) },
+    { id: "source", label: "Source", type: "list", value: (v) => v.source, cell: (v) => (v.source === "AI" ? <Tag tone="brand">{sourceText(v)}</Tag> : sourceText(v)) },
+    { id: "place", label: "Place", type: "text", value: placeOf },
+    { id: "when", label: "When", type: "date", value: (v) => new Date(v.last).toISOString(), cell: (v) => ago(v.last) },
+  ];
+  const accountCols: Col<Account>[] = [
+    {
+      id: "account",
+      label: "Account",
+      type: "text",
+      value: (a) => a.name,
+      width: 260,
+      cell: (a) => (
+        <span className="flex min-w-0 items-center gap-2">
+          <Logo domain={a.domain} size={18} />
+          <span className="min-w-0 break-words text-ink">{a.name}</span>
+          <span className="text-[12px] text-muted">{a.domain}</span>
+        </span>
+      ),
+    },
+    {
+      id: "score",
+      label: "Score",
+      type: "number",
+      value: (a) => a.score,
+      cell: (a) => (
+        <span className="flex items-center justify-end gap-2">
+          <span className="aw-num text-ink">{a.score}</span>
+          <ScoreBar score={a.score} />
+        </span>
+      ),
+    },
+    { id: "stage", label: "Stage", type: "list", value: (a) => a.stage, options: ["Ready to buy", "Engaged", "Aware"], cell: (a) => <Tag tone={STAGE_TONE[a.stage]}>{a.stage}</Tag> },
+    {
+      id: "people",
+      label: "People",
+      type: "text",
+      value: (a) => a.people.map((p) => p.name).join(", "),
+      cell: (a) => (a.people.length ? a.people.map((p) => p.name).join(", ") : <span className="text-muted">{`${a.unnamed} unnamed`}</span>),
+    },
+    { id: "visits", label: "Visits", type: "number", value: (a) => a.visits },
+    { id: "last", label: "Last seen", type: "date", value: (a) => new Date(a.lastSeen).toISOString(), cell: (a) => ago(a.lastSeen) },
+  ];
+
+  const visitRows = visits.filter((v) => inShow(show, v));
+  const accountRows = accounts.filter((a) => stage === "all" || a.stage === stage);
+
+  return (
+    <div className="flex flex-col gap-5">
+      {head}
+      {error ? <ErrorNote error={error} /> : null}
+      <StatStrip
+        stats={[
+          { label: "Accounts", value: accounts.length.toLocaleString("en-US") },
+          { label: "Visits", value: visits.length.toLocaleString("en-US") },
+          { label: "Known people", value: people.toLocaleString("en-US") },
+          { label: "Ready to buy", value: countStage("Ready to buy").toLocaleString("en-US"), tone: "pos" },
+        ]}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Tabs
+          label="View"
+          value={viewKey}
+          onChange={setViewKey}
+          options={[
+            { id: "accounts", label: <Counted label="Accounts" n={accounts.length} /> },
+            { id: "visits", label: <Counted label="Visits" n={visits.length} /> },
+          ]}
+        />
+        {viewKey === "accounts" ? (
+          <Seg
+            label="Stage"
+            value={stage}
+            onChange={setStage}
+            options={(["all", "Ready to buy", "Engaged", "Aware"] as StageShow[]).map((s) => ({ id: s, label: <Counted label={s === "all" ? "All" : s} n={s === "all" ? accounts.length : countStage(s)} /> }))}
+          />
+        ) : (
+          <Seg label="Show" value={show} onChange={setShow} options={SHOWS.map(([id, label]) => ({ id, label: <Counted label={label} n={visits.filter((v) => inShow(id, v)).length} /> }))} />
+        )}
+      </div>
+      <Card title="Last 30 days">
+        {viewKey === "accounts" ? (
+          accountRows.length ? (
+            <Sheet id="visitors-accounts" label="Accounts" rows={accountRows} cols={accountCols} rowKey={(a) => a.domain} sort={{ key: "score", desc: true }} onOpen={(a) => setOpenDomain(a.domain)} />
+          ) : (
+            <p className="py-6 text-center text-[13px] text-muted">{accounts.length ? "No accounts at this stage." : "No companies yet. Visits from home and phone networks show under Visits."}</p>
+          )
+        ) : visitRows.length ? (
+          <Sheet id="visitors-visits" label="Visits" rows={visitRows} cols={visitCols} rowKey={(v) => v.id} sort={{ key: "when", desc: true }} onOpen={(v) => setOpenId(v.id)} />
+        ) : (
+          <p className="py-6 text-center text-[13px] text-muted">None here yet.</p>
+        )}
+      </Card>
+      {open ? (
+        <VisitPanel
+          key={open.id}
+          v={open}
+          visits={visits}
+          account={accounts.find((a) => a.domain === open.company?.domain)}
+          onOpen={setOpenId}
+          onAccount={(d) => {
+            setOpenId(null);
+            setOpenDomain(d);
+          }}
+          onClose={() => setOpenId(null)}
+        />
+      ) : null}
+      {openAccount ? (
+        <AccountPanel
+          key={openAccount.domain}
+          a={openAccount}
+          onVisit={(id) => {
+            setOpenDomain(null);
+            setOpenId(id);
+          }}
+          onClose={() => setOpenDomain(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function Counted({ label, n }: { label: string; n: number }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {label}
+      <span className="aw-num text-[12px] text-muted">{n}</span>
+    </span>
+  );
+}
+
+function Logo({ domain, size }: { domain: string; size: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={favicon(domain)} alt="" width={size} height={size} className="shrink-0 rounded-aw-xs" />;
+}
+
+function VisitorMark({ v }: { v: Visit }) {
+  if (v.company) return <Logo domain={v.company.domain} size={18} />;
+  return (
+    <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted" aria-hidden="true">
+      <NavIcon name={v.person ? "user" : "pin"} />
+    </span>
+  );
+}
+
+function ScoreBar({ score }: { score: number }) {
+  return (
+    <span className="inline-block h-1 w-12 shrink-0 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+      <span className="block h-full rounded-full bg-ink" style={{ width: `${score}%` }} />
+    </span>
+  );
+}
+
+/** Pages as names with arrows between; buying pages (pricing, demo, compare) in full ink with a target. */
+function PagePath({ paths }: { paths: string[] }) {
+  return (
+    <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[12px]" title={paths.map(pageName).join(", ")}>
+      {paths.map((p, i) => (
+        <span key={`${p}${i}`} className="inline-flex items-center gap-1">
+          {i ? <span className="text-faint">›</span> : null}
+          <span className={isIntent(p) ? "font-medium text-ink" : "text-muted"}>
+            {isIntent(p) ? "◎ " : ""}
+            {pageName(p)}
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// ─────────────── one visit ───────────────
+
+function VisitPanel({ v, visits, account, onOpen, onAccount, onClose }: { v: Visit; visits: Visit[]; account?: Account; onOpen: (id: string) => void; onAccount: (domain: string) => void; onClose: () => void }) {
+  const related = relatedVisits(v, visits);
+  const now = visits.reduce((m, x) => Math.max(m, x.last), v.last);
+  return (
+    <SidePanel title={nameOf(v)} kicker={v.person ? (v.company?.name ?? "Visit") : "Visit"} onClose={onClose}>
+      <div className="flex flex-col gap-8">
+        {account ? <LeadScore a={account} onOpen={() => onAccount(account.domain)} /> : null}
+        <p className="rounded-aw-lg bg-surface-2 p-5 text-[14px] leading-6 text-ink">{storyOf(v)}</p>
+        <Section title="About">
+          {v.person ? (
+            <Prop name="Email" icon="send">
+              {v.person.email}
+            </Prop>
+          ) : null}
+          <Prop name="Company" icon="briefcase">
+            {v.company ? (
+              <a href={`https://${v.company.domain}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 hover:underline">
+                <Logo domain={v.company.domain} size={16} />
+                {v.company.name}
+              </a>
+            ) : (
+              <span className="text-muted">Not known</span>
+            )}
+          </Prop>
+          {placeOf(v) ? (
+            <Prop name="Place" icon="pin">
+              {placeOf(v)}
+            </Prop>
+          ) : null}
+          <Prop name="Source" icon="compass">
+            {v.source === "Direct" ? "Came straight to the site" : cameFrom(v) || v.source}
+          </Prop>
+          <Prop name="Visited" icon="clock">
+            {`${dayLabel(v.at, now)}, ${clock(v.at)}`}
+          </Prop>
+        </Section>
+        <Section title="Pages" count={v.pages.length}>
+          <PageTrail v={v} />
+        </Section>
+        {related.length ? (
+          <Section title={v.company ? `Other visits from ${v.company.name}` : "Other visits"} count={related.length}>
+            <ul className="flex flex-col">
+              {related.map((x) => (
+                <li key={x.id} className="border-b border-rule-faint last:border-0">
+                  <button type="button" onClick={() => onOpen(x.id)} className="flex w-full items-start justify-between gap-4 py-3 text-left hover:bg-surface-2">
+                    <span className="flex min-w-0 flex-col gap-1">
+                      <span className="text-[13px] text-ink">
+                        {x.person?.name ?? "Someone"}
+                        <span className="ml-1.5 text-muted">{x.source === "Direct" ? "came directly" : `from ${cameFrom(x) || x.source}`}</span>
+                      </span>
+                      <PagePath paths={x.pages.slice(0, 4).map((p) => p.path)} />
+                    </span>
+                    <span className="aw-num shrink-0 text-[12px] text-muted">{dayLabel(x.at, now)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        ) : null}
+      </div>
     </SidePanel>
+  );
+}
+
+function Section({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="aw-label flex items-center gap-2">
+        {title}
+        {count !== undefined ? <span className="aw-num text-faint">{count}</span> : null}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+type TrailStep = { kind: "page"; path: string; at: number; stay: number | null } | { kind: "form"; page: string; at: number };
+
+/** The visit in order: each page with the time spent on it, and the form fill where it happened. */
+function PageTrail({ v }: { v: Visit }) {
+  const steps: TrailStep[] = v.pages.map((p, i) => {
+    const next = v.pages[i + 1];
+    return { kind: "page" as const, path: p.path, at: p.at, stay: next ? Math.max(0, Math.round((next.at - p.at) / 1000)) : null };
+  });
+  if (v.person) {
+    const filled = v.person.at;
+    const at = steps.findIndex((x) => x.at > filled);
+    steps.splice(at < 0 ? steps.length : at, 0, { kind: "form", page: v.person.page, at: filled });
+  }
+  return (
+    <ol className="flex flex-col">
+      {steps.map((x, i) => (
+        <li key={`${x.kind}${x.at}${i}`} className="flex items-start gap-3 border-b border-rule-faint py-2.5 last:border-0">
+          <span className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full ${x.kind === "form" ? "bg-brand text-white" : "bg-surface-2 text-muted"}`} aria-hidden="true">
+            <NavIcon name={x.kind === "form" ? "note" : isIntent(x.path) ? "target" : "doc"} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {x.kind === "form" ? (
+              <span className="text-[13px] font-medium text-ink">Filled {formName(x.page)}</span>
+            ) : (
+              <>
+                <span className={`text-[13px] text-ink ${isIntent(x.path) ? "font-medium" : ""}`}>{pageName(x.path)}</span>
+                {x.path === "/" ? null : <span className="text-[12px] [overflow-wrap:anywhere] text-faint">{x.path}</span>}
+              </>
+            )}
+          </span>
+          <span className="aw-num flex shrink-0 flex-col items-end gap-0.5 text-[12px]">
+            <span className="text-muted">{clock(x.at)}</span>
+            {x.kind === "page" && x.stay !== null ? <span className="text-faint">{duration(x.stay)}</span> : null}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// ─────────────── accounts ───────────────
+
+/** A score out of 100 as a ring, with the number inside. */
+function ScoreRing({ score, size = 96 }: { score: number; size?: number }) {
+  const stroke = 8;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }} role="img" aria-label={`Score ${score} out of 100`}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-surface-2" />
+        {score > 0 ? <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${(Math.min(100, score) / 100) * c} ${c}`} className="stroke-ink" /> : null}
+      </svg>
+      <span className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="aw-num text-[26px] leading-none font-semibold text-ink">{score}</span>
+        <span className="aw-num mt-1 text-[11px] text-faint">/100</span>
+      </span>
+    </span>
+  );
+}
+
+const RULE_ICON: Record<string, string> = { demoForm: "calendar", form: "note", demo: "target", pricing: "dollar", people: "user", compare: "swap", return: "clock", ai: "spark", read: "doc" };
+
+/** Lead scoring: the ring on top, then every rule with what it gave, so the number explains itself. */
+function LeadScore({ a, onOpen, named = true }: { a: Account; onOpen?: () => void; named?: boolean }) {
+  const diff = a.score - a.scoreWeekAgo;
+  return (
+    <Section title="Lead scoring">
+      <div className="rounded-aw-lg shadow-aw">
+        <div className="flex flex-wrap items-center gap-6 p-5">
+          <ScoreRing score={a.score} />
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+            {named ? (
+              <span className="flex min-w-0 items-center gap-2">
+                <Logo domain={a.domain} size={20} />
+                <span className="text-[15px] font-semibold break-words text-ink">{a.name}</span>
+              </span>
+            ) : null}
+            <span className="flex flex-wrap items-center gap-2">
+              <Tag tone={STAGE_TONE[a.stage]}>{a.stage}</Tag>
+              {diff ? (
+                <span className="aw-num text-[12px] text-muted" title={`${a.scoreWeekAgo} a week ago`}>
+                  {`${diff > 0 ? "↑" : "↓"} ${Math.abs(diff)} this week`}
+                </span>
+              ) : null}
+            </span>
+            {onOpen ? (
+              <Button variant="ghost" size="sm" onClick={onOpen}>
+                Open account
+              </Button>
+            ) : null}
+          </div>
+        </div>
+        <ul className="flex flex-col border-t border-rule-faint px-5 py-1">
+          {criteriaOf(a.reasons).map((r) => {
+            const on = r.points > 0;
+            return (
+              <li key={r.rule} className="flex min-h-10 items-center gap-3 border-b border-rule-faint last:border-0">
+                <span className={`flex size-6 shrink-0 items-center justify-center rounded-aw ${on ? "bg-surface-2 text-ink" : "text-faint"}`} aria-hidden="true">
+                  <NavIcon name={RULE_ICON[r.rule]} />
+                </span>
+                <span className={`min-w-0 flex-1 text-[13px] ${on ? "text-ink" : "text-faint"}`}>
+                  {r.label}
+                  {r.count > 1 ? <span className="aw-num ml-2 text-muted">{`${r.count} times`}</span> : null}
+                </span>
+                <span className={`aw-num text-[13px] ${on ? "font-semibold text-ink" : "text-faint"}`}>{on ? `+${r.points}` : "0"}</span>
+              </li>
+            );
+          })}
+          {a.capped ? <li className="py-2 text-[12px] text-muted">Capped at 100</li> : null}
+        </ul>
+      </div>
+    </Section>
+  );
+}
+
+const touchText = (t: Touch) =>
+  t.kind === "form" ? `Filled ${formName(t.page ?? "/")}` : t.source === "Direct" || !t.source ? "Visited directly" : `Visited from ${cameFrom({ source: t.source, referrer: t.referrer ?? "" }) || t.source}`;
+
+type AccountTab = "overview" | "score" | "journey" | "people";
+
+function AccountPanel({ a, onVisit, onClose }: { a: Account; onVisit: (id: string) => void; onClose: () => void }) {
+  const [tab, setTab] = useState<AccountTab>("overview");
+  const now = a.lastSeen;
+  const channels = [...new Set(a.touches.filter((t) => t.kind === "visit").map((t) => sourceText({ source: t.source ?? "Direct", referrer: t.referrer ?? "" })))];
+  const touch = (t: Touch | null) => (t ? `${touchText(t)}, ${dayLabel(t.at, now)}` : <span className="text-muted">Not a lead yet</span>);
+  return (
+    <SidePanel title={a.name} kicker={[a.domain, placeOf(a)].filter(Boolean).join(", ")} onClose={onClose}>
+      <div className="flex flex-col gap-5">
+        <span className="flex items-center gap-2">
+          <Logo domain={a.domain} size={20} />
+          <Tag tone={STAGE_TONE[a.stage]}>{a.stage}</Tag>
+        </span>
+        <Tabs
+          label="Account"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { id: "overview", label: "Overview" },
+            { id: "score", label: "Score" },
+            { id: "journey", label: <Counted label="Journey" n={a.touches.length} /> },
+            { id: "people", label: <Counted label="People" n={a.people.length} /> },
+          ]}
+        />
+        {tab === "overview" ? (
+          <div className="flex flex-col">
+            <Prop name="Score" icon="gauge">
+              <span className="aw-num font-medium">{a.score}</span>
+            </Prop>
+            <Prop name="People" icon="user">
+              {a.people.length ? a.people.map((p) => p.name).join(", ") : <span className="text-muted">No names yet</span>}
+            </Prop>
+            <Prop name="Visits" icon="eye">
+              <span>
+                {a.visits}
+                {a.unnamed ? <span className="text-muted">{a.unnamed === a.visits ? ", all unnamed" : `, ${a.unnamed} unnamed`}</span> : null}
+              </span>
+            </Prop>
+            <Prop name="First touch" icon="compass">
+              {touch(a.firstTouch)}
+            </Prop>
+            <Prop name="Lead from" icon="note">
+              {touch(a.leadFrom)}
+            </Prop>
+            <Prop name="Channels" icon="chain">
+              {channels.join(", ")}
+            </Prop>
+            <Prop name="Last seen" icon="clock">
+              {ago(a.lastSeen)}
+            </Prop>
+          </div>
+        ) : tab === "score" ? (
+          <LeadScore a={a} named={false} />
+        ) : tab === "journey" ? (
+          <Journey a={a} onVisit={onVisit} />
+        ) : (
+          <People a={a} />
+        )}
+      </div>
+    </SidePanel>
+  );
+}
+
+type Row = { kind: "touch"; t: Touch } | { kind: "milestone"; m: Milestone };
+
+/** Every touch in order, one row each, with a row where the account crossed a line. A touch opens its visit. */
+function Journey({ a, onVisit }: { a: Account; onVisit: (id: string) => void }) {
+  const now = a.lastSeen;
+  const rows: Row[] = [...a.touches.map((t) => ({ kind: "touch" as const, t })), ...a.milestones.filter((m) => m.label !== "First visit").map((m) => ({ kind: "milestone" as const, m }))].sort(
+    (x, y) => (x.kind === "touch" ? x.t.at : x.m.at) - (y.kind === "touch" ? y.t.at : y.m.at) || (x.kind === "milestone" ? 1 : -1),
+  );
+  return (
+    <table className="aw-table">
+      <thead>
+        <tr>
+          <th>When</th>
+          <th>Touch</th>
+          <th>Who</th>
+          <th>Pages</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) =>
+          r.kind === "milestone" ? (
+            <tr key={`m-${r.m.label}`} className="bg-surface-2">
+              <td className="text-[12px] text-muted">{dayLabel(r.m.at, now)}</td>
+              <td className="font-medium text-ink" colSpan={3}>
+                {r.m.label}
+              </td>
+            </tr>
+          ) : (
+            <tr key={r.t.id} className="cursor-pointer hover:bg-surface-2" onClick={() => onVisit(r.t.visitId)}>
+              <td className="aw-num text-[12px] whitespace-nowrap text-muted">{`${dayLabel(r.t.at, now)}, ${clock(r.t.at)}`}</td>
+              <td className="text-ink">{touchText(r.t)}</td>
+              <td className={r.t.who ? "text-body" : "text-muted"}>{r.t.who ?? "Unnamed"}</td>
+              <td>{r.t.pages?.length ? <PagePath paths={r.t.pages} /> : null}</td>
+            </tr>
+          ),
+        )}
+      </tbody>
+    </table>
+  );
+}
+
+/** The people at the account who gave their email, and what each did. */
+function People({ a }: { a: Account }) {
+  if (!a.people.length) return <p className="text-[13px] text-muted">No names yet. A name shows once someone from {a.name} fills in a form on your site.</p>;
+  return (
+    <table className="aw-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th className="text-right">Touches</th>
+          <th className="text-right">Last seen</th>
+        </tr>
+      </thead>
+      <tbody>
+        {a.people.map((p) => {
+          const theirs = a.touches.filter((t) => t.who === p.name);
+          return (
+            <tr key={p.email}>
+              <td className="font-medium text-ink">{p.name}</td>
+              <td className="[overflow-wrap:anywhere] text-body">{p.email}</td>
+              <td className="aw-num text-right">{theirs.length}</td>
+              <td className="text-right text-[12px] whitespace-nowrap text-muted">{theirs.length ? ago(theirs.at(-1)!.at) : ""}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
