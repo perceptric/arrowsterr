@@ -1,11 +1,20 @@
 "use client";
 
-// Plan & Create › Writer: Zippie, full width, as the content writer. It picks from the Calendar (pick_content), writes
-// outlines and articles (write-outline, write-article) and shows each piece as a card that updates as it's written.
-// Autopilot writes on a schedule from the same Calendar; its settings live on the brand's site (contentPicks.ts).
+// Plan & Create › Writer: the brand's AI writer and its settings, laid out like an agent's training pages. Write is
+// Zippie as the content writer: it picks from the Calendar (pick_content), writes outlines and articles
+// (write-outline, write-article) and shows each piece as a card that updates as it's written. Train holds what the
+// writer works from: the voice and persona, the guidelines, the rules, the writing skills and Knowledge
+// (writerSettings.ts). Autopilot writes on a schedule from the same Calendar; its settings live on the brand's site
+// (contentPicks.ts).
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
+import { settingsCounts } from "@/lib/writerSettings";
+import { BrandGuidelines } from "../BrandGuidelines";
+import { BrandVoiceSettings } from "../BrandVoice";
+import { NavIcon } from "../NavIcon";
+import { WriterPersonaSettings } from "../WriterPersona";
+import { useWriterSettings, WriterKnowledge, WriterRules, WriterSkills } from "../writer/WriterSettings";
 import { AUTOPILOT_OFF, cleanAutopilot, hourLabel, localClock, type Autopilot } from "@/lib/contentPicks";
 import { getWorkspaceSettings, listCalendar, saveSite, type Brand, type CalendarItem, type Site } from "@/lib/db";
 import { putStash } from "@/lib/stash";
@@ -26,6 +35,26 @@ const START: Suggestion[] = [
   { text: "Outline the next 3 posts", skill: "system:write-outline" },
   "What's next on my Calendar?",
 ];
+
+type View = "write" | "voice" | "guidelines" | "rules" | "skills" | "knowledge";
+const TRAIN: { id: Exclude<View, "write">; label: string; icon: string }[] = [
+  { id: "voice", label: "Voice", icon: "voice" },
+  { id: "guidelines", label: "Guidelines", icon: "book" },
+  { id: "rules", label: "Rules", icon: "list" },
+  { id: "skills", label: "Skills", icon: "layers" },
+  { id: "knowledge", label: "Knowledge", icon: "doc" },
+];
+const isView = (v: string | null): v is View => v === "write" || TRAIN.some((t) => t.id === v);
+const readView = (): View => {
+  const v = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("view");
+  return isView(v) ? v : "write";
+};
+function writeView(v: View) {
+  const p = new URLSearchParams(window.location.search);
+  if (v === "write") p.delete("view");
+  else p.set("view", v);
+  window.history.replaceState(null, "", window.location.pathname + (p.size ? `?${p}` : ""));
+}
 
 const cadenceLabel = (a: Autopilot) => (a.cadence === "weekdays" ? "Weekdays" : "Every day");
 
@@ -53,40 +82,86 @@ export function WriterPage({ sb, brand, canEdit, userId, workspaceId }: { sb: Su
   const auto = cleanAutopilot(site?.profile.autopilot);
   const status = auto.on ? `${cadenceLabel(auto)}, ${hourLabel(auto.hour)}` : "Off";
 
+  const [view, setView] = useState<View>(readView);
+  const pick = (v: View) => {
+    setView(v);
+    writeView(v);
+  };
+  const cfg = useWriterSettings(sb, brand, workspaceId);
+  const counts = cfg.settings ? settingsCounts(cfg.settings, z.lib.knowledge.filter((d) => d.scope === "workspace").length) : null;
+  const count = (id: View) => (counts && (id === "rules" || id === "skills" || id === "knowledge") ? counts[id] : null);
+
   return (
     <div className="flex flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="aw-h2 mb-0">Writer</h1>
         <span className="flex items-center gap-2">
           <Button variant="secondary" size="sm" disabled={!site} onClick={() => setEditing(true)}>
-          <span className={`inline-block h-2 w-2 rounded-full ${auto.on ? "bg-pos" : "bg-faint"}`} aria-hidden="true" />
-          Autopilot · {status}
+            <span className={`inline-block h-2 w-2 rounded-full ${auto.on ? "bg-pos" : "bg-faint"}`} aria-hidden="true" />
+            Autopilot · {status}
           </Button>
-          {z.messages.length ? (
+          {view === "write" && z.messages.length ? (
             <button type="button" className="aw-iconbtn" onClick={z.newChat} aria-label="New chat" title="New chat">
               <Icon d={I.plus} />
             </button>
           ) : null}
         </span>
       </header>
-      <ZippieHome
-        titled
-        hello="What should Zippie write?"
-        intro="Zippie picks from your Calendar, researches the topic, outlines it from what people search and writes the draft."
-        start={START}
-        footer={
-          <>
-            {auto.on ? (
-              <p className="flex items-center gap-2 text-[13px] text-muted">
-                <span className="inline-block h-2 w-2 rounded-full bg-pos" aria-hidden="true" />
-                Autopilot writes {auto.count === 1 ? "1 article" : `${auto.count} articles`} {auto.cadence === "weekdays" ? "every weekday" : "every day"} at {hourLabel(auto.hour)}.
-              </p>
-            ) : null}
-            <NextUp items={items} />
-            <RecentWriting />
-          </>
-        }
-      />
+      <div className="wr-shell">
+        <nav className="wr-nav" aria-label="Writer">
+          <button type="button" aria-current={view === "write" ? "page" : undefined} onClick={() => pick("write")} className={`aw-mod__item ${view === "write" ? "is-on" : ""}`}>
+            <NavIcon name="pen" />
+            Write
+          </button>
+          <span className="wr-nav__label">Train</span>
+          {TRAIN.map((t) => (
+            <button key={t.id} type="button" aria-current={view === t.id ? "page" : undefined} onClick={() => pick(t.id)} className={`aw-mod__item ${view === t.id ? "is-on" : ""}`}>
+              <NavIcon name={t.icon} />
+              <span className="flex-1">{t.label}</span>
+              {count(t.id) !== null ? <span className="wr-nav__count">{count(t.id)}</span> : null}
+            </button>
+          ))}
+        </nav>
+        <div className="wr-main">
+          {view === "write" ? (
+            <ZippieHome
+              titled
+              hello="What should Zippie write?"
+              intro="Zippie picks from your Calendar, researches the topic, outlines it from what people search and writes the draft."
+              start={START}
+              footer={
+                <>
+                  {auto.on ? (
+                    <p className="flex items-center gap-2 text-[13px] text-muted">
+                      <span className="inline-block h-2 w-2 rounded-full bg-pos" aria-hidden="true" />
+                      Autopilot writes {auto.count === 1 ? "1 article" : `${auto.count} articles`} {auto.cadence === "weekdays" ? "every weekday" : "every day"} at {hourLabel(auto.hour)}.
+                    </p>
+                  ) : null}
+                  <NextUp items={items} />
+                  <RecentWriting />
+                </>
+              }
+            />
+          ) : view === "voice" ? (
+            <div className="wr-page">
+              <p className="wr-page__lead">Who&apos;s writing and how they sound. The persona comes from your own site and posts; the voice is the tone, words and reader every article is written for.</p>
+              <WriterPersonaSettings key={`p${brand.id}`} auth={z.auth} brand={brand} canEdit={canEdit} />
+              <BrandVoiceSettings key={brand.id} auth={z.auth} brand={brand} canEdit={canEdit} />
+            </div>
+          ) : view === "guidelines" ? (
+            <div className="wr-page">
+              <p className="wr-page__lead">Your brand&apos;s written rules, links and reference files. The writer reads the rules and links with every brief and draft.</p>
+              <BrandGuidelines key={brand.id} sb={sb} workspaceId={workspaceId} brand={brand} canEdit={canEdit} />
+            </div>
+          ) : view === "rules" ? (
+            <WriterRules api={cfg} canEdit={canEdit} />
+          ) : view === "skills" ? (
+            <WriterSkills api={cfg} canEdit={canEdit} />
+          ) : (
+            <WriterKnowledge api={cfg} canEdit={canEdit} />
+          )}
+        </div>
+      </div>
       {editing && site ? <AutopilotDialog site={site} brand={brand} tz={tz} userId={userId} canEdit={canEdit} sb={sb} onClose={() => setEditing(false)} /> : null}
     </div>
   );

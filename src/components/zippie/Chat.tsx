@@ -14,6 +14,10 @@ import { Button, ErrorNote } from "../ui";
 // what's on screen; sending opens Zippie as a panel on the right that stays open from page to page. The Zippie page
 // shows the same chat full width.
 
+/** A link can carry a question to type into Zippie's box: /home?ask=<words>. Emails use it ("Meet Zippie"). */
+const ASK_PARAM = "ask";
+const readAsk = () => (typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get(ASK_PARAM) ?? "").slice(0, 500));
+
 /** What to suggest on each page, by the page's name in the sidebar. */
 const SUGGEST: Record<string, string[]> = {
   Drafts: ["Run the anti-AI review on this draft", "Link this post from older posts", "Proofread this draft"],
@@ -245,6 +249,14 @@ export function ZippieHome({
   nudge = false,
 }: { hello?: string; intro?: string; start?: Suggestion[]; footer?: React.ReactNode; /** The page has its own H1, so the greeting is an H2. */ titled?: boolean; /** Home: ask for a missing integration on top of the chat box. */ nudge?: boolean } = {}) {
   const z = useZippie();
+  // The question a link carried goes into the box once, and leaves the address so a reload doesn't bring it back.
+  const [ask] = useState(readAsk);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has(ASK_PARAM)) return;
+    params.delete(ASK_PARAM);
+    window.history.replaceState(null, "", window.location.pathname + (params.size ? `?${params}` : ""));
+  }, []);
   // The page itself scrolls here (no box): the thread sticks to the bottom of the window.
   const page = useRef<HTMLElement | null>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -258,7 +270,7 @@ export function ZippieHome({
         <p className="max-w-md text-center text-[14px] text-muted">{intro}</p>
         <div className="w-full max-w-2xl">
           {nudge ? <ConnectNudge /> : null}
-          <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k, _here, files) => z.send(t, k, { files })} big autoFocus />
+          <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k, _here, files) => z.send(t, k, { files })} big autoFocus initial={ask} />
         </div>
         <div className="zp-sugg">
           {start.map((s) => {

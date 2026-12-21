@@ -8,6 +8,7 @@ import {
   authEmail,
   briefEmail,
   contentPlanEmail,
+  firstDraftEmail,
   firstLookEmail,
   freeAlarmEmail,
   helpEmail,
@@ -15,6 +16,8 @@ import {
   noBrandEmail,
   planEmail,
   promptsEmail,
+  researchEmail,
+  researchToolEmail,
   securityNoticeEmail,
   tasksEmail,
   trialEmail,
@@ -23,16 +26,19 @@ import {
   weeklyEmail,
   welcomeEmail,
   winBackEmail,
+  zippieEmail,
+  zippieQuestion,
   type Footer,
 } from "../src/lib/emails.ts";
 import type { Email } from "../src/lib/emailKit.ts";
+import * as J from "../src/lib/journeyEmails.ts";
 import { reportEmail } from "../src/lib/reportEmail.ts";
 
 const app = "https://app.arrowsterr.com";
-const footer: Footer = { text: "You get the weekly summary for this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
-const tips: Footer = { text: "You get getting-started tips because you made this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
+const footer: Footer = { name: "Alex Morgan", text: "You get the weekly summary for this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
+const tips: Footer = { name: "Alex Morgan", text: "You get getting-started tips because you made this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
 const sign = { name: "Sam Reed", role: "Founder, Arrowsterr" };
-const admin: Footer = { text: "You get this because you're an admin of this workspace.", links: [{ label: "Billing", url: `${app}/settings/billing` }] };
+const admin: Footer = { name: "Alex Morgan", text: "You get this because you're an admin of this workspace.", links: [{ label: "Billing", url: `${app}/settings/billing` }] };
 
 const samples: Record<string, Email | { subject: string; html: string; text: string }> = {
   weekly: weeklyEmail(
@@ -55,8 +61,8 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
             { engine: "Perplexity", visibility: 38 },
           ],
           top: [
-            { name: "Rival one", visibility: 62 },
-            { name: "Rival two", visibility: 31 },
+            { name: "Fabrikam", visibility: 62 },
+            { name: "Contoso", visibility: 31 },
           ],
           gained: [{ prompt: "best tool for small teams", engines: ["ChatGPT", "Claude"] }],
           lost: [{ prompt: "how to pick a tool", engines: ["Gemini"] }],
@@ -71,7 +77,7 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
       day: new Date("2026-11-04T12:00:00Z"),
       you: 28,
       before: 34,
-      overtaken: { name: "Rival one", visibility: 31, before: 28 },
+      overtaken: { name: "Fabrikam", visibility: 31, before: 28 },
       engines: [
         { engine: "ChatGPT", now: 30, was: 41 },
         { engine: "Gemini", now: 24, was: 29 },
@@ -111,6 +117,11 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
       plans: [
         { name: "Starter", tagline: "One toolset: AI Visibility or Organic Research", price: 39 },
         { name: "Pro", tagline: "Both toolsets, with the Agentic Writer", price: 179 },
+      ],
+      untried: [
+        { title: "Ask Zippie", meta: "Ask why AI picks a competitor and get an answer from your own data", url: `${app}/home` },
+        { title: "Keyword and competitor research", meta: "What people search on Google, and what your competitors rank for", url: `${app}/research/domains` },
+        { title: "A first draft", meta: "Research, outline and article in your brand's voice", url: `${app}/calendar` },
       ],
       url: `${app}/settings/billing`,
     },
@@ -189,6 +200,10 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
     },
     tips,
   ),
+  "nurture-3b-zippie": zippieEmail(
+    { brand: "Northwind", competitor: "Fabrikam", question: zippieQuestion("Northwind", "Fabrikam"), taskCost: 3, tasks: 500, url: `${app}/home?ask=${encodeURIComponent(zippieQuestion("Northwind", "Fabrikam"))}` },
+    tips,
+  ),
   "nurture-4-prompts": promptsEmail(
     {
       brand: "Northwind",
@@ -204,7 +219,29 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
     },
     tips,
   ),
-  "nurture-5-content-plan": contentPlanEmail({ brand: "Northwind", site: "northwind.com", trialEnds: new Date("2026-11-26T12:00:00Z"), url: `${app}/opportunities` }, tips),
+  "nurture-5-content-plan": contentPlanEmail({ brand: "Northwind", site: "northwind.com", trialEnds: new Date("2026-11-26T12:00:00Z"), url: `${app}/calendar` }, tips),
+  "nurture-5a-research": researchEmail(
+    {
+      brand: "Northwind",
+      competitors: [
+        { name: "Fabrikam", domain: "fabrikam.com" },
+        { name: "Contoso", domain: "contoso.com" },
+        { name: "Tailspin", domain: "tailspintoys.com" },
+      ],
+      taskCost: 10,
+      tasks: 500,
+      app,
+    },
+    tips,
+  ),
+  "research-1-keywords": researchToolEmail({ tool: "keywords", brand: "Northwind", site: "northwind.com", keyword: "review management software", taskCost: 10, app }, tips),
+  "research-2-domains": researchToolEmail({ tool: "domains", brand: "Northwind", site: "northwind.com", competitor: { name: "Fabrikam", domain: "fabrikam.com" }, taskCost: 10, app }, tips),
+  "research-3-backlinks": researchToolEmail({ tool: "backlinks", brand: "Northwind", site: "northwind.com", competitor: { name: "Fabrikam", domain: "fabrikam.com" }, taskCost: 10, app }, tips),
+  "research-4-gap": researchToolEmail({ tool: "gap", brand: "Northwind", site: "northwind.com", competitor: { name: "Fabrikam", domain: "fabrikam.com" }, taskCost: 25, app }, tips),
+  "nurture-5b-first-draft": firstDraftEmail(
+    { brand: "Northwind", piece: { keyword: "best review management software for restaurants", volume: 1900, stage: "bofu" }, draftsPerBrand: 3, voice: false, url: `${app}/calendar`, voiceUrl: `${app}/settings/tone-of-voice` },
+    tips,
+  ),
   "nurture-6-trial-over": trialOverEmail(
     {
       workspace: "Northwind",
@@ -248,6 +285,56 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
     tips,
   ),
 };
+
+// The journey after the first week (src/lib/journeyEmails.ts), with a sample workspace.
+const F = { name: "Fabrikam", domain: "fabrikam.com" };
+Object.assign(samples, {
+  "j-01-still-here": J.stillHereEmail({ workspace: "Northwind", brand: "Northwind", visibility: 21.4, asOf: new Date("2026-11-30T12:00:00Z"), url: `${app}/settings/billing` }, tips),
+  "j-02-last-look": J.lastLookEmail({ workspace: "Northwind", url: `${app}/settings/billing` }, tips),
+  "j-03-competitors": J.competitorsEmail({ brand: "Northwind", count: 1, ideas: ["Fabrikam", "Contoso", "Tailspin"], url: `${app}/competitors` }, tips),
+  "j-04-sources": J.sourcesEmail({ brand: "Northwind", sources: [{ domain: "g2.com", count: 31 }, { domain: "reddit.com", count: 24 }, { domain: "capterra.com", count: 17 }], url: `${app}/competitors` }, tips),
+  "j-05-search-console": J.searchConsoleEmail({ brand: "Northwind", url: `${app}/settings/integrations` }, tips),
+  "j-06-reports": J.reportScheduleEmail({ brand: "Northwind", url: `${app}/reports` }, tips),
+  "j-07-chat-alerts": J.chatAlertsEmail({ url: `${app}/settings/alerts` }, tips),
+  "j-08-shopping": J.shoppingEmail({ brand: "Northwind", url: `${app}/ai-shopping` }, tips),
+  "j-09-voice": J.voiceEmail({ brand: "Northwind", url: `${app}/settings/tone-of-voice` }, tips),
+  "j-10-publish": J.publishEmail({ brand: "Northwind", piece: "Best review software for restaurants", url: `${app}/publish/integrations` }, tips),
+  "j-11-autopilot": J.autopilotEmail({ brand: "Northwind", published: 3, url: `${app}/calendar` }, tips),
+  "j-12-skills": J.skillsEmail({ url: `${app}/skills` }, tips),
+  "j-13-mcp": J.mcpEmail({ url: `${app}/settings/integrations` }, tips),
+  "j-14-team": J.teamEmail({ workspace: "Northwind", seats: 5, url: `${app}/settings/members` }, tips),
+  "j-15-first-named": J.firstNamedEmail({ brand: "Northwind", engine: "Perplexity", prompt: "best review management software for restaurants", url: `${app}/prompts` }, tips),
+  "j-16-passed": J.passedEmail({ brand: "Northwind", competitor: "Fabrikam", you: 38.2, them: 34.9, url: `${app}/prompts` }, tips),
+  "j-17-best-week": J.bestWeekEmail({ brand: "Northwind", visibility: 41.5, before: 36.8, url: `${app}/prompts` }, tips),
+  "j-18-first-live": J.firstLiveEmail({ brand: "Northwind", title: "best review software for restaurants", pageUrl: "https://northwind.com/blog/review-software", url: `${app}/calendar` }, tips),
+  "j-19-page-working": J.pageWorkingEmail({ title: "best review software for restaurants", clicks: 214, citedBy: ["Perplexity", "ChatGPT"], url: `${app}/drafts` }, tips),
+  "j-20-monthly": J.monthlyEmail(
+    {
+      workspace: "Northwind",
+      month: "November",
+      brands: [{ name: "Northwind", visibility: 34.2, change: 5.1 }, { name: "Northwind Pro", visibility: 18.9, change: -1.4 }],
+      did: { answers: 2860, drafts: 6, published: 4, tasks: 0 },
+      tip: { title: "Keyword and competitor research", meta: "What people search on Google, and what your competitors rank for", url: `${app}/research/domains` },
+      url: `${app}/reports`,
+    },
+    tips,
+  ),
+  "j-21-prompts-full": J.promptsFullEmail({ brand: "Northwind", limit: 25, addPrompts: 25, addPrice: 15, next: { name: "Pro", price: 89, prompts: 75 }, url: `${app}/settings/billing` }, tips),
+  "j-22-more-brands": J.moreBrandsEmail({ brands: 2, next: { name: "Pro", price: 89, brands: 5 }, url: `${app}/settings/billing` }, tips),
+  "j-23-white-label": J.whiteLabelEmail({ schedules: 3, next: { name: "Agency", price: 249 }, url: `${app}/settings/billing` }, tips),
+  "j-24-alerts-api": J.alertsApiEmail({ plan: "Starter", next: { name: "Pro", price: 89 }, url: `${app}/settings/billing` }, tips),
+  "j-25-card-failed": J.cardFailedEmail({ workspace: "Northwind", amount: "$89.00", retry: new Date("2026-12-23T12:00:00Z"), url: `${app}/settings/billing` }, admin),
+  "j-26-before-you-go": J.beforeYouGoEmail({ workspace: "Northwind", ends: new Date("2027-01-14T12:00:00Z"), url: `${app}/settings/billing` }, admin),
+  "j-27-welcome-back": J.welcomeBackEmail({ workspace: "Northwind", plan: "Pro", untried: { title: "Ask Zippie", meta: "Ask why AI picks a competitor and get an answer from your own data", url: `${app}/home` }, url: `${app}/home` }, admin),
+  "j-28-teammate-welcome": J.teammateWelcomeEmail({ workspace: "Northwind", role: "editor", inviter: "Sam Reed", brands: [{ name: "Northwind", visibility: 34.2 }], url: `${app}/home` }, tips),
+  "j-29-teammate-inbox": J.teammateDay3Email({ workspace: "Northwind", role: "editor", url: `${app}/content-plan` }, tips),
+  "j-30-teammate-zippie": J.teammateDay3Email({ workspace: "Northwind", role: "viewer", url: `${app}/home` }, tips),
+  "j-31-whats-new": J.whatsNewEmail(
+    { items: [{ id: "sample", title: "Sample feature", text: "A sample entry, so you can see the layout. Real entries come from src/lib/whatsNew.ts.", path: "/home" }], app, month: "December" },
+    tips,
+  ),
+  "j-32-research-gap": researchToolEmail({ tool: "gap", brand: "Northwind", site: "northwind.com", competitor: F, taskCost: 25, app }, tips),
+});
 
 mkdirSync("email-previews", { recursive: true });
 for (const [name, mail] of Object.entries(samples)) {

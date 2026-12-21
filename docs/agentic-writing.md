@@ -135,7 +135,27 @@ The `write_article` steps become:
 
 Each step saves its output before the next, as today, so a killed job starts where it stopped and pays once. The Library's draft view shows a **Review notes** panel: lines the style fix could not clear, facts in `checks`, and visuals that need a person.
 
-The writing skills we used on the blogs live in `skills/` (MIT licensed, each with its LICENSE): humanizer, anti-ai-writing, writing-enforcer with its AI pattern catalog, and proofread go into the style review and fixes as one system prompt (`STYLE_SYSTEM` in `writerStyle.ts`), cached once and shared by every article; claim-boundary-checker goes into the claim check. `node scripts/skills.mjs` rebuilds `src/lib/skillText.ts` from them.
+The writing skills live in `skills/` (MIT or Apache 2.0, each with its LICENSE, and NOTICE where we changed one). Each one belongs to a pass:
+
+- **Style review and fixes** (`STYLE_SYSTEM` in `writerStyle.ts`): humanizer (v3.1.0), humanize-writing, anti-ai-writing, writing-enforcer with its AI pattern catalog, and proofread.
+- **Polish** (`POLISH_SYSTEM` in `writerPolish.ts`): proseshape, brand-review, plain-language, orwell, redline, answer-readiness, and copy-edit (off by default; it suits product-led posts best).
+- **Claim check** (`CLAIM_METHOD`): claim-boundary-checker and copy-proof-check.
+
+Each pass's system prompt is the skills that are on, as numbered methods, then the house rules that are on. It's cached once and shared by every article that uses the same settings. `node scripts/skills.mjs` rebuilds `src/lib/skillText.ts` from `skills/`, and `WRITING_SKILLS` in `src/lib/writerSettings.ts` lists which pass each skill joins and whether it starts on.
+
+### Writer settings: how a team trains its writer
+
+Plan & Create › Writer has two parts. **Write** is Zippie as the content writer. **Train** holds what the writer works from, one page each, laid out like an agent's training pages, with a table per group and a switch per row:
+
+| Page | What it sets | Where it lives |
+|---|---|---|
+| Voice | The writer persona and the brand voice | `brands.writer_persona`, `brands.voice` (as before) |
+| Guidelines | The written rules, links and reference files | `brand_guidelines` (as before) |
+| Rules | Turn house rules off, add the team's own rules in plain words (up to 30). The facts rule is always on | `writer_settings.settings.rulesOff`, `.custom` |
+| Skills | Turn each writing skill on or off, per pass | `writer_settings.settings.skills` |
+| Knowledge | Which of the workspace's Knowledge pages the writer reads | `writer_settings.settings.knowledgeOff` |
+
+The view is kept in the URL (`?view=rules`). `writer_settings` (migration 115) has one row per brand; viewers read it and editors change it. A brand with no row uses the defaults: the skills that start on, every house rule and every team Knowledge page. `loadWriterSettings` in `writerServer.ts` reads the row and the workspace's Knowledge pages (team pages only, never someone's personal ones) for every brief and draft. The pages that are on go into the brand text, up to about 12,000 characters, as facts about the brand that the writer uses and never cites. Custom rules join the house rules everywhere the rules are read: the brief, every section, the style review and the polish. The code lint only checks the house rules that are on.
 
 A fix that adds, drops or changes a number or a link is thrown away, and that section keeps its first text. Each fixed section is saved as it lands, so a killed job picks up at the next section and never pays for the review twice.
 

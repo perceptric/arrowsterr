@@ -12,7 +12,7 @@ import { errorText, httpError } from "@/lib/errors";
 // that opens on the right and stays open from page to page, the Zippie page, and the Chats menu. One
 // chat at a time; a reply keeps streaming while you move around the app.
 
-export type Thread = { id: string; title: string; updated_at: string; project_id: string | null; created_by?: string | null; kind?: string | null; pinned_at?: string | null; archived_at?: string | null };
+export type Thread = { id: string; title: string; updated_at: string; project_id: string | null; created_by?: string | null; kind?: string | null; pinned_at?: string | null; archived_at?: string | null; task_id?: string | null };
 /** The Content writing folder and the Calendar pieces each writing chat worked on (writingChats.ts). */
 export type Writing = { projectId: string | null; pieces: Record<string, WritingPiece[]> };
 export type KnowledgeRow = { id: string; kind: "file" | "url" | "note"; name: string; source: string; chars: number; scope: "workspace" | "personal"; owner_id: string | null; created_at: string; updated_at: string };
@@ -266,7 +266,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
             const e = JSON.parse(line);
             if (e.type === "thread") {
               setThreadId(e.id);
-              setThreads((t) => (t.some((x) => x.id === e.id) ? t : [{ id: e.id, title: e.title, updated_at: new Date().toISOString(), project_id: e.projectId ?? null }, ...t]));
+              setThreads((t) => (t.some((x) => x.id === e.id) ? t : [{ id: e.id, title: e.title, updated_at: new Date().toISOString(), project_id: e.projectId ?? null}, ...t]));
             } else if (e.type === "title") setThreads((t) => t.map((x) => (x.id === e.id ? { ...x, title: e.title } : x)));
             else if (e.type === "text") patch((m) => ({ ...m, text: m.text + e.text, working: undefined }));
             else if (e.type === "tool") patch((m) => ({ ...m, working: e.label, text: m.text && !m.text.endsWith("\n\n") ? m.text + "\n\n" : m.text }));

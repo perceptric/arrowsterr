@@ -50,7 +50,9 @@ async function handle(request: Request) {
 
   if (body.action === "threads") {
     const list = (cols: string) => db.from("ask_threads").select(cols).eq("workspace_id", ws).order("updated_at", { ascending: false }).limit(100);
-    let { data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at");
+    let { data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at, task_id");
+    // Before 113_zippie_tasks.sql there are no scheduled tasks.
+    if (error && /task_id/.test(error.message)) ({ data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at"));
     // Before 110_chat_pins.sql there is no pin or archive yet.
     // Before migration 110 has run. Matches "column ask_threads.pinned_at does not exist"; rejects "permission denied".
     // https://regex101.com/?regex=pinned_at%7Carchived_at

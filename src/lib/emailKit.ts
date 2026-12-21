@@ -4,6 +4,10 @@
 //
 // Email clients are old: tables for layout, styles inline, and a dark-mode stylesheet keyed on classes for the
 // clients that read one (Apple Mail, iOS, Outlook for Mac). Clients that don't keep the light look.
+//
+// Motion: the hero's scene is a looping GIF (scripts/email-art.mjs), which nearly every client plays; Outlook for
+// Windows shows its first frame. On top, MOTION lets the hero, bars and checks rise in for the clients that run CSS
+// animation (Apple Mail, iOS). Everything starts where it ends, so a client without animation sees the finished email.
 
 export type Tone = "good" | "bad" | "neutral" | "blue" | "spark";
 export type Tag = { text: string; tone: Tone };
@@ -27,7 +31,7 @@ export type Block =
   /** A side-by-side table, like plans. `pick` is the column to highlight. */
   | { t: "compare"; cols: string[]; rows: { label: string; values: string[] }[]; pick?: number }
   /** A sign-off from a person, for notes that should read like one. */
-  | { t: "sign"; name: string; role?: string }
+  | { t: "sign"; name: string; role?: string; lead?: string }
   /** AI engines as colored chips; the ones that are off show dimmed. */
   | { t: "engines"; items: { name: string; on: boolean }[] };
 
@@ -40,8 +44,12 @@ export type HeroVisual =
   | { k: "change"; from: { label: string; value: string }; to: { label: string; value: string }; tag: Tag }
   | { k: "avatar"; initials: string; name: string; role?: string };
 
-/** A Signal Blue header with the title in white and one big visual, for emails that should stand out. */
-export type Hero = { kicker?: string; visual?: HeroVisual };
+/** The animated scenes in public/emails/: a Hairline figure with Zippie beside it, made by scripts/email-art.mjs. */
+export const SCENES = ["welcome", "plug", "dish", "query", "format", "slow", "vault", "router", "keyboard", "terrain", "cabinet", "relay", "laptop", "loupe", "plot", "branches", "sieve", "basket", "drawer", "elevator", "exploded", "lockers", "padlock", "patch", "phone", "phosphor", "rail", "rebuild", "riffle", "stack", "terminal", "turntable"] as const;
+export type Scene = (typeof SCENES)[number];
+
+/** A Signal Blue header with the title in white and one big visual, for emails that should stand out. `scene` adds an animated picture on top. */
+export type Hero = { kicker?: string; visual?: HeroVisual; scene?: { name: Scene; alt: string } };
 
 export type EmailParts = {
   subject: string;
@@ -57,7 +65,11 @@ export type EmailParts = {
   /** Blocks under the button, like a sign-in code. */
   after?: Block[];
   /** Why the person gets this email, and the links to stop or change it. */
-  footer: { text: string; links?: Link[] };
+  /**
+   * The words under the email, plus who it's for. `name` is the reader's first name: when it's set (or null for
+   * someone whose name we don't know), the email opens with "Hi Sam," or "Hi there,". Left out, there's no greeting.
+   */
+  footer: { text: string; links?: Link[]; name?: string | null };
   /** A Brand Kit's name and color in place of the Arrowsterr logo (white-label reports). */
   maker?: { name: string; color: string };
   /** A Signal Blue header carrying the title, the sub line and one big visual. */
@@ -69,6 +81,14 @@ export type Email = { subject: string; preview: string; html: string; text: stri
 export const appUrl = () => (typeof process !== "undefined" ? process.env.APP_URL?.trim().replace(/\/+$/, "") : "") || "https://app.arrowsterr.com";
 
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/**
+ * Escaped text whose last two words never split across lines, so no lone word sits on a line of its own. Only for
+ * prose of four words or more, and only when the last word is short enough not to push the pair out of its box.
+ */
+export const keep = (s: string) => {
+  const t = esc(s);
+  return t.trim().split(/\s+/).length < 4 ? t : t.replace(/ ([^ ]{1,16})$/, "&nbsp;$1");
+};
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
 const safeColor = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#0943B0");
 const safeUrl = (u: string) => (/^(https?:|mailto:)/i.test(u) ? u : "#");
@@ -98,6 +118,23 @@ const DARK = `@media (prefers-color-scheme: dark) {
 .c-blue{background:#17223A!important;color:#9DB6F0!important}.logo-light{display:none!important}.logo-dark{display:block!important}
 }`;
 
+// Only transform, opacity and shadow move (docs/brand.md, Motion). Gmail and Outlook drop @keyframes and show the end state.
+const MOTION = `@media (prefers-reduced-motion: no-preference) {
+@keyframes m-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes m-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes m-pop{0%{opacity:0;transform:scale(.4)}70%{opacity:1;transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes m-nudge{0%,70%,100%{transform:translateX(0)}80%{transform:translateX(4px)}90%{transform:translateX(0)}}
+@keyframes m-glow{0%,100%{box-shadow:0 0 0 0 rgba(9,67,176,.35)}50%{box-shadow:0 0 0 7px rgba(9,67,176,0)}}
+.m-rise{animation:m-rise .6s cubic-bezier(.2,.8,.2,1) both}
+.m-grow{transform-origin:left center;animation:m-grow 1s cubic-bezier(.2,.8,.2,1) .35s both}
+.m-pop{display:inline-block;animation:m-pop .5s cubic-bezier(.3,1.5,.5,1) both}
+.m-nudge{display:inline-block;animation:m-nudge 2.4s ease-in-out 1.2s infinite}
+.m-glow{animation:m-glow 2.4s ease-in-out 1.2s infinite}
+.m-d1{animation-delay:.1s}.m-d2{animation-delay:.2s}.m-d3{animation-delay:.3s}.m-d4{animation-delay:.4s}.m-d5{animation-delay:.5s}.m-d6{animation-delay:.6s}
+}`;
+/** A delay class for the n-th item in a list, so rows come in one after another. */
+const delay = (i: number) => `m-d${Math.min(6, i + 1)}`;
+
 const tagHtml = (t: Tag) => {
   const [bg, fg] = TONES[t.tone];
   return `<span class="c-${t.tone}" style="display:inline-block;background:${bg};color:${fg};font-size:12px;line-height:18px;font-weight:500;border-radius:6px;padding:1px 7px;white-space:nowrap">${esc(t.text)}</span>`;
@@ -105,7 +142,7 @@ const tagHtml = (t: Tag) => {
 const tr = (inner: string) => `<tr><td>${inner}</td></tr>`;
 const table = (inner: string, style = "") => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="${style}">${inner}</table>`;
 const barCell = (pct: number, color: string, cls: string) =>
-  `<td class="${cls}" width="${pct}%" style="background:${color};height:8px;border-radius:4px;font-size:0;line-height:0">&nbsp;</td><td class="c-track" style="background:${C.track};height:8px;border-radius:4px;font-size:0;line-height:0">&nbsp;</td>`;
+  `<td class="${cls} m-grow" width="${pct}%" style="background:${color};height:8px;border-radius:4px;font-size:0;line-height:0">&nbsp;</td><td class="c-track" style="background:${C.track};height:8px;border-radius:4px;font-size:0;line-height:0">&nbsp;</td>`;
 const pctOf = (v: number, max: number) => Math.min(100, Math.max(2, Math.round((v / (max || 1)) * 100)));
 const fmtPct = (n: number) => `${Math.round(n * 10) / 10}%`;
 
@@ -137,11 +174,11 @@ function heroVisual(v: HeroVisual): string {
     case "progress": {
       const pct = Math.min(100, Math.max(4, Math.round((v.done / (v.total || 1)) * 100)));
       return `<div style="font-size:14px;line-height:20px;color:${W};font-weight:600;padding-bottom:10px">${esc(v.label)}</div>${table(
-        `<tr><td width="${pct}%" style="background:${W};height:10px;border-radius:5px;font-size:0;line-height:0">&nbsp;</td>${pct < 100 ? `<td style="background:${W3};height:10px;border-radius:5px;font-size:0;line-height:0">&nbsp;</td>` : ""}</tr>`,
+        `<tr><td class="m-grow" width="${pct}%" style="background:${W};height:10px;border-radius:5px;font-size:0;line-height:0">&nbsp;</td>${pct < 100 ? `<td style="background:${W3};height:10px;border-radius:5px;font-size:0;line-height:0">&nbsp;</td>` : ""}</tr>`,
       )}`;
     }
     case "dots": {
-      const cells = Array.from({ length: v.total }, (_, i) => `<td style="padding-right:8px">${dot(i < v.on ? W : W3, 18)}</td>`).join("");
+      const cells = Array.from({ length: v.total }, (_, i) => `<td style="padding-right:8px"><span class="m-pop ${delay(i)}">${dot(i < v.on ? W : W3, 18)}</span></td>`).join("");
       return `<table role="presentation" cellpadding="0" cellspacing="0"><tr>${cells}</tr></table><div style="font-size:14px;line-height:20px;color:${W2};padding-top:10px">${esc(v.label)}</div>`;
     }
     case "change":
@@ -154,20 +191,23 @@ function heroVisual(v: HeroVisual): string {
 }
 
 function heroHtml(h: Hero, title: string, sub?: { text: string; tag?: Tag }): string {
+  const scene = h.scene
+    ? `<div style="padding-bottom:24px"><img class="m-rise" src="${appUrl()}/emails/${h.scene.name}.gif" width="494" height="199" alt="${esc(h.scene.alt)}" style="display:block;border:0;width:100%;max-width:494px;height:auto;border-radius:12px;background:#F3F6FD"></div>`
+    : "";
   return `<tr><td bgcolor="#0943B0" style="${HERO_BG};border-radius:11px 11px 0 0;padding:32px 32px 30px">
-${h.kicker ? `<div style="padding-bottom:14px"><span style="display:inline-block;background:${W3};color:${W};font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;border-radius:999px;padding:3px 11px">${esc(h.kicker)}</span></div>` : ""}
-<div style="font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.025em;color:${W}">${esc(title)}</div>
-${sub ? `<div style="font-size:15px;line-height:22px;color:${W2};padding-top:8px">${esc(sub.text)}</div>` : ""}
-${h.visual ? `<div style="padding-top:24px">${heroVisual(h.visual)}</div>` : ""}
+${scene}${h.kicker ? `<div style="padding-bottom:14px"><span style="display:inline-block;background:${W3};color:${W};font-size:12px;line-height:18px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;border-radius:999px;padding:3px 11px">${esc(h.kicker)}</span></div>` : ""}
+<div style="font-size:28px;line-height:34px;font-weight:700;letter-spacing:-0.025em;color:${W}">${keep(title)}</div>
+${sub ? `<div style="font-size:15px;line-height:22px;color:${W2};padding-top:8px">${sub.tag ? `<span style="display:inline-block;background:${W};color:${TONES[sub.tag.tone][1]};font-size:12px;line-height:18px;font-weight:600;border-radius:6px;padding:1px 8px">${esc(sub.tag.text)}</span>&nbsp; ` : ""}${keep(sub.text)}</div>` : ""}
+${h.visual ? `<div class="m-rise m-d3" style="padding-top:24px">${heroVisual(h.visual)}</div>` : ""}
 </td></tr>`;
 }
 
 function blockHtml(b: Block): string {
   switch (b.t) {
     case "p":
-      return `<tr><td class="c-ink" style="font-size:15px;line-height:24px;color:${C.ink};padding-bottom:12px">${esc(b.text)}</td></tr>`;
+      return `<tr><td class="c-ink" style="font-size:15px;line-height:24px;color:${C.ink};padding-bottom:12px">${keep(b.text)}</td></tr>`;
     case "small":
-      return `<tr><td class="c-ink2" style="font-size:13px;line-height:20px;color:${C.ink2};padding-top:14px">${esc(b.text)}</td></tr>`;
+      return `<tr><td class="c-ink2" style="font-size:13px;line-height:20px;color:${C.ink2};padding-top:14px">${keep(b.text)}</td></tr>`;
     case "label":
       return `<tr><td class="c-ink2" style="font-size:12px;line-height:16px;font-weight:500;color:${C.ink2};padding:24px 0 8px">${esc(b.text)}</td></tr>`;
     case "stats": {
@@ -198,17 +238,17 @@ function blockHtml(b: Block): string {
     }
     case "rows": {
       const rows = b.items
-        .map((r) => {
+        .map((r, i) => {
           const title = r.url ? `<a href="${esc(safeUrl(r.url))}" class="c-ink" style="color:${C.ink};text-decoration:none">${esc(r.title)}</a>` : esc(r.title);
           const right = [r.right ? esc(r.right) : "", r.tag ? tagHtml(r.tag) : ""].filter(Boolean).join("&nbsp; ");
-          return `<tr><td class="c-line" style="padding:10px 0;border-bottom:1px solid ${C.line}"><div class="c-ink" style="font-size:14px;line-height:20px;color:${C.ink};font-weight:500">${title}</div>${r.meta ? `<div class="c-ink2" style="font-size:13px;line-height:18px;color:${C.ink2}">${esc(r.meta)}</div>` : ""}</td>
+          return `<tr class="m-rise ${delay(i)}"><td class="c-line" style="padding:10px 0;border-bottom:1px solid ${C.line}"><div class="c-ink" style="font-size:14px;line-height:20px;color:${C.ink};font-weight:500">${title}</div>${r.meta ? `<div class="c-ink2" style="font-size:13px;line-height:18px;color:${C.ink2}">${keep(r.meta)}</div>` : ""}</td>
 <td class="c-line c-ink" align="right" valign="middle" style="padding:10px 0 10px 12px;border-bottom:1px solid ${C.line};white-space:nowrap;font-size:14px;color:${C.ink};font-variant-numeric:tabular-nums">${right}</td></tr>`;
         })
         .join("");
       return tr(table(rows, `border-top:1px solid ${C.line}`).replace("<table ", '<table class="c-line" '));
     }
     case "callout":
-      return `<tr><td style="padding:4px 0 8px">${table(`<tr><td class="c-soft c-ink" style="background:${C.soft};border:1px solid ${C.line};border-radius:8px;padding:12px 14px;font-size:14px;line-height:21px;color:${C.ink}">${esc(b.text)}</td></tr>`)}</td></tr>`;
+      return `<tr><td style="padding:4px 0 8px">${table(`<tr><td class="c-soft c-ink" style="background:${C.soft};border:1px solid ${C.line};border-radius:8px;padding:12px 14px;font-size:14px;line-height:21px;color:${C.ink}">${keep(b.text)}</td></tr>`)}</td></tr>`;
     case "meter": {
       const pct = Math.min(100, Math.max(2, Math.round((b.used / (b.limit || 1)) * 100)));
       const fill = b.tone === "blue" ? C.signal : C.spark;
@@ -234,11 +274,11 @@ function blockHtml(b: Block): string {
       const rows = b.items
         .map((s, i) => {
           const dot = s.done
-            ? `<span class="c-good" style="display:inline-block;width:24px;height:24px;line-height:24px;border-radius:12px;background:${C.goodSoft};color:${C.good};font-size:13px;font-weight:600;text-align:center">&#10003;</span>`
+            ? `<span class="c-good m-pop ${delay(i)}" style="display:inline-block;width:24px;height:24px;line-height:24px;border-radius:12px;background:${C.goodSoft};color:${C.good};font-size:13px;font-weight:600;text-align:center">&#10003;</span>`
             : `<span class="c-line c-ink2" style="display:inline-block;width:22px;height:22px;line-height:22px;border-radius:12px;border:1px solid ${C.line};color:${C.ink2};font-size:12px;font-weight:600;text-align:center">${i + 1}</span>`;
           const last = i === b.items.length - 1;
-          return `<tr><td width="36" valign="top" style="padding:10px 0;${last ? "" : `border-bottom:1px solid ${C.line};`}" class="c-line">${dot}</td>
-<td class="c-line" style="padding:10px 0;${last ? "" : `border-bottom:1px solid ${C.line};`}"><div class="${s.done ? "c-ink2" : "c-ink"}" style="font-size:14px;line-height:20px;font-weight:500;color:${s.done ? C.ink2 : C.ink}">${esc(s.title)}</div>${s.meta ? `<div class="c-ink2" style="font-size:13px;line-height:18px;color:${C.ink2}">${esc(s.meta)}</div>` : ""}</td></tr>`;
+          return `<tr class="m-rise ${delay(i)}"><td width="36" valign="top" style="padding:10px 0;${last ? "" : `border-bottom:1px solid ${C.line};`}" class="c-line">${dot}</td>
+<td class="c-line" style="padding:10px 0;${last ? "" : `border-bottom:1px solid ${C.line};`}"><div class="${s.done ? "c-ink2" : "c-ink"}" style="font-size:14px;line-height:20px;font-weight:500;color:${s.done ? C.ink2 : C.ink}">${esc(s.title)}</div>${s.meta ? `<div class="c-ink2" style="font-size:13px;line-height:18px;color:${C.ink2}">${keep(s.meta)}</div>` : ""}</td></tr>`;
         })
         .join("");
       return `<tr><td style="padding-top:4px">${table(rows)}</td></tr>`;
@@ -255,7 +295,7 @@ function blockHtml(b: Block): string {
         .join("");
       const miss = b.missing
         ? `<tr><td colspan="3" style="padding-top:8px">${table(
-            `<tr><td class="c-ink2" style="font-size:14px;line-height:20px;color:${C.ink2};padding:9px 12px">${esc(b.missing)}</td><td align="right" style="padding:9px 12px">${tagHtml({ text: "Not named", tone: "bad" })}</td></tr>`,
+            `<tr><td class="c-ink2" style="font-size:14px;line-height:20px;color:${C.ink2};padding:9px 12px">${esc(b.missing)}</td><td align="right" style="padding:9px 12px"><span class="m-pop m-d6">${tagHtml({ text: "Not named", tone: "bad" })}</span></td></tr>`,
             `border:1px dashed #E5A39C;border-radius:10px`,
           )}</td></tr>`
         : "";
@@ -266,8 +306,8 @@ function blockHtml(b: Block): string {
       // Inline chips wrap on their own on a narrow screen.
       const chips = b.items
         .map(
-          (x) =>
-            `<span class="${x.on ? "c-panel c-line" : "c-soft c-line"}" style="display:inline-block;margin:0 6px 8px 0;background:${x.on ? C.panel : C.soft};border:1px ${x.on ? "solid" : "dashed"} ${C.line};border-radius:999px;padding:6px 12px;white-space:nowrap">${dot(x.on ? engineColor(x.name) : C.muted)}<span class="${x.on ? "c-ink" : "c-ink2"}" style="padding-left:6px;font-size:13px;line-height:18px;font-weight:500;color:${x.on ? C.ink : C.ink2};vertical-align:middle">${esc(x.name)}</span></span>`,
+          (x, i) =>
+            `<span class="${x.on ? "c-panel c-line" : "c-soft c-line"} m-pop ${delay(i)}" style="display:inline-block;margin:0 6px 8px 0;background:${x.on ? C.panel : C.soft};border:1px ${x.on ? "solid" : "dashed"} ${C.line};border-radius:999px;padding:6px 12px;white-space:nowrap">${dot(x.on ? engineColor(x.name) : C.muted)}<span class="${x.on ? "c-ink" : "c-ink2"}" style="padding-left:6px;font-size:13px;line-height:18px;font-weight:500;color:${x.on ? C.ink : C.ink2};vertical-align:middle">${esc(x.name)}</span></span>`,
         )
         .join("");
       return `<tr><td style="padding-top:8px;font-size:0;line-height:0">${chips}</td></tr>`;
@@ -295,7 +335,7 @@ function blockHtml(b: Block): string {
       return `<tr><td style="padding-top:8px">${table(head + rows)}</td></tr>`;
     }
     case "sign":
-      return `<tr><td style="padding-top:18px"><div class="c-ink" style="font-size:15px;line-height:22px;color:${C.ink};font-weight:500">${esc(b.name)}</div>${b.role ? `<div class="c-ink2" style="font-size:13px;line-height:18px;color:${C.ink2}">${esc(b.role)}</div>` : ""}</td></tr>`;
+      return `<tr><td style="padding-top:18px">${b.lead ? `<div class="c-ink" style="font-size:15px;line-height:22px;color:${C.ink};padding-bottom:2px">${esc(b.lead)}</div>` : ""}<div class="c-ink" style="font-size:15px;line-height:22px;color:${C.ink};font-weight:500">${esc(b.name)}</div>${b.role ? `<div class="c-ink2" style="font-size:13px;line-height:18px;color:${C.ink2}">${esc(b.role)}</div>` : ""}</td></tr>`;
   }
 }
 
@@ -326,7 +366,7 @@ function blockText(b: Block): string[] {
     case "compare":
       return [b.cols.join(" | "), ...b.rows.map((r) => `${r.label}: ${r.values.map((v, i) => `${b.cols[i]} ${v}`).join(", ")}`), ""];
     case "sign":
-      return [b.name, ...(b.role ? [b.role] : []), ""];
+      return [...(b.lead ? [b.lead] : []), b.name, ...(b.role ? [b.role] : []), ""];
     case "engines":
       return [b.items.map((x) => `${x.name}${x.on ? "" : " (off)"}`).join(", "), ""];
   }
@@ -348,25 +388,33 @@ function heroText(v: HeroVisual): string {
   }
 }
 
+/** A button's words, with a trailing arrow set apart so it can nudge. */
+const buttonLabel = (label: string) => {
+  const m = /^(.*?)\s*→$/.exec(label);
+  return m ? `${esc(m[1]!)} <span class="m-nudge">&rarr;</span>` : esc(label);
+};
+
 /** One email from its parts: subject, preview line, HTML body and plain-text copy. */
 export function renderEmail(e: EmailParts): Email {
   const subject = oneLine(e.subject).slice(0, 200);
+  const greet: Block[] = e.footer.name !== undefined ? [{ t: "p", text: `Hi ${firstName(e.footer.name) || "there"},` }] : [];
+  const blocks = [...greet, ...e.blocks];
   const preview = oneLine(e.preview).slice(0, 200);
   const app = appUrl();
   const brand = e.maker
     ? `<div style="font-size:16px;line-height:28px;font-weight:600;color:${safeColor(e.maker.color)}">${esc(e.maker.name)}</div>`
     : `<img class="logo-light" src="${app}/brand/arrowsterr-logo-color.png" width="152" height="28" alt="Arrowsterr" style="display:block;border:0;height:28px;width:152px"><!--[if !mso]><!--><img class="logo-dark" src="${app}/brand/arrowsterr-logo-white.png" width="152" height="28" alt="Arrowsterr" style="display:none;border:0;height:28px;width:152px"><!--<![endif]-->`;
   const btn = e.button
-    ? `<tr><td style="padding-top:24px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td class="c-btn" style="background:${C.btn};border-radius:9999px"><a class="c-btn" href="${esc(safeUrl(e.button.url))}" style="display:inline-block;background:${C.btn};color:#FFFFFF;text-decoration:none;font-size:14px;line-height:20px;font-weight:500;padding:11px 22px;border-radius:9999px">${esc(e.button.label)}</a></td>${
+    ? `<tr><td style="padding-top:24px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td class="c-btn${e.hero ? " m-glow" : ""}" style="background:${C.btn};border-radius:9999px"><a class="c-btn" href="${esc(safeUrl(e.button.url))}" style="display:inline-block;background:${C.btn};color:#FFFFFF;text-decoration:none;font-size:14px;line-height:20px;font-weight:500;padding:11px 22px;border-radius:9999px">${buttonLabel(e.button.label)}</a></td>${
         e.link ? `<td style="padding-left:16px"><a href="${esc(safeUrl(e.link.url))}" class="c-ink2" style="font-size:14px;color:${C.ink2};text-decoration:underline">${esc(e.link.label)}</a></td>` : ""
       }</tr></table></td></tr>`
     : "";
   const sub = e.sub
-    ? `<tr><td class="c-ink2" style="padding-bottom:14px;font-size:14px;line-height:20px;color:${C.ink2}">${e.sub.tag ? `${tagHtml(e.sub.tag)}&nbsp; ` : ""}${esc(e.sub.text)}</td></tr>`
+    ? `<tr><td class="c-ink2" style="padding-bottom:14px;font-size:14px;line-height:20px;color:${C.ink2}">${e.sub.tag ? `${tagHtml(e.sub.tag)}&nbsp; ` : ""}${keep(e.sub.text)}</td></tr>`
     : "";
-  const footLinks = (e.footer.links ?? []).map((l) => `<a href="${esc(safeUrl(l.url))}" class="c-ink2" style="color:${C.ink2};text-decoration:underline">${esc(l.label)}</a>`).join("&nbsp;&nbsp; ");
+  const footLinks = (e.footer.links ?? []).map((l) => `<a href="${esc(safeUrl(l.url))}" class="c-ink2" style="color:${C.ink2};text-decoration:underline;white-space:nowrap">${esc(l.label)}</a>`).join("&nbsp;&nbsp; ");
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${esc(subject)}</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"><style>${DARK}</style></head>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"><style>${DARK}${e.hero ? MOTION : ""}</style></head>
 <body class="c-shell" style="margin:0;padding:0;background:${C.shell};font-family:${FONT};-webkit-font-smoothing:antialiased">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${esc(preview)}${"&#8199;&#65279;&#847; ".repeat(30)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="c-shell" style="background:${C.shell}"><tr><td align="center" style="padding:32px 16px 40px">
@@ -376,15 +424,15 @@ ${
   e.hero
     ? `<tr><td class="c-panel" style="background:${C.panel};border:1px solid ${C.line};border-radius:12px;padding:0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${FONT}">${heroHtml(e.hero, e.title, e.sub)}
-<tr><td style="padding:${e.blocks.length ? 28 : 4}px 32px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${FONT}">
-${e.blocks.map(blockHtml).join("\n")}
+<tr><td style="padding:${blocks.length ? 28 : 4}px 32px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${FONT}">
+${blocks.map(blockHtml).join("\n")}
 ${btn}${(e.after ?? []).map(blockHtml).join("\n")}
 </table></td></tr></table></td></tr>`
     : `<tr><td class="c-panel" style="background:${C.panel};border:1px solid ${C.line};${e.maker ? "" : `border-top:3px solid ${C.signal};`}border-radius:12px;padding:32px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-family:${FONT}">
 ${e.eyebrow ? `<tr><td class="c-ink2" style="font-size:13px;line-height:18px;color:${C.ink2};padding-bottom:8px">${esc(e.eyebrow)}</td></tr>` : ""}
-<tr><td class="c-ink" style="font-size:24px;line-height:31px;font-weight:600;letter-spacing:-0.02em;color:${C.ink};padding-bottom:${e.sub ? 8 : 14}px">${esc(e.title)}</td></tr>
-${sub}${e.blocks.map(blockHtml).join("\n")}
+<tr><td class="c-ink" style="font-size:24px;line-height:31px;font-weight:600;letter-spacing:-0.02em;color:${C.ink};padding-bottom:${e.sub ? 8 : 14}px">${keep(e.title)}</td></tr>
+${sub}${blocks.map(blockHtml).join("\n")}
 ${btn}${(e.after ?? []).map(blockHtml).join("\n")}
 </table></td></tr>`
 }
@@ -400,7 +448,7 @@ ${e.maker ? "" : `<tr><td class="c-ink2" style="font-size:12px;line-height:18px;
     ...(e.sub ? [`${e.sub.tag ? `${e.sub.tag.text} ` : ""}${e.sub.text}`] : []),
     ...(e.hero?.visual ? [heroText(e.hero.visual)] : []),
     "",
-    ...e.blocks.flatMap(blockText),
+    ...blocks.flatMap(blockText),
     ...(e.button ? [`${e.button.label}: ${e.button.url}`, ""] : []),
     ...(e.link ? [`${e.link.label}: ${e.link.url}`, ""] : []),
     ...(e.after ?? []).flatMap(blockText),
@@ -413,6 +461,17 @@ ${e.maker ? "" : `<tr><td class="c-ink2" style="font-size:12px;line-height:18px;
 }
 
 // ─────────────── small helpers the emails share ───────────────
+
+/**
+ * The first name to greet someone by, from whatever name they gave: "sam lee" is "Sam", "Dr. Ana Ruiz" is "Ana".
+ * Empty when it doesn't look like a name (an email address, a handle with digits), so the email says "Hi there,".
+ */
+export function firstName(full: string | null | undefined): string {
+  const words = oneLine(full ?? "").split(" ").filter((w) => !/^(mr|mrs|ms|mx|dr|prof)\.?$/i.test(w));
+  const w = (words[0] ?? "").replace(/^[^\p{L}]+|[^\p{L}'-]+$/gu, "");
+  if (!w || w.length > 24 || /[@\d_]/.test(full ?? "") || !/^\p{L}[\p{L}'-]*$/u.test(w)) return "";
+  return w === w.toLowerCase() || w === w.toUpperCase() ? w[0]!.toUpperCase() + w.slice(1).toLowerCase() : w;
+}
 
 /** "+4.2 pts", "-6 pts", "+1 pt". */
 export const ptsTag = (n: number): Tag => {

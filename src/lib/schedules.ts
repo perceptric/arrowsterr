@@ -55,10 +55,13 @@ export function zonedTime(y: number, m: number, d: number, h: number, tz: string
   return hit ?? ts[ts.length - 1];
 }
 
-/** The next time a schedule is due, strictly after `after`. Weekly: that weekday. Monthly: that day of the month. */
-export function nextRun(w: When, after: Date | number): Date {
+/**
+ * The first time after `after` that the zone's clock reads `hour`:00 on a day that passes `ok` (the day's
+ * year, month, date and weekday, 0 for Sunday). Shared by scheduled reports and Zippie's scheduled tasks.
+ */
+export function nextAt(after: Date | number, hour: number, timezone: string, ok: (y: number, m: number, d: number, weekday: number) => boolean): Date {
   const from = typeof after === "number" ? after : after.getTime();
-  const tz = validZone(w.timezone) ? w.timezone : "UTC";
+  const tz = validZone(timezone) ? timezone : "UTC";
   const start = wall(from, tz);
   // Walk day by day on the zone's calendar; a month is at most 31 days away.
   for (let i = 0; i < 40; i++) {
@@ -66,12 +69,16 @@ export function nextRun(w: When, after: Date | number): Date {
     const y = day.getUTCFullYear();
     const m = day.getUTCMonth() + 1;
     const d = day.getUTCDate();
-    const ok = w.cadence === "weekly" ? day.getUTCDay() === (w.weekday ?? 1) : d === (w.monthday ?? 1);
-    if (!ok) continue;
-    const t = zonedTime(y, m, d, w.hour, tz);
+    if (!ok(y, m, d, day.getUTCDay())) continue;
+    const t = zonedTime(y, m, d, hour, tz);
     if (t > from) return new Date(t);
   }
   return new Date(from + 7 * 864e5);
+}
+
+/** The next time a schedule is due, strictly after `after`. Weekly: that weekday. Monthly: that day of the month. */
+export function nextRun(w: When, after: Date | number): Date {
+  return nextAt(after, w.hour, w.timezone, (_y, _m, d, wd) => (w.cadence === "weekly" ? wd === (w.weekday ?? 1) : d === (w.monthday ?? 1)));
 }
 
 /** "Every Monday at 9:00", "Monthly on the 1st at 14:00". */

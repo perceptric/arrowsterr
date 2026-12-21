@@ -1,10 +1,12 @@
 "use client";
 
-// Zippie Chats' own sidebar, beside the chat: New chat and search on top, then Pinned, Content writing and Recents.
+// Zippie Chats' own sidebar, beside the chat and on Zippie's other pages, laid out like Claude's: New chat, Search,
+// Knowledge, Skills and Automations on top, then Pinned, Content writing, Automation runs and Recents.
 // Each chat has a menu with Pin, Rename, Copy link, Archive and Delete. Archived chats sit in their own list at the end.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { askConfirm, askText } from "@/components/Dialogs";
+import { chatSkill } from "@/lib/skills/format";
 import { chatLine, isAutopilot, PROJECT_NAME, shortTitle, splitChats, STATE_DOT } from "@/lib/writingChats";
 import { Pop, useAnchoredPop } from "../Pickers";
 import { Input, toast } from "../ui";
@@ -15,11 +17,27 @@ import { useZippie, type Thread } from "./ZippieContext";
 /** The address part that opens one chat: /home?chat=<id>. */
 const CHAT_PARAM = "chat";
 const MENU_W = 200;
+/** The sidebar's width (zp-chatsbar in globals.css), so the chat bar on Zippie's other pages sits beside it. */
+export const CHATSBAR_W = 264;
+/** Automation runs shown in the list; the rest are on the Automations page. */
+const RUNS_SHOWN = 5;
 
-export function ChatsSidebar() {
+/** Zippie's pages, each a row at the top of the sidebar. */
+export type ZippieSpot = "zippie" | "skills" | "knowledge" | "automations";
+
+export function ChatsSidebar({ page, onPage }: { page: ZippieSpot; onPage: (p: ZippieSpot) => void }) {
   const z = useZippie();
   const [q, setQ] = useState("");
+  const [searching, setSearching] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const searchBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (searching) searchBox.current?.focus();
+  }, [searching]);
+  const closeSearch = () => {
+    setQ("");
+    setSearching(false);
+  };
 
   // A copied link names one chat. Open it, then tidy the address.
   useEffect(() => {
@@ -38,8 +56,10 @@ export function ChatsSidebar() {
   const live = found.filter((t) => !t.archived_at);
   const archived = found.filter((t) => t.archived_at);
   const pinned = live.filter((t) => t.pinned_at).sort((a, b) => (b.pinned_at ?? "").localeCompare(a.pinned_at ?? ""));
+  // Automations' runs get their own group, so a daily one never buries the chats people start.
+  const runs = live.filter((t) => !t.pinned_at && t.task_id);
   const chats = splitChats(
-    live.filter((t) => !t.pinned_at),
+    live.filter((t) => !t.pinned_at && !t.task_id),
     z.writing.projectId,
     z.writing.pieces,
   );
@@ -48,31 +68,65 @@ export function ChatsSidebar() {
   return (
     <aside className="zp-chatsbar print:hidden" aria-label="Chats">
       <div className="zp-chatsbar__top">
-        <button type="button" className="zp-chatsbar__new" onClick={z.newChat}>
+        <button
+          type="button"
+          className="zp-chatsbar__new"
+          onClick={() => {
+            z.newChat();
+            onPage("zippie");
+          }}
+        >
           <Icon d={I.plus} size={15} />
           New chat
         </button>
-        <Input className="h-8" type="search" placeholder="Search chats" aria-label="Search chats" value={q} onChange={(e) => setQ(e.target.value)} />
+        {searching ? (
+          <Input
+            ref={searchBox}
+            className="h-8"
+            type="search"
+            placeholder="Search chats"
+            aria-label="Search chats"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && closeSearch()}
+            onBlur={() => !q.trim() && setSearching(false)}
+          />
+        ) : (
+          <button type="button" className="zp-chatsbar__new" onClick={() => setSearching(true)}>
+            <Icon d={I.search} size={15} />
+            Search
+          </button>
+        )}
+        <Spot icon={I.book} label="Knowledge" count={z.lib.knowledge.length} on={page === "knowledge"} onClick={() => onPage("knowledge")} />
+        <Spot icon={I.box} label="Skills" count={z.lib.skills.filter(chatSkill).length} on={page === "skills"} onClick={() => onPage("skills")} />
+        <Spot icon={I.bolt} label="Automations" on={page === "automations"} onClick={() => onPage("automations")} />
       </div>
       <nav className="zp-chatsbar__list">
         {pinned.length ? (
           <Group label="Pinned">
             {pinned.map((t) => (
-              <Row key={t.id} t={t} />
+              <Row key={t.id} t={t} onOpen={() => onPage("zippie")} />
             ))}
           </Group>
         ) : null}
         {chats.writing.length ? (
           <Group label={PROJECT_NAME}>
             {chats.writing.map((t) => (
-              <Row key={t.id} t={t} writing />
+              <Row key={t.id} t={t} writing onOpen={() => onPage("zippie")} />
+            ))}
+          </Group>
+        ) : null}
+        {runs.length ? (
+          <Group label="Automation runs">
+            {runs.slice(0, words ? undefined : RUNS_SHOWN).map((t) => (
+              <Row key={t.id} t={t} onOpen={() => onPage("zippie")} />
             ))}
           </Group>
         ) : null}
         {chats.other.length ? (
           <Group label="Recents">
             {chats.other.map((t) => (
-              <Row key={t.id} t={t} />
+              <Row key={t.id} t={t} onOpen={() => onPage("zippie")} />
             ))}
           </Group>
         ) : null}
@@ -82,11 +136,22 @@ export function ChatsSidebar() {
             <button type="button" className="zp-chatsbar__label zp-chatsbar__toggle" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)}>
               Archived <span className="aw-num">{archived.length}</span>
             </button>
-            {showArchived ? archived.map((t) => <Row key={t.id} t={t} />) : null}
+            {showArchived ? archived.map((t) => <Row key={t.id} t={t} onOpen={() => onPage("zippie")} />) : null}
           </div>
         ) : null}
       </nav>
     </aside>
+  );
+}
+
+/** One of Zippie's pages, as a row like New chat. */
+function Spot({ icon, label, count, on, onClick }: { icon: string; label: string; count?: number; on: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={`zp-chatsbar__new ${on ? "is-on" : ""}`} aria-current={on ? "page" : undefined} onClick={onClick}>
+      <Icon d={icon} size={15} />
+      <span className="flex-1 text-left">{label}</span>
+      {count ? <span className="aw-num text-[12px] font-normal text-faint">{count}</span> : null}
+    </button>
   );
 }
 
@@ -99,7 +164,7 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function Row({ t, writing = false }: { t: Thread; writing?: boolean }) {
+function Row({ t, writing = false, onOpen }: { t: Thread; writing?: boolean; onOpen: () => void }) {
   const z = useZippie();
   const menu = useAnchoredPop();
   const on = z.threadId === t.id;
@@ -119,7 +184,7 @@ function Row({ t, writing = false }: { t: Thread; writing?: boolean }) {
   };
   return (
     <div className={`zp-chat ${on ? "is-on" : ""} ${menu.anchor ? "is-menu" : ""}`}>
-      <button type="button" className="zp-chat__open" aria-current={on ? "true" : undefined} title={line ? `${t.title} · ${line.text}` : t.title} onClick={() => z.openThread(t.id)}>
+      <button type="button" className="zp-chat__open" aria-current={on ? "true" : undefined} title={line ? `${t.title} · ${line.text}` : t.title} onClick={() => (z.openThread(t.id), onOpen())}>
         {line ? <span className={`zp-chat__dot ${STATE_DOT[line.state]}`} aria-hidden="true" /> : null}
         <span className="min-w-0 truncate">{writing ? shortTitle(t.title) : t.title}</span>
         {writing && isAutopilot(t) ? <AutopilotTag /> : null}

@@ -23,9 +23,13 @@ What each email says lives in `src/lib/emails.ts` (pure builders) and `src/lib/r
 | Brief ready or failed | `worker/handlers.ts` `brief` | The person who started it |
 | Content Plan ready or failed | `worker/handlers.ts` `plan` | The person who started it |
 | Trial ending, tasks at 80% | `nudges.ts` | Admins |
-| Getting started (9 emails, below) | `nurture.ts`, run from `nudges.ts` | The person who made the workspace, if they kept tips on |
+| Getting started (11 emails, below) | `nurture.ts`, run from `nudges.ts` | The person who made the workspace, if they kept tips on |
 | Scheduled report | `scheduleServer.ts` | The schedule's list |
 | Free tools paused | `freeTools.ts` | `FREE_ALERT_EMAIL` |
+| After the trial, the paying run, growing (below) | `nurture.ts` `pickJourney` | The person who made the workspace, if they kept tips on |
+| Milestones, monthly recap, what's new, teammates | `emailJourney.ts`, run from `nudges.ts` | Members who kept that category on |
+| Card failed, before you go, welcome back | `billingEmails.ts`, from the Stripe webhook | Admins |
+| New device, security notice, inbox | `emails.ts`, from their senders | The person it's about |
 | Confirm, sign-in link, reset password | The sign-in service | The person signing in |
 
 Failed jobs never show a vendor or database error. `plainError` turns it into one plain line; the raw error stays in the logs.
@@ -34,27 +38,111 @@ Failed jobs never show a vendor or database error. `plainError` turns it into on
 
 New workspaces get a short run of emails in their first weeks. Each one asks for one thing and is skipped once that thing is done. Which one goes out when is in `src/lib/nurturePlan.ts` (pure, tested in `tests/nurture.test.ts`); `src/lib/nurture.ts` loads the data and sends.
 
+The trial is 7 days, so these are tried in order and the first one that's due and not done goes out. The full plan for every flow, built in phases, is `docs/email-flows-plan.md`.
+
 | Day | Email | Sends when |
 |---|---|---|
 | 0 | Welcome, with a first-week checklist | 15 minutes after the workspace is made |
 | 1 | Two minutes to your first score | Still no brand |
 | 2 | Here's who AI recommends instead of you | The first answers are in. Shows the real competitors and one answer that skipped the brand |
-| 3 | The questions your buyers ask AI | Fewer than 10 prompts. Suggests prompts from the brand's topics, buyers and rivals |
-| 4 | 3 days left on your trial | The existing trial email (`nudges.ts`), unchanged except it now says the workspace moves to Free |
-| 5 | Turn your AI gaps into a content plan | On the trial with no Content Plan yet (Free has none) |
-| 7+ | You're on the Free plan now | The trial ended in the last 3 days. Compares Trial, Free and Starter |
-| 14 | See every AI, every day | On Free and seen in the last 7 days |
+| 2 to 5 | Meet Zippie | On the trial, answers are in and nobody has chatted with Zippie (`ask_threads`). The button opens `/home?ask=` with a question about the top competitor typed in |
+| 2 to 6 | The questions your buyers ask AI | Fewer than 10 prompts. Suggests prompts from the brand's topics, buyers and competitors |
+| 3 | Turn your AI gaps into a content plan | On the trial with no Content Plan yet (`keyword_runs`). Opens Calendar, where Build makes the plan |
+| 3+ | See what your competitors rank for | On the trial, a brand exists and nobody has run a keyword, domain, backlink or keyword gap lookup (`cost_ledger`). Lists the brand's competitor websites, each linking to its report at `/research/domains?q=`, then Keyword research, Backlinks and Keyword gap |
+| 3+ | Write your first draft | On the trial, a Content Plan exists and no draft yet (`writer_drafts`). Names the plan's top piece and suggests Tone of voice when it isn't set |
+| 4 | 3 days left on your trial | The trial email (`nudges.ts`). The workspace goes read-only until a plan is picked, and "Still in your trial" lists Zippie, the Content Plan, Research or a draft when nobody has tried them |
+| 7+ | Your trial ended. Your data is safe. | The trial ended in the last 3 days. Compares Trial, Starter and Pro |
+| 14 | See every AI, every day | On Free and seen in the last 7 days. Free is no longer sold, so only older Free workspaces get it |
 | 14 | Want a hand setting it up? | On Free and not seen in the last 7 days. Replies go to support |
 | 21+ | Your AI visibility changed while you were away | Not seen for 21 days. At most once every 90 days |
 
-Rules: one a day at most, never on a day the trial email went out, only 9:00 to 18:00 in the workspace's time zone (the welcome goes out right away), and paying workspaces only get the setup emails (days 0 to 3). Someone making a second workspace isn't new, so only their first gets these. Each send is logged in `email_log` as `nurture:<step>`.
+Rules: one a day at most, never on a day the trial email went out, only 9:00 to 18:00 in the workspace's time zone (the welcome goes out right away), and paying workspaces only get the setup emails (welcome, no brand, first look and prompts). Someone making a second workspace isn't new, so only their first gets these. Each send is logged in `email_log` as `nurture:<step>`.
 
 Turn on:
 
 1. Run `supabase/099_nurture.sql` (adds the Getting-started tips switch to Settings, then Notifications).
 2. Optional settings: `NURTURE_SIGN_NAME` and `NURTURE_SIGN_ROLE` sign the welcome, no-brand and help emails and send them from that person's name. `NURTURE_REPLY_TO` sets where replies go (default support@arrowsterr.com). `NURTURE_START` sets the first workspace date that gets them (default 2026-11-19), so older workspaces never do. `NURTURE_OFF=1` stops them.
 
-Each one opens with a Signal Blue hero (`hero` in `renderEmail`): a kicker, the title in white and one big visual (a number, a you-vs-them face-off, a progress bar, dots, a before and after, or the sender's initials). Below it: one short list and a button. The kit's blocks for them: `steps` (a checklist), `answer` (one AI answer as a chat), `compare` (plans side by side), `engines` (each AI as a chip in its own color) and `sign` (a sign-off). The other emails keep the calm look.
+Each one opens with a Signal Blue hero (`hero` in `renderEmail`): an animated scene, a kicker, the title in white and one big visual (a number, a you-vs-them face-off, a progress bar, dots, a before and after, or the sender's initials). Below it: a few warm lines that say why the step helps, one short list, a button and a friendly last line. The kit's blocks for them: `steps` (a checklist with a hint under each step), `answer` (one AI answer as a chat), `compare` (plans side by side), `engines` (each AI as a chip in its own color) and `sign` (a sign-off). Every email Arrowsterr sends now has a hero with Zippie and motion: summaries, alerts, briefs, Content Plans, failed jobs, sign-in and security emails, reports and the journey emails below. The one exception is a white-label report (a Brand Kit with another maker's name), which keeps the calm look so an agency's clients never see Arrowsterr. `tests/emails.test.ts` checks that every email has a scene.
+
+The copy follows the warm voice in `CLAUDE.md`: it speaks to "you", gives each tip a reason and ends with one next step. Every chunk of text is one or two lines on a phone (110 characters at most), so the email reads at a glance: split a longer thought into two short paragraphs, or cut it. `tests/emails.test.ts` checks this for every email with a hero.
+
+Every email sent to one person opens with "Hi Sam," using the first name from their profile, or from signing up (Google gives one). When there's no name, or it looks like an email address or a handle, it says "Hi there," instead (`firstName()` in `emailKit.ts`, names loaded by `namesOf()` in `notify.ts`). The welcome subject uses the name too. Getting-started, trial, usage and Research emails end with "Talk soon," and who it's from: the person in `NURTURE_SIGN_NAME` when it's set, otherwise "Zippie and the Arrowsterr team". Weekly summaries, alerts, briefs and Content Plans open with one friendly line before the numbers.
+
+Prose keeps its last two words together with a non-breaking space (`keep()` in `emailKit.ts`), so no single word ends up alone on the last line. Text of three words or fewer is left as it is.
+
+### Scenes and motion
+
+Each hero scene is a looping GIF in `public/emails/`, served from the app at `/emails/<scene>.gif`. It shows one line figure from [Hairline](https://github.com/lucasmarkes/hairline) (MIT, © 2026 Lucas Marques) in Signal Blue, with Zippie beside it. The emails link to these files, so scenes show up once an app that includes them is deployed.
+
+| Scene | Hairline figure | Zippie | Email |
+|---|---|---|---|
+| `welcome` | `settle`: tiles slide into a tree | Happy | Welcome |
+| `plug` | `plug`: a plug lifts toward its socket | Idle | Welcome without a brand, no brand yet |
+| `dish` | `dish`: a dish turns to listen | Idle | First look |
+| `query` | `query`: a question mark turns | Thinking | Prompt ideas |
+| `format` | `format`: crooked lines snap square | Happy | Content Plan |
+| `slow` | `slow`: a belt slows down | Idle | 3 days left on your trial |
+| `vault` | `vault`: a vault dial turns | Idle | Trial ended, your data is safe |
+| `router` | `router`: antennas turn | Happy | You're seeing 2 of 6 AIs |
+| `keyboard` | `keyboard`: keys press down | Idle | Want a hand setting up? |
+| `terrain` | `terrain`: pillars rise and fall | Idle | While you were away |
+| `cabinet` | `cabinet`: blades slide out | Thinking | Tasks at 80% |
+| `relay` | `relay`: paths light up tile by tile | Happy | Meet Zippie |
+| `laptop` | `laptop`: the lid opens | Idle | Write your first draft |
+| `loupe` | `loupe`: a lens sweeps over a page | Thinking | See what your competitors rank for, and Website research |
+| `plot` | `plot`: bars rise on a chart | Happy | Keyword research |
+| `branches` | `branches`: paths branch out from a row of points | Idle | Backlinks |
+| `sieve` | `sieve`: stacked trays slide apart and back | Thinking | Keyword gap |
+| `stack` | `stack` | Idle | Weekly summary, More brands |
+| `phosphor` | `phosphor`: a grid of lights blinks on | Idle | Visibility alert |
+| `patch` | `patch` | Thinking | Brief or Content Plan failed, card failed |
+| `riffle` | `riffle`: pages riffle | Idle | Brief ready, scheduled report, report schedules, white label |
+| `phone` | `phone` | Idle | New device, chat alerts |
+| `padlock` | `padlock` | Idle | Reset password, email change, reauthenticate, security notice |
+| `lockers` | `lockers` | Idle | Invite, add your team, teammate welcome |
+| `drawer` | `drawer` | Idle | Inbox, teammate day 3 (editors) |
+| `basket` | `basket` | Happy | Shopping |
+| `rail` | `rail` | Happy | Publish to your site, first piece live |
+| `elevator` | `elevator` | Happy | Autopilot, best week |
+| `rebuild` | `rebuild` | Happy | Skills, welcome back |
+| `terminal` | `terminal` | Thinking | MCP |
+| `turntable` | `turntable` | Happy | Monthly recap |
+| `exploded` | `exploded` | Happy | What's new |
+
+To change a scene, edit `SCENES` in `scripts/email-art.mjs` (and in `src/lib/emailKit.ts` for a new name), then run:
+
+```bash
+npm run email-art
+```
+
+It draws Zippie from `src/components/Zippie.tsx` and his motion from `globals.css`, plays the figure in Chromium on a paused clock, and records one lap of its loop at 10 frames a second, 1.5x size. Each GIF loops without a jump and weighs 220 to 450 KB. It needs Playwright's Chromium and ffmpeg, and it uses gifsicle to shrink the files when it's installed. Outlook for Windows shows the first frame, so each scene still reads as a picture there.
+
+On top of the GIFs, getting-started emails carry a little CSS motion for the apps that play it (Apple Mail and iOS Mail): the hero rises in, bars grow, checks and AI chips pop, list rows arrive one after another and the button glows softly while its arrow nudges. It sits inside `prefers-reduced-motion: no-preference`, and every element starts where it ends, so Gmail, Outlook and anyone who turned motion off see the finished email.
+
+## After the trial and the paying run
+
+When no getting-started step is due, `nurture.ts` asks `pickJourney` (pure, in `nurturePlan.ts`, tested in `tests/journey.test.ts`). The same rules apply: one a day at most, 9:00 to 18:00 local time, and only for people who kept tips on. The builders are in `src/lib/journeyEmails.ts`.
+
+- **After the trial:** "Your data is still here" 14 days after it ended, and one last look at 30 days. Then nothing.
+- **Paying, first 10 weeks:** one feature a week, in the order features build on: competitors, Content Plan, sources, Tone of voice, Website research, first draft, Search Console, Keyword research, publishing, report schedules, Skills, Keyword gap, Autopilot, chat alerts (Pro and up), Backlinks, Shopping, MCP, then your team. Each one is skipped when it's done or isn't in the plan's toolset.
+- **Growing:** prompts full, more brands, white label and the alerts API, only when the need is real and at most one every 14 days.
+- **Quiet for 21 days on a paying plan:** the win-back, at most once every 90 days.
+
+## Milestones, recap, what's new and teammates
+
+`src/lib/emailJourney.ts` runs from `nudges.ts`, in each workspace's 9:00 to 18:00:
+
+- **Milestones** (category `milestones`): an AI names the brand for the first time on a question (once a month a brand), the brand passes a competitor (once for each competitor), the best week so far (once a month), and the first piece goes live (once). The checks are pure, in `src/lib/milestones.ts`.
+- **Monthly recap** (category `monthly`): the first weekday of the month, paying plans only.
+- **What's new** (category `updates`): entries in `src/lib/whatsNew.ts`, at most once every 28 days. The list is empty until a real feature ships.
+- **Teammates:** a welcome in someone's first 3 days after they accept an invite, and one tip on day 3 to 6, under `tips`.
+
+## Billing emails
+
+`src/lib/billingEmails.ts` runs from the Stripe webhook and emails admins: card failed (once an invoice, with the amount and the retry date), before you go (when a cancel date is set) and welcome back (a read-only workspace that pays again). Turn off Stripe's own failed-payment emails, so nobody gets two.
+
+Turn on: run `supabase/112_email_journey.sql`. It adds the Milestones, Monthly recap and What's new switches to Settings, then Notifications, and the `skill_uses` table that tells the paying run whether a skill was used.
 
 ## Previews
 
@@ -86,7 +174,7 @@ Edit the builders in `src/lib/emails.ts` (`authEmail`), run `npm run emails` and
 | Item | Beta (50 teams) | Growth (500 teams) |
 |---|---|---|
 | Resend Pro, already paid for the weekly and report emails (`docs/reports.md`). Sign-in emails add about 150 and 1,500 a month, inside the plan. | $0 (check) | $0 (check) |
-| Logo PNGs, static files | $0 | $0 |
+| Logo PNGs and scene GIFs (4.5 MB in all), static files | $0 | $0 |
 | Weekly detail (position, sentiment, prompts gained and lost) from saved runs, once a week per brand | $0 | $0 |
 | Alert detail (each AI's move, prompts lost) from saved runs, only on alert days | $0 | $0 |
 | Claude tokens (no AI in any email) | $0 | $0 |
