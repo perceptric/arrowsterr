@@ -22,6 +22,7 @@ import { POLISH_SCHEMA, POLISH_SYSTEM } from "./writerPolish";
 import { REVIEW_SCHEMA, STYLE_SYSTEM } from "./writerStyle";
 import { draftImages } from "./writerImagesServer";
 import { visualAgentOn } from "./aiSettings";
+import { cleanSettings, knowledgeBlock, type WriterSettings } from "./writerSettings";
 
 // The database and paid calls behind the Agentic Writer (writerBrief.ts, writerDraft.ts) and its two jobs:
 // writer_brief (waits for the article research, then writes the brief) and writer_draft (sections, check, modules, doc).
@@ -164,13 +165,33 @@ export async function loadWriterContext(db: SupabaseClient, siteId: string, bran
   const ctx = id ? await loadBrandContext(db, id) : { voice: null, kit: null, guidelines: null, sample: DEFAULT_SAMPLE };
   const name = brand?.name || site.name;
   const ai = id && keyword ? await loadAiView(db, id, name, brand?.prompts ?? [], keyword).catch(() => null) : null;
+  const { settings, knowledge } = id ? await loadWriterSettings(db, id) : { settings: null, knowledge: "" };
   return {
     brand: { name, domain: (brand?.domain || site.domain).replace(/^https?:\/\//, "").replace(/\/.*$/, "") },
     ...ctx,
     sitemap: (Array.isArray(site.pages) ? site.pages : []).map((p) => p?.url).filter((u): u is string => typeof u === "string").slice(0, 400),
     profile: profileText({ ...(brand?.profile ?? {}), ...(site.profile ?? {}) }) || undefined,
     ai,
+    settings,
+    knowledge: knowledge || undefined,
   };
+}
+
+/**
+ * The brand's Writer settings (115_writer_settings.sql) and the workspace Knowledge pages it reads. Before 115 runs,
+ * or with no row, the settings are null and the defaults apply. Personal pages are never read: they belong to one
+ * person, and the writer works for the whole team.
+ */
+export async function loadWriterSettings(db: SupabaseClient, brandId: string): Promise<{ settings: WriterSettings | null; knowledge: string }> {
+  const brand = (await db.from("brands").select("workspace_id").eq("id", brandId).maybeSingle()).data as { workspace_id: string } | null;
+  if (!brand) return { settings: null, knowledge: "" };
+  const [row, pages] = await Promise.all([
+    db.from("writer_settings").select("settings").eq("brand_id", brandId).maybeSingle(),
+    db.from("ask_knowledge").select("id, name, content, scope, project_id").eq("workspace_id", brand.workspace_id).order("created_at").limit(60),
+  ]);
+  const settings = row.error || !row.data ? null : cleanSettings((row.data as { settings: unknown }).settings);
+  const shared = ((pages.error ? [] : pages.data) as { id: string; name: string; content: string; scope?: string; project_id: string | null }[]).filter((p) => (p.scope ?? "workspace") === "workspace" && !p.project_id);
+  return { settings, knowledge: knowledgeBlock(shared, settings) };
 }
 
 /** What AI answers said in the last 60 days for the brand's prompts on this topic, and the pages they cited most. */
@@ -231,10 +252,11 @@ const draftDeps = (db: SupabaseClient): DraftDeps => ({
   check: (prefix, prompt) => askJson(prompt, CHECK_SCHEMA, { prefix, ...judge(), maxTokens: 16000 }),
   gain: (prefix, prompt) => askJson(prompt, GAIN_SCHEMA, { prefix, ...judge(), maxTokens: 12000 }),
   // The writing skills are the cached system prompt, shared by every article's review and fixes.
-  styleReview: (prefix, prompt) => askJson(prompt, REVIEW_SCHEMA, { system: STYLE_SYSTEM, prefix, ...judge(), maxTokens: 16000 }),
-  styleFix: (prefix, prompt) => askJson(prompt, SECTION_SCHEMA, { system: STYLE_SYSTEM, prefix, model: writerModel(), maxTokens: 5000 }),
+  // A brand with its own Writer settings sends its own system prompt (writerSettings.ts); it's cached the same way.
+  styleReview: (prefix, prompt, system) => askJson(prompt, REVIEW_SCHEMA, { system: system ?? STYLE_SYSTEM, prefix, ...judge(), maxTokens: 16000 }),
+  styleFix: (prefix, prompt, system) => askJson(prompt, SECTION_SCHEMA, { system: system ?? STYLE_SYSTEM, prefix, model: writerModel(), maxTokens: 5000 }),
   // The polish pass: five more writing skills as their own cached system prompt (writerPolish.ts).
-  polish: (prefix, prompt) => askJson(prompt, POLISH_SCHEMA, { system: POLISH_SYSTEM, prefix, model: writerModel(), maxTokens: 8000 }),
+  polish: (prefix, prompt, system) => askJson(prompt, POLISH_SCHEMA, { system: system ?? POLISH_SYSTEM, prefix, model: writerModel(), maxTokens: 8000 }),
   buildModule: (prefix, prompt) => askJson(prompt, MODULE_SCHEMA, { prefix, model: writerModel(), maxTokens: 12000 }),
   // The picker and the calculator: a small spec, built into the block by code (interactiveTemplates.ts).
   spec: (prefix, prompt, schema) => askJson(prompt, schema, { prefix, model: writerModel(), maxTokens: 3000 }),

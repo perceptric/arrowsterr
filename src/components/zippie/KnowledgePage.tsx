@@ -12,7 +12,7 @@ import { errorText } from "@/lib/errors";
 export const TREE_W = 288;
 
 // Knowledge, laid out like Omniscient's: the pages on the left (the team's Workspace pages, then your Personal ones),
-// the open page on the right with Preview and Edit. Zippie and the writer read every page. Files and links become
+// the open page on the right with Preview and Edit. Zippie reads every page; the writer reads the team pages that are on in Writer › Knowledge. Files and links become
 // pages too; their text can be edited like any other.
 
 const ago = (iso: string) => {
@@ -50,7 +50,7 @@ export function KnowledgePanel() {
       onClose={close}
       footer={
         <div className="flex w-full items-center gap-2">
-          <span className="aw-small flex-1">Zippie and the writer read every page here.</span>
+          <span className="aw-small flex-1">Zippie reads every page. The writer reads the team pages you turn on.</span>
           {z.canEdit ? (
             <Button size="sm" onClick={() => open("/knowledge")}>
               <Icon d={I.plus} size={13} /> Add page
@@ -89,32 +89,17 @@ export function KnowledgePanel() {
   );
 }
 
-export function KnowledgePage() {
+/** Adding Knowledge pages: a blank page, uploaded files or a link. `onOpen` gets the new page's id. */
+export function useKnowledgeAdd(onOpen: (id: string) => void) {
   const z = useZippie();
-  const docs = z.lib.knowledge;
-  const [openId, setOpenId] = useState(readOpen);
-  // A page picked in the Knowledge panel while this page is open.
-  useEffect(() => {
-    const follow = () => setOpenId(readOpen());
-    window.addEventListener("popstate", follow);
-    return () => window.removeEventListener("popstate", follow);
-  }, []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-  const fileInput = useRef<HTMLInputElement>(null);
-  const current = docs.find((d) => d.id === openId) ?? docs[0] ?? null;
-  const open = (id: string) => {
-    setOpenId(id);
-    writeOpen(id);
-  };
-  const total = docs.reduce((n, d) => n + d.chars, 0);
-
   async function create(scope: "workspace" | "personal") {
     setError("");
     try {
       const r = await z.api<{ item: KnowledgeRow }>("/api/ask/library", { action: "knowledge_save", name: "Untitled", content: "", scope });
       z.reloadLib();
-      open(r.item.id);
+      onOpen(r.item.id);
     } catch (e) {
       setError(errorText(e));
     }
@@ -141,12 +126,33 @@ export function KnowledgePage() {
     try {
       const r = await z.api<{ item: KnowledgeRow }>("/api/ask/library", { action: "knowledge_add", kind: "url", url });
       z.reloadLib();
-      open(r.item.id);
+      onOpen(r.item.id);
     } catch (e) {
       setError(errorText(e));
     }
     setBusy("");
   }
+  return { create, upload, addLink, busy, error, setError };
+}
+
+export function KnowledgePage() {
+  const z = useZippie();
+  const docs = z.lib.knowledge;
+  const [openId, setOpenId] = useState(readOpen);
+  // A page picked in the Knowledge panel while this page is open.
+  useEffect(() => {
+    const follow = () => setOpenId(readOpen());
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
+  const open = (id: string) => {
+    setOpenId(id);
+    writeOpen(id);
+  };
+  const { create, upload, addLink, busy, error } = useKnowledgeAdd(open);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const current = docs.find((d) => d.id === openId) ?? docs[0] ?? null;
+  const total = docs.reduce((n, d) => n + d.chars, 0);
 
   const group = (scope: "workspace" | "personal", label: string) => {
     const mine = docs.filter((d) => d.scope === scope);
@@ -191,13 +197,13 @@ export function KnowledgePage() {
         </div>
         {group("workspace", "Workspace")}
         {group("personal", "Personal")}
-        <p className="px-2 pt-4 text-[12px] text-faint">Zippie and the writer read every page. {Math.round(total / 1000).toLocaleString("en-US")}K characters.</p>
+        <p className="px-2 pt-4 text-[12px] text-faint">Zippie reads every page, and the writer reads the team pages that are on in Writer › Knowledge. {Math.round(total / 1000).toLocaleString("en-US")}K characters.</p>
       </aside>
       <section className="zp-pane">
         {busy ? <p className="mx-6 mt-4 text-[13px] text-muted">{busy}...</p> : null}
         {error ? <ErrorNote error={error} className="mx-6 mt-4" /> : null}
         {current ? (
-          <Page key={current.id} doc={current} onDeleted={() => (z.reloadLib(), open(""))} />
+          <KnowledgeDoc key={current.id} doc={current} onDeleted={() => (z.reloadLib(), open(""))} />
         ) : (
           <div className="zp-pane__in">
             <EmptyNote
@@ -220,7 +226,7 @@ export function KnowledgePage() {
 }
 
 /** One Knowledge page: title and text, Preview or Edit, saved a moment after you stop typing. */
-function Page({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted: () => void }) {
+export function KnowledgeDoc({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted: () => void }) {
   const z = useZippie();
   const [name, setName] = useState(doc.name);
   const [body, setBody] = useState<string | null>(null);

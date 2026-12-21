@@ -16,6 +16,7 @@ import { scoreDraft } from "./draftScore.ts";
 import type { PmNode } from "./docHtml.ts";
 import { applyFlow, cleanGain, flowPrompt, gainPrompt, GAIN_MIN, reviseAsks, reviseAudit, revisePrompt, SCORE_MIN, type FlowOut, type Gain } from "./writerFlow.ts";
 import { CLAIM_METHOD, findingsFor, fixPrompt, lengthPrompt, mergeFindings, proofreadTitle, reviewPrompt, styleResult } from "./writerStyle.ts";
+import { activeRules, claimMethod, polishSystem, ruleOn, styleSystem } from "./writerSettings.ts";
 import { allowedTerms } from "./houseLint.ts";
 import { tidy } from "./tidy.ts";
 import { applyEdits, auditSection, cleanEdits, polishLines, polishPrompt, proofDraft, type Proof } from "./writerPolish.ts";
@@ -117,10 +118,10 @@ export type DraftDeps = {
   /** The information gain check, by the judge (GAIN_SCHEMA). Without it, only the score decides the revise. */
   gain?: (prefix: string, prompt: string) => Promise<unknown>;
   /** The style review and fix (writerStyle.ts), with the writing skills as a cached system prompt. Without them, only the lint runs. */
-  styleReview?: (prefix: string, prompt: string) => Promise<unknown>;
-  styleFix?: (prefix: string, prompt: string) => Promise<unknown>;
+  styleReview?: (prefix: string, prompt: string, system?: string) => Promise<unknown>;
+  styleFix?: (prefix: string, prompt: string, system?: string) => Promise<unknown>;
   /** The polish pass (writerPolish.ts): voice check and copyedit, as line edits. Without it, the pass is skipped. */
-  polish?: (prefix: string, prompt: string) => Promise<unknown>;
+  polish?: (prefix: string, prompt: string, system?: string) => Promise<unknown>;
   buildModule(prefix: string, prompt: string): Promise<unknown>;
   /** A template's spec (interactiveTemplates.ts). Without it, the picker and the calculator are built as free modules. */
   spec?: (prefix: string, prompt: string, schema: Record<string, unknown>) => Promise<unknown>;
@@ -317,8 +318,8 @@ export const CHECK_SCHEMA = {
   properties: { cut: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "why", "fix"], properties: { id: S, why: S, fix: S } } } },
 };
 
-export function checkPrompt(sections: Section[]): string {
-  return `${CLAIM_METHOD}
+export function checkPrompt(sections: Section[], method = CLAIM_METHOD): string {
+  return `${method}
 
 Check this draft against the numbered sources above. A claim is supported when a source above says it, or it is common knowledge, or it is the brand describing itself in the Brand Voice.
 
@@ -657,6 +658,11 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   // edits, and every rewrite and edit passes the fact audit or is thrown away.
   const examples = brief.examples ?? [];
   const allow = allowedTerms([b.keyword, ...examples.map((e) => e.name)]);
+  // The brand's Writer settings: the rules it follows and the writing skills its editors use (writerSettings.ts).
+  const settings = ctx.settings ?? null;
+  const ruleIds = activeRules(settings).map((r) => r.id);
+  const wanted = (f: { rule: string }) => !settings || ruleOn(settings, f.rule);
+  const systems = settings ? { style: styleSystem(settings), polish: polishSystem(settings), claims: claimMethod(settings) } : null;
   const names = [ctx.brand.name, ...examples.map((e) => e.name)].filter(Boolean);
   const planOf = (sec: Section) => plan.find((p) => p.key === sec.key) ?? { key: sec.key, kind: "h2" as const, h2: sec.h2, points: [], h3: [], sources: [], cta: false };
   if (!d.styled?.done) {
@@ -677,11 +683,11 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
     }
     const start = st.base ?? written;
     if (!st.findings) {
-      const lint = lintDraft(start, examples, allow);
+      const lint = lintDraft(start, examples, allow).filter(wanted);
       let review: unknown = null;
       if (deps.styleReview) {
         if (over()) return later;
-        review = await deps.styleReview(prefix, reviewPrompt(claimLines(start).map((l) => ({ id: l.id, text: stripLinks(l.text) })), lint, { sample: ctx.sample ?? "", examples }));
+        review = await deps.styleReview(prefix, reviewPrompt(claimLines(start).map((l) => ({ id: l.id, text: stripLinks(l.text) })), lint, { sample: ctx.sample ?? "", examples, rules: ruleIds }), systems?.style);
       }
       st = { ...st, findings: mergeFindings(lint, review, new Set(claimLines(start).map((l) => l.id))), next: 0, round: 1 };
       await save({ styled: st });
@@ -696,7 +702,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
         if (mine.length && deps.styleFix) {
           if (over()) return later;
           const sec = base[si];
-          const raw = await deps.styleFix(prefix, fixPrompt(sec, mine, { sample: ctx.sample ?? "", opener: sec.h2 ? exampleFor(brief, sec.h2)?.opener : undefined }));
+          const raw = await deps.styleFix(prefix, fixPrompt(sec, mine, { sample: ctx.sample ?? "", opener: sec.h2 ? exampleFor(brief, sec.h2)?.opener : undefined }), systems?.style);
           const fixed = cleanSection(raw, planOf(sec));
           const audit = fixed.blocks.length ? auditSection(sec, fixed, names) : { status: "BLOCK" as const, reasons: ["the rewrite came back empty"] };
           if (audit.status !== "BLOCK") out[si] = fixed;
@@ -708,7 +714,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
       // Code's own fixes, then what the lint still finds goes to round 2.
       const tidied = tidy(out);
       st = { ...st, sections: tidied.sections, tidied: [...(st.tidied ?? []), ...tidied.notes].slice(-100) };
-      const left = lintDraft(tidied.sections, examples, allow);
+      const left = lintDraft(tidied.sections, examples, allow).filter(wanted);
       st = st.round === 1 && left.length && deps.styleFix ? { ...st, round: 2, findings: left, next: 0 } : { ...st, round: 3, next: 0 };
       await save({ styled: st });
     }
@@ -716,14 +722,14 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
     // prompt that changes nothing else. Each rewrite passes the fact audit or is thrown away.
     if (!st.lengthDone) {
       const out = [...st.sections];
-      const findings = lintDraft(out, examples, allow).filter((f) => f.rule === "sentences");
+      const findings = lintDraft(out, examples, allow).filter((f) => f.rule === "sentences" && wanted(f));
       const lines = new Map(claimLines(out).map((l) => [l.id, l.text]));
       for (let si = st.lengthNext ?? 0; si < out.length; si++) {
         const mine = findingsFor(findings, si);
         if (mine.length && deps.styleFix) {
           if (over()) return later;
           const sec = out[si];
-          const raw = await deps.styleFix(prefix, lengthPrompt(sec, mine.map((f) => ({ ...f, text: lines.get(f.id) ?? "" }))));
+          const raw = await deps.styleFix(prefix, lengthPrompt(sec, mine.map((f) => ({ ...f, text: lines.get(f.id) ?? "" }))), systems?.style);
           const fixed = cleanSection(raw, planOf(sec));
           const audit = fixed.blocks.length ? auditSection(sec, fixed, names) : { status: "BLOCK" as const, reasons: ["the rewrite came back empty"] };
           if (audit.status !== "BLOCK" && lintDraft([fixed], [], allow).length <= lintDraft([sec], [], allow).length) out[si] = fixed;
@@ -743,7 +749,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
       if (deps.polish) {
         if (over()) return later;
         const lines = polishLines(sections);
-        const raw = await deps.polish(prefix, polishPrompt(lines, { persona: personaText(ctx.persona ?? null), sample: ctx.sample ?? "" }));
+        const raw = await deps.polish(prefix, polishPrompt(lines, { persona: personaText(ctx.persona ?? null), sample: ctx.sample ?? "" }), systems?.polish);
         const done = applyEdits(sections, cleanEdits(raw, new Set(lines.map((l) => l.id))), { names, allow });
         const tidied = tidy(done.sections);
         sections = tidied.sections;
@@ -806,7 +812,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   // sources don't support is repaired from them when it can be, and cut when it can't. Then the lint runs again.
   if (!d.checked) {
     if (late()) return later;
-    const raw = (await deps.check(judge, checkPrompt(styled))) as { cut?: unknown };
+    const raw = (await deps.check(judge, checkPrompt(styled, systems?.claims))) as { cut?: unknown };
     const field = (c: unknown, k: string, n: number) => str((c as Record<string, unknown> | null)?.[k], n);
     const named = (Array.isArray(raw?.cut) ? raw.cut : []).map((c) => ({ id: field(c, "id", 40), why: field(c, "why", 300), fix: field(c, "fix", 1200) })).filter((c) => c.id);
     const checked = applyCheck(styled, named, { urls, domain: ctx.brand.domain }, { corpus, allow });

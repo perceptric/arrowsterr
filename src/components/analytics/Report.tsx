@@ -10,7 +10,7 @@ import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { BrandLogo } from "../BrandLogo";
 import { DateField, Dropdown, Pop, useAnchoredPop } from "../Pickers";
-import { Button, Chevron, ErrorNote, Seg, type Sort, sortRows, SortTh, Tip, useSort } from "../ui";
+import { Button, Chevron, ErrorNote, Seg, type Sort, sortRows, SortTh, Switch as UiSwitch, Tip, useSort } from "../ui";
 import { useZippieMaybe } from "../zippie/ZippieContext";
 import type { CalendarPick, CalendarResult } from "./ResearchPanel";
 import { errorText } from "@/lib/errors";
@@ -490,11 +490,10 @@ export function FilterChips<D extends string, O extends FilterOp | TableOp = Fil
 /** An on/off switch with a logo, for the extra columns from the other Google product. */
 export function Switch({ on, onChange, logo, children }: { on: boolean; onChange: (v: boolean) => void; logo?: string; children: React.ReactNode }) {
   return (
-    <button type="button" role="switch" aria-checked={on} className="aw-rep-switch" onClick={() => onChange(!on)}>
-      <span className="aw-rep-switch__track" aria-hidden="true" />
+    <UiSwitch on={on} onChange={onChange}>
       {logo ? <BrandLogo src={logo} name="" size={14} /> : null}
       {children}
-    </button>
+    </UiSwitch>
   );
 }
 

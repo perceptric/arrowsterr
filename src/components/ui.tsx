@@ -382,6 +382,16 @@ export function Tip({ text }: { text: string }) {
   );
 }
 
+/** An on/off switch. With children it reads as a labeled control; without, `label` names it for screen readers. */
+export function Switch({ on, onChange, label, disabled, children }: { on: boolean; onChange: (v: boolean) => void; label?: string; disabled?: boolean; children?: React.ReactNode }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} title={label} disabled={disabled} className="aw-switch" onClick={() => onChange(!on)}>
+      <span className="aw-switch__track" aria-hidden="true" />
+      {children}
+    </button>
+  );
+}
+
 /**
  * A full height panel that slides in from the right, like the prompt deep dive. Escape or a click outside closes it.
  * `footer` stays pinned to the bottom: put the panel's actions there.

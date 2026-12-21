@@ -10,6 +10,7 @@ import { isListicle, listicleRules, listicleSlug, listSize, MAX_OPTIONS, optionC
 import { kindLabel, kindsForPrompt, MODULE_IDS } from "./moduleCatalog.ts";
 import { TEMPLATE_KINDS } from "./interactiveTemplates.ts";
 import { rulesText, sampleText } from "./houseRules.ts";
+import { activeRules, type WriterSettings } from "./writerSettings.ts";
 import { IMAGE_KINDS } from "./writerImageTypes.ts";
 import type { BriefImage, ImageKind } from "./writerImageTypes.ts";
 import { domainOf } from "./sources.ts";
@@ -160,6 +161,10 @@ export type WriterContext = {
   profile?: string;
   /** What AI answers say today for the brand's tracked prompts on this topic, and the pages they cite most. */
   ai?: AiView | null;
+  /** The brand's Writer settings (writerSettings.ts): its rules and writing skills. Null keeps the defaults. */
+  settings?: WriterSettings | null;
+  /** The workspace Knowledge pages the writer reads, as one block (knowledgeBlock in writerSettings.ts). */
+  knowledge?: string;
 };
 
 /** The brand's tracked AI answers that touch a topic (Perception), for the writer to read. Never a source. */
@@ -249,8 +254,9 @@ export function brandText(c: WriterContext): string {
     c.guidelines?.body ? `Brand guidelines:\n${clip(c.guidelines.body, 6000)}` : "",
     c.profile ? `Brand facts (from ${c.brand.name}'s profile; true, and the only facts about ${c.brand.name} itself you may state):\n${clip(c.profile, 6000)}` : "",
     aiText(c.brand.name, c.ai),
+    c.knowledge ?? "",
     sampleText(c.sample ?? ""),
-    rulesText(),
+    rulesText(activeRules(c.settings)),
   ]
     .filter(Boolean)
     .join("\n\n");
