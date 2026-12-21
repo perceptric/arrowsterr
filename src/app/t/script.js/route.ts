@@ -1,4 +1,5 @@
 import { trackerOrigin, umamiReady } from "@/lib/umami";
+import { LOAD_IDENTIFY } from "@/lib/visitorScript";
 
 // The tracking script, served from our own address. Customers install this URL once,
 // so moving from Umami Cloud to our own Umami server never changes their snippet.
@@ -44,7 +45,8 @@ export async function GET() {
     if (!res.ok) return new Response("/* tracker unavailable */", { status: 502, headers: { "Content-Type": "application/javascript" } });
     cached = { at: Date.now(), body: await res.text() };
   }
-  return new Response(cached.body + "\n" + ACTIONS, {
+  // LOAD_IDENTIFY asks for /t/i.js, which is empty unless the brand turned on Visitor ID (docs/visitor-id.md).
+  return new Response(cached.body + "\n" + ACTIONS + "\n" + LOAD_IDENTIFY, {
     headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600", "Access-Control-Allow-Origin": "*" },
   });
 }

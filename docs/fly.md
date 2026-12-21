@@ -64,6 +64,7 @@ These are all the settings the app reads. Copy the ones you have on Render.
 | HubSpot sign-in | `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET` (a HubSpot public app, redirect URL `<APP_URL>/api/cms/hubspot/callback`, scopes `oauth` and `content`) |
 | Partner API | `PARTNER_RETURN_HOSTS` (hosts a partner's connect `return_url` may use, comma-separated, like `chat.morningtelos.com`), `COMPOSIO_API_KEY` (also Apps for Zippie) |
 | Website tracking | `UMAMI_URL`, `UMAMI_API_KEY`, `UMAMI_USERNAME`, `UMAMI_PASSWORD` |
+| Visitor ID | `IPINFO_TOKEN` (an IPinfo key; without it only work emails name a company), `IPINFO_COMPANY=1` when the plan has company data (docs/visitor-id.md) |
 | Errors | `SENTRY_DSN` |
 | Models | `CLAUDE_MODEL`, `CLAUDE_ENGINE_MODEL`, `EXTRACT_MODEL`, `PROMPTS_MODEL`, `OPENAI_MODEL`, `GEMINI_MODEL`, `PERPLEXITY_MODEL` |
 | Limits and prices | `WORKER_CONCURRENCY`, `SNAPSHOT_DAILY_CAP`, `RATE_ANTHROPIC`, `RATE_OPENAI`, `RATE_GEMINI`, `RATE_PERPLEXITY`, `RATE_DATAFORSEO`, `PRICE_OPENAI`, `PRICE_GEMINI`, `PRICE_PERPLEXITY` |

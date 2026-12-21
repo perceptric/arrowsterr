@@ -46,6 +46,7 @@ The Customer gives general approval for Arrowsterr to use sub-processors. The cu
 | Perplexity | AI processing | United States |
 | DataForSEO | Search and AI answer data | [REGION] |
 | Umami | Website analytics | [REGION] |
+| IPinfo | Company lookups for Visitor ID (network owner only, when the Customer turns it on) | United States |
 | Sentry | Error monitoring | [REGION] |
 | [EMAIL PROVIDER] | Service emails | [REGION] |
 

@@ -30,6 +30,7 @@ import { queueZippieTasks } from "../zippieTasksServer";
 import { queueAnalyticsSyncs } from "../seoAnalyticsServer";
 import { queueDraftSyncs } from "../draftImport";
 import { runMigrations } from "../migrationsServer";
+import { visitorRetention } from "../visitorIdServer";
 import { applySet, preparePlay, undoSet } from "../plays";
 import { checkDue, promptAllowance } from "../plans";
 import type { PlanBrief } from "../research";
@@ -83,6 +84,8 @@ export async function schedule(db: SupabaseClient, job: Job) {
   // emails for alerts nobody read in the app.
   await lateCheck(db).catch((e) => console.error("Content plan late check failed:", e instanceof Error ? e.message : e));
   await emailContentAlerts(db).catch((e) => console.error("Content plan emails failed:", e instanceof Error ? e.message : e));
+  // Visitor ID's retention (docs/visitor-id.md), once a day.
+  await visitorRetention(db).catch((e) => console.error("Visitor ID retention failed:", e instanceof Error ? e.message : e));
   const engines = availableEngines();
   if (!engines.length) return finish(job.id);
   const now = new Date();
