@@ -390,6 +390,15 @@ function BuilderMark({ id, label, size = 18 }: { id: string; label: string; size
   );
 }
 
+/** A plain check mark, for a finished step. */
+function Tick() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
 function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandDomain: string; call: Call; onSite: (s: Site) => void; onLive: () => void }) {
   const [step, setStep] = useState<Step>(feed.site ? "builder" : "site");
   const [domain, setDomain] = useState(feed.site?.domain ?? brandDomain ?? "");
@@ -564,7 +573,7 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
           <>
             <p className="flex items-center gap-2 text-[13px] text-ink">
               <span className="flex text-pos [&_svg]:size-4" aria-hidden="true">
-                <NavIcon name="check" />
+                <Tick />
               </span>
               Sent to {sentTo}. Once they&apos;ve added it, check that it&apos;s live.
             </p>
@@ -609,14 +618,14 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
 
   return (
     <div className="grid overflow-hidden rounded-aw-xl bg-paper shadow-aw lg:grid-cols-[minmax(0,1fr)_420px]">
-      <div className="flex flex-col gap-6 p-7 sm:p-8">
+      <div className="flex flex-col gap-7 p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h2 className="aw-h3">Set up Visitors</h2>
             <p className="aw-small">It takes about 5 minutes, with access to your site&apos;s code or someone who has it.</p>
           </div>
           <span className="aw-num flex items-center gap-2 pt-1 text-[12px] text-muted">
-            <span className="h-1 w-16 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+            <span className="h-1 w-16 overflow-hidden rounded-full bg-rule" aria-hidden="true">
               <span className="block h-full rounded-full bg-brand transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(doneCount / STEPS.length) * 100}%` }} />
             </span>
             {`${doneCount} of ${STEPS.length} done`}
@@ -628,41 +637,38 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
             const open = step === s.id;
             const isDone = done[s.id] && !open;
             const reachable = i === 0 || STEPS.slice(0, i).every((x) => done[x.id]);
+            const last = i === STEPS.length - 1;
             return (
-              <li key={s.id} className="relative flex gap-4 pb-2 last:pb-0">
-                {i < STEPS.length - 1 ? <span className="absolute top-8 bottom-0 left-[13px] w-px bg-rule" aria-hidden="true" /> : null}
+              <li key={s.id} className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-4">
                 <span
-                  className={`aw-num relative z-[1] mt-1.5 flex size-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold [&_svg]:size-3.5 ${
+                  className={`aw-num flex size-7 items-center justify-center rounded-full text-[12px] font-semibold [&_svg]:size-3.5 ${
                     isDone ? "bg-pos-bg text-pos" : open ? "bg-brand text-white" : "bg-surface-2 text-faint"
                   }`}
                   aria-hidden="true"
                 >
-                  {isDone ? (
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12.5l4.5 4.5L19 7.5" />
-                    </svg>
-                  ) : (
-                    i + 1
-                  )}
+                  {isDone ? <Tick /> : i + 1}
                 </span>
-                <div className={`flex min-w-0 flex-1 flex-col py-2.5 ${open ? "pb-6" : ""}`}>
-                  <div className="flex min-h-6 items-center justify-between gap-3">
-                    <span className={`text-[14px] font-semibold ${open || isDone ? "text-ink" : "text-faint"}`}>{s.title}</span>
-                    {isDone ? (
-                      <span className="flex min-w-0 items-center gap-3 text-[13px] text-muted">
-                        <span className="truncate">{summary[s.id]}</span>
-                        <Button variant="ghost" size="sm" onClick={() => go(s.id)}>
-                          Change
-                        </Button>
-                      </span>
-                    ) : !open && reachable ? (
-                      <Button variant="ghost" size="sm" onClick={() => go(s.id)}>
-                        Open
+                <div className="flex h-7 min-w-0 items-center justify-between gap-3">
+                  <span className={`shrink-0 text-[14px] font-semibold ${open || isDone ? "text-ink" : "text-faint"}`}>{s.title}</span>
+                  {isDone ? (
+                    <span className="flex min-w-0 items-center gap-1 text-[13px] text-muted">
+                      <span className="truncate">{summary[s.id]}</span>
+                      <Button variant="ghost" size="sm" className="-mr-3" onClick={() => go(s.id)}>
+                        Change
                       </Button>
-                    ) : null}
-                  </div>
+                    </span>
+                  ) : !open && reachable ? (
+                    <Button variant="ghost" size="sm" className="-mr-3" onClick={() => go(s.id)}>
+                      Open
+                    </Button>
+                  ) : null}
+                </div>
+                <span className="flex justify-center" aria-hidden="true">
+                  {last ? null : <span className="my-1 w-px bg-rule" />}
+                </span>
+                <div className={open ? "pt-2 pb-7" : last ? "" : "h-5"}>
                   {open ? (
-                    <div key={s.id} className="mt-3 animate-[aw-rise_240ms_ease-out] motion-reduce:animate-none">
+                    <div key={s.id} className="animate-[aw-rise_240ms_ease-out] motion-reduce:animate-none">
                       {body(s.id)}
                       {err ? (
                         <p className="mt-3 text-[13px] text-neg" role="alert">
@@ -676,6 +682,20 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
             );
           })}
         </ol>
+        <ul className="mt-auto flex flex-wrap gap-x-6 gap-y-2 border-t border-rule pt-5 text-[12px] text-muted">
+          <li className="flex items-center gap-2">
+            <span className="flex text-faint [&_svg]:size-3.5" aria-hidden="true">
+              <NavIcon name="user" />
+            </span>
+            A name shows only after someone fills in a form on your site.
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="flex text-faint [&_svg]:size-3.5" aria-hidden="true">
+              <NavIcon name="lock" />
+            </span>
+            No cookies, and visits are deleted after 90 days.
+          </li>
+        </ul>
       </div>
       <Preview />
     </div>
@@ -759,20 +779,6 @@ function Preview() {
           ))}
         </ul>
       </div>
-      <ul className="flex flex-col gap-2.5 text-[12px] text-muted">
-        <li className="flex items-start gap-2.5">
-          <span className="flex pt-px text-faint [&_svg]:size-3.5" aria-hidden="true">
-            <NavIcon name="user" />
-          </span>
-          A name shows only after someone fills in a form on your site.
-        </li>
-        <li className="flex items-start gap-2.5">
-          <span className="flex pt-px text-faint [&_svg]:size-3.5" aria-hidden="true">
-            <NavIcon name="lock" />
-          </span>
-          No cookies, and visits are deleted after 90 days.
-        </li>
-      </ul>
     </aside>
   );
 }
