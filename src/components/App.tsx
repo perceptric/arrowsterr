@@ -959,7 +959,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                 ) : page === "knowledge" ? (
                   <KnowledgePage />
                 ) : page === "automations" ? (
-                  <AutomationsPage onChat={() => go("zippie")} />
+                  <AutomationsPage onChat={() => go("zippie")} brands={brands.map((b) => ({ id: b.id, name: b.name }))} />
                 ) : (
                   <ZippieHome
                     nudge

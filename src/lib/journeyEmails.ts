@@ -698,3 +698,34 @@ export function whatsNewEmail(d: { items: WhatsNewItem[]; app: string; month: st
     footer,
   });
 }
+
+// ─────────────── automations ───────────────
+
+/** Markdown from Zippie as short email paragraphs: marks dropped, list items kept as their own lines. */
+export function answerParagraphs(text: string, max = 2400): { paras: string[]; cut: boolean } {
+  const plain = text
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, "$1 ($2)")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^\s*[-*]\s+/gm, "• ");
+  const cut = plain.length > max;
+  const body = cut ? `${plain.slice(0, max).replace(/\s+\S*$/, "")}…` : plain;
+  return { paras: body.split(/\n{2,}|\n(?=• )/).map((p) => p.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean), cut };
+}
+
+/** An automation's Send email step: Zippie's last answer in the run, with a link to the whole chat. */
+export function automationEmail(d: { name: string; answer: string; subject?: string | null; url: string }, footer: Footer): Email {
+  const { paras, cut } = answerParagraphs(d.answer);
+  return renderEmail({
+    subject: d.subject?.trim() || `${d.name}: Zippie's latest`,
+    preview: paras[0]?.slice(0, 120) ?? "Zippie finished a run of your automation.",
+    title: d.name,
+    sub: { text: "Zippie finished this run for you." },
+    hero: { kicker: "Automation", scene: SCENE.terminal },
+    blocks: paras.map((text) => ({ t: "p" as const, text })),
+    button: { label: cut ? "Read the rest in the chat →" : "Open the chat →", url: d.url },
+    after: [closing("You can change what this automation does, or turn it off, in Zippie, then Automations."), ...signOff()],
+    footer,
+  });
+}

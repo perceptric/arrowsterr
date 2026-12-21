@@ -1798,14 +1798,59 @@ body { background: var(--canvas); }
   .aw .zp-chatsbar { position: static; width: 100%; height: auto; max-height: 280px; border-right: 0; border-bottom: 1px solid var(--line); }
 }
 
-/* ── zp-task (Automations: jobs Zippie runs on demand or on a schedule) ── */
+/* ── zp-task (Automations list: one card per automation, the whole card opens it) ── */
 .aw .zp-tasks { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
-.aw .zp-task { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--sh-card); }
+.aw .zp-task { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--sh-card); transition: box-shadow 0.15s; }
+.aw .zp-task:hover { box-shadow: var(--sh-hover); }
+.aw .zp-task__open { position: absolute; inset: 0; border-radius: inherit; background: transparent; }
+.aw .zp-task__open:focus-visible { box-shadow: var(--sh-focus); }
+.aw .zp-task .aw-btn { position: relative; z-index: 1; }
 .aw .zp-task__name { font-size: 14px; font-weight: 500; color: var(--ink); }
-.aw .zp-task__when { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: 12.5px; color: var(--muted); }
-.aw .zp-task__prompt { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .aw .zp-task__error { font-size: 12.5px; color: var(--neg); }
-.aw .zp-task__runs { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-light); }
+.aw .zp-task__flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.aw .zp-task__chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: var(--r-pill); background: var(--soft); font-size: 12px; color: var(--body); }
+.aw .zp-starters { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 8px; }
+.aw .zp-starter { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--sh-card); text-align: left; transition: box-shadow 0.15s; }
+.aw .zp-starter:hover { box-shadow: var(--sh-hover); }
+
+/* ── zp-build (Automation builder: a trigger and its steps down a dotted canvas) ── */
+.aw .zp-build { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 980px; margin: 0 auto; padding: 18px 24px 40px; }
+.aw .zp-build__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 36px; }
+.aw .zp-build__name { min-width: 120px; flex: 0 1 360px; padding: 4px 6px; border-radius: var(--r-xs); font-size: 15px; font-weight: 600; color: var(--ink); }
+.aw .zp-build__name:hover { background: var(--soft); }
+.aw .zp-flow {
+  position: relative; display: flex; flex-direction: column; align-items: center; min-height: 460px; padding: 56px 16px 48px; border-radius: var(--r-xl);
+  background-color: var(--canvas); background-image: radial-gradient(var(--line-strong) 1px, transparent 1px); background-size: 18px 18px; box-shadow: var(--sh-card);
+}
+.aw .zp-flow__state { position: absolute; top: 14px; left: 16px; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 32px); }
+.aw .zp-node {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; max-width: 380px; padding: 14px 16px; border-radius: var(--r-lg);
+  background: var(--panel); box-shadow: var(--sh-card); text-align: left; transition: box-shadow 0.15s;
+}
+.aw .zp-node:hover { box-shadow: var(--sh-hover); }
+.aw .zp-node.is-on { box-shadow: var(--sh-focus); }
+.aw .zp-node.is-warn .zp-node__title { color: var(--muted); font-style: italic; }
+.aw .zp-node__icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: var(--r-md); background: var(--soft); color: var(--body); }
+.aw .zp-node__icon--signal { background: var(--signal-soft); color: var(--signal-strong); }
+.aw .zp-node__kicker { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+.aw .zp-node__title { display: -webkit-box; margin-top: 2px; font-size: 13.5px; font-weight: 500; line-height: 1.45; color: var(--ink); -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.aw .zp-node__meta { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.aw .zp-edge { display: flex; flex-direction: column; align-items: center; }
+.aw .zp-edge__line { width: 1.5px; height: 16px; background: var(--line-strong); }
+.aw .zp-edge__add {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 26px; height: 26px; padding: 0 6px; border-radius: var(--r-pill);
+  background: var(--panel); box-shadow: var(--sh-chip); color: var(--muted); font-size: 12.5px; transition: color 0.15s, box-shadow 0.15s;
+}
+.aw .zp-edge__add:hover, .aw .zp-edge__add[aria-expanded="true"] { color: var(--signal-strong); box-shadow: var(--sh-hover); }
+.aw .zp-edge--end .zp-edge__add { padding: 0 12px 0 8px; }
+.aw .zp-choice { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 12px; border-radius: var(--r-md); box-shadow: var(--sh-chip); text-align: left; font-size: 13px; }
+.aw .zp-choice:hover { background: var(--soft); }
+.aw .zp-choice.is-on { box-shadow: var(--sh-focus); background: var(--signal-soft); }
+.aw .zp-runs { display: flex; flex-direction: column; gap: 10px; }
+.aw .zp-run { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--sh-card); }
+.aw .zp-run__log { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-light); font-size: 12.5px; color: var(--body); }
+.aw .zp-run__log li { display: flex; gap: 10px; }
+.aw .zp-run__log li.is-bad { color: var(--neg); }
 
 /* ── aw-side-new ── */
 .aw .aw-side-new {

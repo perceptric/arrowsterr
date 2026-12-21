@@ -41,8 +41,7 @@ type Ctx = {
   /** The panel on the right, open or closed. Remembered on this device. */
   panel: boolean;
   setPanel: (open: boolean) => void;
-  /** opts.taskId runs a scheduled task now: always in a new chat, which becomes that task's run. */
-  send: (text: string, skillKey?: string | null, opts?: { here?: boolean; files?: PickedFile[]; retry?: boolean; taskId?: string }) => void;
+  send: (text: string, skillKey?: string | null, opts?: { here?: boolean; files?: PickedFile[]; retry?: boolean }) => void;
   /** Send the last message again, after it failed: the failed turn comes off the screen first. */
   retry: () => void;
   openThread: (id: string) => void;
@@ -229,7 +228,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
   );
 
   const send = useCallback(
-    async (text: string, skillKey: string | null = null, opts: { here?: boolean; files?: PickedFile[]; retry?: boolean; taskId?: string } = {}) => {
+    async (text: string, skillKey: string | null = null, opts: { here?: boolean; files?: PickedFile[]; retry?: boolean } = {}) => {
       const message = text.trim();
       if (!message || busy) return;
       if (!onZippiePage) setPanel(true);
@@ -240,13 +239,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
       const reply: Msg = { id: `a${Date.now()}`, role: "assistant", text: "", tools: [], cards: [], working: skill ? `Using ${skill.title}` : "Thinking" };
       const files = opts.files ?? [];
       const shown = files.length ? `${message}\n\nAttached: ${files.map((f) => f.name).join(", ")}` : message;
-      // A task's run starts its own chat, whatever was open.
-      const fresh = Boolean(opts.taskId);
-      if (fresh) {
-        stopRef.current?.abort();
-        setThreadId(null);
-      }
-      setMessages((m) => [...(fresh ? [] : m), { id: `u${Date.now()}`, role: "user", text: shown, sent: message, files: files.length ? files : undefined, tools: [], cards: [], skill: skill?.title, context: at && !onZippiePage ? at.page : undefined }, reply]);
+      setMessages((m) => [...m, { id: `u${Date.now()}`, role: "user", text: shown, sent: message, files: files.length ? files : undefined, tools: [], cards: [], skill: skill?.title, context: at && !onZippiePage ? at.page : undefined }, reply]);
       const patch = (f: (m: Msg) => Msg) => setMessages((all) => all.map((m) => (m.id === reply.id ? f(m) : m)));
       const ctrl = new AbortController();
       stopRef.current = ctrl;
@@ -255,7 +248,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
           method: "POST",
           signal: ctrl.signal,
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.token()}` },
-          body: JSON.stringify({ action: "send", workspaceId: auth.workspaceId, threadId: fresh ? null : threadId, taskId: opts.taskId, message, files, skill: skillKey, retry: opts.retry === true, where: at && !onZippiePage ? at : at ? { brand: at.brand, page: at.page === "Writer" ? "Writer" : "Zippie" } : null }),
+          body: JSON.stringify({ action: "send", workspaceId: auth.workspaceId, threadId, message, files, skill: skillKey, retry: opts.retry === true, where: at && !onZippiePage ? at : at ? { brand: at.brand, page: at.page === "Writer" ? "Writer" : "Zippie" } : null }),
         });
         if (!res.ok || !res.body) {
           throw httpError(res.status, await res.json().catch(() => ({})));
@@ -273,7 +266,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
             const e = JSON.parse(line);
             if (e.type === "thread") {
               setThreadId(e.id);
-              setThreads((t) => (t.some((x) => x.id === e.id) ? t : [{ id: e.id, title: e.title, updated_at: new Date().toISOString(), project_id: e.projectId ?? null, task_id: opts.taskId ?? null }, ...t]));
+              setThreads((t) => (t.some((x) => x.id === e.id) ? t : [{ id: e.id, title: e.title, updated_at: new Date().toISOString(), project_id: e.projectId ?? null}, ...t]));
             } else if (e.type === "title") setThreads((t) => t.map((x) => (x.id === e.id ? { ...x, title: e.title } : x)));
             else if (e.type === "text") patch((m) => ({ ...m, text: m.text + e.text, working: undefined }));
             else if (e.type === "tool") patch((m) => ({ ...m, working: e.label, text: m.text && !m.text.endsWith("\n\n") ? m.text + "\n\n" : m.text }));

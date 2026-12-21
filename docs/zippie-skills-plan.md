@@ -160,13 +160,28 @@ That's 52 skills in all: 12 technical SEO, 6 internal linking, 7 on-page, 5 AI v
 
 Zippie's pages share one sidebar, laid out like Claude's: New chat, Search, Knowledge, Skills and Automations on top, then Pinned, Content writing, Automation runs and Recents (`ChatsSidebar.tsx`).
 
-Automations (`/automations`, `AutomationsPage.tsx`; `/scheduled` still opens it) are jobs Zippie does for you. An automation is an instruction and an optional skill. It runs whenever you press Run, and you can also put it on a schedule: every day, weekdays, every week or every month, at an hour in a time zone.
+Automations (`/automations`, `AutomationsPage.tsx`; `/scheduled` still opens it) are small workflows Zippie runs for you. Each one is a trigger and a list of steps, built on a canvas the way you'd build an email flow. Open one and you get two tabs: Build, where the trigger sits on top and the steps run down below it, and Runs, where each run shows up step by step.
 
-- **Run** sends the instruction into a new chat straight away, so you watch it stream. The chat is that automation's run.
-- **On a schedule**, the worker's 10-minute tick queues a `zippie_task` job for each automation that's due (`zippieTasksServer.ts`). The job answers as the person who made it, with their role, in a new chat named like "Weekly AI check · Dec 21". A missed time runs once when the worker is back, never caught up one by one.
-- Each run uses tasks, the same as a message to Zippie. When the workspace is out of tasks or read-only, a scheduled run is skipped and the card says why.
-- A workspace keeps up to 25 automations. Only the person who made one, or an editor, can change it. If its maker leaves the workspace, its schedule pauses.
-- In the code and database an automation is a "task" (`zippie_tasks`). The pure parts (next run, the when line, checking one) are in `src/lib/zippieTasks.ts`, tested in `tests/zippieTasks.test.ts`. The table is `supabase/113_zippie_tasks.sql`, which also adds `ask_threads.task_id`. The worker runs that file on its own.
+**Triggers.** One of three things starts an automation:
+
+- **When I press Run.** It runs only when someone presses Run. These have no on or off.
+- **On a schedule.** Every day, weekdays, every week or every month, at an hour in a time zone. The worker's 10-minute tick starts each one that's due. A missed time runs once when the worker is back, so it never catches up one by one.
+- **When something happens.** One of the app's events: the daily AI check, a visibility alert, a brief that's ready, a page going live, an outside draft coming in or changing, or an AI Shopping alert. These are the same events webhooks get (`integrationTypes.ts`), sent from the same `dispatch` in `integrations.ts`, and they reach automations on every plan. With more than one brand, you can limit it to one brand. Zippie reads the event's details with the first Ask Zippie step.
+
+Scheduled and event automations start as drafts. Turn on lets them run; the person who turns one on is the person it runs as.
+
+**Steps.** Press + between two cards to add a step there, and click a card to change it in the side panel. An automation holds up to 12 steps.
+
+- **Ask Zippie** sends an instruction, with an optional skill, into the run's chat. Each one uses tasks, like a message.
+- **Wait** pauses the run for some hours or days, up to 30.
+- **Send email** sends Zippie's latest answer in the run to you, the admins or everyone, with a link to the chat.
+- **Post to team chat** sends the latest answer to the Slack, Teams or Discord set up in Settings. With none set up, the step is skipped and the run carries on.
+
+An automation can run once it has an Ask Zippie step and every Ask Zippie step has words. Until then the builder says what's missing, and Run and Turn on wait. The builder saves as you type.
+
+**Runs.** Run and each trigger make an `automation_runs` row with a copy of the steps, so changing the automation doesn't change a run that's already going. The worker runs one step per `zippie_task` job and queues the next; a Wait queues it for later. All of a run's answers land in one chat, named like "Weekly AI check · Dec 21", under Automation runs in the sidebar. A run fails, and says why, when the workspace is out of tasks or the person it runs as has left the workspace; leaving also turns the automation off.
+
+**Code.** In the code and database an automation is a "task" (`zippie_tasks`). The pure parts (triggers, steps, checking one, the next run, which automations an event starts) are in `src/lib/zippieTasks.ts`, tested in `tests/zippieTasks.test.ts`. The run engine is `src/lib/zippieTasksServer.ts`, the API is `/api/zippie-tasks`, and the email is `automationEmail` in `journeyEmails.ts`. `supabase/113_zippie_tasks.sql` makes the table and adds `ask_threads.task_id`; `supabase/114_automations.sql` adds triggers, events and steps, moves old one-instruction tasks into an Ask Zippie step, and makes `automation_runs`. The worker runs both files on its own. A workspace keeps up to 25 automations, and only the person who made one, or an editor, can change it.
 
 ## 4. The writer persona at onboarding
 
