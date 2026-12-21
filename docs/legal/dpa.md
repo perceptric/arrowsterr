@@ -40,6 +40,7 @@ The Customer gives general approval for Arrowsterr to use sub-processors. The cu
 | --- | --- | --- |
 | Hostinger | Servers, database and sign-in (VPS) | [REGION] |
 | Stripe | Payments | United States |
+| MoltSets | Company lookups for Visitors (the visitor's IP address, only when the Customer adds a Visitors key to the tag) | United States |
 | Anthropic | AI processing | United States |
 | OpenAI | AI processing | United States |
 | Google | AI processing, Google Analytics API | United States |

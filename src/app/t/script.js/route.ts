@@ -1,4 +1,5 @@
 import { trackerOrigin, umamiReady } from "@/lib/umami";
+import { VISITS } from "@/lib/visitsScript";
 
 // The tracking script, served from our own address. Customers install this URL once,
 // so moving from Umami Cloud to our own Umami server never changes their snippet.
@@ -38,13 +39,13 @@ const ACTIONS = `;(function(){
 })();`;
 
 export async function GET() {
-  if (!umamiReady()) return new Response("/* Arrowsterr tracking is not set up */", { headers: { "Content-Type": "application/javascript" } });
+  const headers = { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600", "Access-Control-Allow-Origin": "*" };
+  // Visitors works without Umami: a tag with data-site still sends its page views (docs/visitors.md).
+  if (!umamiReady()) return new Response("/* Arrowsterr analytics is not set up */\n" + VISITS, { headers });
   if (!cached || Date.now() - cached.at > 6 * 3600_000) {
     const res = await fetch(`${trackerOrigin()}/script.js`, { signal: AbortSignal.timeout(10_000) });
     if (!res.ok) return new Response("/* tracker unavailable */", { status: 502, headers: { "Content-Type": "application/javascript" } });
     cached = { at: Date.now(), body: await res.text() };
   }
-  return new Response(cached.body + "\n" + ACTIONS, {
-    headers: { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600", "Access-Control-Allow-Origin": "*" },
-  });
+  return new Response(cached.body + "\n" + ACTIONS + "\n" + VISITS, { headers });
 }

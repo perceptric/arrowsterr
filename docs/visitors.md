@@ -1,0 +1,81 @@
+# Visitors
+
+Visitors shows you which companies visit your website, the pages they read and, when someone fills in a form, who they are. It lives in Visibility › Visitors. It works the same way as Claritia's Visitors (Claritia's `docs/visitors-plan.md`, migration 227), so the two products tell one story about a visit.
+
+Here's what you'll find on this page: how a visit is counted, where the company name comes from, how a name gets attached, how the score works, and what's kept.
+
+## How it works
+
+1. **The tag.** The Arrowsterr tag (`/t/script.js`) now has a small beacon at the end (`src/lib/visitsScript.ts`). It does nothing until the tag carries the site's key in `data-site`. The setup wizard on the Visitors page makes the key and gives you the full tag, so analytics and Visitors share one line.
+2. **A page view.** The beacon sends each page view, including a single-page app's moves, to `/api/visits/<key>` as a tiny text message. It also sends the time the page was in front when someone leaves it. The route answers with an empty 204 straight away and does the work afterwards, so the site never waits.
+3. **One row a day.** The server keeps one row per visitor per site per day in `site_visits` (`supabase/116_site_visits.sql`). A visitor is a one-way hash of their address, browser, site and day, so the same person on another day counts as someone new. No cookies, no device IDs and no stitching across days.
+4. **What doesn't count.** Bots, link previews, prefetches, Do Not Track and Global Privacy Control are dropped. A page only counts when it comes from the site's own domain or one of its subdomains. Each key is capped at 600 views a minute and each address at 60.
+
+## The company
+
+The company comes from MoltSets' IP to company, on the suite's own account (`MOLTSETS_API_KEY`). A few rules keep it honest, because a wrong company costs more than a missing one:
+
+- It's kept only when one company holds at least half the network, so a café or a phone network reads as Unknown.
+- Clouds, hosting and home internet providers never count, and neither does your own domain.
+- Each answer is cached for 30 days under a salted hash of the address, never the address itself, so a repeat visitor costs nothing.
+- Each workspace gets 3,000 new lookups a month. Past that, or without the key, visits still count with no company.
+
+## A name on a visit
+
+A person's name comes only from their own form fill on your site. When someone sends a form with an email in it, the beacon reads the email and a name field (and nothing else), and that day's visit gets their name. A few things to know:
+
+- Password forms are never read, and any form inside `data-arrowsterr-ignore` is skipped. HubSpot forms work too.
+- Throwaway inboxes are dropped. A work email names the company when the network didn't, and Gmail-style addresses never do.
+- A fill only names a visit that already has a page view today, from the same browser on the same address.
+
+## Accounts, score and journey
+
+The page opens on **Accounts**, because a B2B buyer is usually a company rather than one person. Each account adds up its visits and form fills into a score out of 100, and the reasons always add up to the score:
+
+| What happened | Points |
+| --- | --- |
+| Asked for a demo (a form on a demo, contact, sales, quote, trial or booking page) | 30 |
+| Filled a form | 20 |
+| Saw the demo page | 15 |
+| Saw pricing | 12 |
+| Another person from the team | 10 |
+| Compared you with another tool | 8 |
+| Came back on another day | 6 |
+| Found you through AI | 3 |
+| Read other pages (up to 10) | 1 each |
+
+A touch counts in full on its day and half as much every 14 days after, so an account that goes quiet cools down. The stages are **Ready to buy** at 60, **Engaged** at 30 and **Aware** below that. The logic lives in `src/lib/visitorAccounts.ts` and runs in the browser, with no AI and no background job.
+
+**Visits** is the other view, with one row per visitor per day. Opening a visit shows its lead score, the visit told in one line, the pages in order with time on each, and other visits from the same company. Opening an account shows Overview, Score, Journey (every touch with the moments it became known, engaged and ready to buy) and People.
+
+## Privacy and what's kept
+
+- No IP addresses are stored. The 30-day company cache holds only a salted hash.
+- Visits are kept for 90 days and cleared as new visits come in.
+- Nothing is sent under Global Privacy Control or Do Not Track, or after the site calls `Arrowsterr.consent(false)`. Sites in the EU, the UK and Switzerland will usually want to call that on load and `Arrowsterr.consent(true)` after their banner says yes.
+- `docs/legal/tracking-notice.md` has a paragraph customers can paste into their privacy policy, and MoltSets is listed as a sub-processor in `docs/legal/dpa.md`.
+
+## Files
+
+- `src/lib/visits.ts`: what counts, sources and the tag (pure).
+- `src/lib/visitsServer.ts`: page views, time, form fills and MoltSets on the server.
+- `src/lib/visitorAccounts.ts`: visits, accounts, the score and the journey (pure).
+- `src/lib/visitsScript.ts`: the beacon added to `/t/script.js`.
+- `src/app/api/visits/[key]/route.ts`: what the beacon posts to.
+- `src/app/api/visitors/route.ts`: the page's data, the site key, the live tag check and the email to a developer.
+- `src/components/VisitorsPage.tsx`: the setup wizard, Accounts, Visits and the panels.
+- `public/avatars/notionists-1.svg` to `notionists-24.svg`: the drawn faces for people. These are drawings from the Notionists set by Zoish, shared under CC0 (free to use with no credit needed), and made with DiceBear. Each person who fills in a form gets one picked from their email (`avatarOf` in `src/lib/visitorAccounts.ts`), so the same person always has the same face. Nothing is fetched from another site, and the drawing says nothing about what the real person looks like.
+- `public/logos/{google,perplexity,claude}.svg`: source logos for the setup example, from Simple Icons, also CC0.
+- `tests/visitors.test.ts`: the rules above, MoltSets with a fake fetch, the server with a fake database, and the beacon in a fake page.
+
+## Before it's live
+
+Run `supabase/116_site_visits.sql` (the app does this on its own when it deploys) and set `MOLTSETS_API_KEY` on the web app. Without the key, visits come in as Unknown, which is safe but less useful.
+
+## Running cost
+
+Sharing the suite's MoltSets account, Visitors adds about $0 a month at Beta (50 teams). At Growth (500 teams), lookups across the suite will likely move that account up a plan, at around $600 a month (check). The beacons, the rows and the page add nothing on the current servers, and there are no Claude tokens involved.
+
+## What's next
+
+Claritia's setup wizard can also add the tag for you through GitHub, Webflow, Tag Manager, Shopify or WordPress. Arrowsterr already connects to most of those sites for publishing, so that's a good next step when you're ready.

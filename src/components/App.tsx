@@ -327,9 +327,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [adding, setAdding] = useState(() => window.location.pathname.replace(/\/+$/, "") === ONBOARDING);
   const [promptRoom, setPromptRoom] = useState<number | undefined>(undefined); // prompts the plan still has room for, while adding a brand
-  // The Website pages are gone: old links land on Prompts.
-  const allowed = useCallback((p: Page): Page => (p === "visitors" ? "prompts" : p), []);
-  const [page, setPage] = useState<Page>(() => allowed(pageFromPath(window.location.pathname)));
+  const [page, setPage] = useState<Page>(() => pageFromPath(window.location.pathname));
   // Hide the sidebar for more room. Remembered on this device. ⌘B / Ctrl+B toggles it outside text fields.
   const [navHidden, setNavHidden] = useState(() => readLocal(NAV_HIDDEN) === "1");
   const toggleNav = useCallback(() => {
@@ -358,7 +356,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   useEffect(() => {
     if (window.location.pathname !== SLUGS[page] && !onOnboarding()) window.history.replaceState(null, "", SLUGS[page] + window.location.search);
     const back = () => {
-      setPage(allowed(pageFromPath(window.location.pathname)));
+      setPage(pageFromPath(window.location.pathname));
       setAdding(onOnboarding());
     };
     window.addEventListener("popstate", back);
@@ -1104,7 +1102,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               onUpgrade={() => go("billing")}
             />
           ) : page === "visitors" ? (
-            <VisitorsPage key={view.brand.id} view={view} auth={auth} />
+            <VisitorsPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} />
           ) : page === "shopping" ? (
             <ShoppingPage key={view.brand.id} auth={auth} brand={{ id: view.brand.id, name: view.brand.name, domain: view.brand.domain }} canEdit={canEdit} onPublishing={() => go("publishing")} />
           ) : page === "traffic" ? (
@@ -1156,7 +1154,7 @@ const ROLE_LABEL = { owner: "Owner", admin: "Admin", editor: "Editor", viewer: "
 
 /** The toolset a page belongs to. Starter opens one of them. */
 const trackOf = (page: Page): Track | null =>
-  ["traffic", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "backlinks", "gap", "plan", "calendar", "writer", "library"].includes(page) ? "seo" : null;
+  ["traffic", "visitors", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "backlinks", "gap", "plan", "calendar", "writer", "library"].includes(page) ? "seo" : null;
 
 /** The big modules of the app. Each opens to its own pages. */
 const NAV: { group: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
@@ -1165,6 +1163,7 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
     icon: "radar",
     items: [
       { id: "traffic", label: "Analytics", icon: "trend" },
+      { id: "visitors", label: "Visitors", icon: "eye" },
       { id: "prompts", label: "Prompts", icon: "prompts" },
       { id: "competitors", label: "Competitors", icon: "competitors" },
       { id: "shopping", label: "AI Shopping", icon: "bag" },
