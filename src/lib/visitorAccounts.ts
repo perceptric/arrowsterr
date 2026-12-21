@@ -93,12 +93,26 @@ export function duration(s: number): string {
   return s % 60 ? `${m}m ${String(s % 60).padStart(2, "0")}s` : `${m}m`;
 }
 
+const SITE_NAMES: Record<string, string> = {
+  chatgpt: "ChatGPT", openai: "ChatGPT", perplexity: "Perplexity", claude: "Claude", gemini: "Gemini", copilot: "Copilot", google: "Google", bing: "Bing",
+  duckduckgo: "DuckDuckGo", linkedin: "LinkedIn", lnkd: "LinkedIn", reddit: "Reddit", youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", x: "X", t: "X", twitter: "X",
+};
+
+/** A referring site as people say it: 'chatgpt.com' is ChatGPT, 'news.ycombinator.com' stays as it is. */
+export function siteName(host: string): string {
+  const h = host.replace(/^www\./, "");
+  const parts = h.split(".");
+  const brand = (h.startsWith("gemini.") ? "gemini" : parts.length > 2 && parts[0].length <= 4 ? parts[1] : parts[0]) ?? "";
+  return SITE_NAMES[brand] ?? h;
+}
+
+/** Where a visit came from, as a short name: "ChatGPT", "Google", "Direct". */
+export const sourceName = (v: Pick<Visit, "source" | "referrer">): string => (v.source === "Direct" || !v.referrer ? v.source : siteName(v.referrer));
+
 /** Where the visit came from, as words: "a Google search", "ChatGPT", "LinkedIn". */
 export function cameFrom(v: Pick<Visit, "source" | "referrer">): string {
   const host = v.referrer.replace(/^www\./, "");
-  const brand = host.split(".")[0] ?? "";
-  const names: Record<string, string> = { chatgpt: "ChatGPT", openai: "ChatGPT", perplexity: "Perplexity", claude: "Claude", gemini: "Gemini", copilot: "Copilot", google: "Google", bing: "Bing", duckduckgo: "DuckDuckGo" };
-  const name = names[brand] ?? host;
+  const name = host ? siteName(host) : "";
   if (v.source === "Search") return name ? `a ${name} search` : "a search";
   if (v.source === "AI") return name || "an AI answer";
   if (v.source === "LinkedIn") return "LinkedIn";

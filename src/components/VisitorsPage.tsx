@@ -14,6 +14,7 @@ import {
   isIntent,
   pageName,
   relatedVisits,
+  sourceName,
   storyOf,
   visitsFrom,
   type Account,
@@ -22,18 +23,19 @@ import {
   type Touch,
   type Visit,
 } from "@/lib/visitorAccounts";
-import { cleanDomain } from "@/lib/visits";
+import { cleanDomain, type Source } from "@/lib/visits";
 import { AiCrawlers } from "./AiCrawlers";
-import { EmptyScreen } from "./Drawing";
+import { Drawing, EmptyScreen } from "./Drawing";
 import { Copy, PLATFORMS, snippetFor } from "./InstallGuide";
 import { NavIcon } from "./NavIcon";
 import { Sheet, type Col } from "./Sheet";
-import { Button, buttonClass, Card, Chip, ErrorNote, favicon, Field, IconButton, Input, Prop, Seg, SidePanel, StatStrip, Tabs, Tag, Thinking, toast, type TagTone } from "./ui";
+import { Button, buttonClass, Card, Chevron, ErrorNote, favicon, Field, IconButton, Input, Prop, Seg, SidePanel, StatStrip, Tabs, Tag, Thinking, toast, type TagTone } from "./ui";
 
 // Visibility › Visitors (docs/visitors.md): which companies visit the brand's site and what they read, the way
-// Claritia's Visitors works. Before the tag is in, a setup wizard with one question per screen. After, two views:
-// Accounts (every company's visits in one line, with a score out of 100 and a stage) and Visits (one visitor on one
-// day). A person's name shows only when they filled in a form on the site themselves. Nothing moves until a click.
+// Claritia's Visitors works. Before the tag is in, a setup wizard with one question per screen beside a preview of
+// what's coming. After, the key numbers, the top accounts, then two views: Accounts (every company's visits in one
+// line, with a score out of 100 and a stage) and Visits (one visitor on one day). A person's name shows only when
+// they filled in a form on the site themselves. Nothing moves until a click.
 
 type Site = { domain: string; key: string; seen_at: string | null };
 type Feed = { site: Site | null; domain: string; websiteId: string; visits: unknown[] };
@@ -80,7 +82,15 @@ function ago(ms: number) {
   if (h < 24) return `${h} hr ago`;
   return new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
-const sourceText = (x: { source: Visit["source"]; referrer: string }) => (x.source === "Direct" ? "Direct" : x.referrer || x.source);
+const num = (n: number) => n.toLocaleString("en-US");
+const plural = (n: number, one: string) => `${num(n)} ${one}${n === 1 ? "" : "s"}`;
+const initials = (name: string) =>
+  name
+    .split(/[\s@._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join("") || "?";
 
 export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAuth; canEdit: boolean }) {
   const { brand, days } = view;
@@ -125,15 +135,18 @@ export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAut
 
   if (!live || adding)
     return (
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="aw-h2">Visitors</h1>
+      <div className="flex flex-col gap-6">
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h1 className="aw-h2">Visitors</h1>
+            <p className="aw-small">The companies on your site, what they read and who filled in your forms.</p>
+          </div>
           {adding ? (
             <Button variant="secondary" size="sm" onClick={() => setAdding(false)}>
               Go back to visits
             </Button>
           ) : null}
-        </div>
+        </header>
         {error ? <ErrorNote error={error} /> : null}
         {canEdit ? (
           <Setup
@@ -148,7 +161,7 @@ export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAut
           />
         ) : (
           <Card>
-            <EmptyScreen drawing="visitors" title="See which companies visit your site" fill={false}>
+            <EmptyScreen drawing="visitors" title="Visitors" fill={false}>
               An editor on your team can add the tag, then you&apos;ll see the companies that visit.
             </EmptyScreen>
           </Card>
@@ -169,7 +182,7 @@ export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAut
         onShowTag={() => setTagOpen(true)}
         onChangeSite={() => setAdding(true)}
       />
-      <div className="mt-5">
+      <div className="mt-6">
         <AiCrawlers auth={auth} brand={brand} days={days} />
       </div>
       {tagOpen && feed.site ? <TagPanel feed={feed} site={feed.site} onClose={() => setTagOpen(false)} /> : null}
@@ -177,14 +190,230 @@ export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAut
   );
 }
 
+// ─────────────── small parts ───────────────
+
+function Svg({ d, size = 16 }: { d: string; size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+const REFRESH = "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7";
+
+/** A company's own icon on a white tile; its first letter when the icon won't load. */
+function Logo({ domain, name, size = 28, src }: { domain: string; name?: string; size?: number; src?: string }) {
+  const [bad, setBad] = useState(false);
+  const small = size <= 22;
+  return (
+    <span className={`flex shrink-0 items-center justify-center overflow-hidden bg-paper shadow-aw-sm ${small ? "rounded-aw-xs" : "rounded-aw"}`} style={{ width: size, height: size }} aria-hidden="true">
+      {bad ? (
+        <span className="font-semibold text-muted" style={{ fontSize: Math.round(size * 0.42) }}>
+          {(name || domain).charAt(0).toUpperCase()}
+        </span>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src ?? favicon(domain)} alt="" width={Math.round(size * 0.62)} height={Math.round(size * 0.62)} referrerPolicy="no-referrer" onError={() => setBad(true)} />
+      )}
+    </span>
+  );
+}
+
+/** A person as their initials on soft blue. */
+function Face({ name, size = 24 }: { name: string; size?: number }) {
+  return (
+    <span className="flex shrink-0 items-center justify-center rounded-full bg-brand-pale font-semibold text-brand ring-2 ring-paper" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }} title={name} aria-hidden="true">
+      {initials(name)}
+    </span>
+  );
+}
+
+function Faces({ names, max = 3 }: { names: string[]; max?: number }) {
+  return (
+    <span className="flex items-center">
+      {names.slice(0, max).map((n, i) => (
+        <span key={n} className={i ? "-ml-1.5" : ""}>
+          <Face name={n} size={22} />
+        </span>
+      ))}
+      {names.length > max ? <span className="aw-num ml-1.5 text-[12px] text-muted">+{names.length - max}</span> : null}
+    </span>
+  );
+}
+
+/** Who a visit is, as a mark: the person, else the company, else a pin for a place. */
+function VisitorMark({ v, size = 28 }: { v: Visit; size?: number }) {
+  if (v.person) return <Face name={v.person.name} size={size} />;
+  if (v.company) return <Logo domain={v.company.domain} name={v.company.name} size={size} />;
+  return (
+    <span className="flex shrink-0 items-center justify-center rounded-full bg-surface-2 text-faint" style={{ width: size, height: size }} aria-hidden="true">
+      <NavIcon name="pin" />
+    </span>
+  );
+}
+
+const SOURCE_ICON: Record<Source, string> = { Search: "search", AI: "spark", LinkedIn: "user", Direct: "compass", Email: "send", Ads: "megaphone", Social: "chain", Referral: "chain" };
+
+/** Where a visit came from: the referring site's own logo, or a plain icon for Direct, Email and Ads. */
+function SourceMark({ v, size = 16 }: { v: Pick<Visit, "source" | "referrer">; size?: number }) {
+  if (v.referrer && v.source !== "Direct") return <Logo domain={v.referrer} name={sourceName(v)} size={size} />;
+  return (
+    <span className="flex shrink-0 items-center justify-center text-muted [&_svg]:size-3.5" style={{ width: size, height: size }} aria-hidden="true">
+      <NavIcon name={SOURCE_ICON[v.source]} />
+    </span>
+  );
+}
+
+function SourceCell({ v }: { v: Pick<Visit, "source" | "referrer"> }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <SourceMark v={v} />
+      <span className={v.source === "AI" ? "font-medium text-ink" : "text-body"}>{sourceName(v)}</span>
+    </span>
+  );
+}
+
+/** A score out of 100 as a ring in Signal Blue. Big rings carry the number inside. */
+function Ring({ score, size = 104, stroke }: { score: number; size?: number; stroke?: number }) {
+  const w = stroke ?? Math.max(3, Math.round(size / 12));
+  const r = (size - w) / 2;
+  const c = 2 * Math.PI * r;
+  const big = size >= 56;
+  return (
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }} role={big ? "img" : undefined} aria-label={big ? `Score ${score} out of 100` : undefined} aria-hidden={big ? undefined : true}>
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={w} className="stroke-surface-2" />
+        {score > 0 ? <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={w} strokeLinecap="round" strokeDasharray={`${(Math.min(100, score) / 100) * c} ${c}`} className="stroke-brand" /> : null}
+      </svg>
+      {big ? (
+        <span className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="aw-num leading-none font-semibold tracking-tight text-ink" style={{ fontSize: Math.round(size * 0.28) }}>
+            {score}
+          </span>
+          <span className="aw-num mt-1 text-[11px] text-faint">/100</span>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function StageTag({ stage }: { stage: Stage }) {
+  return (
+    <Tag tone={STAGE_TONE[stage]}>
+      <span className="mr-1.5 inline-block size-1.5 rounded-full bg-current align-middle" aria-hidden="true" />
+      {stage}
+    </Tag>
+  );
+}
+
+function Trend({ a }: { a: Account }) {
+  const d = a.score - a.scoreWeekAgo;
+  if (!d) return null;
+  return (
+    <span className={`aw-num text-[12px] ${d > 0 ? "text-pos" : "text-muted"}`} title={`${a.scoreWeekAgo} a week ago`}>
+      {`${d > 0 ? "↑" : "↓"} ${Math.abs(d)} this week`}
+    </span>
+  );
+}
+
+/** The green live dot. It holds still under reduced motion. */
+function Beacon() {
+  return (
+    <span className="relative flex size-2 shrink-0" aria-hidden="true">
+      <span className="absolute inline-flex size-full animate-ping rounded-full bg-pos opacity-50 motion-reduce:animate-none" />
+      <span className="relative inline-flex size-2 rounded-full bg-pos" />
+    </span>
+  );
+}
+
+/** Waiting for visits: the site's icon with soft rings going out from it. */
+function Radar({ domain }: { domain: string }) {
+  return (
+    <span className="relative flex size-28 shrink-0 items-center justify-center" aria-hidden="true">
+      <span className="absolute inset-0 animate-ping rounded-full bg-brand-pale opacity-60 [animation-duration:2.4s] motion-reduce:animate-none" />
+      <span className="absolute inset-4 rounded-full bg-brand-pale" />
+      <span className="absolute inset-8 rounded-full bg-paper shadow-aw" />
+      <span className="relative">
+        <Logo domain={domain} size={32} />
+      </span>
+    </span>
+  );
+}
+
+/** Pages as names with chevrons between; buying pages (pricing, demo, compare) in ink with a target. */
+function PagePath({ paths, max = 5 }: { paths: string[]; max?: number }) {
+  const shown = paths.slice(0, max);
+  return (
+    <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[12px]" title={paths.map(pageName).join(" › ")}>
+      {shown.map((p, i) => (
+        <span key={`${p}${i}`} className="inline-flex items-center gap-1">
+          {i ? <Chevron dir="right" size={11} className="text-faint" /> : null}
+          {isIntent(p) ? (
+            <span className="inline-flex items-center gap-1 rounded-aw-xs bg-brand-pale px-1.5 font-medium text-brand">
+              <span className="[&_svg]:size-3" aria-hidden="true">
+                <NavIcon name="target" />
+              </span>
+              {pageName(p)}
+            </span>
+          ) : (
+            <span className="text-muted">{pageName(p)}</span>
+          )}
+        </span>
+      ))}
+      {paths.length > max ? <span className="text-faint">{`+${paths.length - max}`}</span> : null}
+    </span>
+  );
+}
+
+/** A small number over its label, for the tops of panels. */
+function Mini({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 rounded-aw-lg bg-surface-2 px-3.5 py-3">
+      <span className="aw-micro text-muted">{label}</span>
+      <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold text-ink">{children}</span>
+    </div>
+  );
+}
+
+function Section({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="aw-h4 flex items-center gap-2">
+        {title}
+        {count !== undefined ? <span className="aw-num text-[12px] font-normal text-faint">{count}</span> : null}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function Counted({ label, n }: { label: string; n: number }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {label}
+      <span className="aw-num text-[12px] text-faint">{n}</span>
+    </span>
+  );
+}
+
 // ─────────────── setup ───────────────
 
 // One question per screen under a progress bar, with Back at the top: your site, what it's built with, how the tag
-// goes in, then the tag (or the email to a developer), then a check that the tag is live.
+// goes in, then the tag (or the email to a developer), then a check that the tag is live. A preview of the visits to
+// come sits beside it, so it's clear what the tag is for.
 
 type Screen = "site" | "built" | "how" | "copy" | "developer" | "live";
-const PROGRESS: Record<Screen, number> = { site: 15, built: 35, how: 55, copy: 75, developer: 75, live: 95 };
+const STEP: Record<Screen, number> = { site: 1, built: 2, how: 3, copy: 4, developer: 4, live: 5 };
 const BACK: Record<Screen, Screen | null> = { site: null, built: "site", how: "built", copy: "how", developer: "how", live: "how" };
+const BUILDER_LOGO: Record<string, string> = {
+  wordpress: "/logos/wordpress.png",
+  shopify: "/logos/shopify.png",
+  webflow: "/logos/webflow.png",
+  framer: "/logos/framer.png",
+  wix: favicon("wix.com"),
+  squarespace: favicon("squarespace.com"),
+  gtm: favicon("tagmanager.google.com"),
+};
 
 function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandDomain: string; call: Call; onSite: (s: Site) => void; onLive: () => void }) {
   const [screen, setScreen] = useState<Screen>(feed.site ? "built" : "site");
@@ -199,6 +428,7 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
   const site = feed.site;
   const tag = site ? snippetFor(window.location.origin, feed.websiteId, site.domain, site.key) : "";
   const p = PLATFORMS.find((x) => x.id === platform) ?? PLATFORMS[PLATFORMS.length - 1];
+  const where = p.id === "other" ? "your site" : p.label;
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -239,155 +469,220 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
     });
 
   return (
-    <Card>
-      <div className="mx-auto flex w-full max-w-[560px] flex-col gap-6 py-4">
+    <div className="grid overflow-hidden rounded-aw-xl bg-paper shadow-aw lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="flex min-h-[460px] flex-col gap-7 p-8 sm:p-10">
         <div className="flex items-center gap-3">
-          {back ? (
-            <IconButton label="Go back" onClick={() => go(back)}>
-              ←
-            </IconButton>
-          ) : null}
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label="Setup" aria-valuenow={PROGRESS[screen]} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full rounded-full bg-brand transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${PROGRESS[screen]}%` }} />
+          <span className="flex size-8 items-center">
+            {back ? (
+              <IconButton label="Go back" size="sm" onClick={() => go(back)}>
+                <Chevron dir="left" size={16} className="" />
+              </IconButton>
+            ) : null}
+          </span>
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label="Setup" aria-valuenow={STEP[screen]} aria-valuemin={1} aria-valuemax={5}>
+            <div className="h-full rounded-full bg-brand transition-[width] duration-300 ease-out motion-reduce:transition-none" style={{ width: `${(STEP[screen] / 5) * 100}%` }} />
           </div>
+          <span className="aw-micro aw-num w-16 text-right text-muted">{`Step ${STEP[screen]} of 5`}</span>
         </div>
 
-        {screen === "site" ? (
-          <Step title="What's your site?" sub="You'll see every company that visits it, the pages they read and who filled in your forms.">
-            <Field label="Domain" htmlFor="visitors-domain">
-              <span className="flex items-center gap-2">
-                {typed ? <Logo domain={typed} size={20} /> : null}
-                <Input id="visitors-domain" value={domain} placeholder="acme.com" onChange={(e) => setDomain(e.target.value)} onKeyDown={(e) => e.key === "Enter" && typed && void saveSite()} />
-              </span>
-            </Field>
-            <span>
-              <Button variant="primary" disabled={!typed || busy} onClick={() => void saveSite()}>
-                Continue
-              </Button>
-            </span>
-          </Step>
-        ) : screen === "built" ? (
-          <Step title={`What's ${site?.domain ?? "your site"} built with?`}>
-            <div className="flex flex-wrap gap-2">
-              {PLATFORMS.map((x) => (
-                <Chip key={x.id} on={platform === x.id} onClick={() => setPlatform(x.id)}>
-                  {x.label}
-                </Chip>
-              ))}
-            </div>
-            <span>
-              <Button variant="primary" onClick={() => go("how")}>
-                Continue
-              </Button>
-            </span>
-          </Step>
-        ) : screen === "how" ? (
-          <Step title="How should the tag go in?">
-            <Choice icon="code" title="Add it yourself" sub={`Copy one line into ${p.id === "other" ? "your site's header" : p.label}.`} onClick={() => go("copy")} />
-            <Choice icon="send" title="Send it to your developer" sub="We'll email them the tag and where it goes." onClick={() => go("developer")} />
-          </Step>
-        ) : screen === "copy" ? (
-          <Step title={`Add the tag to ${p.id === "other" ? "your site" : p.label}`}>
-            <div className="flex flex-col gap-3 rounded-aw-lg bg-surface-2 p-4 sm:flex-row sm:items-center">
-              <code className="min-w-0 flex-1 font-mono text-[12px] leading-relaxed [overflow-wrap:anywhere] text-ink">{tag}</code>
-              <Copy text={tag} />
-            </div>
-            {feed.websiteId ? <p className="aw-small">Already have the Arrowsterr tag? Swap it for this one, so analytics and Visitors share one line.</p> : null}
-            <ol className="flex flex-col gap-2.5">
-              {p.steps.map((s, i) => (
-                <li key={s} className="flex gap-3 text-[13px] text-body">
-                  <span className="aw-num flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[12px] text-ink">{i + 1}</span>
-                  <span className="pt-0.5">{s}</span>
-                </li>
-              ))}
-            </ol>
-            <span>
-              <Button variant="primary" onClick={() => go("live")}>
-                Continue
-              </Button>
-            </span>
-          </Step>
-        ) : screen === "developer" ? (
-          <Step title="Who adds code to your site?">
-            {sentTo ? (
-              <p className="text-[13px] text-body">Sent to {sentTo}. Once they&apos;ve added it, check that it&apos;s live.</p>
-            ) : (
-              <Field label="Their email" htmlFor="visitors-dev">
-                <Input id="visitors-dev" type="email" value={email} placeholder="dev@acme.com" onChange={(e) => setEmail(e.target.value)} />
+        <div key={screen} className="flex max-w-[480px] animate-[aw-rise_280ms_ease-out] flex-col gap-6 motion-reduce:animate-none">
+          {screen === "site" ? (
+            <>
+              <StepHead title="Your site" sub="Start with the domain your visitors land on. You'll see the companies that come by, the pages they read and who fills in your forms." />
+              <Field label="Domain" htmlFor="visitors-domain">
+                <span className="relative flex items-center">
+                  <span className="pointer-events-none absolute left-2">{typed ? <Logo domain={typed} size={20} /> : <span className="flex size-5 items-center justify-center text-faint [&_svg]:size-4"><NavIcon name="globe" /></span>}</span>
+                  <Input id="visitors-domain" className="h-10 pl-10 text-[14px]" value={domain} placeholder="acme.com" autoFocus onChange={(e) => setDomain(e.target.value)} onKeyDown={(e) => e.key === "Enter" && typed && void saveSite()} />
+                </span>
               </Field>
-            )}
-            <span>
-              {sentTo ? (
-                <Button variant="primary" onClick={() => go("live")}>
+              <span>
+                <Button variant="primary" size="lg" disabled={!typed || busy} onClick={() => void saveSite()}>
                   Continue
                 </Button>
-              ) : (
-                <Button variant="primary" disabled={!email.includes("@") || busy} onClick={() => void sendMail()}>
-                  Send email
+              </span>
+            </>
+          ) : screen === "built" ? (
+            <>
+              <StepHead title="Site builder" sub={`What is ${site?.domain ?? "your site"} built with? We'll show the steps for it.`} />
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {PLATFORMS.map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    aria-pressed={platform === x.id}
+                    onClick={() => {
+                      setPlatform(x.id);
+                      go("how");
+                    }}
+                    className={`flex flex-col items-center gap-2.5 rounded-aw-lg px-2 py-4 text-center text-[12px] font-medium transition-colors ${platform === x.id ? "bg-brand-pale text-brand shadow-aw-sm" : "bg-paper text-body shadow-aw-sm hover:bg-surface-2"}`}
+                  >
+                    {BUILDER_LOGO[x.id] ? (
+                      <Logo domain={x.id} name={x.label} size={36} src={BUILDER_LOGO[x.id]} />
+                    ) : (
+                      <span className="flex size-9 items-center justify-center rounded-aw bg-surface-2 text-muted [&_svg]:size-4">
+                        <NavIcon name="code" />
+                      </span>
+                    )}
+                    {x.id === "other" ? "Something else" : x.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : screen === "how" ? (
+            <>
+              <StepHead title="Install" sub="The tag is one line of code. Pick whoever has access to the site." />
+              <div className="flex flex-col gap-2.5">
+                <Choice icon="code" title="Add it yourself" sub={`Copy one line into ${p.id === "other" ? "your site's header" : p.label}. It takes about 2 minutes.`} onClick={() => go("copy")} />
+                <Choice icon="send" title="Send it to your developer" sub="We'll email them the tag and where it goes." onClick={() => go("developer")} />
+              </div>
+            </>
+          ) : screen === "copy" ? (
+            <>
+              <StepHead title={`Tag for ${where}`} sub={feed.websiteId ? "Already have the Arrowsterr tag? Swap it for this one, so analytics and Visitors share one line." : undefined} />
+              <div className="overflow-hidden rounded-aw-lg bg-surface-2">
+                <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-2">
+                  <span className="aw-micro text-muted">{"Paste into <head>"}</span>
+                  <Copy text={tag} />
+                </div>
+                <pre className="m-0 px-4 py-3.5 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{tag}</pre>
+              </div>
+              <ol className="flex flex-col gap-3">
+                {p.steps.map((s, i) => (
+                  <li key={s} className="flex gap-3 text-[13px] text-body">
+                    <span className="aw-num flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-pale text-[12px] font-semibold text-brand">{i + 1}</span>
+                    <span className="pt-0.5">{s}</span>
+                  </li>
+                ))}
+              </ol>
+              <span>
+                <Button variant="primary" size="lg" onClick={() => go("live")}>
+                  Continue
                 </Button>
+              </span>
+            </>
+          ) : screen === "developer" ? (
+            <>
+              <StepHead title="Developer" sub={sentTo ? undefined : "We'll send them the tag, where it goes and a short note on what it does."} />
+              {sentTo ? (
+                <div className="flex items-center gap-3 rounded-aw-lg bg-pos-bg px-4 py-3.5 text-[13px] text-ink">
+                  <span className="flex size-7 items-center justify-center rounded-full bg-paper text-pos shadow-aw-sm [&_svg]:size-4">
+                    <NavIcon name="check" />
+                  </span>
+                  Sent to {sentTo}. Once they&apos;ve added it, check that it&apos;s live.
+                </div>
+              ) : (
+                <Field label="Their email" htmlFor="visitors-dev">
+                  <Input id="visitors-dev" className="h-10 text-[14px]" type="email" value={email} placeholder="dev@acme.com" autoFocus onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === "Enter" && email.includes("@") && void sendMail()} />
+                </Field>
               )}
-            </span>
-          </Step>
-        ) : (
-          <Step title="Check the tag is live">
-            <p className="flex items-center gap-2 text-[13px] text-body">
-              <Beacon />
-              {site?.domain}
+              <span>
+                {sentTo ? (
+                  <Button variant="primary" size="lg" onClick={() => go("live")}>
+                    Continue
+                  </Button>
+                ) : (
+                  <Button variant="primary" size="lg" disabled={!email.includes("@") || busy} onClick={() => void sendMail()}>
+                    {busy ? "Sending..." : "Send email"}
+                  </Button>
+                )}
+              </span>
+            </>
+          ) : (
+            <>
+              <Radar domain={site?.domain ?? ""} />
+              <StepHead title="Go live" sub={`Once the tag is published, we'll find it on ${site?.domain}. Your first visitor shows up seconds after that.`} />
+              <span className="flex flex-wrap gap-2">
+                <Button variant="primary" size="lg" disabled={busy} onClick={() => void check()}>
+                  {busy ? "Checking..." : "Check now"}
+                </Button>
+                <a className={buttonClass("secondary", "lg")} href={`https://${site?.domain}`} target="_blank" rel="noreferrer">
+                  Open {site?.domain}
+                </a>
+              </span>
+              {note ? <p className="rounded-aw-lg bg-warn-bg px-4 py-3 text-[13px] text-ink">{note}</p> : null}
+            </>
+          )}
+          {err ? (
+            <p className="text-[13px] text-neg" role="alert">
+              {err}
             </p>
-            <span className="flex flex-wrap gap-2">
-              <Button variant="primary" disabled={busy} onClick={() => void check()}>
-                {busy ? "Checking..." : "Check now"}
-              </Button>
-              <a className={buttonClass("secondary")} href={`https://${site?.domain}`} target="_blank" rel="noreferrer">
-                Open {site?.domain}
-              </a>
-            </span>
-            {note ? <p className="text-[13px] text-muted">{note}</p> : null}
-          </Step>
-        )}
-        {err ? (
-          <p className="text-[13px] text-neg" role="alert">
-            {err}
-          </p>
-        ) : null}
+          ) : null}
+        </div>
       </div>
-    </Card>
+      <Preview />
+    </div>
   );
 }
 
-function Step({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
+function StepHead({ title, sub }: { title: string; sub?: string }) {
   return (
-    <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="aw-h3">{title}</h2>
-        {sub ? <p className="text-[13px] text-muted">{sub}</p> : null}
-      </div>
-      {children}
-    </section>
+    <div className="flex flex-col gap-1.5">
+      <h2 className="aw-h2">{title}</h2>
+      {sub ? <p className="text-[14px] leading-relaxed text-muted">{sub}</p> : null}
+    </div>
   );
 }
 
 function Choice({ icon, title, sub, onClick }: { icon: string; title: string; sub: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="flex items-center gap-3 rounded-aw-lg bg-paper p-4 text-left shadow-aw hover:bg-surface-2">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-aw bg-surface-2 text-ink">
+    <button type="button" onClick={onClick} className="group flex items-center gap-4 rounded-aw-lg bg-paper p-4 text-left shadow-aw transition-colors hover:bg-surface-2">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-pale text-brand [&_svg]:size-[18px]">
         <NavIcon name={icon} />
       </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[13px] font-medium text-ink">{title}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[14px] font-semibold text-ink">{title}</span>
         <span className="text-[12px] text-muted">{sub}</span>
+      </span>
+      <span className="text-faint transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none">
+        <Chevron dir="right" size={16} className="" />
       </span>
     </button>
   );
 }
 
-/** The green live dot. It holds still under reduced motion. */
-function Beacon() {
+// What the page will look like, beside the setup. Made-up companies, so nobody reads it as real data.
+const SAMPLE: { name: string; sub: string; score: number; stage: Stage; pages: string[]; from: string; via: Pick<Visit, "source" | "referrer"> }[] = [
+  { name: "Northwind Labs", sub: "Jane Cooper booked a demo", score: 82, stage: "Ready to buy", pages: ["/", "/pricing", "/demo"], from: "2 min ago", via: { source: "AI", referrer: "chatgpt.com" } },
+  { name: "Globex", sub: "3 people this week", score: 44, stage: "Engaged", pages: ["/blog", "/compare/semrush"], from: "18 min ago", via: { source: "Search", referrer: "google.com" } },
+  { name: "Initech", sub: "First visit", score: 12, stage: "Aware", pages: ["/"], from: "1 hr ago", via: { source: "LinkedIn", referrer: "linkedin.com" } },
+];
+
+function Preview() {
   return (
-    <span className="relative flex size-2" aria-hidden="true">
-      <span className="absolute inline-flex size-full animate-ping rounded-full bg-pos opacity-60 motion-reduce:animate-none" />
-      <span className="relative inline-flex size-2 rounded-full bg-pos" />
-    </span>
+    <aside className="relative flex flex-col gap-4 overflow-hidden border-t border-rule bg-surface-2 p-8 lg:border-t-0 lg:border-l" aria-label="Preview">
+      <div className="flex items-center justify-between">
+        <span className="aw-micro text-muted">Preview</span>
+        <span className="flex items-center gap-1.5 text-[12px] text-muted">
+          <Beacon />
+          Live
+        </span>
+      </div>
+      <div className="flex justify-center opacity-90">
+        <Drawing kind="visitors" size={180} />
+      </div>
+      <ul className="flex flex-col gap-2.5">
+        {SAMPLE.map((s, i) => (
+          <li key={s.name} className="flex animate-[aw-rise_400ms_ease-out_both] flex-col gap-2 rounded-aw-lg bg-paper p-3.5 shadow-aw motion-reduce:animate-none" style={{ animationDelay: `${150 + i * 140}ms` }}>
+            <div className="flex items-center gap-2.5">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-aw bg-surface-2 text-[12px] font-semibold text-muted">{s.name.charAt(0)}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[13px] font-semibold text-ink">{s.name}</span>
+                <span className="text-[12px] text-muted">{s.sub}</span>
+              </span>
+              <Ring score={s.score} size={26} />
+              <span className="aw-num w-6 text-right text-[13px] font-semibold text-ink">{s.score}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <PagePath paths={s.pages} max={3} />
+              <span className="flex shrink-0 items-center gap-1.5 text-[12px] text-faint">
+                <SourceMark v={s.via} size={14} />
+                {s.from}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </aside>
   );
 }
 
@@ -395,11 +690,15 @@ function TagPanel({ feed, site, onClose }: { feed: Feed; site: Site; onClose: ()
   const tag = snippetFor(window.location.origin, feed.websiteId, site.domain, site.key);
   return (
     <SidePanel title="Arrowsterr tag" kicker={site.domain} onClose={onClose} narrow>
-      <div className="flex flex-col gap-3">
-        <code className="rounded-aw-lg bg-surface-2 p-4 font-mono text-[12px] leading-relaxed [overflow-wrap:anywhere] text-ink">{tag}</code>
-        <span>
-          <Copy text={tag} />
-        </span>
+      <div className="flex flex-col gap-4">
+        <p className="aw-small">This one line runs analytics and Visitors. It goes in the head of every page.</p>
+        <div className="overflow-hidden rounded-aw-lg bg-surface-2">
+          <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-2">
+            <span className="aw-micro text-muted">{"Paste into <head>"}</span>
+            <Copy text={tag} />
+          </div>
+          <pre className="m-0 px-4 py-3.5 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{tag}</pre>
+        </div>
       </div>
     </SidePanel>
   );
@@ -429,63 +728,83 @@ function Visits({
   const [viewKey, setViewKey] = useState<ViewKey>("accounts");
   const [show, setShow] = useState<Show>("all");
   const [stage, setStage] = useState<StageShow>("all");
+  const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [openDomain, setOpenDomain] = useState<string | null>(null);
 
   // Scores are worked out at the newest moment on screen, so they move only when a visit or a form fill lands.
-  const accounts = useMemo(() => {
-    const now = visits.reduce((m, v) => Math.max(m, v.last, v.person?.at ?? 0), 0);
-    return now ? buildAccounts(visits, now) : [];
-  }, [visits]);
+  const newest = visits.reduce((m, v) => Math.max(m, v.last, v.person?.at ?? 0), 0);
+  const accounts = useMemo(() => (newest ? buildAccounts(visits, newest) : []), [visits, newest]);
   const open = visits.find((v) => v.id === openId) ?? null;
   const openAccount = accounts.find((a) => a.domain === openDomain) ?? null;
   const countStage = (s: Stage) => accounts.filter((a) => a.stage === s).length;
   const people = new Set(visits.filter((v) => v.person).map((v) => v.person!.email)).size;
+  const fromAi = visits.filter((v) => v.source === "AI").length;
+  // Visits a day over the last 14 days, oldest first, for the trend line.
+  const spark = Array.from({ length: 14 }, (_, i) => {
+    const day = Math.floor(newest / DAY_MS) - 13 + i;
+    return visits.filter((v) => Math.floor(v.at / DAY_MS) === day).length;
+  });
+  const top = accounts.filter((a) => a.score > 0).slice(0, 3);
 
   const head = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="flex flex-wrap items-center gap-3">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-col gap-1.5">
         <h1 className="aw-h2">Visitors</h1>
         {site ? (
-          <span className="flex items-center gap-2 text-[12px] text-muted">
+          <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
             <Beacon />
-            {site.domain}
+            <span>
+              Live on{" "}
+              <a href={`https://${site.domain}`} target="_blank" rel="noreferrer" className="font-medium text-ink hover:underline">
+                {site.domain}
+              </a>
+            </span>
+            <span className="text-faint">·</span>
+            <span>Last 30 days</span>
           </span>
         ) : null}
-      </span>
-      <span className="flex flex-wrap gap-2">
-        <Button variant="secondary" size="sm" disabled={busy} onClick={onRefresh}>
-          {busy ? "Refreshing..." : "Refresh"}
-        </Button>
+      </div>
+      <span className="flex items-center gap-1">
+        <IconButton label={busy ? "Refreshing" : "Refresh"} disabled={busy} onClick={onRefresh}>
+          <span className={busy ? "animate-spin motion-reduce:animate-none" : ""}>
+            <Svg d={REFRESH} />
+          </span>
+        </IconButton>
         {canEdit ? (
           <>
-            <Button variant="secondary" size="sm" onClick={onShowTag}>
-              Show the tag
-            </Button>
-            <Button variant="ghost" size="sm" onClick={onChangeSite}>
-              Change site
-            </Button>
+            <IconButton label="Show the tag" onClick={onShowTag}>
+              <NavIcon name="code" />
+            </IconButton>
+            <IconButton label="Change site" onClick={onChangeSite}>
+              <NavIcon name="gear" />
+            </IconButton>
           </>
         ) : null}
       </span>
-    </div>
+    </header>
   );
 
   if (!visits.length)
     return (
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-6">
         {head}
         <Card>
-          <div className="flex flex-col items-center gap-2 py-16 text-center" role="status">
-            <span className="flex items-center gap-2 text-[14px] font-medium text-ink">
-              <Beacon />
-              Listening for visits
-            </span>
-            <p className="text-[12px] text-muted">{site?.domain}</p>
+          <div className="flex flex-col items-center gap-4 py-14 text-center" role="status">
+            <Radar domain={site?.domain ?? ""} />
+            <div className="flex flex-col gap-1">
+              <span className="aw-h4">Listening for visits</span>
+              <span className="aw-small">Your first visitor shows up here a few seconds after they land.</span>
+            </div>
           </div>
         </Card>
       </div>
     );
+
+  const term = q.trim().toLowerCase();
+  const fits = (...parts: (string | null | undefined)[]) => !term || parts.filter(Boolean).join(" ").toLowerCase().includes(term);
+  const visitRows = visits.filter((v) => inShow(show, v) && fits(nameOf(v), v.company?.domain, v.person?.email, v.city, v.referrer, ...v.pages.map((p) => pageName(p.path))));
+  const accountRows = accounts.filter((a) => (stage === "all" || a.stage === stage) && fits(a.name, a.domain, a.city, ...a.people.map((p) => p.name)));
 
   const visitCols: Col<Visit>[] = [
     {
@@ -493,21 +812,24 @@ function Visits({
       label: "Visitor",
       type: "text",
       value: nameOf,
-      width: 280,
+      width: 300,
       cell: (v) => (
-        <span className="flex min-w-0 items-center gap-2">
-          <VisitorMark v={v} />
-          <span className={`min-w-0 break-words ${v.company || v.person ? "text-ink" : "text-muted"}`}>{nameOf(v)}</span>
-          {v.person ? <Tag tone="pos">Form</Tag> : null}
+        <span className="flex min-w-0 items-center gap-2.5 py-1">
+          <VisitorMark v={v} size={28} />
+          <span className="flex min-w-0 flex-col">
+            <span className="flex items-center gap-2">
+              <span className={`font-medium ${v.company || v.person ? "text-ink" : "text-muted"}`}>{nameOf(v)}</span>
+              {v.person ? <Tag tone="pos">Form</Tag> : null}
+            </span>
+            <span className="text-[12px] text-muted">{v.person ? [v.company?.name, placeOf(v)].filter(Boolean).join(" · ") || v.person.email : v.company ? [v.company.domain, placeOf(v)].filter(Boolean).join(" · ") : "Home or phone network"}</span>
+          </span>
         </span>
       ),
     },
-    { id: "company", label: "Company", type: "text", value: (v) => v.company?.name ?? "", cell: (v) => (v.person && v.company ? v.company.name : <span className="text-muted">{v.company?.domain ?? "–"}</span>) },
-    { id: "pages", label: "Pages", type: "text", value: (v) => v.pages.map((p) => pageName(p.path)).join(", "), width: 320, cell: (v) => <PagePath paths={v.pages.map((p) => p.path)} /> },
-    { id: "active", label: "Active", type: "number", value: (v) => v.active, cell: (v) => duration(v.active) },
-    { id: "source", label: "Source", type: "list", value: (v) => v.source, cell: (v) => (v.source === "AI" ? <Tag tone="brand">{sourceText(v)}</Tag> : sourceText(v)) },
-    { id: "place", label: "Place", type: "text", value: placeOf },
-    { id: "when", label: "When", type: "date", value: (v) => new Date(v.last).toISOString(), cell: (v) => ago(v.last) },
+    { id: "pages", label: "Pages", type: "text", value: (v) => v.pages.map((p) => pageName(p.path)).join(", "), width: 340, cell: (v) => <PagePath paths={v.pages.map((p) => p.path)} max={4} /> },
+    { id: "source", label: "Source", type: "list", value: (v) => sourceName(v), cell: (v) => <SourceCell v={v} /> },
+    { id: "active", label: "Active", type: "number", value: (v) => v.active, cell: (v) => <span className="text-muted">{duration(v.active)}</span> },
+    { id: "when", label: "When", type: "date", value: (v) => new Date(v.last).toISOString(), cell: (v) => <span className="text-muted">{ago(v.last)}</span> },
   ];
   const accountCols: Col<Account>[] = [
     {
@@ -515,12 +837,14 @@ function Visits({
       label: "Account",
       type: "text",
       value: (a) => a.name,
-      width: 260,
+      width: 280,
       cell: (a) => (
-        <span className="flex min-w-0 items-center gap-2">
-          <Logo domain={a.domain} size={18} />
-          <span className="min-w-0 break-words text-ink">{a.name}</span>
-          <span className="text-[12px] text-muted">{a.domain}</span>
+        <span className="flex min-w-0 items-center gap-2.5 py-1">
+          <Logo domain={a.domain} name={a.name} size={28} />
+          <span className="flex min-w-0 flex-col">
+            <span className="font-medium text-ink">{a.name}</span>
+            <span className="text-[12px] text-muted">{[a.domain, placeOf(a)].filter(Boolean).join(" · ")}</span>
+          </span>
         </span>
       ),
     },
@@ -531,72 +855,116 @@ function Visits({
       value: (a) => a.score,
       cell: (a) => (
         <span className="flex items-center justify-end gap-2">
-          <span className="aw-num text-ink">{a.score}</span>
-          <ScoreBar score={a.score} />
+          <Ring score={a.score} size={20} stroke={3} />
+          <span className="aw-num w-6 text-right font-semibold text-ink">{a.score}</span>
         </span>
       ),
     },
-    { id: "stage", label: "Stage", type: "list", value: (a) => a.stage, options: ["Ready to buy", "Engaged", "Aware"], cell: (a) => <Tag tone={STAGE_TONE[a.stage]}>{a.stage}</Tag> },
+    { id: "stage", label: "Stage", type: "list", value: (a) => a.stage, options: ["Ready to buy", "Engaged", "Aware"], cell: (a) => <StageTag stage={a.stage} /> },
     {
       id: "people",
       label: "People",
       type: "text",
       value: (a) => a.people.map((p) => p.name).join(", "),
-      cell: (a) => (a.people.length ? a.people.map((p) => p.name).join(", ") : <span className="text-muted">{`${a.unnamed} unnamed`}</span>),
+      cell: (a) =>
+        a.people.length ? (
+          <span className="flex items-center gap-2">
+            <Faces names={a.people.map((p) => p.name)} />
+            <span className="text-body">{a.people.length === 1 ? a.people[0].name : plural(a.people.length, "person").replace("persons", "people")}</span>
+          </span>
+        ) : (
+          <span className="text-faint">{plural(a.unnamed, "unnamed visit")}</span>
+        ),
     },
-    { id: "visits", label: "Visits", type: "number", value: (a) => a.visits },
-    { id: "last", label: "Last seen", type: "date", value: (a) => new Date(a.lastSeen).toISOString(), cell: (a) => ago(a.lastSeen) },
+    {
+      id: "journey",
+      label: "Journey",
+      type: "number",
+      value: (a) => a.touches.length,
+      cell: (a) => (
+        <span className="flex items-center gap-1" title={plural(a.touches.length, "touch").replace("touchs", "touches")}>
+          {a.touches.slice(-6).map((t) => (
+            <TouchDot key={t.id} t={t} />
+          ))}
+        </span>
+      ),
+    },
+    { id: "last", label: "Last seen", type: "date", value: (a) => new Date(a.lastSeen).toISOString(), cell: (a) => <span className="text-muted">{ago(a.lastSeen)}</span> },
   ];
 
-  const visitRows = visits.filter((v) => inShow(show, v));
-  const accountRows = accounts.filter((a) => stage === "all" || a.stage === stage);
-
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       {head}
       {error ? <ErrorNote error={error} /> : null}
       <StatStrip
+        spark={spark}
         stats={[
-          { label: "Accounts", value: accounts.length.toLocaleString("en-US") },
-          { label: "Visits", value: visits.length.toLocaleString("en-US") },
-          { label: "Known people", value: people.toLocaleString("en-US") },
-          { label: "Ready to buy", value: countStage("Ready to buy").toLocaleString("en-US"), tone: "pos" },
+          { label: "Visits", value: num(visits.length), sub: fromAi ? `${num(fromAi)} from AI assistants` : "Last 30 days" },
+          { label: "Accounts", value: num(accounts.length), sub: "Companies named" },
+          { label: "Known people", value: num(people), sub: "From your forms" },
+          { label: "Ready to buy", value: num(countStage("Ready to buy")), tone: "pos", sub: "Score of 60 or more" },
         ]}
       />
-      <div className="flex flex-wrap items-center justify-between gap-3">
+
+      {top.length ? (
+        <section className="flex flex-col gap-3" aria-labelledby="visitors-top">
+          <h2 id="visitors-top" className="aw-h4">
+            Top accounts
+          </h2>
+          <div className="grid gap-3 md:grid-cols-3">
+            {top.map((a) => (
+              <TopCard key={a.domain} a={a} onOpen={() => setOpenDomain(a.domain)} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <section className="flex flex-col gap-3">
         <Tabs
           label="View"
           value={viewKey}
-          onChange={setViewKey}
+          onChange={(v) => {
+            setViewKey(v);
+            setQ("");
+          }}
           options={[
             { id: "accounts", label: <Counted label="Accounts" n={accounts.length} /> },
             { id: "visits", label: <Counted label="Visits" n={visits.length} /> },
           ]}
         />
-        {viewKey === "accounts" ? (
-          <Seg
-            label="Stage"
-            value={stage}
-            onChange={setStage}
-            options={(["all", "Ready to buy", "Engaged", "Aware"] as StageShow[]).map((s) => ({ id: s, label: <Counted label={s === "all" ? "All" : s} n={s === "all" ? accounts.length : countStage(s)} /> }))}
-          />
-        ) : (
-          <Seg label="Show" value={show} onChange={setShow} options={SHOWS.map(([id, label]) => ({ id, label: <Counted label={label} n={visits.filter((v) => inShow(id, v)).length} /> }))} />
-        )}
-      </div>
-      <Card title="Last 30 days">
-        {viewKey === "accounts" ? (
-          accountRows.length ? (
-            <Sheet id="visitors-accounts" label="Accounts" rows={accountRows} cols={accountCols} rowKey={(a) => a.domain} sort={{ key: "score", desc: true }} onOpen={(a) => setOpenDomain(a.domain)} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {viewKey === "accounts" ? (
+            <Seg
+              label="Stage"
+              value={stage}
+              onChange={setStage}
+              options={(["all", "Ready to buy", "Engaged", "Aware"] as StageShow[]).map((s) => ({ id: s, label: <Counted label={s === "all" ? "All" : s} n={s === "all" ? accounts.length : countStage(s)} /> }))}
+            />
           ) : (
-            <p className="py-6 text-center text-[13px] text-muted">{accounts.length ? "No accounts at this stage." : "No companies yet. Visits from home and phone networks show under Visits."}</p>
-          )
-        ) : visitRows.length ? (
-          <Sheet id="visitors-visits" label="Visits" rows={visitRows} cols={visitCols} rowKey={(v) => v.id} sort={{ key: "when", desc: true }} onOpen={(v) => setOpenId(v.id)} />
-        ) : (
-          <p className="py-6 text-center text-[13px] text-muted">None here yet.</p>
-        )}
-      </Card>
+            <Seg label="Show" value={show} onChange={setShow} options={SHOWS.map(([id, label]) => ({ id, label: <Counted label={label} n={visits.filter((v) => inShow(id, v)).length} /> }))} />
+          )}
+          <span className="relative w-full sm:w-64">
+            <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-faint [&_svg]:size-3.5">
+              <NavIcon name="search" />
+            </span>
+            <Input aria-label={viewKey === "accounts" ? "Search accounts" : "Search visits"} className="pl-8" value={q} placeholder={viewKey === "accounts" ? "Search accounts" : "Search visits"} onChange={(e) => setQ(e.target.value)} />
+          </span>
+        </div>
+        <Card>
+          {viewKey === "accounts" ? (
+            accountRows.length ? (
+              <Sheet id="visitors-accounts" label="Accounts" rows={accountRows} cols={accountCols} rowKey={(a) => a.domain} sort={{ key: "score", desc: true }} onOpen={(a) => setOpenDomain(a.domain)} />
+            ) : (
+              <NoRows text={term ? `Nothing matches “${q.trim()}”.` : accounts.length ? "No accounts at this stage yet." : "No companies yet. Visits from home and phone networks show under Visits."} onClear={term || stage !== "all" ? () => (setQ(""), setStage("all")) : undefined} />
+            )
+          ) : visitRows.length ? (
+            <Sheet id="visitors-visits" label="Visits" rows={visitRows} cols={visitCols} rowKey={(v) => v.id} sort={{ key: "when", desc: true }} onOpen={(v) => setOpenId(v.id)} />
+          ) : (
+            <NoRows text={term ? `Nothing matches “${q.trim()}”.` : "None here yet."} onClear={term || show !== "all" ? () => (setQ(""), setShow("all")) : undefined} />
+          )}
+        </Card>
+      </section>
+
       {open ? (
         <VisitPanel
           key={open.id}
@@ -626,50 +994,70 @@ function Visits({
   );
 }
 
-function Counted({ label, n }: { label: string; n: number }) {
+function NoRows({ text, onClear }: { text: string; onClear?: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
-      {label}
-      <span className="aw-num text-[12px] text-muted">{n}</span>
-    </span>
+    <div className="flex flex-col items-center gap-3 py-10 text-center">
+      <p className="aw-small">{text}</p>
+      {onClear ? (
+        <Button variant="secondary" size="sm" onClick={onClear}>
+          Clear filters
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
-function Logo({ domain, size }: { domain: string; size: number }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={favicon(domain)} alt="" width={size} height={size} className="shrink-0 rounded-aw-xs" />;
-}
-
-function VisitorMark({ v }: { v: Visit }) {
-  if (v.company) return <Logo domain={v.company.domain} size={18} />;
+/** One of the highest-scoring accounts, as a card: who, how hot, and the two biggest reasons. */
+function TopCard({ a, onOpen }: { a: Account; onOpen: () => void }) {
+  const named = a.people.map((p) => p.name);
   return (
-    <span className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted" aria-hidden="true">
-      <NavIcon name={v.person ? "user" : "pin"} />
-    </span>
-  );
-}
-
-function ScoreBar({ score }: { score: number }) {
-  return (
-    <span className="inline-block h-1 w-12 shrink-0 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-      <span className="block h-full rounded-full bg-ink" style={{ width: `${score}%` }} />
-    </span>
-  );
-}
-
-/** Pages as names with arrows between; buying pages (pricing, demo, compare) in full ink with a target. */
-function PagePath({ paths }: { paths: string[] }) {
-  return (
-    <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[12px]" title={paths.map(pageName).join(", ")}>
-      {paths.map((p, i) => (
-        <span key={`${p}${i}`} className="inline-flex items-center gap-1">
-          {i ? <span className="text-faint">›</span> : null}
-          <span className={isIntent(p) ? "font-medium text-ink" : "text-muted"}>
-            {isIntent(p) ? "◎ " : ""}
-            {pageName(p)}
-          </span>
+    <button type="button" onClick={onOpen} className="group flex min-w-0 flex-col gap-3.5 rounded-aw-lg bg-paper p-4 text-left shadow-aw transition-colors hover:bg-surface-2">
+      <span className="flex items-center gap-3">
+        <Logo domain={a.domain} name={a.name} size={36} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[14px] font-semibold text-ink">{a.name}</span>
+          <span className="text-[12px] text-muted">{a.domain}</span>
         </span>
-      ))}
+        <span className="relative flex items-center justify-center">
+          <Ring score={a.score} size={44} stroke={4} />
+          <span className="aw-num absolute text-[13px] font-semibold text-ink">{a.score}</span>
+        </span>
+      </span>
+      <span className="flex flex-wrap items-center gap-2">
+        <StageTag stage={a.stage} />
+        <Trend a={a} />
+      </span>
+      <span className="flex flex-wrap gap-1.5">
+        {a.reasons.slice(0, 2).map((r) => (
+          <span key={r.rule} className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-[12px] text-body">
+            {r.label}
+            <span className="aw-num font-semibold text-ink">{`+${r.points}`}</span>
+          </span>
+        ))}
+      </span>
+      <span className="mt-auto flex items-center justify-between gap-2 border-t border-rule-faint pt-3 text-[12px] text-muted">
+        <span className="flex min-w-0 items-center gap-2">
+          {named.length ? <Faces names={named} max={3} /> : null}
+          {named.length ? (named.length === 1 ? named[0] : `${named.length} people`) : plural(a.visits, "visit")}
+        </span>
+        <span>{ago(a.lastSeen)}</span>
+      </span>
+    </button>
+  );
+}
+
+/** One touch as a small dot in the journey column: the source's logo for a visit, a blue form mark for a fill. */
+function TouchDot({ t }: { t: Touch }) {
+  const label = touchText(t);
+  if (t.kind === "form")
+    return (
+      <span className="flex size-[18px] items-center justify-center rounded-full bg-brand text-white [&_svg]:size-2.5" title={label}>
+        <NavIcon name="note" />
+      </span>
+    );
+  return (
+    <span className={t.pages?.some(isIntent) ? "" : "opacity-60 grayscale"} title={label}>
+      <SourceMark v={{ source: t.source ?? "Direct", referrer: t.referrer ?? "" }} size={18} />
     </span>
   );
 }
@@ -680,53 +1068,67 @@ function VisitPanel({ v, visits, account, onOpen, onAccount, onClose }: { v: Vis
   const related = relatedVisits(v, visits);
   const now = visits.reduce((m, x) => Math.max(m, x.last), v.last);
   return (
-    <SidePanel title={nameOf(v)} kicker={v.person ? (v.company?.name ?? "Visit") : "Visit"} onClose={onClose}>
+    <SidePanel title={nameOf(v)} kicker={v.person ? (v.company?.name ?? "Visit") : `Visit · ${dayLabel(v.at, now)}`} onClose={onClose}>
       <div className="flex flex-col gap-8">
+        <div className="flex items-start gap-4">
+          <VisitorMark v={v} size={48} />
+          <p className="flex-1 pt-1 text-[15px] leading-relaxed text-ink">{storyOf(v)}</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Mini label="Pages">{num(v.pages.length)}</Mini>
+          <Mini label="Active">{duration(v.active)}</Mini>
+          <Mini label="Source">
+            <SourceMark v={v} size={16} />
+            <span className="min-w-0 break-words">{sourceName(v)}</span>
+          </Mini>
+          <Mini label="When">{clock(v.at)}</Mini>
+        </div>
         {account ? <LeadScore a={account} onOpen={() => onAccount(account.domain)} /> : null}
-        <p className="rounded-aw-lg bg-surface-2 p-5 text-[14px] leading-6 text-ink">{storyOf(v)}</p>
-        <Section title="About">
-          {v.person ? (
-            <Prop name="Email" icon="send">
-              {v.person.email}
-            </Prop>
-          ) : null}
-          <Prop name="Company" icon="briefcase">
-            {v.company ? (
-              <a href={`https://${v.company.domain}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 hover:underline">
-                <Logo domain={v.company.domain} size={16} />
-                {v.company.name}
-              </a>
-            ) : (
-              <span className="text-muted">Not known</span>
-            )}
-          </Prop>
-          {placeOf(v) ? (
-            <Prop name="Place" icon="pin">
-              {placeOf(v)}
-            </Prop>
-          ) : null}
-          <Prop name="Source" icon="compass">
-            {v.source === "Direct" ? "Came straight to the site" : cameFrom(v) || v.source}
-          </Prop>
-          <Prop name="Visited" icon="clock">
-            {`${dayLabel(v.at, now)}, ${clock(v.at)}`}
-          </Prop>
-        </Section>
         <Section title="Pages" count={v.pages.length}>
           <PageTrail v={v} />
         </Section>
+        <Section title="About">
+          <div className="flex flex-col">
+            {v.person ? (
+              <Prop name="Email" icon="send">
+                <a href={`mailto:${v.person.email}`} className="[overflow-wrap:anywhere] hover:underline">
+                  {v.person.email}
+                </a>
+              </Prop>
+            ) : null}
+            <Prop name="Company" icon="briefcase">
+              {v.company ? (
+                <a href={`https://${v.company.domain}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 hover:underline">
+                  <Logo domain={v.company.domain} name={v.company.name} size={18} />
+                  {v.company.name}
+                </a>
+              ) : (
+                <span className="text-muted">Not known</span>
+              )}
+            </Prop>
+            {placeOf(v) ? (
+              <Prop name="Place" icon="pin">
+                {placeOf(v)}
+              </Prop>
+            ) : null}
+            <Prop name="Visited" icon="clock">
+              {`${dayLabel(v.at, now)}, ${clock(v.at)}`}
+            </Prop>
+          </div>
+        </Section>
         {related.length ? (
           <Section title={v.company ? `Other visits from ${v.company.name}` : "Other visits"} count={related.length}>
-            <ul className="flex flex-col">
+            <ul className="flex flex-col gap-2">
               {related.map((x) => (
-                <li key={x.id} className="border-b border-rule-faint last:border-0">
-                  <button type="button" onClick={() => onOpen(x.id)} className="flex w-full items-start justify-between gap-4 py-3 text-left hover:bg-surface-2">
-                    <span className="flex min-w-0 flex-col gap-1">
+                <li key={x.id}>
+                  <button type="button" onClick={() => onOpen(x.id)} className="flex w-full items-start gap-3 rounded-aw-lg bg-paper p-3 text-left shadow-aw-sm transition-colors hover:bg-surface-2">
+                    <SourceMark v={x} size={20} />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="text-[13px] text-ink">
-                        {x.person?.name ?? "Someone"}
+                        <span className="font-medium">{x.person?.name ?? "Someone"}</span>
                         <span className="ml-1.5 text-muted">{x.source === "Direct" ? "came directly" : `from ${cameFrom(x) || x.source}`}</span>
                       </span>
-                      <PagePath paths={x.pages.slice(0, 4).map((p) => p.path)} />
+                      <PagePath paths={x.pages.map((p) => p.path)} max={4} />
                     </span>
                     <span className="aw-num shrink-0 text-[12px] text-muted">{dayLabel(x.at, now)}</span>
                   </button>
@@ -740,21 +1142,9 @@ function VisitPanel({ v, visits, account, onOpen, onAccount, onClose }: { v: Vis
   );
 }
 
-function Section({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="aw-label flex items-center gap-2">
-        {title}
-        {count !== undefined ? <span className="aw-num text-faint">{count}</span> : null}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
 type TrailStep = { kind: "page"; path: string; at: number; stay: number | null } | { kind: "form"; page: string; at: number };
 
-/** The visit in order: each page with the time spent on it, and the form fill where it happened. */
+/** The visit in order on a line: each page with the time spent on it, and the form fill where it happened. */
 function PageTrail({ v }: { v: Visit }) {
   const steps: TrailStep[] = v.pages.map((p, i) => {
     const next = v.pages[i + 1];
@@ -767,101 +1157,89 @@ function PageTrail({ v }: { v: Visit }) {
   }
   return (
     <ol className="flex flex-col">
-      {steps.map((x, i) => (
-        <li key={`${x.kind}${x.at}${i}`} className="flex items-start gap-3 border-b border-rule-faint py-2.5 last:border-0">
-          <span className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full ${x.kind === "form" ? "bg-brand text-white" : "bg-surface-2 text-muted"}`} aria-hidden="true">
-            <NavIcon name={x.kind === "form" ? "note" : isIntent(x.path) ? "target" : "doc"} />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            {x.kind === "form" ? (
-              <span className="text-[13px] font-medium text-ink">Filled {formName(x.page)}</span>
-            ) : (
-              <>
-                <span className={`text-[13px] text-ink ${isIntent(x.path) ? "font-medium" : ""}`}>{pageName(x.path)}</span>
-                {x.path === "/" ? null : <span className="text-[12px] [overflow-wrap:anywhere] text-faint">{x.path}</span>}
-              </>
-            )}
-          </span>
-          <span className="aw-num flex shrink-0 flex-col items-end gap-0.5 text-[12px]">
-            <span className="text-muted">{clock(x.at)}</span>
-            {x.kind === "page" && x.stay !== null ? <span className="text-faint">{duration(x.stay)}</span> : null}
-          </span>
-        </li>
-      ))}
+      {steps.map((x, i) => {
+        const intent = x.kind === "page" && isIntent(x.path);
+        return (
+          <li key={`${x.kind}${x.at}${i}`} className="relative flex items-start gap-3.5 pb-5 last:pb-0">
+            {i < steps.length - 1 ? <span className="absolute top-7 bottom-0 left-[13px] w-px bg-rule-strong" aria-hidden="true" /> : null}
+            <span
+              className={`relative z-[1] flex size-7 shrink-0 items-center justify-center rounded-full [&_svg]:size-3.5 ${x.kind === "form" ? "bg-brand text-white" : intent ? "bg-brand-pale text-brand" : "bg-paper text-faint shadow-aw-sm"}`}
+              aria-hidden="true"
+            >
+              <NavIcon name={x.kind === "form" ? "note" : intent ? "target" : "doc"} />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5 pt-1">
+              {x.kind === "form" ? (
+                <span className="text-[13px] font-semibold text-ink">Filled {formName(x.page)}</span>
+              ) : (
+                <>
+                  <span className={`text-[13px] text-ink ${intent ? "font-semibold" : ""}`}>{pageName(x.path)}</span>
+                  {x.path === "/" ? null : <span className="font-mono text-[11px] [overflow-wrap:anywhere] text-faint">{x.path}</span>}
+                </>
+              )}
+            </span>
+            <span className="aw-num flex shrink-0 flex-col items-end gap-0.5 pt-1 text-[12px]">
+              <span className="text-muted">{clock(x.at)}</span>
+              {x.kind === "page" && x.stay !== null ? <span className="text-faint">{duration(x.stay)}</span> : null}
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
 // ─────────────── accounts ───────────────
 
-/** A score out of 100 as a ring, with the number inside. */
-function ScoreRing({ score, size = 96 }: { score: number; size?: number }) {
-  const stroke = 8;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  return (
-    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }} role="img" aria-label={`Score ${score} out of 100`}>
-      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-surface-2" />
-        {score > 0 ? <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${(Math.min(100, score) / 100) * c} ${c}`} className="stroke-ink" /> : null}
-      </svg>
-      <span className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="aw-num text-[26px] leading-none font-semibold text-ink">{score}</span>
-        <span className="aw-num mt-1 text-[11px] text-faint">/100</span>
-      </span>
-    </span>
-  );
-}
-
 const RULE_ICON: Record<string, string> = { demoForm: "calendar", form: "note", demo: "target", pricing: "dollar", people: "user", compare: "swap", return: "clock", ai: "spark", read: "doc" };
 
 /** Lead scoring: the ring on top, then every rule with what it gave, so the number explains itself. */
 function LeadScore({ a, onOpen, named = true }: { a: Account; onOpen?: () => void; named?: boolean }) {
-  const diff = a.score - a.scoreWeekAgo;
   return (
-    <Section title="Lead scoring">
-      <div className="rounded-aw-lg shadow-aw">
-        <div className="flex flex-wrap items-center gap-6 p-5">
-          <ScoreRing score={a.score} />
-          <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+    <Section title="Lead score">
+      <div className="overflow-hidden rounded-aw-lg bg-paper shadow-aw">
+        <div className="flex flex-wrap items-center gap-6 bg-surface-2 p-5">
+          <Ring score={a.score} size={104} />
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-2.5">
             {named ? (
-              <span className="flex min-w-0 items-center gap-2">
-                <Logo domain={a.domain} size={20} />
+              <span className="flex min-w-0 items-center gap-2.5">
+                <Logo domain={a.domain} name={a.name} size={24} />
                 <span className="text-[15px] font-semibold break-words text-ink">{a.name}</span>
               </span>
             ) : null}
             <span className="flex flex-wrap items-center gap-2">
-              <Tag tone={STAGE_TONE[a.stage]}>{a.stage}</Tag>
-              {diff ? (
-                <span className="aw-num text-[12px] text-muted" title={`${a.scoreWeekAgo} a week ago`}>
-                  {`${diff > 0 ? "↑" : "↓"} ${Math.abs(diff)} this week`}
-                </span>
-              ) : null}
+              <StageTag stage={a.stage} />
+              <Trend a={a} />
             </span>
             {onOpen ? (
-              <Button variant="ghost" size="sm" onClick={onOpen}>
+              <Button variant="secondary" size="sm" onClick={onOpen}>
                 Open account
               </Button>
             ) : null}
           </div>
         </div>
-        <ul className="flex flex-col border-t border-rule-faint px-5 py-1">
+        <ul className="flex flex-col px-5 py-1.5">
           {criteriaOf(a.reasons).map((r) => {
             const on = r.points > 0;
             return (
               <li key={r.rule} className="flex min-h-10 items-center gap-3 border-b border-rule-faint last:border-0">
-                <span className={`flex size-6 shrink-0 items-center justify-center rounded-aw ${on ? "bg-surface-2 text-ink" : "text-faint"}`} aria-hidden="true">
+                <span className={`flex size-7 shrink-0 items-center justify-center rounded-full [&_svg]:size-3.5 ${on ? "bg-brand-pale text-brand" : "bg-surface-2 text-faint"}`} aria-hidden="true">
                   <NavIcon name={RULE_ICON[r.rule]} />
                 </span>
                 <span className={`min-w-0 flex-1 text-[13px] ${on ? "text-ink" : "text-faint"}`}>
                   {r.label}
-                  {r.count > 1 ? <span className="aw-num ml-2 text-muted">{`${r.count} times`}</span> : null}
+                  {r.count > 1 ? <span className="aw-num ml-2 text-[12px] text-muted">{`${r.count} times`}</span> : null}
                 </span>
-                <span className={`aw-num text-[13px] ${on ? "font-semibold text-ink" : "text-faint"}`}>{on ? `+${r.points}` : "0"}</span>
+                {on ? (
+                  <span className="hidden h-1 w-16 overflow-hidden rounded-full bg-surface-2 sm:block" aria-hidden="true">
+                    <span className="block h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (r.points / 30) * 100)}%` }} />
+                  </span>
+                ) : null}
+                <span className={`aw-num w-9 text-right text-[13px] ${on ? "font-semibold text-ink" : "text-faint"}`}>{on ? `+${r.points}` : "0"}</span>
               </li>
             );
           })}
-          {a.capped ? <li className="py-2 text-[12px] text-muted">Capped at 100</li> : null}
+          {a.capped ? <li className="py-2.5 text-[12px] text-muted">Capped at 100</li> : null}
         </ul>
       </div>
     </Section>
@@ -876,15 +1254,44 @@ type AccountTab = "overview" | "score" | "journey" | "people";
 function AccountPanel({ a, onVisit, onClose }: { a: Account; onVisit: (id: string) => void; onClose: () => void }) {
   const [tab, setTab] = useState<AccountTab>("overview");
   const now = a.lastSeen;
-  const channels = [...new Set(a.touches.filter((t) => t.kind === "visit").map((t) => sourceText({ source: t.source ?? "Direct", referrer: t.referrer ?? "" })))];
-  const touch = (t: Touch | null) => (t ? `${touchText(t)}, ${dayLabel(t.at, now)}` : <span className="text-muted">Not a lead yet</span>);
+  const channels = [...new Map(a.touches.filter((t) => t.kind === "visit").map((t) => [sourceName({ source: t.source ?? "Direct", referrer: t.referrer ?? "" }), t] as const)).entries()];
+  const touch = (t: Touch | null) =>
+    t ? (
+      <span className="inline-flex flex-wrap items-center gap-2">
+        {t.kind === "visit" ? <SourceMark v={{ source: t.source ?? "Direct", referrer: t.referrer ?? "" }} /> : null}
+        {touchText(t)}
+        <span className="text-muted">{dayLabel(t.at, now)}</span>
+      </span>
+    ) : (
+      <span className="text-muted">Not a lead yet</span>
+    );
   return (
-    <SidePanel title={a.name} kicker={[a.domain, placeOf(a)].filter(Boolean).join(", ")} onClose={onClose}>
-      <div className="flex flex-col gap-5">
-        <span className="flex items-center gap-2">
-          <Logo domain={a.domain} size={20} />
-          <Tag tone={STAGE_TONE[a.stage]}>{a.stage}</Tag>
-        </span>
+    <SidePanel title={a.name} kicker="Account" onClose={onClose}>
+      <div className="flex flex-col gap-6">
+        <div className="flex items-center gap-4">
+          <Logo domain={a.domain} name={a.name} size={48} />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+              <a href={`https://${a.domain}`} target="_blank" rel="noreferrer" className="font-medium text-ink hover:underline">
+                {a.domain}
+              </a>
+              {placeOf(a) ? <span>{placeOf(a)}</span> : null}
+            </span>
+            <span className="flex flex-wrap items-center gap-2">
+              <StageTag stage={a.stage} />
+              <Trend a={a} />
+            </span>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Mini label="Score">
+            <Ring score={a.score} size={18} stroke={3} />
+            {a.score}
+          </Mini>
+          <Mini label="Visits">{num(a.visits)}</Mini>
+          <Mini label="People">{num(a.people.length)}</Mini>
+          <Mini label="Last seen">{ago(a.lastSeen)}</Mini>
+        </div>
         <Tabs
           label="Account"
           value={tab}
@@ -898,11 +1305,19 @@ function AccountPanel({ a, onVisit, onClose }: { a: Account; onVisit: (id: strin
         />
         {tab === "overview" ? (
           <div className="flex flex-col">
-            <Prop name="Score" icon="gauge">
-              <span className="aw-num font-medium">{a.score}</span>
-            </Prop>
             <Prop name="People" icon="user">
-              {a.people.length ? a.people.map((p) => p.name).join(", ") : <span className="text-muted">No names yet</span>}
+              {a.people.length ? (
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  {a.people.map((p) => (
+                    <span key={p.email} className="inline-flex items-center gap-1.5">
+                      <Face name={p.name} size={20} />
+                      {p.name}
+                    </span>
+                  ))}
+                </span>
+              ) : (
+                <span className="text-muted">No names yet</span>
+              )}
             </Prop>
             <Prop name="Visits" icon="eye">
               <span>
@@ -917,10 +1332,14 @@ function AccountPanel({ a, onVisit, onClose }: { a: Account; onVisit: (id: strin
               {touch(a.leadFrom)}
             </Prop>
             <Prop name="Channels" icon="chain">
-              {channels.join(", ")}
-            </Prop>
-            <Prop name="Last seen" icon="clock">
-              {ago(a.lastSeen)}
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                {channels.map(([name, t]) => (
+                  <span key={name} className="inline-flex items-center gap-1.5">
+                    <SourceMark v={{ source: t.source ?? "Direct", referrer: t.referrer ?? "" }} />
+                    {name}
+                  </span>
+                ))}
+              </span>
             </Prop>
           </div>
         ) : tab === "score" ? (
@@ -937,71 +1356,84 @@ function AccountPanel({ a, onVisit, onClose }: { a: Account; onVisit: (id: strin
 
 type Row = { kind: "touch"; t: Touch } | { kind: "milestone"; m: Milestone };
 
-/** Every touch in order, one row each, with a row where the account crossed a line. A touch opens its visit. */
+/** Every touch in order on a line, with a marker where the account crossed a stage. A touch opens its visit. */
 function Journey({ a, onVisit }: { a: Account; onVisit: (id: string) => void }) {
   const now = a.lastSeen;
   const rows: Row[] = [...a.touches.map((t) => ({ kind: "touch" as const, t })), ...a.milestones.filter((m) => m.label !== "First visit").map((m) => ({ kind: "milestone" as const, m }))].sort(
     (x, y) => (x.kind === "touch" ? x.t.at : x.m.at) - (y.kind === "touch" ? y.t.at : y.m.at) || (x.kind === "milestone" ? 1 : -1),
   );
   return (
-    <table className="aw-table">
-      <thead>
-        <tr>
-          <th>When</th>
-          <th>Touch</th>
-          <th>Who</th>
-          <th>Pages</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) =>
-          r.kind === "milestone" ? (
-            <tr key={`m-${r.m.label}`} className="bg-surface-2">
-              <td className="text-[12px] text-muted">{dayLabel(r.m.at, now)}</td>
-              <td className="font-medium text-ink" colSpan={3}>
-                {r.m.label}
-              </td>
-            </tr>
-          ) : (
-            <tr key={r.t.id} className="cursor-pointer hover:bg-surface-2" onClick={() => onVisit(r.t.visitId)}>
-              <td className="aw-num text-[12px] whitespace-nowrap text-muted">{`${dayLabel(r.t.at, now)}, ${clock(r.t.at)}`}</td>
-              <td className="text-ink">{touchText(r.t)}</td>
-              <td className={r.t.who ? "text-body" : "text-muted"}>{r.t.who ?? "Unnamed"}</td>
-              <td>{r.t.pages?.length ? <PagePath paths={r.t.pages} /> : null}</td>
-            </tr>
-          ),
-        )}
-      </tbody>
-    </table>
+    <ol className="flex flex-col">
+      {rows.map((r, i) => {
+        const line = i < rows.length - 1 ? <span className="absolute top-7 bottom-0 left-[13px] w-px bg-rule-strong" aria-hidden="true" /> : null;
+        if (r.kind === "milestone")
+          return (
+            <li key={`m-${r.m.label}`} className="relative flex items-center gap-3.5 pb-5">
+              {line}
+              <span className="relative z-[1] flex size-7 shrink-0 items-center justify-center rounded-full bg-pos-bg text-pos [&_svg]:size-3.5" aria-hidden="true">
+                <NavIcon name="check" />
+              </span>
+              <span className="text-[13px] font-semibold text-ink">{r.m.label}</span>
+              <span className="text-[12px] text-muted">{dayLabel(r.m.at, now)}</span>
+            </li>
+          );
+        const t = r.t;
+        return (
+          <li key={t.id} className="relative pb-5 last:pb-0">
+            {line}
+            <button type="button" onClick={() => onVisit(t.visitId)} className="relative flex w-full items-start gap-3.5 rounded-aw text-left hover:bg-surface-2">
+              {t.kind === "form" ? (
+                <span className="relative z-[1] flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-white [&_svg]:size-3.5" aria-hidden="true">
+                  <NavIcon name="note" />
+                </span>
+              ) : (
+                <span className="relative z-[1] flex size-7 shrink-0 items-center justify-center rounded-full bg-paper shadow-aw-sm">
+                  <SourceMark v={{ source: t.source ?? "Direct", referrer: t.referrer ?? "" }} size={16} />
+                </span>
+              )}
+              <span className="flex min-w-0 flex-1 flex-col gap-1 pt-1">
+                <span className="text-[13px] text-ink">
+                  <span className="font-medium">{touchText(t)}</span>
+                  <span className="ml-1.5 text-muted">{t.who ?? "Someone unnamed"}</span>
+                </span>
+                {t.pages?.length ? <PagePath paths={t.pages} max={5} /> : null}
+              </span>
+              <span className="aw-num shrink-0 pt-1 text-right text-[12px] text-muted">
+                {dayLabel(t.at, now)}
+                <br />
+                <span className="text-faint">{clock(t.at)}</span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
 /** The people at the account who gave their email, and what each did. */
 function People({ a }: { a: Account }) {
-  if (!a.people.length) return <p className="text-[13px] text-muted">No names yet. A name shows once someone from {a.name} fills in a form on your site.</p>;
+  if (!a.people.length) return <p className="aw-small">No names yet. A name shows once someone from {a.name} fills in a form on your site.</p>;
   return (
-    <table className="aw-table">
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Email</th>
-          <th className="text-right">Touches</th>
-          <th className="text-right">Last seen</th>
-        </tr>
-      </thead>
-      <tbody>
-        {a.people.map((p) => {
-          const theirs = a.touches.filter((t) => t.who === p.name);
-          return (
-            <tr key={p.email}>
-              <td className="font-medium text-ink">{p.name}</td>
-              <td className="[overflow-wrap:anywhere] text-body">{p.email}</td>
-              <td className="aw-num text-right">{theirs.length}</td>
-              <td className="text-right text-[12px] whitespace-nowrap text-muted">{theirs.length ? ago(theirs.at(-1)!.at) : ""}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <ul className="flex flex-col gap-2">
+      {a.people.map((p) => {
+        const theirs = a.touches.filter((t) => t.who === p.name);
+        return (
+          <li key={p.email} className="flex items-center gap-3 rounded-aw-lg bg-paper p-3 shadow-aw-sm">
+            <Face name={p.name} size={32} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-[13px] font-semibold text-ink">{p.name}</span>
+              <a href={`mailto:${p.email}`} className="text-[12px] [overflow-wrap:anywhere] text-muted hover:underline">
+                {p.email}
+              </a>
+            </span>
+            <span className="flex shrink-0 flex-col items-end text-[12px]">
+              <span className="aw-num text-ink">{plural(theirs.length, "touch").replace("touchs", "touches")}</span>
+              <span className="text-muted">{theirs.length ? ago(theirs.at(-1)!.at) : ""}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
