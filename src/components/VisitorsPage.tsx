@@ -219,11 +219,16 @@ function Logo({ domain, name, size = 28, src }: { domain: string; name?: string;
   );
 }
 
-/** A person as their initials on soft blue. */
-function Face({ name, size = 24 }: { name: string; size?: number }) {
+/** A person as their picture, or their initials on soft blue. */
+function Face({ name, size = 24, src }: { name: string; size?: number; src?: string }) {
   return (
-    <span className="flex shrink-0 items-center justify-center rounded-full bg-brand-pale font-semibold text-brand ring-2 ring-paper" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }} title={name} aria-hidden="true">
-      {initials(name)}
+    <span className="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-pale font-semibold text-brand ring-2 ring-paper" style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }} title={name} aria-hidden="true">
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" width={size} height={size} />
+      ) : (
+        initials(name)
+      )}
     </span>
   );
 }
@@ -438,7 +443,7 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
     });
 
   return (
-    <div className="grid overflow-hidden rounded-aw-xl bg-paper shadow-aw lg:grid-cols-[minmax(0,1fr)_400px]">
+    <div className="grid overflow-hidden rounded-aw-xl bg-paper shadow-aw lg:grid-cols-[minmax(0,1fr)_420px]">
       <div className="flex min-h-[460px] flex-col gap-7 p-8 sm:p-10">
         <div className="flex items-center gap-3">
           <span className="flex size-8 items-center">
@@ -609,56 +614,92 @@ function Choice({ icon, title, sub, onClick }: { icon: string; title: string; su
   );
 }
 
-// What the page will look like, beside the setup: a small table of made-up companies under an "Example" tag,
-// so nobody reads it as their own data.
-const SAMPLE: { name: string; score: number; stage: Stage }[] = [
-  { name: "Northwind", score: 82, stage: "Ready to buy" },
-  { name: "Globex", score: 44, stage: "Engaged" },
-  { name: "Initech", score: 12, stage: "Aware" },
-  { name: "Umbrella", score: 6, stage: "Aware" },
+// What the page will look like, beside the setup: a few accounts as they'd show up, under an Example tag so nobody
+// reads them as their own data. The logos are real (public/logos); the people are drawings from the CC0 Notionists
+// set (public/avatars), so no real person's face or name is shown.
+type SamplePerson = { name: string; src: string };
+const SAMPLE: { name: string; logo: string; score: number; stage: Stage; people: SamplePerson[]; via: { name: string; logo?: string }; did: string; when: string }[] = [
+  {
+    name: "Shopify",
+    logo: "/logos/shopify.png",
+    score: 86,
+    stage: "Ready to buy",
+    people: [
+      { name: "Alex Rivera", src: "/avatars/notionists-1.svg" },
+      { name: "Sam Patel", src: "/avatars/notionists-2.svg" },
+    ],
+    via: { name: "Perplexity", logo: "/logos/perplexity.svg" },
+    did: "Alex booked a demo",
+    when: "2m",
+  },
+  { name: "Slack", logo: "/logos/slack.png", score: 54, stage: "Engaged", people: [{ name: "Jordan Lee", src: "/avatars/notionists-3.svg" }], via: { name: "Google", logo: "/logos/google.svg" }, did: "Read pricing twice", when: "18m" },
+  { name: "Zapier", logo: "/logos/zapier.png", score: 38, stage: "Engaged", people: [{ name: "Riley Chen", src: "/avatars/notionists-4.svg" }], via: { name: "Claude", logo: "/logos/claude.svg" }, did: "Compared you with a rival", when: "1h" },
+  { name: "Webflow", logo: "/logos/webflow.png", score: 12, stage: "Aware", people: [], via: { name: "Direct" }, did: "Read 3 blog posts", when: "3h" },
 ];
 
 function Preview() {
   return (
-    <aside className="flex flex-col gap-5 border-t border-rule bg-surface-2 p-8 lg:border-t-0 lg:border-l" aria-label="Example">
-      <div className="flex flex-col gap-1.5">
-        <span>
-          <Tag tone="muted">Example</Tag>
-        </span>
+    <aside className="flex flex-col gap-5 border-t border-rule bg-surface-2 p-7 lg:border-t-0 lg:border-l" aria-label="Example">
+      <div className="flex flex-col gap-1">
         <span className="aw-h4">What you&apos;ll see</span>
-        <span className="aw-small">Every company that visits, scored by how close it is to buying. These rows are made up.</span>
+        <span className="aw-small">Every company that visits, what it read and how close it is to buying.</span>
       </div>
-      <div className="overflow-hidden rounded-aw-lg bg-paper shadow-aw-sm">
-        <div className="grid grid-cols-[minmax(0,1fr)_52px_112px] items-center gap-3 border-b border-rule px-3 py-2 text-[12px] text-muted">
-          {head("briefcase", "Account")}
-          {head("gauge", "Score")}
-          {head("tag", "Stage")}
+      <div className="overflow-hidden rounded-aw-lg bg-paper shadow-aw">
+        <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-2.5 text-[12px] text-muted">
+          {head("list", "Accounts")}
+          <Tag tone="muted">Example</Tag>
         </div>
-        {SAMPLE.map((s) => (
-          <div key={s.name} className="grid min-h-[38px] grid-cols-[minmax(0,1fr)_52px_112px] items-center gap-3 border-b border-rule-faint px-3 last:border-0">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="flex size-5 shrink-0 items-center justify-center rounded-aw-xs bg-surface-2 text-[11px] font-semibold text-muted">{s.name.charAt(0)}</span>
-              <span className="truncate text-[13px] font-medium text-ink">{s.name}</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Ring score={s.score} size={14} stroke={2.5} />
-              <span className="aw-num text-[13px] text-ink">{s.score}</span>
-            </span>
-            <span>
-              <StageTag stage={s.stage} />
-            </span>
-          </div>
-        ))}
+        <ul className="flex flex-col">
+          {SAMPLE.map((s, i) => (
+            <li
+              key={s.name}
+              className="grid animate-[aw-rise_420ms_ease-out_both] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border-b border-rule-faint px-4 py-3 last:border-0 motion-reduce:animate-none"
+              style={{ animationDelay: `${120 + i * 110}ms` }}
+            >
+              <Logo domain={s.name} name={s.name} size={32} src={s.logo} />
+              <span className="flex min-w-0 flex-col gap-1">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-[13px] font-semibold text-ink">{s.name}</span>
+                  <StageTag stage={s.stage} />
+                </span>
+                <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted">
+                  {s.via.logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={s.via.logo} alt="" width={12} height={12} className="shrink-0" />
+                  ) : (
+                    <span className="flex shrink-0 text-faint [&_svg]:size-3" aria-hidden="true">
+                      <NavIcon name="compass" />
+                    </span>
+                  )}
+                  <span className="truncate">{`${s.via.name} · ${s.did}`}</span>
+                </span>
+              </span>
+              <span className="flex flex-col items-end gap-1.5">
+                <ScoreValue a={s} />
+                <span className="flex h-5 items-center gap-1.5">
+                  <span className="flex items-center">
+                    {s.people.map((p, j) => (
+                      <span key={p.name} className={j ? "-ml-1.5" : ""}>
+                        <Face name={p.name} size={20} src={p.src} />
+                      </span>
+                    ))}
+                  </span>
+                  <span className="aw-num text-[11px] text-faint">{s.when}</span>
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul className="flex flex-col gap-2 text-[13px] text-body">
-        <li className="flex gap-2.5">
-          <span className="text-faint [&_svg]:size-4" aria-hidden="true">
+      <ul className="flex flex-col gap-2.5 text-[12px] text-muted">
+        <li className="flex items-start gap-2.5">
+          <span className="flex pt-px text-faint [&_svg]:size-3.5" aria-hidden="true">
             <NavIcon name="user" />
           </span>
-          Names appear only when someone fills in a form on your site.
+          A name shows only after someone fills in a form on your site.
         </li>
-        <li className="flex gap-2.5">
-          <span className="text-faint [&_svg]:size-4" aria-hidden="true">
+        <li className="flex items-start gap-2.5">
+          <span className="flex pt-px text-faint [&_svg]:size-3.5" aria-hidden="true">
             <NavIcon name="lock" />
           </span>
           No cookies, and visits are deleted after 90 days.
