@@ -316,16 +316,6 @@ function Trend({ a }: { a: Account }) {
   );
 }
 
-/** The green live dot. It holds still under reduced motion. */
-function Beacon() {
-  return (
-    <span className="relative flex size-2 shrink-0" aria-hidden="true">
-      <span className="absolute inline-flex size-full animate-ping rounded-full bg-pos opacity-50 motion-reduce:animate-none" />
-      <span className="relative inline-flex size-2 rounded-full bg-pos" />
-    </span>
-  );
-}
-
 /** Waiting for visits: the site's icon with soft rings going out from it. */
 function Radar({ domain }: { domain: string }) {
   return (
@@ -786,7 +776,6 @@ function Visits({
         <h1 className="aw-h2">Visitors</h1>
         {site ? (
           <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
-            <Beacon />
             <span>
               Live on{" "}
               <a href={`https://${site.domain}`} target="_blank" rel="noreferrer" className="text-ink hover:underline">
