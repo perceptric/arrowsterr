@@ -129,6 +129,7 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
   const noSamples = !urls.length && !text.trim();
   const off = !canEdit || distilling;
   const saved = savedNote(status, row?.updated_at);
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
 
   return (
     <section className="flex max-w-2xl flex-col gap-4">
@@ -224,14 +225,23 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
           </ul>
         ) : null}
       </div>
-      <textarea
-        className="aw-prop__text aw-prop__text--body aw-bare"
-        placeholder={canEdit ? "Paste a few paragraphs in your own words. Zippie reads them with the links above." : "No writing samples yet."}
-        aria-label="Writing samples"
-        value={text}
-        disabled={off}
-        onChange={(e) => editSamples({ text: e.target.value })}
-      />
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <label htmlFor="voice-sample-text" className="aw-label">
+            Pasted text
+          </label>
+          {words ? <span className="aw-num text-[12px] text-muted">{words === 1 ? "1 word" : `${words.toLocaleString()} words`}</span> : null}
+        </div>
+        <p className="text-[12px] text-muted">A few paragraphs {brand.name} wrote, for writing that isn&apos;t on a public page. Zippie reads it with the links above to learn the voice.</p>
+        <textarea
+          id="voice-sample-text"
+          className="aw-prop__text aw-prop__text--body aw-bare max-h-72 overflow-y-auto rounded-aw-lg bg-surface-2 px-4 py-3"
+          placeholder={canEdit ? "Paste a few paragraphs here" : "No pasted text yet."}
+          value={text}
+          disabled={off}
+          onChange={(e) => editSamples({ text: e.target.value })}
+        />
+      </div>
     </section>
   );
 }

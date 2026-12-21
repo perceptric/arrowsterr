@@ -119,12 +119,9 @@
 /* ── Components. Everything below sits in Tailwind's components layer, so a utility class on an element always wins ── */
 @layer components {
 .aw {
-  margin: 0; padding: 0 0 12px 0; box-sizing: border-box; background: var(--canvas); color: var(--body);
+  margin: 0; padding: 0; box-sizing: border-box; background: var(--canvas); color: var(--body);
   font-family: var(--font-sans); font-size: 13px; line-height: 1.5; font-weight: 400; letter-spacing: 0;
   font-feature-settings: "cv11" 1, "ss01" 1; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
-}
-@media (max-width: 720px) {
-  .aw { padding: 0 0 10px 0; }
 }
 
 
