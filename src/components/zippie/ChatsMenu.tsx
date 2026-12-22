@@ -50,7 +50,7 @@ export function ChatsMenu({ link, onOpen }: { link?: string; onOpen?: () => void
           aria-label={`Rename ${t.title}`}
           title="Rename chat"
           onClick={async () => {
-            const name = await askText({ title: "Rename chat", value: t.title, action: "Rename" });
+            const name = await askText({ title: "Rename chat", value: t.title, action: "Rename", about: { icon: "voice", kind: "Chat" } });
             if (name) z.renameThread(t.id, name);
           }}
         >
@@ -62,7 +62,7 @@ export function ChatsMenu({ link, onOpen }: { link?: string; onOpen?: () => void
           aria-label={`Delete ${t.title}`}
           title="Delete chat"
           onClick={async () => {
-            if (await askConfirm({ title: "Delete this chat?", text: t.title, action: "Delete", danger: true })) z.removeThread(t.id);
+            if (await askConfirm({ title: "Delete this chat?", action: "Delete", danger: true, about: { icon: "voice", kind: "Chat", name: t.title } })) z.removeThread(t.id);
           }}
         >
           <Icon d={I.x} size={13} />

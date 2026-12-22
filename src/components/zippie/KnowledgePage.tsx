@@ -119,7 +119,7 @@ export function useKnowledgeAdd(onOpen: (id: string) => void) {
     z.reloadLib();
   }
   async function addLink() {
-    const url = await askText({ title: "Page link", placeholder: "https://", action: "Add" });
+    const url = await askText({ title: "Page link", text: "Zippie and the writer read this page before they write for you.", placeholder: "https://", action: "Add page", about: { icon: "book", kind: "Knowledge" } });
     if (!url) return;
     setBusy("Reading the page");
     setError("");
@@ -289,7 +289,7 @@ export function KnowledgeDoc({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted:
               aria-label="Delete page"
               title="Delete page"
               onClick={async () => {
-                if (!(await askConfirm({ title: `Delete ${doc.name || "this page"}?`, text: "Zippie and the writer stop reading it.", action: "Delete", danger: true }))) return;
+                if (!(await askConfirm({ title: `Delete ${doc.name || "this page"}?`, text: "Zippie and the writer stop reading it.", action: "Delete", danger: true, about: { icon: "book", kind: "Knowledge", name: doc.name || undefined } }))) return;
                 try {
                   await z.api("/api/ask/library", { action: "knowledge_delete", id: doc.id });
                   onDeleted();

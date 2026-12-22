@@ -28,6 +28,10 @@ import {
 import { FILE_TYPES, I, Icon } from "../zippie/Cards";
 import { KnowledgeDoc, useKnowledgeAdd } from "../zippie/KnowledgePage";
 import { useZippie } from "../zippie/ZippieContext";
+import { useShownBrand } from "@/lib/shownBrand";
+import { NavIcon } from "../NavIcon";
+import { Wizard } from "../Wizard";
+import { ListPicture } from "../WizardPictures";
 import { Button, ErrorNote, Field, Input, SidePanel, Switch, Tag, TextArea, Thinking } from "../ui";
 
 type Brand = { id: string; name: string };
@@ -222,43 +226,42 @@ export function WriterRules({ api, canEdit }: { api: WriterSettingsApi; canEdit:
 function RuleEditor({ rule, canEdit, isNew, onSave, onDelete, onClose }: { rule: CustomRule; canEdit: boolean; isNew: boolean; onSave: (r: CustomRule) => void; onDelete: () => void; onClose: () => void }) {
   const [label, setLabel] = useState(rule.label);
   const [prompt, setPrompt] = useState(rule.prompt);
+  const brand = useShownBrand();
   return (
-    <SidePanel
-      title={isNew ? "New rule" : "Edit rule"}
-      kicker="Your rules"
-      narrow
+    <Wizard
+      icon="check"
+      name="Your rules"
+      title={isNew ? "What should the writer always do?" : "Edit rule"}
+      sub={isNew ? "The writer follows it in every brief and draft." : undefined}
+      stage={<ListPicture title={brand.name || "Your rules"} count="Writing rules" rows={[{ icon: <NavIcon name="check" />, name: label.trim() || "New rule", line: prompt.trim() }]} least={5} />}
       onClose={onClose}
       footer={
         canEdit ? (
-          <div className="flex w-full items-center gap-2">
+          <>
+            <Button variant="primary" disabled={!prompt.trim()} onClick={() => onSave({ ...rule, label: label.trim() || prompt.trim().slice(0, 48), prompt: prompt.trim() })}>
+              Save rule
+            </Button>
             {!isNew ? (
               <Button
                 variant="ghost"
-                size="sm"
                 onClick={async () => {
-                  if (await askConfirm({ title: "Delete this rule?", text: "The writer stops following it from the next brief or draft.", action: "Delete", danger: true })) onDelete();
+                  if (await askConfirm({ title: "Delete this rule?", text: "The writer stops following it from the next brief or draft.", action: "Delete", danger: true, about: { icon: "check", kind: "Rule", name: rule.label } })) onDelete();
                 }}
               >
                 Delete rule
               </Button>
             ) : null}
-            <span className="flex-1" />
-            <Button variant="primary" size="sm" disabled={!prompt.trim()} onClick={() => onSave({ ...rule, label: label.trim() || prompt.trim().slice(0, 48), prompt: prompt.trim() })}>
-              Save rule
-            </Button>
-          </div>
+          </>
         ) : null
       }
     >
-      <div className="flex flex-col gap-4">
         <Field label="Name" hint="A short name, so you can find it in the list.">
           <Input value={label} maxLength={MAX_RULE_LABEL} disabled={!canEdit} placeholder="Prices" onChange={(e) => setLabel(e.target.value)} />
         </Field>
         <Field label="The rule" hint="Write it the way you'd tell a new writer on your team. It helps to say why, so the writer gets the edge cases right.">
           <TextArea rows={7} value={prompt} maxLength={MAX_RULE_PROMPT} disabled={!canEdit} placeholder="Write prices with the currency and no cents, like $49, so they read the same as on our pricing page." onChange={(e) => setPrompt(e.target.value)} />
         </Field>
-      </div>
-    </SidePanel>
+    </Wizard>
   );
 }
 

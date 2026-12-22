@@ -7,7 +7,7 @@ import { getDoc, getGuideline } from "@/lib/db";
 import { docToHtml } from "@/lib/docHtml";
 import type { RunAuth } from "@/lib/runner";
 import type { WriteState } from "@/lib/writeFlow";
-import { Confirm } from "../reports/Dialog";
+import { Confirm } from "../Dialogs";
 import { PublishPanel } from "../research/PublishPanel";
 import { post } from "../research/shared";
 import { brandTables } from "../research/Writer";
@@ -212,6 +212,7 @@ export function useWriteActions({
           title="Replace your edits?"
           text="This draft was edited by hand. Writing a new draft replaces those edits."
           action="Write draft"
+          about={{ icon: "pen", kind: "Draft", name: "Your edits" }}
           busy={replacing}
           onClose={() => setReplace(null)}
           onConfirm={async () => {

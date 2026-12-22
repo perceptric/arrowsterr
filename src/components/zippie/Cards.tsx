@@ -305,7 +305,7 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
     return () => clearInterval(t);
   }, [set?.status, load]);
   const act = async (key: string, body: Record<string, unknown>, ask?: string) => {
-    if (ask && !(await askConfirm({ title: ask, action: "Continue", danger: false }))) return;
+    if (ask && !(await askConfirm({ title: ask, action: "Continue", danger: false, about: { icon: "globe", kind: "Your website", name: set?.title } }))) return;
     setBusy(key);
     setError("");
     try {

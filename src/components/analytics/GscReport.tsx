@@ -26,7 +26,8 @@ import type { GscItem, GscPoint, GscReport as Data } from "@/lib/googleReportsSe
 import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { BrandLogo } from "../BrandLogo";
-import { Modal } from "../reports/Dialog";
+import { Wizard } from "../Wizard";
+import { BrowserPicture } from "../WizardPictures";
 import { Button, Chevron, ErrorNote, favicon, SkeletonRows, Thinking } from "../ui";
 import { GA4_LOGO, propertyName, type Call, type Status } from "./google";
 import { AddFilter, ago, compact, FilterChips, GranPick, HeadTools, isoToday, LineChart, longKey, pathOf, shortKey, pinsAt, place, RangePicker, rate, ReportTable, Switch, TableTabs, Tiles, usePageActions, whole, type Col, type CsvRef, type Line, type Metric } from "./Report";
@@ -339,38 +340,42 @@ export function GscReport({ status, call, view, auth, sb, canEdit, title, onSetu
   );
 }
 
-/** Search type, as in Search Console: Filter picks the type, Compare picks the dates to compare with. */
+/** What the report counts, as in Search Console, and the dates its changes compare with. */
 function SearchType({ type, compare, range, onClose, onApply }: { type: GscType; compare: CompareMode; range: DateRange; onClose: () => void; onApply: (t: GscType, c: CompareMode) => void }) {
-  const [tab, setTab] = useState<"filter" | "compare">("filter");
   const [t, setT] = useState(type);
   const [c, setC] = useState(compare);
-  return (
-    <Modal title="Search type" onClose={onClose} width="max-w-md">
-      <div role="tablist" aria-label="Search type" className="aw-tabs">
-        <button type="button" role="tab" aria-selected={tab === "filter"} onClick={() => setTab("filter")}>
-          Filter
-        </button>
-        <button type="button" role="tab" aria-selected={tab === "compare"} onClick={() => setTab("compare")}>
-          Compare
-        </button>
-      </div>
-      <div className="aw-rep-radios" role="radiogroup" aria-label={tab === "filter" ? "Search type" : "Compare with"}>
-        {(tab === "filter" ? GSC_TYPES : COMPARE).map((o) => (
+  const against = dates(compareRange(range, c));
+  const group = <T extends string>(label: string, options: { id: T; label: string }[], value: T, pick: (v: T) => void) => (
+    <div className="flex flex-col gap-1">
+      <h3 className="aw-label">{label}</h3>
+      <div className="aw-rep-radios" role="radiogroup" aria-label={label}>
+        {options.map((o) => (
           <label key={o.id} className="aw-rep-radio">
-            <input type="radio" name={tab} checked={tab === "filter" ? t === o.id : c === o.id} onChange={() => (tab === "filter" ? setT(o.id as GscType) : setC(o.id as CompareMode))} />
+            <input type="radio" name={label} checked={value === o.id} onChange={() => pick(o.id)} />
             {o.label}
           </label>
         ))}
       </div>
-      {tab === "compare" ? <p className="aw-small">{dates(compareRange(range, c))}</p> : null}
-      <div className="tw-modal__actions">
-        <Button variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
+    </div>
+  );
+  return (
+    <Wizard
+      icon="search"
+      name="Search Console"
+      title="What should the report show?"
+      sub={against}
+      stage={<BrowserPicture url={`${window.location.host}${window.location.pathname}`} title={`${GSC_TYPES.find((x) => x.id === t)?.label ?? "Web"} results`} lead={against} shows="report" />}
+      onClose={onClose}
+      footer={
         <Button variant="primary" onClick={() => onApply(t, c)}>
           Apply
         </Button>
+      }
+    >
+      <div className="grid gap-6 sm:grid-cols-2">
+        {group("Search type", GSC_TYPES, t, setT)}
+        {group("Compare with", COMPARE, c, setC)}
       </div>
-    </Modal>
+    </Wizard>
   );
 }

@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CMS, type CmsConnection, type CmsKind } from "@/lib/cmsTypes";
+import { CMS, CMS_LOGO, type CmsConnection, type CmsKind } from "@/lib/cmsTypes";
 import type { RunAuth } from "@/lib/runner";
 import { ConnectWizard } from "./ConnectWizard";
 import { CmsLogo } from "./CmsLogo";
 import { Dropdown } from "./Pickers";
-import { Confirm } from "./reports/Dialog";
+import { Confirm } from "./Dialogs";
 import { post } from "./research/shared";
 import { errorText } from "@/lib/errors";
 import { Button, ErrorNote } from "./ui";
@@ -172,7 +172,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
         />
       ) : null}
 
-      {removing ? <Confirm title="Disconnect site" text={`Disconnect ${removing.name}? Articles already published stay on the site.`} action="Disconnect" busy={busy} onConfirm={() => remove(removing)} onClose={() => setRemoving(null)} /> : null}
+      {removing ? <Confirm title="Disconnect site" text={`Disconnect ${removing.name}? Articles already published stay on the site.`} action="Disconnect" about={{ icon: "globe", kind: CMS.find((c) => c.id === removing.kind)?.label ?? "Site", name: removing.name, logo: CMS_LOGO[removing.kind] ?? undefined }} busy={busy} onConfirm={() => remove(removing)} onClose={() => setRemoving(null)} /> : null}
     </section>
   );
 }

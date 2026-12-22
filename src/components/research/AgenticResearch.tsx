@@ -170,7 +170,7 @@ export function PlanProgress({
             <span className="ml-auto">
               <StopButton
                 onStop={async () => {
-                  if (!(await askConfirm({ title: "Stop building the content plan?", text: "You can start it again.", action: "Stop" }))) return;
+                  if (!(await askConfirm({ title: "Stop building the content plan?", text: "You can start it again.", action: "Stop", about: { icon: "calendar", kind: "Content plan" } }))) return;
                   try {
                     await onStop(run.id);
                   } catch (e) {

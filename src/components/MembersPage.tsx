@@ -271,7 +271,7 @@ export function MembersPage({
                         <Button
                           variant="secondary" size="sm"
                           onClick={async () => {
-                            if (await askConfirm({ title: `Leave ${ws.name}?`, action: "Leave" })) act(async () => {
+                            if (await askConfirm({ title: `Leave ${ws.name}?`, action: "Leave", about: { icon: "user", kind: "Member", name: "You" } })) act(async () => {
                               await removeMember(sb, ws.id, userId);
                               await onChanged();
                             });
@@ -283,7 +283,7 @@ export function MembersPage({
                         <Button
                           variant="secondary" size="sm"
                           onClick={async () => {
-                            if (await askConfirm({ title: `Remove ${m.email ?? "this member"}?`, action: "Remove" })) act(() => removeMember(sb, ws.id, m.user_id), "Member removed.");
+                            if (await askConfirm({ title: `Remove ${m.email ?? "this member"}?`, action: "Remove", about: { icon: "user", kind: "Member", name: m.email ?? undefined } })) act(() => removeMember(sb, ws.id, m.user_id), "Member removed.");
                           }}
                         >
                           Remove

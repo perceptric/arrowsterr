@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { errorText } from "@/lib/errors";
 import type { RunAuth } from "@/lib/runner";
-import { Modal } from "../reports/Dialog";
 import { post } from "../research/shared";
-import { Button, ErrorNote } from "../ui";
+import { Button, ErrorNote, Field, Input, TextArea } from "../ui";
+import { Wizard } from "../Wizard";
+import { DocPicture } from "../WizardPictures";
 
 // New draft: a keyword in, the whole article started (api/agentic-writer, action start). The keyword goes on the
 // Content Plan like any other piece; the research, outline and draft run on their own, and the piece opens on its
@@ -48,34 +49,36 @@ export function NewDraft({ auth, siteId, canEdit, primary = false, onStarted }: 
         New draft
       </Button>
       {open ? (
-        <Modal title="New draft" onClose={close} width="max-w-md">
+        <Wizard
+          icon="pen"
+          name="New draft"
+          title="What should it rank for?"
+          sub="Zippie reads Google's top pages and the AI answers for the keyword, then writes the whole article."
+          stage={<DocPicture kicker={keyword.trim() ? "Keyword" : undefined} title={keyword.trim()} meta={note.trim() || undefined} />}
+          onClose={close}
+          footer={
+            <Button type="submit" form="aw-new-draft" variant="primary" disabled={!keyword.trim() || busy}>
+              {busy ? "Starting" : "Write"}
+            </Button>
+          }
+        >
           <form
-            className="flex flex-col gap-4"
+            id="aw-new-draft"
+            className="flex flex-col gap-5"
             onSubmit={(e) => {
               e.preventDefault();
               void start();
             }}
           >
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium text-ink">Keyword</span>
-              <input autoFocus className="aw-input" value={keyword} placeholder="best crm for startups" onChange={(e) => setKeyword(e.target.value)} />
-              <span className="text-[12px] text-muted">Zippie reads Google&apos;s top pages and the AI answers for it, then writes the whole article.</span>
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium text-ink">Note</span>
-              <textarea className="aw-input min-h-20 py-2" value={note} maxLength={MAX_NOTE} placeholder="Optional. What to cover, or who it's for." onChange={(e) => setNote(e.target.value)} />
-            </label>
-            {error ? <ErrorNote error={error} /> : null}
-            <div className="flex justify-end gap-2">
-              <Button variant="secondary" size="sm" disabled={busy} onClick={close}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="primary" size="sm" disabled={!keyword.trim() || busy}>
-                {busy ? "Starting" : "Write"}
-              </Button>
-            </div>
+            <Field label="Keyword" htmlFor="aw-draft-keyword">
+              <Input id="aw-draft-keyword" autoFocus value={keyword} placeholder="best crm for startups" onChange={(e) => setKeyword(e.target.value)} />
+            </Field>
+            <Field label="Note (optional)" htmlFor="aw-draft-note">
+              <TextArea id="aw-draft-note" rows={4} value={note} maxLength={MAX_NOTE} placeholder="What to cover, or who it's for" onChange={(e) => setNote(e.target.value)} />
+            </Field>
           </form>
-        </Modal>
+          {error ? <ErrorNote error={error} /> : null}
+        </Wizard>
       ) : null}
     </>
   );

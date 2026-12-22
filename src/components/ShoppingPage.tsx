@@ -8,7 +8,10 @@ import { BrandLogo } from "./BrandLogo";
 import { EmptyScreen } from "./Drawing";
 import { Dropdown } from "./Pickers";
 import { post } from "./research/shared";
-import { Button, ErrorNote, favicon, Seg, SidePanel, Thinking } from "./ui";
+import { NavIcon } from "./NavIcon";
+import { Wizard } from "./Wizard";
+import { appMark, ListPicture } from "./WizardPictures";
+import { Button, buttonClass, ErrorNote, favicon, Seg, Thinking } from "./ui";
 import { ShoppingReport } from "./ShoppingReport";
 import { FeedHealth } from "./FeedHealth";
 import { errorText } from "@/lib/errors";
@@ -188,7 +191,7 @@ function StoreRules({ retailers, floor, canEdit, onSave }: { retailers: string[]
       {canEdit && changed ? (
         <div className="flex justify-end">
           <Button
-            variant="primary" size="sm"
+            variant="secondary" size="sm"
             disabled={busy}
             onClick={async () => {
               setBusy(true);
@@ -296,7 +299,7 @@ function Review({ auth, brand, canEdit, products }: { auth: RunAuth; brand: Bran
                     <path d="M18 6 6 18M6 6l12 12" />
                   </svg>
                 </button>
-                <Button variant="primary" size="sm" disabled={busy === id || !chosen} onClick={() => answer(g, chosen)}>
+                <Button variant="secondary" size="sm" disabled={busy === id || !chosen} onClick={() => answer(g, chosen)}>
                   Yes, ours
                 </Button>
               </div>
@@ -308,7 +311,7 @@ function Review({ auth, brand, canEdit, products }: { auth: RunAuth; brand: Bran
   );
 }
 
-// ─────────────── The Catalog side panel ───────────────
+// ─────────────── The Catalog setup page ───────────────
 
 function SourceStatus({ s }: { s: Source }) {
   if (s.status === "error") return <span className="aw-tag aw-tag--neg">Needs attention</span>;
@@ -361,7 +364,7 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
     }
   }
   const remove = async (s: Source, label: string) => {
-    if (await askConfirm({ title: `Remove ${label}?`, text: "Its products leave the catalog.", action: "Remove", danger: true })) await run(`rm-${s.id}`, () => act("remove", { sourceId: s.id }));
+    if (await askConfirm({ title: `Remove ${label}?`, text: "Its products leave the catalog.", action: "Remove", danger: true, about: { icon: "bag", kind: "Catalog", name: label } })) await run(`rm-${s.id}`, () => act("remove", { sourceId: s.id }));
   };
   const upload = async (f: File | undefined) => {
     if (!f) return;
@@ -402,14 +405,29 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
   const csv = src("csv");
   const total = state?.sources.reduce((n, s) => n + s.products, 0) ?? 0;
   return (
-    <SidePanel title="Catalog" onClose={onClose} narrow>
+    <Wizard
+      icon="bag"
+      name="Catalog"
+      about={brand.name}
+      title={total || !state ? "Catalog" : "Where are your products?"}
+      sub={total ? `${total.toLocaleString()} products. Arrowsterr looks for them in AI Shopping answers.` : "Arrowsterr reads them, then looks for them in AI Shopping answers."}
+      size="lg"
+      stage={<ListPicture title={brand.name} count={total ? `${total.toLocaleString()} products` : "Products"} rows={(state?.products ?? []).slice(0, 8).map((p) => ({ icon: p.image ? appMark(p.image, p.title) : <NavIcon name="bag" />, name: p.title }))} />}
+      onClose={onClose}
+      footer={
+        total ? (
+          <Button variant="primary" onClick={onClose}>
+            Done
+          </Button>
+        ) : null
+      }
+    >
       {!state ? (
         error ? <ErrorNote error={error} /> : <Thinking text="Getting your products..." />
       ) : (
         <div className="flex flex-col gap-4">
           {notice ? <div className="aw-callout">{notice}</div> : null}
           {fail || error ? <ErrorNote error={fail || error} /> : null}
-          {total ? <span className="aw-label">{total.toLocaleString()} products</span> : null}
           {state.products.length ? <Review auth={auth} brand={brand} canEdit={canEdit} products={state.products} /> : null}
 
           {tile(
@@ -421,12 +439,12 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
                 {state.shopifyStores.length > 1 ? (
                   <Dropdown label="Shopify store" value={store || state.shopifyStores[0].id} onChange={setStore} className="aw-dropdown--sm" options={state.shopifyStores.map((s) => ({ id: s.id, label: s.name }))} />
                 ) : null}
-                <Button variant="primary" size="sm" disabled={Boolean(busy)} onClick={() => run("shopify", () => act("shopify", { connectionId: store || state.shopifyStores[0].id }))}>
+                <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => run("shopify", () => act("shopify", { connectionId: store || state.shopifyStores[0].id }))}>
                   {state.shopifyStores.length > 1 ? "Use this store" : `Use ${state.shopifyStores[0].name}`}
                 </Button>
               </>
             ) : (
-              <Button variant="primary" size="sm" onClick={onPublishing}>
+              <Button variant="secondary" size="sm" onClick={onPublishing}>
                 Connect Shopify
               </Button>
             ),
@@ -439,7 +457,7 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
             merchant,
             !merchant ? (
               <Button
-                variant="primary" size="sm"
+                variant="secondary" size="sm"
                 disabled={Boolean(busy) || !state.merchantReady}
                 onClick={() =>
                   run("merchant", async () => {
@@ -456,7 +474,7 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
               ) : accounts.length ? (
                 <>
                   <Dropdown label="Merchant Center account" value={account} onChange={setAccount} className="aw-dropdown--sm" options={accounts.map((a) => ({ id: a.id, label: a.name }))} />
-                  <Button variant="primary" size="sm" disabled={Boolean(busy) || !account} onClick={() => run("account", () => act("account", { account }))}>
+                  <Button variant="secondary" size="sm" disabled={Boolean(busy) || !account} onClick={() => run("account", () => act("account", { account }))}>
                     Use this account
                   </Button>
                 </>
@@ -477,7 +495,7 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
             csv,
             <>
               <input ref={file} type="file" accept=".csv,.tsv,text/csv,text/plain" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
-              <button type="button" className={`aw-btn aw-btn--sm ${csv ? "aw-btn--secondary" : "aw-btn--primary"}`} disabled={Boolean(busy)} onClick={() => file.current?.click()}>
+              <button type="button" className={buttonClass("secondary", "sm")} disabled={Boolean(busy)} onClick={() => file.current?.click()}>
                 {busy === "csv" ? "Reading..." : csv ? "Replace file" : "Upload CSV"}
               </button>
             </>,
@@ -486,7 +504,7 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
           {state.products.length ? <StoreRules key={`${(state.retailers ?? []).join("|")}:${state.floor ?? ""}`} retailers={state.retailers ?? []} floor={state.floor ?? null} canEdit={canEdit} onSave={async (retailers, floor) => (await act("settings", { retailers, floor }), await reload())} /> : null}
         </div>
       )}
-    </SidePanel>
+    </Wizard>
   );
 }
 

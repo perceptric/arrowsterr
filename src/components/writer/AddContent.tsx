@@ -7,7 +7,11 @@ import type { RunAuth } from "@/lib/runner";
 import { currentSupabase } from "@/lib/supa";
 import { post } from "../research/shared";
 import { goTo } from "../zippie/Cards";
-import { Button, ErrorNote, toast, Seg, SidePanel, UploadIcon } from "../ui";
+import { NavIcon } from "../NavIcon";
+import { Button, ErrorNote, favicon, Field, Input, toast, UploadIcon } from "../ui";
+import { Choice, Wizard } from "../Wizard";
+import { appMark, iconMark, LinkPicture, ListPicture } from "../WizardPictures";
+import { useShownBrand } from "@/lib/shownBrand";
 import { SourceTag } from "./parts";
 
 // Add content to Drafts (docs/drafts-api.md, Import): a file, a Google Doc, a Google Drive folder that syncs every
@@ -15,6 +19,14 @@ import { SourceTag } from "./parts";
 // Content Plan piece, and importing the same thing again updates its draft.
 
 type Mode = "file" | "gdoc" | "drive" | "url" | "ai";
+/** Where a draft can come from: a card on the first step, then a step of its own. */
+const SOURCES: { id: Mode; name: string; line: string; ask: string; icon?: string; logo?: string }[] = [
+  { id: "file", name: "File", line: "Word, Markdown, HTML or text", ask: "Add your files", icon: "upload" },
+  { id: "gdoc", name: "Google Doc", line: "One doc from its link", ask: "Which Google Doc?", logo: favicon("docs.google.com") },
+  { id: "drive", name: "Drive folder", line: "Every doc in it, read again each day", ask: "Which Drive folder?", logo: favicon("drive.google.com") },
+  { id: "url", name: "Page", line: "A post that's live on your site", ask: "Which page?", icon: "globe" },
+  { id: "ai", name: "Your AI", line: "Claude, ChatGPT or any app that takes MCP servers", ask: "Write in your own AI", icon: "bot" },
+];
 type Saved = { draft: { id: string; title: string; words: number }; created: boolean; skipped?: string };
 type Folder = { id: string; folder_id: string; name: string; last_run_at: string | null; last_error: string | null; imported: number };
 type Sync = { added: number; updated: number; skipped: number; error?: string };
@@ -78,7 +90,8 @@ export function AddContent({
 }
 
 function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; brandId: string; siteId?: string; onClose: () => void; onAdded: (docId: string | null) => void }) {
-  const [mode, setMode] = useState<Mode>("file");
+  const [mode, setMode] = useState<Mode | null>(null);
+  const brand = useShownBrand();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [link, setLink] = useState("");
@@ -89,7 +102,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
   const [recent, setRecent] = useState<Recent[]>([]);
   const file = useRef<HTMLInputElement>(null);
 
-  // Recent imports fill the space under the tabs.
+  // Recent imports sit under the choices, and in the picture beside them.
   const loadRecent = useCallback(() => {
     recentImports(brandId, siteId).then(setRecent, () => setRecent([]));
   }, [brandId, siteId]);
@@ -106,7 +119,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
     }
   }, [auth, brandId]);
   useEffect(() => {
-    // The folders list loads when the Drive tab opens.
+    // The folders list loads when the Drive step opens.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (mode === "drive" && folders === null) void loadFolders();
   }, [mode, folders, loadFolders]);
@@ -173,185 +186,216 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
     }
   }
 
-  const linkField = (label: string, placeholder: string) => (
-    <label className="flex flex-col gap-1.5">
-      <span className="aw-label">{label}</span>
-      <input className="aw-input" type="url" value={link} placeholder={placeholder} disabled={busy} onChange={(e) => setLink(e.target.value)} />
-    </label>
+  const source = SOURCES.find((x) => x.id === mode);
+  const mark = (x: (typeof SOURCES)[number]) => (x.logo ? appMark(x.logo, x.name) : iconMark(x.icon ?? "doc"));
+  const page = { icon: "upload", name: "Add content", of: 2, onClose };
+  const problem = error ? <ErrorNote error={error} onClose={() => setError("")} /> : null;
+  if (!source) {
+    return (
+      <Wizard
+        {...page}
+        step={1}
+        title="Where is your draft?"
+        sub="It opens in Drafts, tied to a piece in your Content Plan. Add the same thing again to update it."
+        stage={<ListPicture title={brand.name || "Drafts"} count="Drafts" rows={recent.map((d) => ({ icon: <NavIcon name="doc" />, name: d.title || "Untitled", line: ago(d.updated_at) }))} />}
+      >
+        <div className="flex flex-col gap-2.5">
+          {SOURCES.map((x) => (
+            <Choice key={x.id} icon={mark(x)} title={x.name} sub={x.line} onPick={() => setMode(x.id)} />
+          ))}
+        </div>
+        {recent.length ? (
+          <section className="flex flex-col gap-2" aria-labelledby="recent-imports">
+            <h3 id="recent-imports" className="aw-label">
+              Recent imports
+            </h3>
+            <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-aw-lg border border-rule">
+              {recent.map((d) => (
+                <li key={d.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-2"
+                    onClick={() => {
+                      onClose();
+                      onAdded(d.id);
+                    }}
+                  >
+                    <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{d.title || "Untitled"}</span>
+                    <SourceTag source={d.source} />
+                    <span className="shrink-0 text-[12px] text-muted">{ago(d.updated_at)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </Wizard>
+    );
+  }
+
+  const step = {
+    ...page,
+    about: source.name,
+    step: 2,
+    title: source.ask,
+    onBack: () => {
+      setMode(null);
+      setError("");
+      setLink("");
+    },
+    stage: <LinkPicture to={{ icon: mark(source), name: source.name, line: link.trim() ? link.trim().replace(/^https?:\/\//, "").slice(0, 60) : source.line }} />,
+  };
+  /** A step that asks for one link. */
+  const linkForm = (label: string, placeholder: string, send: () => void) => (
+    <form
+      id="aw-add"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (link.trim() && !busy) send();
+      }}
+    >
+      <Field label={label} htmlFor="aw-add-link">
+        <Input id="aw-add-link" type="url" value={link} placeholder={placeholder} disabled={busy} onChange={(e) => setLink(e.target.value)} />
+      </Field>
+    </form>
+  );
+  const send = (label: string, working: string) => (
+    <Button type="submit" form="aw-add" variant="primary" disabled={busy || !link.trim()}>
+      {busy ? working : label}
+    </Button>
   );
 
-  return (
-    <SidePanel title="Add content" kicker="Drafts" onClose={onClose} narrow>
-      <div className="flex flex-col gap-4">
-        <Seg
-          label="Add from"
-          value={mode}
-          onChange={(m) => {
-            setMode(m);
-            setError("");
-            setLink("");
+  if (mode === "file") {
+    return (
+      <Wizard
+        {...step}
+        sub="Headings, lists, tables, links and images come through. Upload a file with the same name again to update its draft."
+        footer={
+          <Button variant="primary" disabled={busy} onClick={() => file.current?.click()}>
+            {busy ? "Importing" : "Choose files"}
+          </Button>
+        }
+      >
+        <div
+          className={`flex flex-col items-center gap-3 rounded-aw-lg border border-dashed px-6 py-12 text-center ${dragging ? "border-brand bg-brand-pale" : "border-rule"}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
           }}
-          options={[
-            { id: "file", label: "File" },
-            { id: "gdoc", label: "Google Doc" },
-            { id: "drive", label: "Drive folder" },
-            { id: "url", label: "Page" },
-            { id: "ai", label: "Your AI" },
-          ]}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            if (!busy) void upload([...e.dataTransfer.files]);
+          }}
+        >
+          <UploadIcon />
+          <p className="text-[14px] text-ink">{busy ? "Importing" : "Drop files here"}</p>
+          <p className="text-[13px] text-muted">Word (.docx), Markdown, HTML or text, up to 8 MB each</p>
+        </div>
+        <input
+          ref={file}
+          type="file"
+          aria-label="Files"
+          accept={ACCEPT}
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            e.target.value = "";
+            if (files.length) void upload(files);
+          }}
         />
-        {error ? <ErrorNote error={error} onClose={() => setError("")} /> : null}
-
-        {mode === "file" ? (
-          <div className="flex flex-col gap-3">
-            <div
-              className={`flex flex-col items-center gap-3 rounded-aw-lg border border-dashed px-6 py-10 text-center ${dragging ? "border-brand bg-brand-pale" : "border-rule"}`}
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragging(false);
-                if (!busy) void upload([...e.dataTransfer.files]);
-              }}
-            >
-              <UploadIcon />
-              <p className="text-[14px] text-ink">{busy ? "Importing" : "Drop files here"}</p>
-              <p className="text-[13px] text-muted">Word (.docx), Markdown, HTML or text, up to 8 MB each</p>
-              <Button variant="primary" disabled={busy} onClick={() => file.current?.click()}>
-                Choose files
-              </Button>
-            </div>
-            <p className="text-[13px] text-muted">Headings, lists, tables, links and images come through. Upload a file with the same name again to update its draft.</p>
-            <input
-              ref={file}
-              type="file"
-              aria-label="Files"
-              accept={ACCEPT}
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                const files = [...(e.target.files ?? [])];
-                e.target.value = "";
-                if (files.length) void upload(files);
-              }}
-            />
-          </div>
-        ) : null}
-
-        {mode === "gdoc" ? (
-          <div className="flex flex-col gap-3">
-            {linkField("Google Docs link", "https://docs.google.com/document/d/…")}
-            <p className="text-[13px] text-muted">Share the doc as &quot;Anyone with the link can view&quot;, or connect Google Drive in Settings → Integrations to import private docs. Import it again to update the draft.</p>
-            <Button variant="primary" className="self-start" disabled={busy || !link.trim()} onClick={() => void run({ action: "gdoc", link })}>
-              {busy ? "Importing" : "Import doc"}
+        {problem}
+      </Wizard>
+    );
+  }
+  if (mode === "gdoc") {
+    return (
+      <Wizard {...step} sub="Share the doc as “Anyone with the link can view”, or connect Google Drive in Settings → Integrations to import private docs." footer={send("Import doc", "Importing")}>
+        {linkForm("Google Docs link", "https://docs.google.com/document/d/…", () => void run({ action: "gdoc", link }))}
+        {problem}
+      </Wizard>
+    );
+  }
+  if (mode === "url") {
+    return (
+      <Wizard {...step} sub="A post or page that's live, like one on your CMS. Only the article is read, without the menus and footer." footer={send("Import page", "Importing")}>
+        {linkForm("Page address", `https://${brand.domain || "yoursite.com"}/blog/post`, () => void run({ action: "url", url: link }))}
+        {problem}
+      </Wizard>
+    );
+  }
+  if (mode === "drive") {
+    const needsDrive = folders !== null && !drive;
+    return (
+      <Wizard
+        {...step}
+        sub="Every Google Doc in the folder becomes a draft. Arrowsterr reads the folder again each day: new docs are added and changed docs update their drafts. A draft someone edited in Drafts is never written over."
+        footer={
+          needsDrive ? (
+            <Button variant="primary" onClick={() => goTo("/settings/integrations")}>
+              Connect Google Drive
             </Button>
-          </div>
-        ) : null}
-
-        {mode === "url" ? (
-          <div className="flex flex-col gap-3">
-            {linkField("Page address", "https://yoursite.com/blog/post")}
-            <p className="text-[13px] text-muted">A post or page that&apos;s live, like one on your CMS. Only the article is read, without the menus and footer.</p>
-            <Button variant="primary" className="self-start" disabled={busy || !link.trim()} onClick={() => void run({ action: "url", url: link })}>
-              {busy ? "Importing" : "Import page"}
-            </Button>
-          </div>
-        ) : null}
-
-        {mode === "drive" ? (
-          <div className="flex flex-col gap-3">
-            <p className="text-[13px] text-muted">Every Google Doc in the folder becomes a draft. Arrowsterr reads the folder again each day: new docs are added and changed docs update their drafts. A draft someone edited in Drafts is never written over.</p>
-            {folders !== null && !drive ? (
-              <Button variant="primary" className="self-start" onClick={() => goTo("/settings/integrations")}>
-                Connect Google Drive
-              </Button>
-            ) : (
-              <>
-                {linkField("Folder link", "https://drive.google.com/drive/folders/…")}
-                <Button variant="primary" className="self-start" disabled={busy || !link.trim()} onClick={() => void folderCall({ action: "folder_add", link })}>
-                  {busy ? "Syncing" : "Sync folder"}
-                </Button>
-              </>
-            )}
-            {folders?.length ? (
-              <ul className="flex flex-col divide-y divide-rule rounded-aw-lg border border-rule">
-                {folders.map((f) => (
-                  <li key={f.id} className="flex flex-col gap-1 px-3 py-2.5">
-                    <span className="flex items-center gap-2">
-                      <a className="aw-text-link min-w-0 flex-1 truncate text-[14px]" href={`https://drive.google.com/drive/folders/${f.folder_id}`} target="_blank" rel="noopener noreferrer">
-                        {f.name || "Drive folder"}
-                      </a>
-                      <button type="button" className="aw-text-link text-[12px]" disabled={busy} onClick={() => void folderCall({ action: "folder_sync", id: f.id })}>
-                        Sync now
-                      </button>
-                      <button type="button" className="aw-text-link text-[12px]" disabled={busy} onClick={() => void folderCall({ action: "folder_remove", id: f.id })}>
-                        Stop
-                      </button>
-                    </span>
-                    <span className="text-[12px] text-muted">
-                      {f.imported} imported · last read {when(f.last_run_at)}
-                    </span>
-                    {f.last_error ? <span className="text-[12px] text-neg">{f.last_error}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
-
-        {mode === "ai" ? (
-          <div className="flex flex-col gap-3 text-[13px] text-muted">
-            <p>Write in Claude, ChatGPT or any AI app that takes MCP servers, and push the draft here. Add the Arrowsterr MCP server from Settings → Integrations, then ask:</p>
-            <div className="flex items-start gap-2 rounded-aw-sm border border-rule bg-surface-2 px-3 py-2">
-              <p className="flex-1 text-ink">{AI_PROMPT}</p>
-              <button
-                type="button"
-                className="aw-text-link shrink-0 text-[12px]"
-                onClick={() =>
-                  void navigator.clipboard.writeText(AI_PROMPT).then(() => {
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1500);
-                  })
-                }
-              >
-                {copied ? "Copied" : "Copy"}
-              </button>
-            </div>
-            <p>Your AI reads the brand voice and the piece&apos;s brief, writes the draft, pushes it with create_draft, scores it with score_draft and fixes what it finds. Each tool call uses 1 task. Scripts can do the same with the REST API at /api/v1/drafts.</p>
-            <Button variant="primary" className="self-start" onClick={() => goTo("/settings/integrations")}>
-              Set up MCP
-            </Button>
-          </div>
-        ) : null}
-      </div>
-
-      {recent.length ? (
-        <section className="flex flex-col gap-2" aria-labelledby="recent-imports">
-          <h3 id="recent-imports" className="aw-h4">
-            Recent imports
-          </h3>
-          <ul className="flex flex-col divide-y divide-rule overflow-hidden rounded-aw-lg border border-rule">
-            {recent.map((d) => (
-              <li key={d.id}>
-                <button
-                  type="button"
-                  className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-2"
-                  onClick={() => {
-                    onClose();
-                    onAdded(d.id);
-                  }}
-                >
-                  <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{d.title || "Untitled"}</span>
-                  <SourceTag source={d.source} />
-                  <span className="shrink-0 text-[12px] text-muted">{ago(d.updated_at)}</span>
-                </button>
+          ) : (
+            send("Sync folder", "Syncing")
+          )
+        }
+      >
+        {needsDrive ? null : linkForm("Folder link", "https://drive.google.com/drive/folders/…", () => void folderCall({ action: "folder_add", link }))}
+        {folders?.length ? (
+          <ul className="flex flex-col divide-y divide-rule rounded-aw-lg border border-rule">
+            {folders.map((f) => (
+              <li key={f.id} className="flex flex-col gap-1 px-3 py-2.5">
+                <span className="flex items-center gap-2">
+                  <a className="aw-text-link min-w-0 flex-1 truncate text-[14px]" href={`https://drive.google.com/drive/folders/${f.folder_id}`} target="_blank" rel="noopener noreferrer">
+                    {f.name || "Drive folder"}
+                  </a>
+                  <button type="button" className="aw-text-link text-[12px]" disabled={busy} onClick={() => void folderCall({ action: "folder_sync", id: f.id })}>
+                    Sync now
+                  </button>
+                  <button type="button" className="aw-text-link text-[12px]" disabled={busy} onClick={() => void folderCall({ action: "folder_remove", id: f.id })}>
+                    Stop
+                  </button>
+                </span>
+                <span className="text-[12px] text-muted">
+                  {f.imported} imported · last read {when(f.last_run_at)}
+                </span>
+                {f.last_error ? <span className="text-[12px] text-neg">{f.last_error}</span> : null}
               </li>
             ))}
           </ul>
-        </section>
-      ) : null}
-    </SidePanel>
+        ) : null}
+        {problem}
+      </Wizard>
+    );
+  }
+  return (
+    <Wizard
+      {...step}
+      sub="Write in Claude, ChatGPT or any AI app that takes MCP servers, and push the draft here. Add the Arrowsterr MCP server from Settings → Integrations, then ask:"
+      footer={
+        <Button variant="primary" onClick={() => goTo("/settings/integrations")}>
+          Set up MCP
+        </Button>
+      }
+    >
+      <div className="flex items-start gap-3 rounded-aw-lg bg-surface-2 px-4 py-3 text-[14px]">
+        <p className="flex-1 text-ink">{AI_PROMPT}</p>
+        <button
+          type="button"
+          className="aw-text-link shrink-0 text-[13px]"
+          onClick={() =>
+            void navigator.clipboard.writeText(AI_PROMPT).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            })
+          }
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <p className="text-[13px] text-muted">Your AI reads the brand voice and the piece&apos;s brief, writes the draft, pushes it with create_draft, scores it with score_draft and fixes what it finds. Each tool call uses 1 task. Scripts can do the same with the REST API at /api/v1/drafts.</p>
+    </Wizard>
   );
 }

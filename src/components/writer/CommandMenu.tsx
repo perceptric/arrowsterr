@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Modal } from "../reports/Dialog";
+import { Button } from "../ui";
+import { Wizard } from "../Wizard";
+import { DocPicture } from "../WizardPictures";
 
 // The command menu on the Drafts screens: ⌘K (Ctrl K) opens a search over the screen's sections and actions, and ?
 // opens the keyboard shortcuts. Each screen hands in its own commands, worked out when the menu opens.
@@ -140,27 +142,36 @@ export function CommandMenu({ commands, shortcuts }: { commands: () => Command[]
         </div>
       ) : null}
       {keys ? (
-        <Modal title="Keyboard shortcuts" onClose={() => setKeys(false)} width="max-w-md">
-          <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
-            {[{ title: "General", keys: [["Search sections and actions", [modKey(), "K"]], ["Show this list", ["?"]]] } as ShortcutGroup, ...shortcuts].map((g) => (
-              <div key={g.title} className="flex flex-col gap-1.5">
-                <span className="aw-micro">{g.title}</span>
-                {g.keys.map(([label, k]) => (
-                  <div key={label} className="flex items-center justify-between gap-4 text-[13px]">
-                    <span className="text-muted">{label}</span>
-                    <span className="flex shrink-0 gap-1">
-                      {k.map((x) => (
-                        <kbd key={x} className="rounded-aw-xs border border-rule px-1.5 font-mono text-[11px] text-ink">
-                          {x}
-                        </kbd>
-                      ))}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        </Modal>
+        <Wizard
+          icon="hash"
+          name="Help"
+          title="Keyboard shortcuts"
+          stage={<DocPicture title="" />}
+          onClose={() => setKeys(false)}
+          footer={
+            <Button variant="primary" onClick={() => setKeys(false)}>
+              Done
+            </Button>
+          }
+        >
+          {[{ title: "General", keys: [["Search sections and actions", [modKey(), "K"]], ["Show this list", ["?"]]] } as ShortcutGroup, ...shortcuts].map((g) => (
+            <div key={g.title} className="flex flex-col gap-2">
+              <h3 className="aw-label">{g.title}</h3>
+              {g.keys.map(([label, k]) => (
+                <div key={label} className="flex items-center justify-between gap-4 text-[14px]">
+                  <span className="text-muted">{label}</span>
+                  <span className="flex shrink-0 gap-1">
+                    {k.map((x) => (
+                      <kbd key={x} className="rounded-aw-xs border border-rule px-1.5 font-mono text-[12px] text-ink">
+                        {x}
+                      </kbd>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </Wizard>
       ) : null}
     </>
   );

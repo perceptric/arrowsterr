@@ -209,7 +209,7 @@ function Row({ t, writing = false, onOpen }: { t: Thread; writing?: boolean; onO
             type="button"
             className="aw-pop__item"
             onClick={act(async () => {
-              const name = await askText({ title: "Rename chat", value: t.title, action: "Rename" });
+              const name = await askText({ title: "Rename chat", value: t.title, action: "Rename", about: { icon: "voice", kind: "Chat" } });
               if (name) z.renameThread(t.id, name);
             })}
           >
@@ -225,7 +225,7 @@ function Row({ t, writing = false, onOpen }: { t: Thread; writing?: boolean; onO
             type="button"
             className="aw-pop__item is-danger"
             onClick={act(async () => {
-              if (await askConfirm({ title: "Delete this chat?", text: t.title, action: "Delete", danger: true })) z.removeThread(t.id);
+              if (await askConfirm({ title: "Delete this chat?", action: "Delete", danger: true, about: { icon: "voice", kind: "Chat", name: t.title } })) z.removeThread(t.id);
             })}
           >
             Delete

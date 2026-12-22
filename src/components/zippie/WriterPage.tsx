@@ -19,7 +19,6 @@ import { AUTOPILOT_OFF, cleanAutopilot, hourLabel, localClock, type Autopilot } 
 import { getWorkspaceSettings, listCalendar, saveSite, type Brand, type CalendarItem, type Site } from "@/lib/db";
 import { putStash } from "@/lib/stash";
 import { Dropdown } from "../Pickers";
-import { Modal } from "../reports/Dialog";
 import { statusLabel, STATUS_PICK } from "../research/shared";
 import { statusChoice } from "@/lib/library";
 import { useBrandSite } from "../writer/parts";
@@ -28,7 +27,9 @@ import { ZippieHome, type Suggestion } from "./Chat";
 import { RecentWriting } from "./WritingChats";
 import { useZippie } from "./ZippieContext";
 import { errorText } from "@/lib/errors";
-import { Button, ErrorNote } from "../ui";
+import { Button, ErrorNote, Field } from "../ui";
+import { Choice, Wizard } from "../Wizard";
+import { FlowPicture, iconMark } from "../WizardPictures";
 
 const START: Suggestion[] = [
   { text: "Write today's top pick", skill: "system:write-article" },
@@ -209,21 +210,22 @@ function NextUp({ items }: { items: CalendarItem[] }) {
   );
 }
 
-/** Autopilot's settings for one brand. Saving makes the person who saves it the one the runs start as. */
+/** Autopilot's settings for one brand: when it writes, how far it goes and where finished drafts land. Saving makes the person who saves it the one the runs start as. */
 function AutopilotDialog({ sb, site, brand, tz, userId, canEdit, onClose }: { sb: SupabaseClient; site: Site; brand: Brand; tz: string | null; userId: string; canEdit: boolean; onClose: () => void }) {
   const saved = cleanAutopilot(site.profile.autopilot);
-  const [a, setA] = useState<Autopilot>(site.profile.autopilot ? saved : { ...AUTOPILOT_OFF, on: true });
+  const [a, setA] = useState<Autopilot>(site.profile.autopilot ? saved : AUTOPILOT_OFF);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [step, setStep] = useState(1);
   const clock = localClock(new Date(), tz);
   const laterToday = clock.hour < a.hour && saved.lastRun !== clock.day && (a.cadence === "daily" || (clock.weekday >= 1 && clock.weekday <= 5));
-  const next = !a.on ? "Autopilot is off." : `Next run: ${laterToday ? "today" : "the next run day"} at ${hourLabel(a.hour)}${tz ? ` (${tz})` : " (UTC)"}. It stops when the month's drafts run out.`;
+  const next = `Next run: ${laterToday ? "today" : "the next run day"} at ${hourLabel(a.hour)}${tz ? ` (${tz})` : " (UTC)"}. It stops when the month's drafts run out.`;
 
-  async function save() {
+  async function save(on: boolean) {
     setBusy(true);
     setError("");
     try {
-      const next: Site = { ...site, profile: { ...site.profile, autopilot: { ...a, by: userId, lastRun: saved.lastRun ?? null } } };
+      const next: Site = { ...site, profile: { ...site.profile, autopilot: { ...a, on, by: userId, lastRun: saved.lastRun ?? null } } };
       await saveSite(sb, next);
       putStash(`site:${brand.id}`, next);
       onClose();
@@ -234,76 +236,99 @@ function AutopilotDialog({ sb, site, brand, tz, userId, canEdit, onClose }: { sb
     }
   }
 
-  const row = (label: string, control: React.ReactNode) => (
-    <div className="flex min-h-12 items-center justify-between gap-4 border-t border-rule-faint">
-      <span className="text-[14px] text-muted">{label}</span>
-      {control}
-    </div>
-  );
-  const tile = (on: boolean, title: string, note: string, pick: () => void) => (
-    <button
-      type="button"
-      aria-pressed={on}
-      disabled={!canEdit || !a.on}
-      onClick={pick}
-      className={`flex flex-col items-start gap-0.5 rounded-aw-lg border px-3.5 py-3 text-left ${on ? "border-brand bg-brand-pale" : "border-rule bg-white hover:border-brand"}`}
-    >
-      <span className={`text-[14px] font-medium ${on ? "text-brand" : "text-ink"}`}>{title}</span>
-      <span className="text-[12px] text-muted">{note}</span>
-    </button>
-  );
-
-  return (
-    <Modal title="Autopilot" onClose={onClose} width="max-w-xl">
-      <div className="flex flex-col gap-4">
-        <label className="flex items-start justify-between gap-4">
-          <span className="flex flex-col gap-0.5">
-            <span className="text-[14px] font-medium text-ink">Schedule</span>
-            <span className="text-[13px] text-muted">Zippie picks the best pieces from {brand.name}&apos;s Calendar and writes them.</span>
-          </span>
-          <input type="checkbox" checked={a.on} disabled={!canEdit} onChange={(e) => setA({ ...a, on: e.target.checked })} aria-label="Write on a schedule" />
-        </label>
-        <div className="flex flex-col">
-          {row(
-            "Frequency",
-            <Dropdown label="Frequency" value={a.cadence} disabled={!canEdit || !a.on} onChange={(v) => setA({ ...a, cadence: v })} options={[{ id: "daily" as const, label: "Every day" }, { id: "weekdays" as const, label: "Weekdays" }]} />,
-          )}
-          {row("Time", <Dropdown label="Time" value={a.hour} disabled={!canEdit || !a.on} onChange={(v) => setA({ ...a, hour: v })} options={Array.from({ length: 24 }, (_, h) => ({ id: h, label: hourLabel(h) }))} />)}
-          {row("Articles per run", <Dropdown label="Articles per run" value={a.count} disabled={!canEdit || !a.on} onChange={(v) => setA({ ...a, count: v })} options={[1, 2, 3].map((n) => ({ id: n, label: String(n) }))} />)}
-          <div className="flex flex-col gap-2.5 border-t border-rule-faint py-3.5">
-            <span className="text-[14px] text-muted">Last step</span>
-            <div className="grid grid-cols-2 gap-2">
-              {tile(a.stop === "outline", "The outline", "You review it, then write the draft", () => setA({ ...a, stop: "outline" }))}
-              {tile(a.stop === "draft", "The full draft", "Outline, then draft, no stop", () => setA({ ...a, stop: "draft" }))}
-            </div>
-          </div>
-          {a.stop === "draft" ? (
-            <div className="flex flex-col gap-2.5 border-t border-rule-faint py-3.5">
-              <span className="text-[14px] text-muted">Finished drafts</span>
-              <div className="grid grid-cols-3 gap-2">
-                {tile(a.after === "keep", "Keep in Drafts", "You publish it", () => setA({ ...a, after: "keep" }))}
-                {tile(a.after === "draft", "Send as a draft", "To your site, unpublished", () => setA({ ...a, after: "draft" }))}
-                {tile(a.after === "live", "Publish live", "On its Calendar date", () => setA({ ...a, after: "live" }))}
-              </div>
-            </div>
-          ) : null}
-        </div>
-        <p className="text-[13px] text-muted">
-          {next}{" "}
-          {a.stop === "outline" || a.after === "keep" ? "Finished pieces wait in Drafts for you to publish." : a.after === "draft" ? "Finished drafts go to the brand's first connected site as unpublished drafts." : "Finished drafts go live on the brand's first connected site on their Calendar date (9:00 UTC), or right away when the date has passed."}
-        </p>
-        {error ? <ErrorNote error={error} /> : null}
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancel
-          </Button>
-          {canEdit ? (
-            <Button variant="primary" size="sm" disabled={busy} onClick={() => void save()}>
-              {busy ? "Saving..." : "Save"}
+  const pieces = a.count === 1 ? "1 article" : `${a.count} articles`;
+  const steps = a.stop === "draft" ? 3 : 2;
+  const last = step === steps;
+  const page = {
+    icon: "pen",
+    name: "Autopilot",
+    about: saved.on ? undefined : "Off",
+    step,
+    of: steps,
+    onClose,
+    onBack: step > 1 ? () => setStep(step - 1) : undefined,
+    stage: (
+      <FlowPicture
+        now={step - 1}
+        steps={[
+          { icon: iconMark("calendar"), name: "Calendar", line: `${cadenceLabel(a)} at ${hourLabel(a.hour)}` },
+          { icon: iconMark(a.stop === "draft" ? "pen" : "lines"), name: a.stop === "draft" ? "Full draft" : "Outline", line: pieces },
+          ...(a.stop === "draft"
+            ? [{ icon: iconMark(a.after === "live" ? "globe" : a.after === "draft" ? "send" : "doc"), name: a.after === "live" ? "Published" : a.after === "draft" ? "Sent to your site" : "Drafts", line: a.after === "live" ? "On its Calendar date" : a.after === "draft" ? "Unpublished" : "You publish it" }]
+            : []),
+        ]}
+      />
+    ),
+    footer: (
+      <>
+        {last ? (
+          canEdit ? (
+            <Button variant="primary" disabled={busy} onClick={() => void save(true)}>
+              {busy ? "Saving..." : saved.on ? "Save" : "Turn on Autopilot"}
             </Button>
-          ) : null}
+          ) : (
+            <Button variant="primary" onClick={onClose}>
+              Done
+            </Button>
+          )
+        ) : (
+          <Button variant="primary" onClick={() => setStep(step + 1)}>
+            Continue
+          </Button>
+        )}
+        {canEdit && saved.on ? (
+          <>
+            {last ? null : (
+              <Button variant="ghost" disabled={busy} onClick={() => void save(true)}>
+                Save
+              </Button>
+            )}
+            <Button variant="ghost" disabled={busy} onClick={() => void save(false)}>
+              Turn off
+            </Button>
+          </>
+        ) : null}
+      </>
+    ),
+  };
+  const problem = error ? <ErrorNote error={error} /> : null;
+
+  if (step === 1) {
+    return (
+      <Wizard {...page} title="When should Zippie write?" sub={`Zippie picks the best pieces from ${brand.name}'s Calendar and writes them on this schedule.`}>
+        <Field label="Frequency">
+          <Dropdown label="Frequency" value={a.cadence} disabled={!canEdit} onChange={(v) => setA({ ...a, cadence: v })} className="aw-dropdown--field w-full" options={[{ id: "daily" as const, label: "Every day" }, { id: "weekdays" as const, label: "Weekdays" }]} />
+        </Field>
+        <Field label="Time">
+          <Dropdown label="Time" value={a.hour} disabled={!canEdit} onChange={(v) => setA({ ...a, hour: v })} className="aw-dropdown--field w-full" options={Array.from({ length: 24 }, (_, h) => ({ id: h, label: hourLabel(h) }))} />
+        </Field>
+        <Field label="Articles per run">
+          <Dropdown label="Articles per run" value={a.count} disabled={!canEdit} onChange={(v) => setA({ ...a, count: v })} className="aw-dropdown--field w-full" options={[1, 2, 3].map((n) => ({ id: n, label: String(n) }))} />
+        </Field>
+        <p className="text-[13px] text-muted">{next}</p>
+        {problem}
+      </Wizard>
+    );
+  }
+  if (step === 2) {
+    return (
+      <Wizard {...page} title="How far should it go?" sub={a.stop === "outline" ? "Finished pieces wait in Drafts for you to publish." : undefined}>
+        <div role="radiogroup" aria-label="Last step" className="flex flex-col gap-2.5">
+          <Choice on={a.stop === "outline"} disabled={!canEdit} onPick={() => setA({ ...a, stop: "outline" })} icon={<NavIcon name="lines" />} title="The outline" sub="You review it, then write the draft" />
+          <Choice on={a.stop === "draft"} disabled={!canEdit} onPick={() => setA({ ...a, stop: "draft" })} icon={<NavIcon name="pen" />} title="The full draft" sub="Outline, then draft, no stop" />
         </div>
+        {problem}
+      </Wizard>
+    );
+  }
+  return (
+    <Wizard {...page} title="Where do finished drafts go?">
+      <div role="radiogroup" aria-label="Finished drafts" className="flex flex-col gap-2.5">
+        <Choice on={a.after === "keep"} disabled={!canEdit} onPick={() => setA({ ...a, after: "keep" })} icon={<NavIcon name="doc" />} title="Keep in Drafts" sub="They wait there for you to publish." />
+        <Choice on={a.after === "draft"} disabled={!canEdit} onPick={() => setA({ ...a, after: "draft" })} icon={<NavIcon name="send" />} title="Send as a draft" sub={`To ${brand.name}'s first connected site, unpublished.`} />
+        <Choice on={a.after === "live"} disabled={!canEdit} onPick={() => setA({ ...a, after: "live" })} icon={<NavIcon name="globe" />} title="Publish live" sub={`On ${brand.name}'s first connected site, on the Calendar date (9:00 UTC), or right away when the date has passed.`} />
       </div>
-    </Modal>
+      {problem}
+    </Wizard>
   );
 }

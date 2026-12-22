@@ -359,7 +359,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
     const avgKd = kds.length ? Math.round(kds.reduce((n, x) => n + (x.kd ?? 0), 0) / kds.length) : null;
     const switchTo = (m: MatchType, questions: boolean) => canEdit && viewAll(questions, r, "replace", m);
     return (
-      <div role="region" aria-label="All keywords" className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-white">
+      <div data-full role="region" aria-label="All keywords" className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-white">
         <div className="sticky top-0 z-10 flex flex-col gap-3 border-b border-rule bg-white px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-0.5">

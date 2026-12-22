@@ -31,6 +31,9 @@ import { Copy, PLATFORMS, snippetFor } from "./InstallGuide";
 import { NavIcon } from "./NavIcon";
 import { Dropdown } from "./Pickers";
 import { Sheet, type Col } from "./Sheet";
+import { useShownBrand } from "@/lib/shownBrand";
+import { Wizard } from "./Wizard";
+import { BrowserPicture, Mark } from "./WizardPictures";
 import { Button, buttonClass, Card, Chevron, ErrorNote, favicon, IconButton, Input, Prop, Seg, SidePanel, Tabs, Tag, Thinking, toast, type TagTone } from "./ui";
 
 // Visibility › Visitors (docs/visitors.md): which companies visit the brand's site and what they read, the way
@@ -726,6 +729,7 @@ const SAMPLE: { name: string; logo: string; score: number; stage: Stage; people:
 ];
 
 function Preview() {
+  const brand = useShownBrand();
   return (
     <aside className="flex flex-col gap-5 border-t border-rule bg-surface-2 p-7 lg:border-t-0 lg:border-l" aria-label="Example">
       <div className="flex flex-col gap-1">
@@ -734,7 +738,11 @@ function Preview() {
       </div>
       <div className="overflow-hidden rounded-aw-lg bg-paper shadow-aw">
         <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-2.5 text-[12px] text-muted">
-          {head("list", "Accounts")}
+          <span className="flex min-w-0 items-center gap-2">
+            <Mark brand={brand} size={24} />
+            <b className="font-semibold wrap-anywhere text-ink">{brand.name}</b>
+            Accounts
+          </span>
           <Tag tone="muted">Example</Tag>
         </div>
         <ul className="flex flex-col">
@@ -786,18 +794,28 @@ function Preview() {
 function TagPanel({ feed, site, onClose }: { feed: Feed; site: Site; onClose: () => void }) {
   const tag = snippetFor(window.location.origin, feed.websiteId, site.domain, site.key);
   return (
-    <SidePanel title="Arrowsterr tag" kicker={site.domain} onClose={onClose} narrow>
-      <div className="flex flex-col gap-4">
-        <p className="aw-small">This one line runs analytics and Visitors. It goes in the head of every page.</p>
-        <div className="overflow-hidden rounded-aw-lg bg-surface-2">
-          <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-2">
-            <span className="aw-micro text-muted">{"Paste into <head>"}</span>
-            <Copy text={tag} />
-          </div>
-          <pre className="m-0 px-4 py-3.5 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{tag}</pre>
+    <Wizard
+      icon="code"
+      name="Visitors"
+      about={site.domain}
+      title="Arrowsterr tag"
+      sub="This one line runs analytics and Visitors. It goes in the head of every page."
+      stage={<BrowserPicture url={site.domain} live />}
+      onClose={onClose}
+      footer={
+        <Button variant="primary" onClick={onClose}>
+          Done
+        </Button>
+      }
+    >
+      <div className="overflow-hidden rounded-aw-lg bg-surface-2">
+        <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-2">
+          <span className="aw-micro text-muted">{"Paste into <head>"}</span>
+          <Copy text={tag} />
         </div>
+        <pre className="m-0 px-4 py-3.5 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{tag}</pre>
       </div>
-    </SidePanel>
+    </Wizard>
   );
 }
 

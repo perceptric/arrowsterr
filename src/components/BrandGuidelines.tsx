@@ -4,7 +4,7 @@ import { EmptyNote } from "./Drawing";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { cleanGuidelines, cleanLinks, filePath, FILES_BUCKET, MAX_BODY, MAX_FILE_BYTES, MAX_FILES, type GuidelineFile, type GuidelinesRow } from "@/lib/brandGuidelines";
-import { Confirm } from "./reports/Dialog";
+import { Confirm } from "./Dialogs";
 import { Button, ErrorNote, Thinking, UploadIcon } from "./ui";
 import { NOT_READY, errorText } from "@/lib/errors";
 
@@ -225,6 +225,7 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
           title="Delete file"
           text={`${dropping.name} leaves ${brand.name}'s guidelines.`}
           action="Delete"
+          about={{ icon: "doc", kind: "Guideline", name: dropping.name }}
           busy={busy === "delete"}
           onConfirm={() => removeFile(dropping)}
           onClose={() => setDropping(null)}

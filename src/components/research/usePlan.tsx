@@ -7,7 +7,7 @@ import type { RunAuth } from "@/lib/runner";
 import { useStash } from "@/lib/stash";
 import { quietly, recordUndo } from "@/lib/undo";
 import { canImport, importPatch } from "@/lib/writerImport";
-import { Confirm } from "../reports/Dialog";
+import { Confirm } from "../Dialogs";
 import type { NewPiece } from "./DayPanel";
 import { errorText } from "@/lib/errors";
 
@@ -172,6 +172,7 @@ export function usePlan({ sb, auth, site }: { sb: SupabaseClient; auth: RunAuth;
       title="Delete pieces"
       text={`They come off the Editorial Calendar.${(runs ?? []).some((r) => r.status === "done") ? " You can restore the AI's plan later." : ""}`}
       action="Delete"
+      about={{ icon: "calendar", kind: "Editorial Calendar", name: `${asking.ids.length} pieces` }}
       onConfirm={() => {
         drop(asking.ids);
         asking.done?.();
