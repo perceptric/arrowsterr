@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import type { RunAuth } from "@/lib/runner";
-import { EmptyScreen } from "../Drawing";
+import { EmptyScreen } from "../Figure";
 import { Button, ErrorNote, Field, Input, Thinking } from "../ui";
 import { shown } from "../ShareDialog";
 import { Wizard } from "../Wizard";
@@ -88,7 +88,7 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
     <>
       {error ? <ErrorNote error={error} /> : null}
       {!links.length ? (
-        <EmptyScreen drawing="link" title="Shared links" fill={false}>
+        <EmptyScreen figure="chain" title="Shared links" fill={false}>
           Click Share on Prompts or Competitors to make one.
         </EmptyScreen>
       ) : (
@@ -115,11 +115,11 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
                       {l.locked ? <span className="aw-tag aw-tag--muted ml-2 align-middle">Password</span> : null}
                     </td>
                     <td>{brandName(l.brand_id)}</td>
-                    <td className="text-[13px] text-muted">{day(l.created_at)}</td>
-                    <td className="aw-num text-right text-[13px]" title={l.last_viewed_at ? `Last viewed ${ago(l.last_viewed_at)}` : undefined}>
+                    <td className="text-ui text-muted">{day(l.created_at)}</td>
+                    <td className="aw-num text-right text-ui" title={l.last_viewed_at ? `Last viewed ${ago(l.last_viewed_at)}` : undefined}>
                       {l.views.toLocaleString("en-US")}
                     </td>
-                    <td className="text-[13px] text-muted">{l.expires_at ? day(l.expires_at) : "Never"}</td>
+                    <td className="text-ui text-muted">{l.expires_at ? day(l.expires_at) : "Never"}</td>
                     <td>{state(l)}</td>
                     <td className="text-right">
                       <span className="inline-flex items-center gap-2">

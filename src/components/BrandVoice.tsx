@@ -134,8 +134,8 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <div className="flex items-center gap-3">
-        <p className="flex-1 text-[13px] text-muted">How {brand.name} writes. Every article is written from it.</p>
-        {saved ? <span className="text-[12px] text-muted">{saved}</span> : null}
+        <p className="flex-1 text-ui text-muted">How {brand.name} writes. Every article is written from it.</p>
+        {saved ? <span className="text-note text-muted">{saved}</span> : null}
         {canEdit ? (
           <Button
             variant={hasVoice ? "ghost" : "primary"}
@@ -178,7 +178,7 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
           <NavIcon name="doc" />
           Writing samples
         </h3>
-        <span className="aw-num text-[12px] text-muted">
+        <span className="aw-num text-note text-muted">
           {urls.length} / {MAX_URLS} links
         </span>
       </div>
@@ -214,9 +214,9 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
             />
           </div>
         ) : null}
-        {linkError ? <p className="text-[12px] text-neg">{linkError}</p> : null}
+        {linkError ? <p className="text-note text-neg">{linkError}</p> : null}
         {skipped.length ? (
-          <ul className="flex flex-col gap-1 pt-1 text-[12px] text-muted">
+          <ul className="flex flex-col gap-1 pt-1 text-note text-muted">
             {skipped.map((s) => (
               <li key={s.url}>
                 Skipped {shortUrl(s.url)}: {errorText(s.error)}
@@ -230,9 +230,9 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
           <label htmlFor="voice-sample-text" className="aw-label">
             Pasted text
           </label>
-          {words ? <span className="aw-num text-[12px] text-muted">{words === 1 ? "1 word" : `${words.toLocaleString()} words`}</span> : null}
+          {words ? <span className="aw-num text-note text-muted">{words === 1 ? "1 word" : `${words.toLocaleString()} words`}</span> : null}
         </div>
-        <p className="text-[12px] text-muted">A few paragraphs {brand.name} wrote, for writing that isn&apos;t on a public page. Zippie reads it with the links above to learn the voice.</p>
+        <p className="text-note text-muted">A few paragraphs {brand.name} wrote, for writing that isn&apos;t on a public page. Zippie reads it with the links above to learn the voice.</p>
         <textarea
           id="voice-sample-text"
           className="aw-prop__text aw-prop__text--body aw-bare max-h-72 overflow-y-auto rounded-aw-lg bg-surface-2 px-4 py-3"

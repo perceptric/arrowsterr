@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyNote } from "./Drawing";
+import { EmptyNote } from "./Figure";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { ALERT_POINTS } from "@/lib/integrationTypes";
@@ -49,11 +49,11 @@ export function BrandSettings({
 }) {
   // The picker here can be on another brand than the rest of the app: its setup pages show the picked one.
   useShowBrand(brand?.name ?? "", brand?.domain ?? "", brand?.logo ?? "", "page");
-  if (!brand) return <EmptyNote drawing="flag">This workspace has no brands yet.</EmptyNote>;
+  if (!brand) return <EmptyNote figure="flags">This workspace has no brands yet.</EmptyNote>;
   return (
     <div className="flex flex-col gap-6">
       {brands.length > 1 ? (
-        <label className="flex items-center gap-2 text-[13px] text-muted">
+        <label className="flex items-center gap-2 text-ui text-muted">
           <span className="aw-label">Brand</span>
           <Dropdown label="Brand" value={brand.id} onChange={onBrand} className="aw-dropdown--sm" options={brands.map((b) => ({ id: b.id, label: b.name }))} />
         </label>
@@ -109,8 +109,8 @@ function BrandGoogle({ auth, brand }: { auth: RunAuth; brand: BrandRef }) {
       ) : (
         <div className="aw-frame flex items-center justify-between gap-3 px-5 py-3">
           <span className="flex flex-col">
-            <span className="text-[15px] text-ink">{ga4?.property ? (ga4.name ?? ga4.property) : "Not connected"}</span>
-            <span className="text-[12px] text-muted">{ga4?.email ?? "Connect Google Analytics and Search Console on Analytics."}</span>
+            <span className="text-read text-ink">{ga4?.property ? (ga4.name ?? ga4.property) : "Not connected"}</span>
+            <span className="text-note text-muted">{ga4?.email ?? "Connect Google Analytics and Search Console on Analytics."}</span>
           </span>
           {ga4?.property ? (
             <span className="aw-tag aw-tag--pos">Connected</span>
@@ -182,7 +182,7 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
 
       <div className="aw-frame flex flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-2 text-[15px] font-medium text-ink">
+          <span className="flex items-center gap-2 text-read font-medium text-ink">
             <BrandLogo src={favicon("slack.com")} name="Slack" size={18} />
             Slack channel
           </span>
@@ -190,7 +190,7 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
         </div>
         {can ? (
           s.slack ? (
-            <button type="button" className="aw-text-link self-start text-[13px] text-neg" onClick={() => setAsking(true)}>
+            <button type="button" className="aw-text-link self-start text-ui text-neg" onClick={() => setAsking(true)}>
               Disconnect
             </button>
           ) : (
@@ -202,7 +202,7 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
       </div>
 
       <div className="aw-frame flex flex-wrap items-center justify-between gap-3 p-5">
-        <span className="text-[15px] font-medium text-ink">Alert size</span>
+        <span className="text-read font-medium text-ink">Alert size</span>
         <Dropdown
           label="Alert size"
           value={s.points === null || s.points === undefined ? "ws" : String(s.points)}

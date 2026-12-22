@@ -4,27 +4,33 @@
 
 - **One stylesheet.** `src/app/globals.css` is the only one. Never add a second stylesheet, and never add a block that loads later to win.
 - **Change things in place.** To change how a part looks, edit its rule. To change a look everywhere, edit the token. Delete what you replace in the same change.
-- **Rules live in `@layer components`.** A Tailwind class on an element always beats them, so never add `!` to a class to win. If a class seems to do nothing, a rule is fighting it: fix the rule.
+- **Three layers, so parts can't fight.** Plain tags sit in `base`, parts in `components`, Tailwind classes in `utilities`. A class on an element always beats a rule, so never add `!` to win. If a class seems to do nothing, a rule is in the wrong layer: fix the rule.
+- **A part never styles another part's tags.** One flat class per part. No `.card p` or `.page table` rules that reach into whatever sits inside.
 - **Fields opt out with `aw-bare`.** Inputs and text boxes get the field look by default; a bare one (inline editing, a chat box) adds `aw-bare`.
 - **One rule per selector.** No `#id` or `:root` added to a selector to beat another rule. `!important` is for print, reduced motion and beating an inline style.
-- **One part per job.** Before adding a class or component, look for the one that already does it. The shared parts are components in `src/components/ui.tsx`: `Button`, `IconButton`, `Tag`, `Chip`, `ChipsInput`, `Input`, `TextArea`, `Field`, `Prop`, `Seg`, `Tabs`, `Card`, `StatStrip`, `SidePanel`. Questions and set-up use `Wizard` (`src/components/Wizard.tsx`). Use them instead of writing their classes. Reuse or change a part; do not add a second version beside it.
-- **One set of tokens.** Colors, shadows, corners and timing are the `:root` tokens in `globals.css` (`--signal`, `--ink`, `--line`, `--sh-card`, `--r-md` ...). Do not add another naming scheme or alias.
+- **One part per job.** Before adding a class or component, look for the one that already does it. The shared parts are components in `src/components/ui.tsx`: `Button`, `IconButton`, `Tag`, `Chip`, `ChipsInput`, `Input`, `TextArea`, `Field`, `Prop`, `Seg`, `Tabs`, `Card`, `StatStrip`, `SidePanel`. Pictures use `Figure`, `EmptyScreen` and `EmptyNote` (`src/components/Figure.tsx`). Questions and set-up use `Wizard` (`src/components/Wizard.tsx`). Use them instead of writing their classes. Reuse or change a part; do not add a second version beside it.
+- **One set of tokens.** Colors, shadows, corners, density and timing are the `:root` tokens in `globals.css` (`--signal`, `--ink`, `--line`, `--row`, `--r-md` ...). Do not add another naming scheme or alias.
 - **No new "look" files.** A redesign is a change to tokens and rules in `globals.css` plus `docs/brand.md`. It is never a new layer, a new version file or a wrapper around the old code.
 
-`tests/oneStylesheet.test.ts` checks the stylesheet rules. Keep it passing.
+`tests/oneStylesheet.test.ts` checks these rules and `tests/skillFigures.test.ts` checks the figures. Keep them passing.
 
 ## The look
 
 `docs/brand.md` is the source of truth. The short version:
 
-- Inter for every word, 13px in the app. Signal Blue is the one accent. One primary button per screen.
-- Buttons, icon buttons, chips and segmented controls are pills. Corners come from six tokens: `rounded-aw-xs` 4, `rounded-aw-sm` 6 (tags), `rounded-aw` 8 (inputs), `rounded-aw-lg` 12 (cards), `rounded-aw-xl` 16 (page panel, side panels), `rounded-full`. Never a raw size such as `rounded-md` or `rounded-[10px]`.
-- Depth comes from ring shadows, never borders: `shadow-aw-sm` (chip), `shadow-aw` (card), `shadow-aw-lg` (menu). Colors are the token utilities (`text-muted`, `bg-surface-2`, `border-rule`). Never a raw hex in a class.
+- The app is the window drawn on arrowsterr.com: a slim rail, a breadcrumb bar, thin lines on white paper.
+- **Ink acts, blue answers.** Buttons are dark (`primary`, one per screen). Signal Blue is for data, picks, links and Zippie.
+- Boxes have one thin line (`border-rule`). Shadows are for things that float or press: `shadow-aw-sm`, `shadow-aw-lg`. Colors are the token utilities (`text-muted`, `bg-surface-2`). Never a raw hex in a class.
+- Eight type styles: `text-tiny`, `text-note`, `text-ui`, `text-lead`, `text-read`, `text-head`, `text-title`, `text-display`. Never `text-[13px]` or Tailwind's `text-sm`.
+- Buttons, chips and segmented controls are pills. Corners: `rounded-aw-xs` 4, `rounded-aw-sm` 6 (tags), `rounded-aw` 8 (fields), `rounded-aw-lg` 10 (boxes), `rounded-aw-xl` 14 (windows), `rounded-full`. Never a raw size such as `rounded-md`.
+- A page starts with its title, then its tabs or filters, then the work.
+- Charts take `var(--data-1)` to `var(--data-6)` in order, and the person's own brand is always 1.
+- A new skill needs a line in `src/lib/skillFigures.ts`, so it gets a moving picture. New figures go in `src/lib/hairline/figures`.
 - Headings, tabs, labels and menu items are nouns. Buttons start with a verb. A setup page's title may be a question.
 
 ## No pop-ups
 
-- **Nothing opens as a box in the middle of the screen.** Every question, set-up, connection and "are you sure" is a setup page in the page panel: `Wizard` (`src/components/Wizard.tsx`). It has Back and the name on top, one question on the left with its button below, and a picture on the right. The sidebar stays.
+- **Nothing opens as a box in the middle of the screen.** Every question, set-up, connection and "are you sure" is a setup page beside the rail: `Wizard` (`src/components/Wizard.tsx`). It has Back and the name on top, one question on the left with its button below, and a picture on the right. The rail stays.
 - **One question a step.** Set-up with several questions passes `step` and `of`. Quick questions go through `askConfirm` and `askText` (`Dialogs.tsx`), which use the same page.
 - **Every setup page has a picture.** `stage` is required: pass one from `WizardPictures.tsx`, drawn from the answers so far.
 - **The picture shows the person's own brand.** Its logo, name and domain come from `useShownBrand()` (`src/lib/shownBrand.ts`). Never a stand-in company, made-up names or made-up numbers.

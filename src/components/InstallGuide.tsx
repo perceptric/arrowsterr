@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui";
+import { Button, Chip } from "@/components/ui";
 import { trackerTag } from "@/lib/visits";
 
 export const PLATFORMS: { id: string; label: string; steps: string[] }[] = [
@@ -90,23 +90,17 @@ export function InstallGuide({ snippet, platform }: { snippet: string; platform:
         <span className="aw-label">Site builder</span>
         <div className="flex flex-wrap gap-2">
           {PLATFORMS.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              onClick={() => setPick(x.id)}
-              aria-pressed={pick === x.id}
-              className={`border px-3 py-1.5 text-[13px] ${pick === x.id ? "border-ink bg-ink text-white" : "border-rule bg-white text-muted hover:border-ink"}`}
-            >
+            <Chip key={x.id} on={pick === x.id} onClick={() => setPick(x.id)}>
               {x.label}
-              {x.id === platform && x.id !== "other" ? <span className="ml-1.5 font-mono text-[10px] opacity-70">DETECTED</span> : null}
-            </button>
+              {x.id === platform && x.id !== "other" ? <span className="text-muted">Found on your site</span> : null}
+            </Chip>
           ))}
         </div>
       </div>
       <div className="flex flex-col gap-2">
         <span className="aw-label">1 · Copy this code</span>
         <div className="flex flex-col gap-3 rounded-aw-lg border border-rule bg-surface-2 p-4 sm:flex-row sm:items-center">
-          <code className="min-w-0 flex-1 break-all font-mono text-[12px] leading-relaxed text-ink">{snippet}</code>
+          <code className="min-w-0 flex-1 break-all font-mono text-note leading-relaxed text-ink">{snippet}</code>
           <Copy text={snippet} />
         </div>
       </div>
@@ -114,8 +108,8 @@ export function InstallGuide({ snippet, platform }: { snippet: string; platform:
         <span className="aw-label">2 · Add it to {p.label}</span>
         <ol className="flex flex-col gap-2.5">
           {p.steps.map((s, i) => (
-            <li key={s} className="flex gap-3 text-[14px] text-muted">
-              <span className="aw-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-rule text-[12px] text-ink">{i + 1}</span>
+            <li key={s} className="flex gap-3 text-lead text-muted">
+              <span className="aw-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-rule text-note text-ink">{i + 1}</span>
               <span className="pt-0.5">{s}</span>
             </li>
           ))}

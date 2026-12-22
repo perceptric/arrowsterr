@@ -299,8 +299,8 @@ function GuideCard({
                 >
                   <TaskIcon t={t} />
                   <span className="flex min-w-0 flex-col items-start">
-                    <span className="text-[13px] text-ink">{AGENT_TASKS[t].label}</span>
-                    <span className="text-[11px] text-muted">{AGENT_TASKS[t].hint}</span>
+                    <span className="text-ui text-ink">{AGENT_TASKS[t].label}</span>
+                    <span className="text-tiny text-muted">{AGENT_TASKS[t].hint}</span>
                   </span>
                 </button>
               ))}
@@ -325,12 +325,12 @@ function GuideCard({
       ) : null}
 
       {busy ? (
-        <span className="flex items-center gap-2 text-[12px] text-muted">
+        <span className="flex items-center gap-2 text-note text-muted">
           <span className="aw-spin" aria-hidden="true" />
           The agent is working on this section...
         </span>
       ) : state && "error" in state ? (
-        <span className="text-[12px] text-neg">{errorText(state.error)}</span>
+        <span className="text-note text-neg">{errorText(state.error)}</span>
       ) : state ? (
         <div className="aw-guide__done">
           <span className="flex items-center gap-1.5">
@@ -346,7 +346,7 @@ function GuideCard({
           ) : null}
           {state.task === "links" ? <span className="text-muted">{state.links.map((l) => l.anchor).join(" · ") || "No matching pages found."}</span> : null}
           {["write", "table", "widget", "stats", "custom", "links"].includes(state.task) ? (
-            <button type="button" className="aw-text-link self-start text-[12px]" onClick={onUndo}>
+            <button type="button" className="aw-text-link self-start text-note" onClick={onUndo}>
               Undo
             </button>
           ) : null}

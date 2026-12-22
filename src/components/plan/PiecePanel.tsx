@@ -89,7 +89,7 @@ export function PiecePanel({
           <Prop name="Cluster" icon="layers">
             <Dropdown label="Cluster" value={item.cluster_id ?? ""} options={clusterOptions} disabled={!canEdit} onChange={(v) => save({ cluster_id: v || null })} />
             {item.cluster_id ? (
-              <button type="button" className="aw-text-link shrink-0 text-[12px]" onClick={() => onCluster(item.cluster_id!)}>
+              <button type="button" className="aw-text-link shrink-0 text-note" onClick={() => onCluster(item.cluster_id!)}>
                 Open
               </button>
             ) : null}
@@ -276,7 +276,7 @@ function Comments({ sb, item, people, workspaceId, userId, canEdit }: { sb: Supa
           <div key={c.id} className="aw-plan-cmt">
             <Avatar id={c.by_zippie ? "zippie" : (c.author_id ?? "")} people={people} size="sm" />
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex items-center gap-2 text-[12px]">
+              <span className="flex items-center gap-2 text-note">
                 <span className="font-medium text-ink">{c.by_zippie ? "Zippie" : people.name(c.author_id)}</span>
                 <span className="text-faint">{ago(c.created_at, now)}</span>
                 {c.author_id === userId ? (

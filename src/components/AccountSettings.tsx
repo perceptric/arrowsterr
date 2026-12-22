@@ -16,7 +16,7 @@ import { errorText } from "@/lib/errors";
 /** A saved note or an error, shown at the top of a settings page. */
 function Status({ error, saved }: { error: string; saved: string }) {
   if (error) return <ErrorNote error={error} />;
-  if (saved) return <p className="aw-callout text-[15px]">{saved}</p>;
+  if (saved) return <p className="aw-callout text-read">{saved}</p>;
   return null;
 }
 
@@ -95,7 +95,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
         <div className="flex items-center gap-4">
           <PersonAvatar src={profile?.avatar} name={fullName || email} size={56} />
           {profile === null ? (
-            <span className="text-[13px] text-muted">Photos turn on once supabase/034_settings.sql has been run.</span>
+            <span className="text-ui text-muted">Photos turn on once supabase/034_settings.sql has been run.</span>
           ) : (
             <>
               <label className="aw-btn aw-btn--secondary aw-btn--sm cursor-pointer">
@@ -118,7 +118,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
                 />
               </label>
               {profile?.avatar ? (
-                <button type="button" className="aw-text-link text-[13px]" disabled={busy} onClick={() => photo(null)}>
+                <button type="button" className="aw-text-link text-ui" disabled={busy} onClick={() => photo(null)}>
                   Remove
                 </button>
               ) : null}
@@ -241,14 +241,14 @@ function PasskeySection({ sb }: { sb: SupabaseClient }) {
       {keys?.length ? (
         <ul className="flex flex-col divide-y divide-rule-faint rounded-aw border border-rule-faint">
           {keys.map((k) => (
-            <li key={k.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-[13px]">
+            <li key={k.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-ui">
               <span className="flex min-w-0 flex-col">
                 <span className="text-ink">{k.friendly_name || "Passkey"}</span>
                 <span className="text-muted">
                   Added {when(k.created_at)} · last used {when(k.last_used_at)}
                 </span>
               </span>
-              <BusyButton className="aw-text-link text-[13px] text-neg" onClick={() => remove(k.id)} done={null}>
+              <BusyButton className="aw-text-link text-ui text-neg" onClick={() => remove(k.id)} done={null}>
                 Remove
               </BusyButton>
             </li>
@@ -290,7 +290,7 @@ function DeviceList({ sb, userId }: { sb: SupabaseClient; userId: string }) {
       </div>
       <ul className="flex flex-col divide-y divide-rule-faint rounded-aw border border-rule-faint">
         {rows.map((r) => (
-          <li key={r.device} className="flex items-center justify-between gap-3 px-3 py-2.5 text-[13px]">
+          <li key={r.device} className="flex items-center justify-between gap-3 px-3 py-2.5 text-ui">
             <span className="flex min-w-0 flex-col">
               <span className="text-ink">{r.label || "A browser"}</span>
               <span className="text-muted">
@@ -434,13 +434,13 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
               }, "2-step sign-in is on. You will need a code each time you sign in.");
             }}
           >
-            <p className="text-[14px] text-muted">1. Scan this with your authenticator app.</p>
+            <p className="text-lead text-muted">1. Scan this with your authenticator app.</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={setup.qr} alt="QR code for your authenticator app" width={176} height={176} className="rounded-aw border border-rule bg-white p-2" />
-            <p className="text-[13px] text-muted">
+            <p className="text-ui text-muted">
               Can&apos;t scan? Type this key: <code className="aw-mono break-all text-ink">{setup.secret}</code>
             </p>
-            <label className="text-[14px] text-muted" htmlFor="sec-code">
+            <label className="text-lead text-muted" htmlFor="sec-code">
               2. Enter the 6-digit code it shows.
             </label>
             <div className="flex gap-3">
@@ -570,10 +570,10 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
     } else recordUndo({ label: "the email change", undo: () => set(was, next), redo: () => set(next, was) });
   }
 
-  if (prefs === null) return <p className="aw-callout max-w-xl text-[15px]">Email choices turn on once supabase/035_notifications.sql has been run in Supabase → SQL Editor. Until then, every email is on.</p>;
+  if (prefs === null) return <p className="aw-callout max-w-xl text-read">Email choices turn on once supabase/035_notifications.sql has been run in Supabase → SQL Editor. Until then, every email is on.</p>;
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <p className="text-[15px] text-muted">
+      <p className="text-read text-muted">
         Emails from <strong className="text-ink">{wsName}</strong>, sent to you only. Each person in the workspace picks their own.
       </p>
       {error ? <ErrorNote error={error} /> : null}
@@ -590,7 +590,7 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
                   <div className="aw-small">{n.hint}</div>
                 </td>
                 <td className="w-24 text-right">
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-[14px] text-ink">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-lead text-ink">
                     <input type="checkbox" checked={prefs?.[n.id] ?? true} disabled={!prefs} onChange={(e) => prefs && set({ ...prefs, [n.id]: e.target.checked }, prefs)} />
                     {(prefs?.[n.id] ?? true) ? "On" : "Off"}
                   </label>

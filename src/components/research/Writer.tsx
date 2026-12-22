@@ -154,8 +154,8 @@ export function Writer({ sb, auth, site, canEdit }: { sb: SupabaseClient; auth: 
           {docs.map((d) => (
             <li key={d.id}>
               <button type="button" onClick={() => setOpenId(d.id)} className="aw-frame flex h-full w-full flex-col gap-2 p-5 text-left transition-shadow hover:shadow-aw">
-                <span className="line-clamp-2 text-[16px] font-medium text-ink">{d.title || "Untitled"}</span>
-                <span className="aw-num mt-auto text-[12px] text-muted">
+                <span className="line-clamp-2 text-read font-medium text-ink">{d.title || "Untitled"}</span>
+                <span className="aw-num mt-auto text-note text-muted">
                   {d.words} words · {ago(d.updated_at)}
                   {d.calendar_item_id ? " · from brief" : ""}
                 </span>
@@ -212,10 +212,10 @@ function FromCalendar({ sb, auth, site, canEdit, onBlank, onOpen }: { sb: Supaba
       <button type="button" disabled={!canEdit} onClick={() => start(i)} className="aw-frame flex h-full w-full flex-col gap-2 p-5 text-left transition-shadow hover:shadow-aw">
         <span className="flex items-center gap-2">
           <span className="aw-chip">{tag}</span>
-          {i.due_date ? <span className="aw-num text-[12px] text-muted">{new Date(`${i.due_date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span> : null}
+          {i.due_date ? <span className="aw-num text-note text-muted">{new Date(`${i.due_date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span> : null}
         </span>
-        <span className="text-[16px] font-medium text-ink">{i.keyword}</span>
-        <span className="mt-auto text-[13px] font-medium text-brand">Start writing →</span>
+        <span className="text-read font-medium text-ink">{i.keyword}</span>
+        <span className="mt-auto text-ui font-medium text-brand">Start writing</span>
       </button>
     </li>
   );
@@ -259,7 +259,7 @@ function DraftMenu({ docs, openId, canEdit, onOpen, onRemove, onClose }: { docs:
       <span className="flex items-center gap-1">
         {cur ? (
           <Button variant="secondary" size="sm" onClick={onClose} aria-label="All drafts">
-            ←
+            <Chevron dir="left" size={12} />
           </Button>
         ) : null}
         <Button
@@ -287,13 +287,13 @@ function DraftMenu({ docs, openId, canEdit, onOpen, onRemove, onClose }: { docs:
                   menu.close();
                 }}
               >
-                <span className="block truncate text-[14px] text-ink">{d.title || "Untitled"}</span>
-                <span className="text-[11px] text-muted">
+                <span className="block truncate text-lead text-ink">{d.title || "Untitled"}</span>
+                <span className="text-tiny text-muted">
                   {d.words} words · {ago(d.updated_at)}
                 </span>
               </button>
               {canEdit ? (
-                <button type="button" aria-label={`Delete ${d.title}`} className="text-[12px] text-muted opacity-0 group-hover:opacity-100" onClick={() => onRemove(d.id)}>
+                <button type="button" aria-label={`Delete ${d.title}`} className="text-note text-muted opacity-0 group-hover:opacity-100" onClick={() => onRemove(d.id)}>
                   ✕
                 </button>
               ) : null}
@@ -447,10 +447,10 @@ export function DocEditor({
     <div data-full={full || undefined} className={full ? "fixed inset-0 z-[70] overflow-y-auto bg-surface-2 p-3 md:p-6" : ""}>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section className="aw-frame flex min-w-0 flex-col">
-          <div className={`sticky z-20 flex flex-wrap items-center gap-2 rounded-t-[inherit] border-b border-rule bg-white px-3 py-2 ${full ? "top-0" : "top-[57px]"}`}>
+          <div className={`sticky z-20 flex flex-wrap items-center gap-2 rounded-t-[inherit] border-b border-rule bg-paper px-3 py-2 ${full ? "top-0" : "top-[57px]"}`}>
             {editor && canEdit ? <Toolbar editor={editor} /> : <span className="flex-1" />}
             <span className="aw-wbar ml-auto">
-              <span className="mr-1 flex items-center gap-1.5 text-[12px] text-muted" title={state === "error" ? "Not saved" : state === "saving" ? "Saving" : "Saved"}>
+              <span className="mr-1 flex items-center gap-1.5 text-note text-muted" title={state === "error" ? "Not saved" : state === "saving" ? "Saving" : "Saved"}>
                 <i className={`inline-block h-1.5 w-1.5 rounded-full ${state === "error" ? "bg-neg" : state === "saving" ? "bg-warn" : "bg-pos"}`} aria-hidden="true" />
                 {state === "error" ? "Not saved" : state === "saving" ? "Saving" : "Saved"}
               </span>
@@ -482,7 +482,7 @@ export function DocEditor({
               }}
               placeholder="Untitled"
               aria-label="Draft title"
-              className="mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 font-mono text-[12px] tracking-[0.08em] text-muted uppercase outline-none placeholder:text-faint"
+              className="mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 text-note text-muted outline-none placeholder:text-faint"
             />
             <EditorContent editor={editor} />
           </div>

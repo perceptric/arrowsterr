@@ -26,7 +26,7 @@ import {
 } from "@/lib/visitorAccounts";
 import { cleanDomain, type Source } from "@/lib/visits";
 import { AiCrawlers } from "./AiCrawlers";
-import { EmptyScreen } from "./Drawing";
+import { EmptyScreen } from "./Figure";
 import { Copy, PLATFORMS, snippetFor } from "./InstallGuide";
 import { NavIcon } from "./NavIcon";
 import { Dropdown } from "./Pickers";
@@ -165,7 +165,7 @@ export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAut
           />
         ) : (
           <Card>
-            <EmptyScreen drawing="visitors" title="Visitors" fill={false}>
+            <EmptyScreen figure="phone" title="Visitors" fill={false}>
               An editor on your team can add the tag, then you&apos;ll see the companies that visit.
             </EmptyScreen>
           </Card>
@@ -245,7 +245,7 @@ function Faces({ people, max = 3 }: { people: { name: string; email: string }[];
           <Face name={p.name} size={22} src={avatarOf(p.email)} />
         </span>
       ))}
-      {people.length > max ? <span className="aw-num ml-1.5 text-[12px] text-muted">+{people.length - max}</span> : null}
+      {people.length > max ? <span className="aw-num ml-1.5 text-note text-muted">+{people.length - max}</span> : null}
     </span>
   );
 }
@@ -296,10 +296,10 @@ function Ring({ score, size = 104, stroke }: { score: number; size?: number; str
       </svg>
       {big ? (
         <span className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="aw-num leading-none font-semibold tracking-tight text-ink" style={{ fontSize: Math.round(size * 0.28) }}>
+          <span className="aw-num leading-none font-semibold text-ink" style={{ fontSize: Math.round(size * 0.28) }}>
             {score}
           </span>
-          <span className="aw-num mt-1 text-[11px] text-faint">/100</span>
+          <span className="aw-num mt-1 text-tiny text-faint">/100</span>
         </span>
       ) : null}
     </span>
@@ -314,7 +314,7 @@ function Trend({ a }: { a: Account }) {
   const d = a.score - a.scoreWeekAgo;
   if (!d) return null;
   return (
-    <span className={`aw-num text-[12px] ${d > 0 ? "text-pos" : "text-muted"}`} title={`${a.scoreWeekAgo} a week ago`}>
+    <span className={`aw-num text-note ${d > 0 ? "text-pos" : "text-muted"}`} title={`${a.scoreWeekAgo} a week ago`}>
       {`${d > 0 ? "↑" : "↓"} ${Math.abs(d)} this week`}
     </span>
   );
@@ -338,7 +338,7 @@ function Radar({ domain }: { domain: string }) {
 function PagePath({ paths, max = 5 }: { paths: string[]; max?: number }) {
   const shown = paths.slice(0, max);
   return (
-    <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[12px]" title={paths.map(pageName).join(" › ")}>
+    <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-note" title={paths.map(pageName).join(" › ")}>
       {shown.map((p, i) => (
         <span key={`${p}${i}`} className="inline-flex items-center gap-1">
           {i ? <Chevron dir="right" size={11} className="text-faint" /> : null}
@@ -550,12 +550,12 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
                 <span className="aw-micro text-muted">{`Paste into ${where}`}</span>
                 <Copy text={tag} />
               </div>
-              <pre className="m-0 px-4 py-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{tag}</pre>
+              <pre className="m-0 px-4 py-3 font-mono text-note leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{tag}</pre>
             </div>
             <ol className="flex flex-col gap-2.5">
               {p.steps.map((x, i) => (
-                <li key={x} className="flex gap-3 text-[13px] text-body">
-                  <span className="aw-num flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-2 text-[11px] font-semibold text-muted">{i + 1}</span>
+                <li key={x} className="flex gap-3 text-ui text-body">
+                  <span className="aw-num flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-2 text-tiny font-semibold text-muted">{i + 1}</span>
                   <span>{x}</span>
                 </li>
               ))}
@@ -574,7 +574,7 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
           </>
         ) : sentTo ? (
           <>
-            <p className="flex items-center gap-2 text-[13px] text-ink">
+            <p className="flex items-center gap-2 text-ui text-ink">
               <span className="flex text-pos [&_svg]:size-4" aria-hidden="true">
                 <Tick />
               </span>
@@ -615,7 +615,7 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
             Open {site?.domain}
           </a>
         </span>
-        {note ? <p className="aw-callout aw-callout--warn text-[13px]">{note}</p> : null}
+        {note ? <p className="aw-callout aw-callout--warn text-ui">{note}</p> : null}
       </div>
     );
 
@@ -627,7 +627,7 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
             <h2 className="aw-h3">Set up Visitors</h2>
             <p className="aw-small">It takes about 5 minutes, with access to your site&apos;s code or someone who has it.</p>
           </div>
-          <span className="aw-num flex items-center gap-2 pt-1 text-[12px] text-muted">
+          <span className="aw-num flex items-center gap-2 pt-1 text-note text-muted">
             <span className="h-1 w-16 overflow-hidden rounded-full bg-rule" aria-hidden="true">
               <span className="block h-full rounded-full bg-brand transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(doneCount / STEPS.length) * 100}%` }} />
             </span>
@@ -644,7 +644,7 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
             return (
               <li key={s.id} className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-4">
                 <span
-                  className={`aw-num flex size-7 items-center justify-center rounded-full text-[12px] font-semibold [&_svg]:size-3.5 ${
+                  className={`aw-num flex size-7 items-center justify-center rounded-full text-note font-semibold [&_svg]:size-3.5 ${
                     isDone ? "bg-pos-bg text-pos" : open ? "bg-brand text-white" : "bg-surface-2 text-faint"
                   }`}
                   aria-hidden="true"
@@ -652,9 +652,9 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
                   {isDone ? <Tick /> : i + 1}
                 </span>
                 <div className="flex h-7 min-w-0 items-center justify-between gap-3">
-                  <span className={`shrink-0 text-[14px] font-semibold ${open || isDone ? "text-ink" : "text-faint"}`}>{s.title}</span>
+                  <span className={`shrink-0 text-lead font-semibold ${open || isDone ? "text-ink" : "text-faint"}`}>{s.title}</span>
                   {isDone ? (
-                    <span className="flex min-w-0 items-center gap-1 text-[13px] text-muted">
+                    <span className="flex min-w-0 items-center gap-1 text-ui text-muted">
                       <span className="truncate">{summary[s.id]}</span>
                       <Button variant="ghost" size="sm" className="-mr-3" onClick={() => go(s.id)}>
                         Change
@@ -674,7 +674,7 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
                     <div key={s.id} className="animate-[aw-rise_240ms_ease-out] motion-reduce:animate-none">
                       {body(s.id)}
                       {err ? (
-                        <p className="mt-3 text-[13px] text-neg" role="alert">
+                        <p className="mt-3 text-ui text-neg" role="alert">
                           {err}
                         </p>
                       ) : null}
@@ -685,7 +685,7 @@ function Setup({ feed, brandDomain, call, onSite, onLive }: { feed: Feed; brandD
             );
           })}
         </ol>
-        <ul className="mt-auto flex flex-wrap gap-x-6 gap-y-2 border-t border-rule pt-5 text-[12px] text-muted">
+        <ul className="mt-auto flex flex-wrap gap-x-6 gap-y-2 border-t border-rule pt-5 text-note text-muted">
           <li className="flex items-center gap-2">
             <span className="flex text-faint [&_svg]:size-3.5" aria-hidden="true">
               <NavIcon name="user" />
@@ -731,13 +731,13 @@ const SAMPLE: { name: string; logo: string; score: number; stage: Stage; people:
 function Preview() {
   const brand = useShownBrand();
   return (
-    <aside className="flex flex-col gap-5 border-t border-rule bg-surface-2 p-7 lg:border-t-0 lg:border-l" aria-label="Example">
+    <aside className="flex flex-col gap-5 border-t border-rule bg-mist p-7 lg:border-t-0 lg:border-l" aria-label="Example">
       <div className="flex flex-col gap-1">
         <span className="aw-h4">What you&apos;ll see</span>
         <span className="aw-small">Every company that visits, what it read and how close it is to buying.</span>
       </div>
       <div className="overflow-hidden rounded-aw-lg bg-paper shadow-aw">
-        <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-2.5 text-[12px] text-muted">
+        <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-2.5 text-note text-muted">
           <span className="flex min-w-0 items-center gap-2">
             <Mark brand={brand} size={24} />
             <b className="font-semibold wrap-anywhere text-ink">{brand.name}</b>
@@ -755,10 +755,10 @@ function Preview() {
               <Logo domain={s.name} name={s.name} size={32} src={s.logo} />
               <span className="flex min-w-0 flex-col gap-1">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-[13px] font-semibold text-ink">{s.name}</span>
+                  <span className="truncate text-ui font-semibold text-ink">{s.name}</span>
                   <StageTag stage={s.stage} />
                 </span>
-                <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted">
+                <span className="flex min-w-0 items-center gap-1.5 text-note text-muted">
                   {s.via.logo ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={s.via.logo} alt="" width={12} height={12} className="shrink-0" />
@@ -780,7 +780,7 @@ function Preview() {
                       </span>
                     ))}
                   </span>
-                  <span className="aw-num text-[11px] text-faint">{s.when}</span>
+                  <span className="aw-num text-tiny text-faint">{s.when}</span>
                 </span>
               </span>
             </li>
@@ -813,7 +813,7 @@ function TagPanel({ feed, site, onClose }: { feed: Feed; site: Site; onClose: ()
           <span className="aw-micro text-muted">{"Paste into <head>"}</span>
           <Copy text={tag} />
         </div>
-        <pre className="m-0 px-4 py-3.5 font-mono text-[12px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{tag}</pre>
+        <pre className="m-0 px-4 py-3.5 font-mono text-note leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-ink">{tag}</pre>
       </div>
     </Wizard>
   );
@@ -882,7 +882,7 @@ function Visits({
       <div className="flex max-w-[720px] flex-col gap-2">
         <h1 className="aw-h2">Visitors</h1>
         {site ? (
-          <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+          <span className="flex flex-wrap items-center gap-2 text-note text-muted">
             <span>
               Live on{" "}
               <a href={`https://${site.domain}`} target="_blank" rel="noreferrer" className="text-ink hover:underline">
@@ -1048,7 +1048,7 @@ function Visits({
       {header}
       {error ? <ErrorNote error={error} /> : null}
 
-      <p className="max-w-[760px] text-[14px] leading-relaxed text-body">
+      <p className="max-w-[760px] text-lead leading-relaxed text-body">
         <B>{count(visits.length, "visit", "visits")}</B> from <B>{count(accounts.length, "company", "companies")}</B> in the last 30 days
         {fromAi ? (
           <>
@@ -1192,27 +1192,27 @@ function Board({ accounts, onOpen }: { accounts: Account[]; onOpen: (domain: str
           <div key={s} className="flex min-w-0 flex-col gap-2">
             <div className="flex items-center gap-2 px-1 py-1">
               <StageTag stage={s} />
-              <span className="aw-num text-[12px] text-faint">{list.length}</span>
+              <span className="aw-num text-note text-faint">{list.length}</span>
             </div>
             <div className="flex min-h-24 flex-col gap-2 rounded-aw-lg bg-surface-2 p-2">
               {list.map((a) => (
                 <button key={a.domain} type="button" onClick={() => onOpen(a.domain)} className="flex flex-col gap-2 rounded-aw bg-paper p-3 text-left shadow-aw-sm transition-colors hover:bg-surface-2">
                   <span className="flex min-w-0 items-center gap-2">
                     <Logo domain={a.domain} name={a.name} size={20} />
-                    <span className="truncate text-[13px] font-medium text-ink">{a.name}</span>
+                    <span className="truncate text-ui font-medium text-ink">{a.name}</span>
                   </span>
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-note text-muted">
                     <ScoreValue a={a} />
                     <Trend a={a} />
                   </span>
-                  {a.reasons[0] ? <span className="text-[12px] text-body">{a.reasons[0].label}</span> : null}
-                  <span className="flex items-center justify-between gap-2 text-[12px] text-muted">
+                  {a.reasons[0] ? <span className="text-note text-body">{a.reasons[0].label}</span> : null}
+                  <span className="flex items-center justify-between gap-2 text-note text-muted">
                     {a.people.length ? <Faces people={a.people} /> : <span>{count(a.visits, "visit", "visits")}</span>}
                     <span>{ago(a.lastSeen)}</span>
                   </span>
                 </button>
               ))}
-              {list.length ? null : <span className="px-1 py-2 text-[12px] text-faint">No accounts</span>}
+              {list.length ? null : <span className="px-1 py-2 text-note text-faint">No accounts</span>}
             </div>
           </div>
         );
@@ -1229,7 +1229,7 @@ function Section({ title, count: n, children }: { title: string; count?: number;
     <section className="flex flex-col gap-1">
       <h3 className="aw-h4 flex items-center gap-2 pb-1">
         {title}
-        {n !== undefined ? <span className="aw-num text-[12px] font-normal text-faint">{n}</span> : null}
+        {n !== undefined ? <span className="aw-num text-note font-normal text-faint">{n}</span> : null}
       </h3>
       {children}
     </section>
@@ -1311,9 +1311,9 @@ function VisitPanel({ v, visits, account, onOpen, onAccount, onClose }: { v: Vis
               {related.map((x) => (
                 <li key={x.id} className="border-b border-rule-faint last:border-0">
                   <button type="button" onClick={() => onOpen(x.id)} className="-mx-1.5 flex w-[calc(100%+12px)] items-start gap-3 rounded-aw-xs px-1.5 py-2.5 text-left hover:bg-surface-2">
-                    <span className="aw-num w-20 shrink-0 pt-0.5 text-[12px] text-muted">{dayLabel(x.at, now)}</span>
+                    <span className="aw-num w-20 shrink-0 pt-0.5 text-note text-muted">{dayLabel(x.at, now)}</span>
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="flex items-center gap-2 text-[13px] text-ink">
+                      <span className="flex items-center gap-2 text-ui text-ink">
                         <SourceMark v={x} size={14} />
                         <span className="font-medium">{x.person?.name ?? "Someone"}</span>
                         <span className="text-muted">{x.source === "Direct" ? "came directly" : `from ${cameFrom(x) || x.source}`}</span>
@@ -1350,19 +1350,19 @@ function PageTrail({ v }: { v: Visit }) {
         const intent = x.kind === "page" && isIntent(x.path);
         return (
           <li key={`${x.kind}${x.at}${i}`} className={ROW}>
-            <span className="aw-num w-16 shrink-0 text-[12px] text-muted">{clock(x.at)}</span>
+            <span className="aw-num w-16 shrink-0 text-note text-muted">{clock(x.at)}</span>
             <span className={`flex shrink-0 [&_svg]:size-3.5 ${x.kind === "form" ? "text-pos" : intent ? "text-brand" : "text-faint"}`} aria-hidden="true">
               <NavIcon name={x.kind === "form" ? "note" : intent ? "target" : "doc"} />
             </span>
             {x.kind === "form" ? (
-              <span className="flex-1 text-[13px] font-medium text-ink">Filled {formName(x.page)}</span>
+              <span className="flex-1 text-ui font-medium text-ink">Filled {formName(x.page)}</span>
             ) : (
               <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                <span className={`text-[13px] text-ink ${intent ? "font-medium" : ""}`}>{pageName(x.path)}</span>
-                {x.path === "/" ? null : <span className="truncate font-mono text-[11px] text-faint">{x.path}</span>}
+                <span className={`text-ui text-ink ${intent ? "font-medium" : ""}`}>{pageName(x.path)}</span>
+                {x.path === "/" ? null : <span className="truncate text-tiny text-faint">{x.path}</span>}
               </span>
             )}
-            <span className="aw-num shrink-0 text-[12px] text-faint">{x.kind === "page" && x.stay !== null ? duration(x.stay) : ""}</span>
+            <span className="aw-num shrink-0 text-note text-faint">{x.kind === "page" && x.stay !== null ? duration(x.stay) : ""}</span>
           </li>
         );
       })}
@@ -1385,20 +1385,20 @@ function ScoreRules({ a }: { a: Account }) {
             <span className={`flex shrink-0 [&_svg]:size-3.5 ${on ? "text-brand" : "text-faint"}`} aria-hidden="true">
               <NavIcon name={RULE_ICON[r.rule]} />
             </span>
-            <span className={`min-w-0 flex-1 text-[13px] ${on ? "text-ink" : "text-faint"}`}>
+            <span className={`min-w-0 flex-1 text-ui ${on ? "text-ink" : "text-faint"}`}>
               {r.label}
-              {r.count > 1 ? <span className="aw-num ml-2 text-[12px] text-muted">{`${r.count} times`}</span> : null}
+              {r.count > 1 ? <span className="aw-num ml-2 text-note text-muted">{`${r.count} times`}</span> : null}
             </span>
             {on ? (
               <span className="hidden h-1 w-16 overflow-hidden rounded-full bg-surface-2 sm:block" aria-hidden="true">
                 <span className="block h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (r.points / 30) * 100)}%` }} />
               </span>
             ) : null}
-            <span className={`aw-num w-9 text-right text-[13px] ${on ? "font-medium text-ink" : "text-faint"}`}>{on ? `+${r.points}` : "0"}</span>
+            <span className={`aw-num w-9 text-right text-ui ${on ? "font-medium text-ink" : "text-faint"}`}>{on ? `+${r.points}` : "0"}</span>
           </li>
         );
       })}
-      {a.capped ? <li className="py-2 text-[12px] text-muted">Capped at 100</li> : null}
+      {a.capped ? <li className="py-2 text-note text-muted">Capped at 100</li> : null}
     </ul>
   );
 }
@@ -1510,16 +1510,16 @@ function Journey({ a, onVisit }: { a: Account; onVisit: (id: string) => void }) 
         if (r.kind === "milestone")
           return (
             <li key={`m-${r.m.label}`} className={ROW}>
-              <span className="aw-num w-20 shrink-0 text-[12px] text-muted">{dayLabel(r.m.at, now)}</span>
+              <span className="aw-num w-20 shrink-0 text-note text-muted">{dayLabel(r.m.at, now)}</span>
               <span className="flex shrink-0 text-pos [&_svg]:size-3.5" aria-hidden="true">
                 <NavIcon name="check" />
               </span>
               {r.m.label in STAGE_TONE ? (
-                <span className="flex items-center gap-2 text-[13px] text-muted">
+                <span className="flex items-center gap-2 text-ui text-muted">
                   Moved to <StageTag stage={r.m.label as Stage} />
                 </span>
               ) : (
-                <span className="text-[13px] font-medium text-ink">{r.m.label}</span>
+                <span className="text-ui font-medium text-ink">{r.m.label}</span>
               )}
             </li>
           );
@@ -1527,7 +1527,7 @@ function Journey({ a, onVisit }: { a: Account; onVisit: (id: string) => void }) 
         return (
           <li key={t.id} className="border-b border-rule-faint last:border-0">
             <button type="button" onClick={() => onVisit(t.visitId)} className="-mx-1.5 flex w-[calc(100%+12px)] items-start gap-3 rounded-aw-xs px-1.5 py-2.5 text-left hover:bg-surface-2">
-              <span className="aw-num w-20 shrink-0 pt-0.5 text-[12px] text-muted">{dayLabel(t.at, now)}</span>
+              <span className="aw-num w-20 shrink-0 pt-0.5 text-note text-muted">{dayLabel(t.at, now)}</span>
               <span className="flex shrink-0 pt-0.5">
                 {t.kind === "form" ? (
                   <span className="flex size-4 items-center justify-center text-pos [&_svg]:size-3.5" aria-hidden="true">
@@ -1538,7 +1538,7 @@ function Journey({ a, onVisit }: { a: Account; onVisit: (id: string) => void }) 
                 )}
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="text-[13px] text-ink">
+                <span className="text-ui text-ink">
                   <span className={t.kind === "form" ? "font-medium" : ""}>{touchText(t)}</span>
                   <span className="ml-1.5 text-muted">{t.who ?? "Someone unnamed"}</span>
                 </span>
@@ -1563,12 +1563,12 @@ function People({ a }: { a: Account }) {
           <li key={p.email} className={ROW}>
             <Face name={p.name} size={24} src={avatarOf(p.email)} />
             <span className="flex min-w-0 flex-1 items-baseline gap-2">
-              <span className="text-[13px] font-medium text-ink">{p.name}</span>
-              <a href={`mailto:${p.email}`} className="truncate text-[12px] text-muted hover:underline">
+              <span className="text-ui font-medium text-ink">{p.name}</span>
+              <a href={`mailto:${p.email}`} className="truncate text-note text-muted hover:underline">
                 {p.email}
               </a>
             </span>
-            <span className="aw-num shrink-0 text-[12px] text-muted">{`${count(theirs.length, "touch", "touches")}${theirs.length ? ` · ${ago(theirs.at(-1)!.at)}` : ""}`}</span>
+            <span className="aw-num shrink-0 text-note text-muted">{`${count(theirs.length, "touch", "touches")}${theirs.length ? ` · ${ago(theirs.at(-1)!.at)}` : ""}`}</span>
           </li>
         );
       })}

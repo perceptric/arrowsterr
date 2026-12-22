@@ -111,7 +111,7 @@ export function BrowserPicture({ url, title, lead, live = false, shows = "site",
       </div>
       <div className="flex items-center gap-2.5 border-b border-rule-faint px-8 py-4">
         <Mark brand={b} size={32} />
-        {b.name ? <b className="min-w-0 text-[15px] font-semibold wrap-anywhere text-ink">{b.name}</b> : <Bar w="96px" h={10} dark />}
+        {b.name ? <b className="min-w-0 text-read font-semibold wrap-anywhere text-ink">{b.name}</b> : <Bar w="96px" h={10} dark />}
         <span className="ml-6 flex gap-4">
           <Bar w="40px" />
           <Bar w="52px" />
@@ -121,7 +121,7 @@ export function BrowserPicture({ url, title, lead, live = false, shows = "site",
       <div className="flex min-h-0 max-w-[440px] flex-1 flex-col gap-3 p-8">
         {title ? <p className="aw-stage__head">{title}</p> : <Bar w="78%" h={20} dark />}
         {lead ? (
-          <p className="text-[14px] leading-6 wrap-anywhere text-muted">{lead}</p>
+          <p className="text-lead leading-6 wrap-anywhere text-muted">{lead}</p>
         ) : (
           <span className="mt-1 flex flex-col gap-3">
             <Bar w="100%" />
@@ -189,8 +189,8 @@ export function MailPicture({ subject, to, when, files, brand }: { subject: stri
         {subject ? <p className="aw-stage__head max-w-[400px]">{subject}</p> : <Bar w="240px" h={16} dark />}
         <div className="flex min-w-0 items-start gap-3.5">
           <Mark brand={b} />
-          <div className="flex max-w-[330px] min-w-0 flex-col gap-1 text-[13px] leading-5 text-muted">
-            {b.name ? <b className="text-[15px] font-semibold wrap-anywhere text-ink">{b.name}</b> : <Bar w="120px" h={12} dark />}
+          <div className="flex max-w-[330px] min-w-0 flex-col gap-1 text-ui leading-5 text-muted">
+            {b.name ? <b className="text-read font-semibold wrap-anywhere text-ink">{b.name}</b> : <Bar w="120px" h={12} dark />}
             {to.length ? <span className="wrap-anywhere">to {to.slice(0, 2).join(", ")}{to.length > 2 ? ` and ${to.length - 2} more` : ""}</span> : <Bar w="180px" />}
             {when ? <span>{when}</span> : null}
           </div>
@@ -201,7 +201,7 @@ export function MailPicture({ subject, to, when, files, brand }: { subject: stri
           <Bar w="58%" />
           <span className="mt-3 flex flex-col gap-2">
             {(files.length ? files : [""]).map((f, i) => (
-              <span key={`${i}${f}`} className="flex min-h-12 items-center gap-3 rounded-aw-lg bg-surface-2 px-3.5 py-2.5 text-[14px] font-medium text-ink">
+              <span key={`${i}${f}`} className="flex min-h-12 items-center gap-3 rounded-aw-lg bg-surface-2 px-3.5 py-2.5 text-lead font-medium text-ink">
                 <span className="aw-stage__kind">PDF</span>
                 {f ? <span className="min-w-0 wrap-anywhere">{f}</span> : <Bar w="140px" />}
               </span>
@@ -219,13 +219,13 @@ export function DocPicture({ title, kicker, sections = [], meta }: { title: stri
   return (
     <Window>
       <div className="flex max-w-[460px] flex-col gap-3 px-10 py-9">
-        <span className="mb-4 flex min-w-0 items-center gap-2.5 text-[13px] text-muted">
+        <span className="mb-4 flex min-w-0 items-center gap-2.5 text-ui text-muted">
           <Mark brand={b} size={28} />
           {b.name ? <b className="font-semibold wrap-anywhere text-ink">{b.name}</b> : <Bar w="80px" />}
         </span>
-        {kicker ? <span className="text-[13px] font-medium wrap-anywhere text-brand">{kicker}</span> : null}
+        {kicker ? <span className="text-ui font-medium wrap-anywhere text-brand">{kicker}</span> : null}
         {title ? <p className="aw-stage__head">{title}</p> : <Bar w="78%" h={20} dark />}
-        {meta ? <span className="text-[13px] wrap-anywhere text-muted">{meta}</span> : null}
+        {meta ? <span className="text-ui wrap-anywhere text-muted">{meta}</span> : null}
         <span className="mt-2 flex flex-col gap-3">
           <Bar w="100%" />
           <Bar w="94%" />
@@ -233,7 +233,7 @@ export function DocPicture({ title, kicker, sections = [], meta }: { title: stri
         </span>
         {(sections.length ? sections.slice(0, 4) : ["", ""]).map((s, i) => (
           <span key={`${i}${s}`} className="mt-4 flex flex-col gap-3">
-            {s ? <b className="text-[16px] leading-6 font-semibold wrap-anywhere text-ink">{s}</b> : <Bar w={i % 2 ? "38%" : "52%"} h={14} dark />}
+            {s ? <b className="text-read leading-6 font-semibold wrap-anywhere text-ink">{s}</b> : <Bar w={i % 2 ? "38%" : "52%"} h={14} dark />}
             <Bar w="97%" />
             <Bar w={i % 2 ? "71%" : "84%"} />
           </span>
@@ -249,14 +249,14 @@ export function CoverPicture({ title, line, look, maker }: { title: string; line
   return (
     <Middle>
       <div className="aw-stage__cover" style={{ background: look.paper, color: look.ink }}>
-        <span className="flex h-7 items-center text-[15px] font-semibold [&_img]:max-h-7 [&_img]:max-w-40 [&_img]:object-contain">{maker}</span>
+        <span className="flex h-7 items-center text-read font-semibold [&_img]:max-h-7 [&_img]:max-w-40 [&_img]:object-contain">{maker}</span>
         <span className="mt-auto flex min-w-0 flex-col gap-3">
-          <span className="flex min-w-0 items-center gap-2.5 text-[15px] font-medium">
+          <span className="flex min-w-0 items-center gap-2.5 text-read font-medium">
             <Mark brand={b} size={32} />
             <span className="min-w-0 wrap-anywhere">{b.name}</span>
           </span>
-          <span className="text-[30px] leading-9 font-semibold tracking-[-0.03em] wrap-anywhere">{title}</span>
-          {line ? <span className="text-[13px] leading-5 wrap-anywhere opacity-75">{line}</span> : null}
+          <span className="text-display wrap-anywhere">{title}</span>
+          {line ? <span className="text-ui leading-5 wrap-anywhere opacity-75">{line}</span> : null}
           <i className="mt-3 block h-1.5 w-2/5 rounded-full" style={{ background: look.accent }} />
         </span>
       </div>
@@ -292,8 +292,8 @@ export function ListPicture({ title, count, rows, least = 6 }: { title: string; 
       <div className="flex items-center gap-3 px-7 pt-7 pb-5">
         <Mark brand={b} size={36} />
         <span className="flex min-w-0 flex-col">
-          <b className="text-[16px] leading-6 font-semibold wrap-anywhere text-ink">{title || b.name}</b>
-          {count ? <span className="text-[13px] text-muted">{count}</span> : null}
+          <b className="text-read leading-6 font-semibold wrap-anywhere text-ink">{title || b.name}</b>
+          {count ? <span className="text-ui text-muted">{count}</span> : null}
         </span>
       </div>
       {Array.from({ length: Math.max(least, Math.min(rows.length, 9)) }, (_, i) => {
@@ -304,8 +304,8 @@ export function ListPicture({ title, count, rows, least = 6 }: { title: string; 
             <span className="flex max-w-[330px] min-w-0 flex-1 flex-col">
               {r ? (
                 <>
-                  <b className="text-[14px] leading-5 font-medium wrap-anywhere text-ink">{r.name}</b>
-                  {r.line ? <span className="text-[13px] wrap-anywhere text-muted">{r.line}</span> : null}
+                  <b className="text-lead leading-5 font-medium wrap-anywhere text-ink">{r.name}</b>
+                  {r.line ? <span className="text-ui wrap-anywhere text-muted">{r.line}</span> : null}
                 </>
               ) : (
                 <span className="flex flex-col gap-2">
@@ -322,7 +322,7 @@ export function ListPicture({ title, count, rows, least = 6 }: { title: string; 
 }
 
 /** A person's first letter, for LinkPicture and ListPicture. */
-export const personMark = (name: string) => <span className="text-[18px] font-semibold text-ink uppercase">{name.trim().slice(0, 1) || <NavIcon name="user" />}</span>;
+export const personMark = (name: string) => <span className="text-head text-ink uppercase">{name.trim().slice(0, 1) || <NavIcon name="user" />}</span>;
 /** A line icon, for LinkPicture and ListPicture. */
 export const iconMark = (name: string) => (
   <span className="[&_svg]:size-5">

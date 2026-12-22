@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyNote } from "../Drawing";
+import { EmptyNote } from "../Figure";
 import { useState } from "react";
 import type { CalendarItem } from "@/lib/db";
 import type { Stage } from "@/lib/research";
@@ -45,8 +45,8 @@ export function DayPanel({
             <li key={i.id} className="aw-frame flex items-center gap-2 border-l-4 pr-3" style={{ borderLeftColor: i.stage ? STAGE_COLORS[i.stage] : "var(--faint)" }}>
               <button type="button" onClick={() => onOpen(i.id)} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-brand-pale/60">
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-[15px] font-medium text-ink">{i.keyword}</span>
-                  <span className="text-[12px] text-muted">
+                  <span className="truncate text-read font-medium text-ink">{i.keyword}</span>
+                  <span className="text-note text-muted">
                     {STATUSES.find((s) => s.id === i.status)?.label}
                     {i.volume ? ` · ${i.volume.toLocaleString()}/mo` : ""}
                   </span>
@@ -60,7 +60,7 @@ export function DayPanel({
           ))}
           {!items.length ? (
             <li>
-              <EmptyNote drawing="calendar">Nothing planned this day.</EmptyNote>
+              <EmptyNote figure="lockers">Nothing planned this day.</EmptyNote>
             </li>
           ) : null}
         </ul>

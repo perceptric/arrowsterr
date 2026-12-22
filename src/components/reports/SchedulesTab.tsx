@@ -8,7 +8,7 @@ import type { ReportLimits } from "@/lib/plans";
 import type { RunAuth } from "@/lib/runner";
 import { MAX_MONTHDAY, recipientList, WEEKDAYS, whenLine, type Cadence } from "@/lib/schedules";
 import { Dropdown } from "../Pickers";
-import { EmptyScreen } from "../Drawing";
+import { EmptyScreen } from "../Figure";
 import { Button, Chip, ErrorNote, Field, Input, Seg, TextArea, Thinking } from "../ui";
 import { Wizard } from "../Wizard";
 import { MailPicture } from "../WizardPictures";
@@ -138,7 +138,7 @@ export function SchedulesTab({
         </div>
       ) : null}
       {!list.length ? (
-        <EmptyScreen drawing="clock" title="Scheduled reports" fill={false} action={max > 0 ? addButton : canEdit ? upgrade : undefined}>
+        <EmptyScreen figure="slow" title="Scheduled reports" fill={false} action={max > 0 ? addButton : canEdit ? upgrade : undefined}>
           {max > 0 ? "Pick a brand, its pages and who gets them." : "Scheduled reports are on Starter and up."}
         </EmptyScreen>
       ) : (
@@ -162,17 +162,17 @@ export function SchedulesTab({
                   <tr key={s.id}>
                     <td>
                       <span className="block font-medium text-ink">{s.name}</span>
-                      <span className="text-[12px] text-muted">{brandName(s.brand_id)}</span>
+                      <span className="text-note text-muted">{brandName(s.brand_id)}</span>
                     </td>
-                    <td className="text-[13px]">{s.pages.map(pageTitle).join(", ")}</td>
-                    <td className="text-[13px]">
+                    <td className="text-ui">{s.pages.map(pageTitle).join(", ")}</td>
+                    <td className="text-ui">
                       {whenLine(s)}
-                      <span className="block text-[12px] text-muted">{s.timezone.replace(/_/g, " ")}</span>
+                      <span className="block text-note text-muted">{s.timezone.replace(/_/g, " ")}</span>
                     </td>
-                    <td className="text-[13px]" title={s.recipients.join(", ")}>
+                    <td className="text-ui" title={s.recipients.join(", ")}>
                       {s.recipients.length === 1 ? s.recipients[0] : `${s.recipients.length} people`}
                     </td>
-                    <td className="text-[13px] text-muted">{s.active && s.next_run_at ? at(s.next_run_at, s.timezone) : "–"}</td>
+                    <td className="text-ui text-muted">{s.active && s.next_run_at ? at(s.next_run_at, s.timezone) : "–"}</td>
                     <td>{s.active ? <span className="aw-tag aw-tag--pos">Active</span> : <span className="aw-tag aw-tag--muted">Paused</span>}</td>
                     <td className="text-right">
                       <span className="inline-flex items-center gap-2">
@@ -456,7 +456,7 @@ function History({ sb, auth, schedule, brand, onClose }: { sb: SupabaseClient; a
       {!sends ? (
         error ? null : <Thinking text="Loading the history..." />
       ) : !sends.length ? (
-        <p className="text-[13px] text-muted">{schedule.active && schedule.next_run_at ? `First send ${at(schedule.next_run_at, schedule.timezone)}.` : "Nothing sent yet."}</p>
+        <p className="text-ui text-muted">{schedule.active && schedule.next_run_at ? `First send ${at(schedule.next_run_at, schedule.timezone)}.` : "Nothing sent yet."}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="aw-table aw-table--compact">
@@ -471,7 +471,7 @@ function History({ sb, auth, schedule, brand, onClose }: { sb: SupabaseClient; a
             <tbody>
               {sends.map((s) => (
                 <tr key={s.id}>
-                  <td className="whitespace-nowrap text-[13px]">{at(s.due_at, schedule.timezone)}</td>
+                  <td className="whitespace-nowrap text-ui">{at(s.due_at, schedule.timezone)}</td>
                   <td>
                     {s.status === "sent" ? (
                       <span className="aw-tag aw-tag--pos">Sent</span>
@@ -482,9 +482,9 @@ function History({ sb, auth, schedule, brand, onClose }: { sb: SupabaseClient; a
                     ) : (
                       <span className="aw-tag aw-tag--muted">Sending</span>
                     )}
-                    {s.status === "failed" && s.error ? <span className="block text-[12px] text-muted">{errorText(s.error)}</span> : null}
+                    {s.status === "failed" && s.error ? <span className="block text-note text-muted">{errorText(s.error)}</span> : null}
                   </td>
-                  <td className="whitespace-nowrap text-[13px]" title={s.recipients?.join(", ")}>
+                  <td className="whitespace-nowrap text-ui" title={s.recipients?.join(", ")}>
                     {s.recipients?.length ? (s.recipients.length === 1 ? s.recipients[0] : `${s.recipients.length} people`) : "–"}
                   </td>
                   <td className="text-right">

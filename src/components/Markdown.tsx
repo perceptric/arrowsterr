@@ -87,7 +87,7 @@ export function Markdown({ text }: { text: string }) {
     if (h) {
       const level = h[1].length || 4;
       blocks.push(
-        <p key={k} role="heading" aria-level={Math.min(level + 1, 6)} className={`font-semibold tracking-[-0.01em] text-ink first:mt-0 ${level <= 2 ? "mt-4 text-[16px] leading-6" : level === 3 ? "mt-3 text-[15px] leading-6" : "mt-1 text-[14px]"}`}>
+        <p key={k} role="heading" aria-level={Math.min(level + 1, 6)} className={`font-semibold tracking-[-0.01em] text-ink first:mt-0 ${level <= 2 ? "mt-4 text-read leading-6" : level === 3 ? "mt-3 text-read leading-6" : "mt-1 text-lead"}`}>
           {inline(h[2].replace(/\*\*/g, ""), k)}
         </p>,
       );
@@ -142,5 +142,5 @@ export function Markdown({ text }: { text: string }) {
     blocks.push(<p key={k}>{inline(line.replace(/^>\s?/, ""), k)}</p>);
     i++;
   }
-  return <div className="flex flex-col gap-3 text-[14px] leading-relaxed text-muted">{blocks}</div>;
+  return <div className="flex flex-col gap-3 text-lead leading-relaxed text-muted">{blocks}</div>;
 }

@@ -26,7 +26,7 @@ import {
   type StepType,
   type ZippieTask,
 } from "@/lib/zippieTasks";
-import { EmptyScreen } from "../Drawing";
+import { EmptyScreen } from "../Figure";
 import { Dropdown, Pop, useAnchoredPop } from "../Pickers";
 import { Choice, Wizard } from "../Wizard";
 import { FlowPicture } from "../WizardPictures";
@@ -168,7 +168,7 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="aw-h2">Automations</h2>
-              <p className="mt-1 text-[14px] text-muted">Pick what starts it, then the steps Zippie takes. Run one whenever you like, or let a schedule or an event run it.</p>
+              <p className="mt-1 text-lead text-muted">Pick what starts it, then the steps Zippie takes. Run one whenever you like, or let a schedule or an event run it.</p>
             </div>
             {list?.automations.length ? add : null}
           </div>
@@ -180,7 +180,7 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
             </div>
           ) : !list.automations.length ? (
             <>
-              <EmptyScreen drawing="gears" title="Your automations live here" fill={false} action={add}>
+              <EmptyScreen figure="elevator" title="Your automations live here" fill={false} action={add}>
                 Start from one of these, or build your own from a blank one.
               </EmptyScreen>
               <div className="zp-starters">
@@ -190,8 +190,8 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
                       <Icon d={TRIGGER_ICON[s.automation.trigger ?? "manual"]} size={15} />
                     </span>
                     <span className="min-w-0">
-                      <span className="block text-[13.5px] font-medium text-ink">{s.name}</span>
-                      <span className="block text-[12.5px] text-muted">{s.blurb}</span>
+                      <span className="block text-ui font-medium text-ink">{s.name}</span>
+                      <span className="block text-note text-muted">{s.blurb}</span>
                     </span>
                   </button>
                 ))}
@@ -229,12 +229,12 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
                     ))}
                   </div>
                   {a.last_run_at ? (
-                    <p className="text-[12px] text-muted">
+                    <p className="text-note text-muted">
                       Last run {when(a.last_run_at)}
                       {a.active && a.next_run_at ? ` · Next ${when(a.next_run_at, a.timezone)}` : ""}
                     </p>
                   ) : a.active && a.next_run_at ? (
-                    <p className="text-[12px] text-muted">First run {when(a.next_run_at, a.timezone)}</p>
+                    <p className="text-note text-muted">First run {when(a.next_run_at, a.timezone)}</p>
                   ) : null}
                 </li>
               ))}
@@ -424,7 +424,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
             </span>
             <input className="zp-build__name aw-bare" value={a.name} maxLength={MAX_NAME} disabled={!canEdit} aria-label="Automation name" onChange={(e) => change({ name: e.target.value })} />
             <span className="flex-1" />
-            <span className="text-[12px] text-faint" aria-live="polite">
+            <span className="text-note text-faint" aria-live="polite">
               {saving === "saving" ? "Saving…" : saving === "saved" ? "Saved" : ""}
             </span>
             {canEdit ? (
@@ -455,7 +455,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
             <div className="zp-flow">
               <div className="zp-flow__state">
                 <StateTag a={a} />
-                {problem ? <span className="text-[12px] text-muted">{problem}</span> : null}
+                {problem ? <span className="text-note text-muted">{problem}</span> : null}
               </div>
               <Node
                 icon={TRIGGER_ICON[a.trigger]}
@@ -604,7 +604,7 @@ function Link({ onAdd, end }: { onAdd?: (type: StepType) => void; end?: boolean 
                 <Icon d={STEP_ICON[t.id]} size={15} />
                 <span>
                   <span className="block text-ink">{t.label}</span>
-                  <span className="block text-[12px] text-muted">{t.hint}</span>
+                  <span className="block text-note text-muted">{t.hint}</span>
                 </span>
               </span>
             </button>
@@ -663,7 +663,7 @@ function TriggerForm({ a, brands, disabled, onChange }: { a: ZippieTask; brands:
           {brands.length > 1 ? field("For", <Dropdown label="Brand" value={a.brand_id ?? ""} onChange={(b) => onChange({ brand_id: b || null })} className="aw-dropdown--field w-full" options={[{ id: "", label: "Every brand" }, ...brands.map((b) => ({ id: b.id, label: b.name }))]} />) : null}
         </>
       ) : null}
-      {a.trigger !== "manual" ? <p className="text-[12px] leading-5 text-muted">Turn it on at the top when you&apos;re happy with the steps. You can press Run any time to try it first.</p> : null}
+      {a.trigger !== "manual" ? <p className="text-note leading-5 text-muted">Turn it on at the top when you&apos;re happy with the steps. You can press Run any time to try it first.</p> : null}
     </div>
   );
 }
@@ -687,7 +687,7 @@ function StepForm({ s, disabled, onChange }: { s: Step; disabled: boolean; onCha
       <div className="grid grid-cols-2 gap-3">
         {field("Wait", <Input type="number" className="w-full" min={1} max={s.unit === "hours" ? MAX_WAIT_DAYS * 24 : MAX_WAIT_DAYS} disabled={disabled} value={s.amount} onChange={(e) => onChange({ ...s, amount: Math.max(1, Number(e.target.value) || 1) })} />)}
         {field("Unit", <Dropdown label="Unit" value={s.unit} onChange={(unit) => onChange({ ...s, unit })} className="aw-dropdown--field w-full" options={[{ id: "hours" as const, label: "Hours" }, { id: "days" as const, label: "Days" }]} />)}
-        <p className="col-span-2 text-[12px] leading-5 text-muted">The run waits here, then carries on with the next step. Up to {MAX_WAIT_DAYS} days.</p>
+        <p className="col-span-2 text-note leading-5 text-muted">The run waits here, then carries on with the next step. Up to {MAX_WAIT_DAYS} days.</p>
       </div>
     );
   if (s.type === "email")
@@ -695,10 +695,10 @@ function StepForm({ s, disabled, onChange }: { s: Step; disabled: boolean; onCha
       <div className="flex flex-col gap-4">
         {field("Send to", <Dropdown label="Send to" value={s.to} onChange={(to) => onChange({ ...s, to })} className="aw-dropdown--field w-full" options={EMAIL_TO} />)}
         {field("Subject", <Input className="w-full" maxLength={150} disabled={disabled} value={s.subject} placeholder="Leave blank for the automation's name" onChange={(e) => onChange({ ...s, subject: e.target.value })} />)}
-        <p className="text-[12px] leading-5 text-muted">The email holds Zippie&apos;s latest answer in this run, with a link to the whole chat.</p>
+        <p className="text-note leading-5 text-muted">The email holds Zippie&apos;s latest answer in this run, with a link to the whole chat.</p>
       </div>
     );
-  return <p className="text-[13px] leading-5 text-muted">Zippie&apos;s latest answer in this run goes to the Slack, Teams or Discord channel connected in Settings, then Integrations. If none is connected, this step is skipped and the run carries on.</p>;
+  return <p className="text-ui leading-5 text-muted">Zippie&apos;s latest answer in this run goes to the Slack, Teams or Discord channel connected in Settings, then Integrations. If none is connected, this step is skipped and the run carries on.</p>;
 }
 
 // ─────────────── runs ───────────────
@@ -709,7 +709,7 @@ function Runs({ runs, steps, timezone, onChat }: { runs: AutomationRun[]; steps:
   const [open, setOpen] = useState("");
   if (!runs.length)
     return (
-      <EmptyScreen drawing="clock" title="No runs yet" fill={false}>
+      <EmptyScreen figure="slow" title="No runs yet" fill={false}>
         Press Run at the top to try it. Each run shows up here, step by step.
       </EmptyScreen>
     );
@@ -730,15 +730,15 @@ function Runs({ runs, steps, timezone, onChat }: { runs: AutomationRun[]; steps:
         return (
           <li key={r.id} className="zp-run">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[13px] font-medium text-ink">{when(r.created_at)}</span>
-              <span className="text-[12px] text-muted">
+              <span className="text-ui font-medium text-ink">{when(r.created_at)}</span>
+              <span className="text-note text-muted">
                 {BY[r.started_by]}
                 {r.event && r.event in EVENT_LABELS ? `: ${EVENT_LABELS[r.event as EventName].toLowerCase()}` : ""}
               </span>
               {status}
               <span className="flex-1" />
               {r.log.length ? (
-                <button type="button" className="aw-text-link text-[12px]" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? "" : r.id)}>
+                <button type="button" className="aw-text-link text-note" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? "" : r.id)}>
                   {open === r.id ? "Hide steps" : "Show steps"}
                 </button>
               ) : null}

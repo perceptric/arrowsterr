@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyScreen } from "./Drawing";
+import { EmptyScreen } from "./Figure";
 import { askConfirm } from "@/components/Dialogs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -19,6 +19,8 @@ import { TrendChart } from "./TrendChart";
 import { BrandName, Button, Chevron, pct, Delta, favicon, OTHER_COLORS, Seg, SkeletonRows, Tip, TIPS, YOU_COLOR } from "./ui";
 
 type Props = {
+  /** The period, topic and model pickers, under the title. */
+  filters?: React.ReactNode;
   sb: SupabaseClient;
   auth: RunAuth;
   view: View;
@@ -64,6 +66,7 @@ export function PromptsPage(p: Props) {
           ) : null}
         </div>
       </div>
+      {p.filters}
       {newTopic !== null ? (
         <form
           className="aw-frame flex flex-wrap items-center gap-2 p-3"
@@ -75,11 +78,11 @@ export function PromptsPage(p: Props) {
             setNewTopic(null);
           }}
         >
-          <input autoFocus value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Topic name, like: review management software" aria-label="Topic name" className="aw-input min-w-64 flex-1 py-2 text-[14px]" />
+          <input autoFocus value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Topic name, like: review management software" aria-label="Topic name" className="aw-input min-w-64 flex-1 py-2 text-lead" />
           <Button type="submit" variant="primary" size="sm" disabled={!newTopic.trim()}>
             Add topic
           </Button>
-          <button type="button" className="aw-text-link text-[13px]" onClick={() => setNewTopic(null)}>
+          <button type="button" className="aw-text-link text-ui" onClick={() => setNewTopic(null)}>
             Cancel
           </button>
         </form>
@@ -121,7 +124,7 @@ function RowTools({ label, onEdit, onRemove }: { label: string; onEdit: () => vo
           e.stopPropagation();
           onEdit();
         }}
-        className="px-1.5 text-[14px] text-brand hover:text-ink"
+        className="px-1.5 text-lead text-brand hover:text-ink"
       >
         ✎
       </button>
@@ -133,7 +136,7 @@ function RowTools({ label, onEdit, onRemove }: { label: string; onEdit: () => vo
           e.stopPropagation();
           onRemove();
         }}
-        className="px-1.5 text-[16px] leading-none text-neg hover:text-ink"
+        className="px-1.5 text-read leading-none text-neg hover:text-ink"
       >
         ×
       </button>
@@ -161,7 +164,7 @@ function InlineInput({ start, label, onSave, onCancel }: { start: string; label:
         if (e.key === "Enter") done();
         if (e.key === "Escape") onCancel();
       }}
-      className="aw-input min-w-0 flex-1 py-1 text-[14px]"
+      className="aw-input min-w-0 flex-1 py-1 text-lead"
     />
   );
 }
@@ -177,7 +180,7 @@ function Scores({ view, loading }: { view: View; loading?: boolean }) {
   if (!chats.length && loading)
     return (
       <section className="aw-frame aw-pending">
-        <div className="border-b border-rule px-5 py-3.5 text-[15px] text-ink">Your first check is running. Scores fill in as each AI answers.</div>
+        <div className="border-b border-rule px-5 py-3.5 text-read text-ink">Your first check is running. Scores fill in as each AI answers.</div>
         <div className="grid gap-6 px-5 py-6 sm:grid-cols-3">
           {["Visibility", "Sentiment", "Position"].map((x) => (
             <div key={x} className="flex flex-col gap-3">
@@ -191,7 +194,7 @@ function Scores({ view, loading }: { view: View; loading?: boolean }) {
     );
   if (!chats.length)
     return (
-      <EmptyScreen drawing="waiting" title="No results yet" fill={false}>
+      <EmptyScreen figure="turntable" title="No results yet" fill={false}>
         They show up here after the next daily check.
       </EmptyScreen>
     );
@@ -210,7 +213,7 @@ function Scores({ view, loading }: { view: View; loading?: boolean }) {
   return (
     <section className={`aw-frame ${loading ? "aw-pending" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-5 py-3.5">
-        <span className="text-[15px] text-ink">{headline}</span>
+        <span className="text-read text-ink">{headline}</span>
         {loading ? <span className="aw-label aw-label--brand aw-pending__note">First check still running</span> : null}
       </div>
       <div className="grid sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]">
@@ -230,13 +233,13 @@ function Scores({ view, loading }: { view: View; loading?: boolean }) {
                 <Tip text={m.tip} />
               </span>
               <span className="flex items-center gap-4">
-                <Gauge value={m.now} color={GAUGE[m.id]} label={m.lab} />
+                <Gauge value={m.now} label={m.lab} />
                 <span className="flex items-baseline gap-2">
-                  <span className={`aw-num leading-none tracking-tight text-ink ${i ? "text-[38px]" : "text-[52px] font-semibold"}`}>{m.now === null ? "–" : Math.round(m.now)}</span>
+                  <span className={`aw-num leading-none text-ink text-display`}>{m.now === null ? "–" : Math.round(m.now)}</span>
                   <Delta now={m.now} before={m.before} digits={0} />
                 </span>
               </span>
-              <span className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted">
+              <span className="flex flex-wrap items-center justify-between gap-2 text-ui text-muted">
                 {m.help}
                 <span className="aw-num">
                   {r ? `Rank ${r.rank} of ${r.of}` : "Not ranked"}
@@ -251,7 +254,6 @@ function Scores({ view, loading }: { view: View; loading?: boolean }) {
   );
 }
 
-const GAUGE = { visibility: "var(--signal)", sentiment: "var(--pos)", position: "#7B61C9" } as const;
 
 const ENGINE_SHORT: Record<string, string> = { ChatGPT: "ChatGPT", Claude: "Claude", Gemini: "Gemini", Perplexity: "Perplexity", "AI Overview": "AIO", "AI Mode": "AI Mode" };
 const shortUrl = (u: string) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
@@ -265,7 +267,7 @@ const ago = (iso: string | null) => {
 function Share({ v }: { v: number | null }) {
   return (
     <span className="flex flex-col gap-1">
-      <span className="aw-num text-[14px] text-ink">{pct(v)}</span>
+      <span className="aw-num text-lead text-ink">{pct(v)}</span>
       <span className="block h-1 w-14 bg-rule-faint">
         <span className="block h-full bg-brand" style={{ width: `${v ?? 0}%` }} />
       </span>
@@ -277,7 +279,7 @@ function Share({ v }: { v: number | null }) {
 function Cell({ c }: { c: EngineCell }) {
   if (c.status !== "named") return null;
   return (
-    <span title={`${c.engine} named you at #${c.position}`} className="aw-tag aw-tag--pos px-1.5 py-0.5 text-[12px]">
+    <span title={`${c.engine} named you at #${c.position}`} className="aw-tag aw-tag--pos px-1.5 py-0.5 text-note">
       #{c.position}
     </span>
   );
@@ -319,7 +321,7 @@ function Results({
   const tops = topicRows(chats, topics, engines, brand.name);
   if (!topics.length)
     return (
-      <EmptyScreen drawing="prompts" title="No prompts yet" fill={false}>
+      <EmptyScreen figure="query" title="No prompts yet" fill={false}>
         Add the questions buyers ask. Arrowsterr asks 6 AIs every day and tracks how they answer.
       </EmptyScreen>
     );
@@ -382,7 +384,7 @@ function Results({
                         type="button"
                         onClick={() => setClosed((s) => flip(s, t.name))}
                         aria-expanded={!isClosed}
-                        className="flex items-center gap-2 text-left text-[15px] font-medium text-ink"
+                        className="flex items-center gap-2 text-left text-read font-medium text-ink"
                       >
                         <span aria-hidden="true" className="text-muted">
                           <Chevron dir={isClosed ? "right" : "down"} />
@@ -407,7 +409,7 @@ function Results({
               </tr>
               {showChart ? (
                 <tr>
-                  <td colSpan={cols} className="bg-white">
+                  <td colSpan={cols} className="bg-paper">
                     <TrendChart points={trend(current, lines.map((l) => l.name), "visibility", inTopic)} lines={lines} metric="visibility" mode="line" wide legend />
                   </td>
                 </tr>
@@ -436,7 +438,7 @@ function Results({
                                   onCancel={() => setEditing(null)}
                                 />
                               ) : (
-                                <span className={`text-[14px] leading-snug ${paused?.has(r.prompt) ? "text-muted" : "text-ink"}`}>
+                                <span className={`text-lead leading-snug ${paused?.has(r.prompt) ? "text-muted" : "text-ink"}`}>
                                   {r.prompt}
                                   {paused?.has(r.prompt) ? <span className="aw-chip ml-2 align-middle">Paused</span> : null}
                                 </span>
@@ -470,7 +472,7 @@ function Results({
                       disabled={edit.full}
                       placeholder={edit.full ? `You have used all ${MAX_PROMPTS} prompts` : "+ Add prompt"}
                       aria-label={`Add a prompt to ${t.name}`}
-                      className="aw-bare ml-5 w-[calc(100%-1.25rem)] max-w-xl rounded-aw bg-transparent px-2 py-1 text-[14px] text-ink outline-none placeholder:text-muted hover:bg-surface-2 focus:bg-surface-2"
+                      className="aw-bare ml-5 w-[calc(100%-1.25rem)] max-w-xl rounded-aw bg-transparent px-2 py-1 text-lead text-ink outline-none placeholder:text-muted hover:bg-surface-2 focus:bg-surface-2"
                     />
                   </td>
                 </tr>
@@ -587,7 +589,7 @@ function Detail({
       </div>
       <div className="flex flex-col gap-5 px-4 py-4 sm:px-5">
       <div className="flex min-w-0 flex-col gap-1">
-        <h2 className="text-[16px] leading-snug font-semibold text-ink">{prompt}</h2>
+        <h2 className="text-read leading-snug font-semibold text-ink">{prompt}</h2>
         <span className="aw-small">{last ? `Checked ${new Date(last).toLocaleString()}` : "Not checked yet"}</span>
       </div>
 
@@ -603,7 +605,7 @@ function Detail({
             className="aw-tile-pick flex flex-col gap-2 p-3"
           >
             <EngineName engine={e.engine} size={14} />
-            <span className="aw-num text-[24px] leading-none text-ink">{e.rank !== null ? `#${e.rank}` : "\u00a0"}</span>
+            <span className="aw-num text-title font-semibold leading-none text-ink">{e.rank !== null ? `#${e.rank}` : "\u00a0"}</span>
             <span className="aw-small">{!e.answered ? "No answer" : e.sentiment !== null ? `Sentiment ${Math.round(e.sentiment)}` : "\u00a0"}</span>
           </button>
         ))}
@@ -627,13 +629,13 @@ function Detail({
                 { lab: "All brands stability", v: `${Math.round(st.allStability)}`, tag: level(st.allStability), sub: "Across all brands", help: "100 means the same brands showed up every check." },
                 { lab: "New brand rate", v: st.newBrandRate.toFixed(st.newBrandRate % 1 ? 1 : 0), sub: "New brands per check", help: `${st.brandsSeen} brands seen, about ${Math.round(st.perAnswer)} per answer.` },
               ].map((m) => (
-                <div key={m.lab} className="flex flex-col gap-1.5 bg-white p-4">
+                <div key={m.lab} className="flex flex-col gap-1.5 bg-paper p-4">
                   <span className="aw-label">{m.lab}</span>
                   <span className="flex items-baseline gap-2">
-                    <span className="aw-num text-[28px] leading-none text-ink">{m.v}</span>
+                    <span className="aw-num text-title font-semibold leading-none text-ink">{m.v}</span>
                     {m.tag ? <span className="aw-tag">{m.tag}</span> : null}
                   </span>
-                  <span className="text-[13px] text-ink">{m.sub}</span>
+                  <span className="text-ui text-ink">{m.sub}</span>
                   <span className="aw-small">{m.help}</span>
                 </div>
               ))}
@@ -645,7 +647,7 @@ function Detail({
                   <span
                     key={r.at}
                     title={`${day(r.at)}: ${r.named ? `named at #${r.rank}` : "not named"}`}
-                    className={`inline-block h-4 w-4 rounded-aw-xs border ${r.named ? "border-brand bg-brand" : "border-rule bg-white"}`}
+                    className={`inline-block h-4 w-4 rounded-aw-xs border ${r.named ? "border-brand bg-brand" : "border-rule bg-paper"}`}
                   />
                 ))}
               </span>
@@ -654,12 +656,12 @@ function Detail({
                   {day(st.runs[0].at)} to {day(st.runs[st.runs.length - 1].at)}
                 </span>
               ) : null}
-              <span className="flex items-center gap-3 text-[12px] text-muted">
+              <span className="flex items-center gap-3 text-note text-muted">
                 <span className="flex items-center gap-1.5">
                   <i className="inline-block h-3 w-3 rounded-aw-xs border border-brand bg-brand" /> Named
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <i className="inline-block h-3 w-3 rounded-aw-xs border border-rule bg-white" /> Not named
+                  <i className="inline-block h-3 w-3 rounded-aw-xs border border-rule bg-paper" /> Not named
                 </span>
               </span>
             </div>
@@ -720,12 +722,12 @@ function Detail({
               <ol className="divide-y divide-rule-faint">
                 {(allSites ? cur.sources : cur.sources.slice(0, 10)).map((x, i) => (
                   <li key={x.url} className={`flex gap-3 px-4 py-2.5 ${x.isYou ? "bg-brand-pale" : ""}`}>
-                    <span className="aw-num w-7 shrink-0 text-[13px] text-muted">#{i + 1}</span>
+                    <span className="aw-num w-7 shrink-0 text-ui text-muted">#{i + 1}</span>
                     <span className="flex min-w-0 flex-col">
-                      <a href={x.url} target="_blank" rel="noopener noreferrer nofollow" className="truncate text-[14px]" title={x.title ?? x.url}>
+                      <a href={x.url} target="_blank" rel="noopener noreferrer nofollow" className="truncate text-lead" title={x.title ?? x.url}>
                         {x.title || shortUrl(x.url)}
                       </a>
-                      <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted">
+                      <span className="flex min-w-0 items-center gap-1.5 text-note text-muted">
                         <BrandLogo src={favicon(x.domain)} name={x.domain} size={12} />
                         <span className="truncate">{shortUrl(x.url)}</span>
                         {x.isYou ? <span className="aw-tag shrink-0">You</span> : null}
@@ -736,7 +738,7 @@ function Detail({
                 {!cur.sources.length ? <li className="aw-small px-4 py-4">No sites linked.</li> : null}
               </ol>
               {cur.sources.length > 10 ? (
-                <button type="button" className="aw-text-link px-4 py-2.5 text-[13px]" onClick={() => setAllSites(!allSites)}>
+                <button type="button" className="aw-text-link px-4 py-2.5 text-ui" onClick={() => setAllSites(!allSites)}>
                   {allSites ? "Show top 10" : `Show all ${cur.sources.length} linked sites`}
                 </button>
               ) : null}
@@ -748,7 +750,7 @@ function Detail({
               <div className="border-b border-rule-faint px-4 py-3">
                 <span className="aw-label">Search queries</span>
               </div>
-              <ul className="flex flex-col gap-1.5 px-4 py-3 text-[14px] text-ink">
+              <ul className="flex flex-col gap-1.5 px-4 py-3 text-lead text-ink">
                 {cur.queries.map((q) => (
                   <li key={q} className="flex gap-2">
                     <span aria-hidden="true" className="text-muted">

@@ -12,10 +12,10 @@ export const pct = (n: number | null | undefined) => (n === null || n === undefi
 export const pos = (n: number | null | undefined) => (n === null || n === undefined ? "–" : `#${n.toFixed(1)}`);
 export const score = (n: number | null | undefined) => (n === null || n === undefined ? "–" : `${Math.round(n)}`);
 
-// Your brand is the blue series. Competitors are black and grays.
-export const YOU_COLOR = "#0943B0";
-export const RIVAL_COLOR = "#111111"; // the competitor in any one-on-one view
-export const OTHER_COLORS = ["#111111", "#5C6B89", "#A6AEBB", "#2B3242", "#7C8697", "#3A3A3A", "#8A8A8A", "#C9CED8"];
+// Your brand is always the blue series. The others take the data colors in this order (docs/brand.md, Charts).
+export const YOU_COLOR = "var(--data-1)";
+export const RIVAL_COLOR = "var(--data-2)"; // the competitor in any one-on-one view
+export const OTHER_COLORS = ["var(--data-2)", "var(--data-3)", "var(--data-4)", "var(--data-5)", "var(--data-6)"];
 
 export function Card({ title, action, children, className = "" }: { title?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
@@ -52,7 +52,7 @@ export function Delta({ now, before, unit = "", lowerIsBetter = false, digits = 
   if (Number(shown) === 0) return null;
   const good = lowerIsBetter ? d < 0 : d > 0;
   return (
-    <span className={`whitespace-nowrap text-[12px] font-medium ${good ? "text-pos" : "text-neg"}`} title={good ? "Better than the period before" : "Worse than the period before"}>
+    <span className={`whitespace-nowrap text-note font-medium ${good ? "text-pos" : "text-neg"}`} title={good ? "Better than the period before" : "Worse than the period before"}>
       {d > 0 ? "↗" : "↘"} {shown}
       {unit}
     </span>
@@ -82,7 +82,7 @@ export function StatStrip({ stats, spark, extra }: { stats: StripStat[]; spark?:
   return (
     <section className="aw-strip" style={{ "--aw-strip-n": Math.max(1, stats.length - 1) } as React.CSSProperties}>
       {stats.map((s, i) => (
-        <div key={s.label} className={`aw-strip__cell ${i === 0 ? "aw-strip__lead" : ""}`}>
+        <div key={s.label} className={`aw-strip__cell`}>
           <span className="aw-strip__label">{s.label}</span>
           <span className="aw-strip__row">
             <span className={`aw-num aw-strip__num ${s.tone ? `is-${s.tone}` : ""}`}>{s.value}</span>
@@ -100,7 +100,7 @@ export function StatStrip({ stats, spark, extra }: { stats: StripStat[]; spark?:
 /** Pick one of a few options. `extra` sits at the end of the group, like a "More" button that opens a menu. */
 export function Seg<T extends string>({ value, options, onChange, label, extra }: { value: T; options: { id: T; label: React.ReactNode }[]; onChange: (v: T) => void; label: string; extra?: React.ReactNode }) {
   return (
-    <div role="tablist" aria-label={label} className="aw-seg inline-flex max-w-full flex-wrap">
+    <div role="tablist" aria-label={label} className="aw-seg">
       {options.map((o) => (
         <button
           key={o.id}
@@ -127,7 +127,7 @@ export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSi
   return ["aw-btn", `aw-btn--${variant}`, size === "md" ? "" : `aw-btn--${size}`, block ? "aw-btn--block" : ""].filter(Boolean).join(" ");
 }
 
-/** A pill button. Primary is Signal Blue: one per screen. Start the label with a verb that names the result. */
+/** A pill button. Primary is dark ink: one per screen. Start the label with a verb that names the result. */
 export function Button({
   variant = "secondary",
   size = "md",
@@ -272,8 +272,15 @@ export function Field({ label, hint, row, htmlFor, className = "", children }: {
 
 /** Tabs under a header: plain words with a Signal Blue line under the open one. */
 export function Tabs<T extends string>({ value, options, onChange, label, className = "" }: { value: T; options: { id: T; label: React.ReactNode }[]; onChange: (v: T) => void; label: string; className?: string }) {
+  // On a phone the row scrolls sideways: the open tab stays in sight.
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = row.current;
+    const on = el?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - el.offsetLeft - 16;
+  }, [value]);
   return (
-    <div role="tablist" aria-label={label} className={`aw-tabs ${className}`.trim()}>
+    <div ref={row} role="tablist" aria-label={label} className={`aw-tabs ${className}`.trim()}>
       {options.map((o) => (
         <button key={o.id} type="button" role="tab" aria-selected={value === o.id} onClick={() => onChange(o.id)}>
           {o.label}
@@ -369,7 +376,7 @@ export const TIPS = {
 export function Tip({ text }: { text: string }) {
   return (
     <span className="group/tip relative ml-1 inline-flex align-middle normal-case">
-      <span role="img" aria-label={text} className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-current font-sans text-[9px] leading-none font-medium opacity-60">
+      <span role="img" aria-label={text} className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-current font-sans text-tiny leading-none font-medium opacity-60">
         i
       </span>
       <span
@@ -631,7 +638,7 @@ export function Meter({ label, used, limit }: { label: string; used: number; lim
     <div className="aw-card-stat">
       <span className="aw-small">{label}</span>
       <span className="aw-num">
-        {used} <span className="text-[15px] font-normal text-muted">of {limit}</span>
+        {used} <span className="text-read font-normal text-muted">of {limit}</span>
       </span>
       <div
         className="h-2 overflow-hidden rounded-full bg-rule-faint"
@@ -643,7 +650,7 @@ export function Meter({ label, used, limit }: { label: string; used: number; lim
       >
         <div className={`h-full ${full ? "bg-neg" : "bg-brand"}`} style={{ width: `${pct}%` }} />
       </div>
-      {full ? <span className="text-[13px] font-medium text-neg">Limit reached</span> : null}
+      {full ? <span className="text-ui font-medium text-neg">Limit reached</span> : null}
     </div>
   );
 }

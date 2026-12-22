@@ -130,7 +130,7 @@ export function ResearchPanel({ panel, days, auth, canEdit, siteOf, url, onClose
             <h3 className="aw-h4">Close variations</h3>
             {variations.length ? (
               <div className="overflow-x-auto">
-                <table className="aw-table aw-table--compact aw-table--keep" style={{ "--aw-table-min": "100%" } as React.CSSProperties}>
+                <table className="aw-table aw-table--compact">
                   <thead>
                     <tr>
                       <th>Keyword</th>

@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyScreen } from "../Drawing";
+import { EmptyScreen } from "../Figure";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useId, useState } from "react";
 import { addCalendarItems, type Site } from "@/lib/db";
@@ -150,7 +150,7 @@ export function KeywordGap({
           run(query);
         }}
       >
-        <span className="flex h-12 items-center gap-2 px-2 text-[15px] font-medium text-ink" title={site.domain}>
+        <span className="flex h-12 items-center gap-2 px-2 text-read font-medium text-ink" title={site.domain}>
           <Brand name={me.name} logo={myLogo} size={18} />
           <span className="text-muted">vs</span>
         </span>
@@ -191,7 +191,7 @@ export function KeywordGap({
       {busy ? <Thinking text={`Comparing ${me.name} with ${nameOf(query)}...`} /> : null}
 
       {!busy && !gap && !error ? (
-        <EmptyScreen drawing="gap" title="Keyword gap" fill={false}>
+        <EmptyScreen figure="sieve" title="Keyword gap" fill={false}>
           Type a competitor&apos;s domain, or pick one above, to compare keywords with yours.
         </EmptyScreen>
       ) : null}
@@ -225,7 +225,7 @@ export function KeywordGap({
           >
             {picked.size && canEdit ? (
               <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint bg-brand-pale px-5 py-2.5">
-                <span className="text-[13px] font-medium text-ink">{picked.size} selected</span>
+                <span className="text-ui font-medium text-ink">{picked.size} selected</span>
                 <BusyButton className="aw-btn aw-btn--primary aw-btn--sm" onClick={bank} done={null}>
                   <CalendarIcon />
                   Add to Content Plan
@@ -290,7 +290,7 @@ export function Venn({ them, you, themLogo, youLogo, counts, tab, onTab }: { the
     <section className="aw-frame flex flex-col">
       <div className="aw-frame__head justify-between">
         <h3 className="aw-h4">Keyword overlap</h3>
-        <span className="flex items-center gap-4 text-[13px] text-muted">
+        <span className="flex items-center gap-4 text-ui text-muted">
           <span className="flex items-center gap-1.5">
             <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: RIVAL_COLOR }} aria-hidden="true" />
             <Brand name={them} logo={themLogo} />

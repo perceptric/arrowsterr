@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyScreen } from "./Drawing";
+import { EmptyScreen } from "./Figure";
 import { askConfirm, askText } from "@/components/Dialogs";
 import { identify, inWorkspace, resetAnalytics } from "@/lib/analytics";
 import { Dropdown, Pop, useAnchoredPop } from "./Pickers";
@@ -54,7 +54,7 @@ import { BrandLogo } from "./BrandLogo";
 import { CompetitorsPage } from "./CompetitorsPage";
 import { MembersPage } from "./MembersPage";
 import { NavIcon } from "./NavIcon";
-import { isBrandTab, SettingsPage, SETTINGS_TABS, type SettingsTab } from "./SettingsPage";
+import { isBrandTab, SettingsPage, SettingsPages, SETTINGS_TABS, type SettingsTab } from "./SettingsPage";
 import { BrandSettings } from "./BrandSettings";
 import { CmsSettings } from "./CmsSettings";
 import { NotificationSettings, ProfileSettings, SecuritySettings } from "./AccountSettings";
@@ -75,12 +75,12 @@ import { AnalyticsPage } from "./AnalyticsPage";
 import { ReportsPage } from "./reports/ReportsPage";
 import { VisitorsPage } from "./VisitorsPage";
 import { AskZippie, ZippieDock, ZippieHome, ZippiePanel } from "./zippie/Chat";
-import { ChatsSidebar, CHATSBAR_W } from "./zippie/ChatsSidebar";
+import { ChatsSidebar } from "./zippie/ChatsSidebar";
 import { WriterPage } from "./zippie/WriterPage";
 import { KnowledgePage, KnowledgePanel, TREE_W } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
 import { AutomationsPage } from "./zippie/AutomationsPage";
-import { useZippie, ZippieProvider } from "./zippie/ZippieContext";
+import { ZippieProvider } from "./zippie/ZippieContext";
 import { LibraryPage } from "./writer/LibraryPage";
 import { ContentPlanPage, PlanTabs } from "./plan/ContentPlanPage";
 import { Inbox } from "./plan/Inbox";
@@ -88,7 +88,7 @@ import { ShoppingPage } from "./ShoppingPage";
 import { shopOn, type ShopMode } from "@/lib/shopDetect";
 import { CONTENT_ALIASES, CONTENT_SLUGS, type ContentPage } from "@/lib/contentRoutes";
 import { errorText } from "@/lib/errors";
-import { Button, ErrorBoundary, ErrorNote } from "./ui";
+import { Button, Chevron, ErrorBoundary, ErrorNote, IconButton, Tag } from "./ui";
 
 export type { Brand } from "@/lib/db";
 type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "backlinks" | "gap" | ContentPage | "summary" | ZippiePageId | SettingsTab;
@@ -98,7 +98,6 @@ const ZIPPIE_PAGES: Page[] = ["zippie", "skills", "knowledge", "automations"];
 const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Zippie Chats", skills: "Skills", knowledge: "Knowledge", automations: "Automations" };
 const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
 const RESEARCH: Page[] = ["keywords", "domain", "backlinks", "gap", "calendar"];
-const VISIBILITY: Page[] = ["prompts", "competitors"];
 /** Pages with their own PDF (docs/reports.md, section 32.3). */
 /** Pages where a PDF of the screen means nothing: the writer's chat, the Drafts grid and the Content plan. */
 const NO_PDF: Page[] = ["writer", "library", "plan", "calendar"];
@@ -787,113 +786,124 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   // The Skills and Automations pages are catalogs, so chats started there carry no page.
   const zippieWhere = { brand: active?.name ?? null, page: page === "skills" || page === "automations" ? "" : pageTitle(page).label };
 
+  const sections = NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.id === page || !hidePages.includes(i.id)) })).filter((g) => g.items.length);
+  const section = sections.find((g) => inSection(g, page)) ?? { group: "", icon: "", items: [] };
+  const filters = (
+    <Filters
+      days={days}
+      onDays={setDays}
+      topics={allTopics.map((t) => t.name)}
+      topic={topic}
+      onTopic={setTopic}
+      models={modelList}
+      model={model}
+      onModel={setModel}
+      running={running === active?.id}
+      progress={progress}
+      hasRuns={brandRuns.length > 0}
+    />
+  );
+  const shell: ShellProps = {
+    sb,
+    email,
+    workspaces,
+    ws,
+    brandLogo: brands?.[0]?.logo ?? null,
+    page,
+    plan,
+    sections,
+    onWorkspace: (id) => {
+      if (id === ws.id) return;
+      setWsId(id);
+      setBrands(null);
+      setTopic("All");
+      go("traffic");
+    },
+    onNewWorkspace: async (name) => {
+      const id = await createWorkspace(sb, name);
+      await loadWorkspaces();
+      setWsId(id);
+      setBrands(null);
+    },
+    onPage: (p) => {
+      setFocus(null);
+      setFocusTopic(null);
+      go(p);
+    },
+  };
+
   return (
     <ZippieProvider key={ws.id} auth={auth} canEdit={canEdit} where={zippieWhere} brandId={active?.id ?? null} onZippiePage={page === "zippie" || page === "writer"}>
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <div className="aw-shell">
       <UndoKeys />
-      <Sidebar
-        hide={hidePages}
-        hidden={navHidden}
-        onHide={toggleNav}
-        sb={sb}
-        email={email}
-        workspaces={workspaces}
-        ws={ws}
-        brandLogo={brands?.[0]?.logo ?? null}
-        onWorkspace={(id) => {
-          if (id === ws.id) return;
-          setWsId(id);
-          setBrands(null);
-          setTopic("All");
-          go("traffic");
-        }}
-        onNewWorkspace={async (name) => {
-          const id = await createWorkspace(sb, name);
-          await loadWorkspaces();
-          setWsId(id);
-          setBrands(null);
-        }}
-        page={page}
-        plan={plan}
-        onPage={(p) => {
-          setFocus(null);
-          setFocusTopic(null);
-          go(p);
-        }}
-      />
-      <div className="flex min-w-0 flex-1 flex-col">
-        {!isSettings(page) && !isZippie(page) ? (
-          <TopBar
-            title={pageTitle(page)}
-            ask={page !== "writer"}
-            visibility={VISIBILITY.includes(page)}
-            brands={brands}
-            active={active}
-            canEdit={canEdit}
-            onSwitch={(id) => {
-              setActiveId(id);
-              setTopic("All");
-            }}
-            onAdd={() => setAdding(true)}
-            onRemove={async (b) => {
-              if (await askConfirm({ title: `Stop tracking ${b.name}?`, text: "Its results will be deleted.", action: "Stop tracking", about: { icon: "trend", kind: "Results", name: `Answers about ${b.name}` } })) remove(b.id);
-            }}
-            days={days}
-            onDays={setDays}
-            topics={allTopics.map((t) => t.name)}
-            topic={topic}
-            onTopic={setTopic}
-            models={modelList}
-            model={model}
-            onModel={setModel}
-            running={running === active?.id}
-            progress={progress}
-            hasRuns={brandRuns.length > 0}
-            share={
-              active && view && canEdit && SHARE_OF[page] ? (
-                <ShareButton
-                  key={`${page}-${active.id}`}
-                  auth={auth}
-                  brandId={active.id}
-                  title={PDF_PAGES.find((p) => p.id === SHARE_OF[page])!.title}
-                  secure={plan ? reportLimits(plan.plan).secure : false}
-                  snapshot={async () =>
-                    SHARE_OF[page] === "prompts"
-                      ? promptsSnapshot(view, await latestAnswersFor(sb, active.id, view.topics.flatMap((t) => t.prompts), answersSince(view)))
-                      : competitorsSnapshot(view, plan?.limits.competitors)
-                  }
-                />
-              ) : undefined
-            }
-            download={
-              active && PDF_OF[page] ? (
-                <DownloadPdf
-                  sb={sb}
-                  auth={auth}
-                  page={PDF_OF[page]!}
-                  brand={{ id: active.id, name: active.name }}
-                  target={() => {
-                    const p = PDF_OF[page]!;
-                    if (p === "keywords" || p === "domain" || p === "gap") return researchTarget(p, active.id, days);
-                    const line = [`Last ${days} days`, topic !== "All" ? topic : "", model !== "All" ? model : ""].filter(Boolean).join(" · ");
-                    return { params: { days, topic, model }, title: PDF_PAGES.find((x) => x.id === p)!.title, line };
-                  }}
-                  whiteLabel={plan?.limits.reports === "whitelabel"}
-                  onBrandKit={() => go("brandkit")}
-                />
-              ) : page === "traffic" ? (
-                // Analytics puts its Export menu here (analytics/Report.tsx, HeadTools).
-                <span id="aw-head-tools" className="flex items-center gap-3" />
-              ) : NO_PDF.includes(page) ? null : undefined
-            }
-          />
-        ) : (
-          <div className="aw-page-head print:hidden">
-            <PageTitle {...pageTitle(page)} />
-            {page === "zippie" ? null : <span className="ml-auto"><AskZippie /></span>}
-          </div>
-        )}
-        <main className={`aw-page-body min-w-0 flex-1 ${isZippie(page) ? "zp-page-body" : ""}`}>
+      <Rail {...shell} />
+      <PhoneBar {...shell} />
+      <div className="aw-work">
+        <TopBar
+          title={pageTitle(page)}
+          workspace={ws.name}
+          brands={brands}
+          active={active}
+          canEdit={canEdit}
+          onSwitch={(id) => {
+            setActiveId(id);
+            setTopic("All");
+          }}
+          onAdd={() => setAdding(true)}
+          onRemove={async (b) => {
+            if (await askConfirm({ title: `Stop tracking ${b.name}?`, text: "Its results will be deleted.", action: "Stop tracking", about: { icon: "trend", kind: "Results", name: `Answers about ${b.name}` } })) remove(b.id);
+          }}
+          pages={isZippie(page) || isSettings(page) || section.items.length > 1 ? { hidden: navHidden, onToggle: toggleNav } : undefined}
+          trial={plan && (plan.plan === "trial" || plan.status !== "active") ? { label: trialLabel(plan), onOpen: () => go("billing") } : undefined}
+          share={
+            active && view && canEdit && SHARE_OF[page] ? (
+              <ShareButton
+                key={`${page}-${active.id}`}
+                auth={auth}
+                brandId={active.id}
+                title={PDF_PAGES.find((p) => p.id === SHARE_OF[page])!.title}
+                secure={plan ? reportLimits(plan.plan).secure : false}
+                snapshot={async () =>
+                  SHARE_OF[page] === "prompts"
+                    ? promptsSnapshot(view, await latestAnswersFor(sb, active.id, view.topics.flatMap((t) => t.prompts), answersSince(view)))
+                    : competitorsSnapshot(view, plan?.limits.competitors)
+                }
+              />
+            ) : undefined
+          }
+          download={
+            active && PDF_OF[page] ? (
+              <DownloadPdf
+                sb={sb}
+                auth={auth}
+                page={PDF_OF[page]!}
+                brand={{ id: active.id, name: active.name }}
+                target={() => {
+                  const p = PDF_OF[page]!;
+                  if (p === "keywords" || p === "domain" || p === "gap") return researchTarget(p, active.id, days);
+                  const line = [`Last ${days} days`, topic !== "All" ? topic : "", model !== "All" ? model : ""].filter(Boolean).join(" · ");
+                  return { params: { days, topic, model }, title: PDF_PAGES.find((x) => x.id === p)!.title, line };
+                }}
+                whiteLabel={plan?.limits.reports === "whitelabel"}
+                onBrandKit={() => go("brandkit")}
+              />
+            ) : page === "traffic" ? (
+              // Analytics puts its Export menu here (analytics/Report.tsx, HeadTools).
+              <span id="aw-head-tools" className="flex items-center gap-2" />
+            ) : NO_PDF.includes(page) || isZippie(page) || isSettings(page) ? null : undefined
+          }
+          ask={page !== "writer" && page !== "zippie"}
+        />
+        <div className="aw-desk">
+        {navHidden ? null : isZippie(page) ? (
+          <ChatsSidebar page={page} onPage={go} />
+        ) : isSettings(page) ? (
+          <SettingsPages tab={page} onTab={go} />
+        ) : section.items.length > 1 ? (
+          <SectionPages section={section} page={page} plan={plan} onPage={shell.onPage} />
+        ) : null}
+        <div className="aw-stack">
+        <main className={`aw-page-body ${isZippie(page) ? "aw-page-body--flush" : ""}`}>
           <ErrorBoundary key={page}>
           {limitHit || (plan && plan.status === "read_only" && page !== "billing") ? (
             <div className="aw-callout aw-callout--warn mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -961,27 +971,21 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           ) : null}
           <ErrorNote error={error} onClose={() => setError("")} className="mb-5" />
           {isZippie(page) ? (
-            // Zippie's pages share the chats sidebar, like Claude's: New chat, Search, Knowledge, Skills and Automations.
-            <div className="zp-chatsplit">
-              <ChatsSidebar page={page} onPage={go} />
-              <div className="flex min-w-0 flex-1 flex-col">
-                {page === "skills" ? (
-                  <SkillsPage />
-                ) : page === "knowledge" ? (
-                  <KnowledgePage />
-                ) : page === "automations" ? (
-                  <AutomationsPage onChat={() => go("zippie")} brands={brands.map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))} />
-                ) : (
-                  <ZippieHome
-                    nudge
-                    hello={greeting()}
-                    intro={`Ask Zippie anything about ${active?.domain || "your site"}. Zippie does the work and shows you what changed.`}
-                  />
-                )}
-              </div>
-            </div>
+            page === "skills" ? (
+              <SkillsPage />
+            ) : page === "knowledge" ? (
+              <KnowledgePage />
+            ) : page === "automations" ? (
+              <AutomationsPage onChat={() => go("zippie")} brands={brands.map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))} />
+            ) : (
+              <ZippieHome
+                nudge
+                hello={greeting()}
+                intro={`Ask Zippie anything about ${active?.domain || "your site"}. Zippie does the work and shows you what changed.`}
+              />
+            )
           ) : isSettings(page) ? (
-            <SettingsPage tab={page} onTab={go}>
+            <SettingsPage tab={page}>
               {page === "billing" ? (
                 <BillingPage key={ws.id} sb={sb} ws={ws} auth={auth} onPlan={loadPlan} />
               ) : page === "profile" ? (
@@ -1038,7 +1042,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               {page === "settings" ? <TimezoneSetting key={`tz-${ws.id}`} sb={sb} ws={ws} /> : null}
             </SettingsPage>
           ) : !view ? (
-            <EmptyScreen drawing="flag" title="No brands yet">
+            <EmptyScreen figure="flags" title="No brands yet">
               Ask an editor or admin to add your first brand.
             </EmptyScreen>
           ) : plan && trackOf(page) && !plan.open[trackOf(page)!] ? (
@@ -1074,13 +1078,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           ) : page === "plan" ? (
             <ContentPlanPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} userId={userId} workspaceId={ws.id} onGo={(t) => go(t)} />
           ) : page === "library" ? (
-            <div className="flex flex-col gap-5">
-              <PlanTabs brandId={view.brand.id} value="library" onGo={(t) => go(t === "calendar" || t === "library" ? t : "plan")} />
-              <LibraryPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} onCalendar={() => go("calendar")} />
-            </div>
+            <LibraryPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} tabs={<PlanTabs brandId={view.brand.id} value="library" onGo={(t) => go(t === "calendar" || t === "library" ? t : "plan")} />} />
           ) : RESEARCH.includes(page) ? (
-            <>
-            {page === "calendar" ? <div className="mb-5"><PlanTabs brandId={view.brand.id} value="calendar" onGo={(t) => go(t === "calendar" || t === "library" ? t : "plan")} /></div> : null}
             <ResearchPage key={view.brand.id} sb={sb} auth={auth} view={view} canEdit={canEdit} tool={page as Tool} onTool={(t) => go(t)} seoStart={seoStart}
               refresh={{ paid: Boolean(plan && plan.plan !== "free" && plan.plan !== "trial"), onUpgrade: () => go("billing") }}
               writer={{ open: !plan || plan.limits.writer === "full", onUpgrade: () => go("billing") }}
@@ -1089,11 +1088,12 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                 setSeoStart({ target, scope });
                 go("domain");
               }}
+              planTabs={<PlanTabs brandId={view.brand.id} value="calendar" onGo={(t) => go(t === "calendar" || t === "library" ? t : "plan")} />}
             />
-            </>
           ) : page === "competitors" ? (
             <CompetitorsPage
               key={`${view.brand.id}-${focus ?? ""}`}
+              filters={filters}
               view={view}
               auth={canEdit ? auth : null}
               initial={focus}
@@ -1123,6 +1123,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           ) : (
             <PromptsPage
               key={`${view.brand.id}-${focusTopic ?? ""}`}
+              filters={filters}
               sb={sb}
               auth={auth}
               view={view}
@@ -1141,9 +1142,11 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
         </main>
         {page !== "zippie" && page !== "writer" ? (
           <ErrorBoundary>
-            <ZippieDock offset={(isZippie(page) ? CHATSBAR_W : 0) + (page === "knowledge" ? TREE_W : 0)} />
+            <ZippieDock offset={page === "knowledge" ? TREE_W : 0} />
           </ErrorBoundary>
         ) : null}
+        </div>
+        </div>
       </div>
       <ErrorBoundary>
         <ZippiePanel onOpenFull={() => go("zippie")} />
@@ -1204,285 +1207,231 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
     items: [{ id: "summary", label: "Reports", icon: "report" }],
   },
 ];
-/** Tasks left this month, with the reset date. Opens Plans & billing. */
-function TaskBar({ plan, onOpen }: { plan: PlanUsage; onOpen: () => void }) {
-  const tasks = plan.allowances.find((a) => a.metric === "tasks");
-  if (!tasks || tasks.limit <= 0) return null;
-  const left = Math.max(0, tasks.limit - tasks.used);
-  const pct = Math.min(100, Math.round((tasks.used / tasks.limit) * 100));
-  const low = left / tasks.limit < 0.1;
-  const reset = new Date(plan.resetsAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  return (
-    <button type="button" onClick={onOpen} className="aw-taskbar" title="See Plans & billing">
-      <span className="flex items-baseline justify-between gap-2">
-        <span className="text-[12px] font-semibold text-ink">Tasks</span>
-        <span className="aw-num text-[11px] text-muted">
-          {tasks.used.toLocaleString("en-US")} / {tasks.limit.toLocaleString("en-US")}
-        </span>
-      </span>
-      <span className="aw-taskbar__track" role="meter" aria-label="Tasks used this month" aria-valuenow={tasks.used} aria-valuemin={0} aria-valuemax={tasks.limit}>
-        <span className={`aw-taskbar__fill ${low ? "is-low" : ""}`} style={{ width: `${pct}%` }} />
-      </span>
-      <span className="text-[11px] text-muted">
-        <span className={low ? "font-semibold text-neg" : ""}>{left.toLocaleString("en-US")} left</span>
-        {plan.credits ? ` + ${plan.credits.toLocaleString("en-US")} in packs` : ""} · resets {reset}
-      </span>
-    </button>
-  );
-}
+type Section = (typeof NAV)[number];
+const inSection = (g: Section, page: Page) => g.items.some((i) => i.id === page || Boolean(i.also?.includes(page)));
 
-/** The workspace switcher and the page menu. */
-/** A panel with its sidebar, for the hide and show sidebar buttons. */
-function PanelIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
-      <path d="M9.5 4.5v15" />
-    </svg>
-  );
-}
-
-function Sidebar({
-  hidden,
-  onHide,
-  sb,
-  email,
-  workspaces,
-  ws,
-  brandLogo,
-  onWorkspace,
-  onNewWorkspace,
-  page,
-  plan,
-  onPage,
-  hide = [],
-}: {
+/** What the rail, the section's pages and the phone bar all read. */
+type ShellProps = {
   sb: SupabaseClient;
   email: string;
   workspaces: Workspace[];
   ws: Workspace;
   brandLogo: string | null;
-  onWorkspace: (id: string) => void;
-  onNewWorkspace: (name: string) => Promise<void>;
   page: Page;
   plan: PlanUsage | null;
+  /** The app's sections, with the pages this brand can't use left out. */
+  sections: Section[];
+  onWorkspace: (id: string) => void;
+  onNewWorkspace: (name: string) => Promise<void>;
   onPage: (p: Page) => void;
-  hide?: Page[];
-  hidden: boolean;
-  onHide: () => void;
-}) {
-  const wsMenu = useAnchoredPop();
-  const z = useZippie();
-  // Home is Zippie: the chat box, the suggestions and what changed. An open chat lights its own row instead.
-  const homeOn = page === "zippie";
-  const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
-  // On a phone the pages fold into a menu button, so the page comes first.
-  const [menu, setMenu] = useState(false);
-  const groups = NAV.map((g) => ({ ...g, items: g.items.filter((i) => !hide.includes(i.id)) })).filter((g) => g.items.length);
-  // From the rail: show the full sidebar, with that module's pages open.
-  const expand = (group?: string) => {
-    if (group) setClosedGroups((x) => new Set([...x].filter((n) => n !== group)));
-    onHide();
+};
+
+const trialLabel = (plan: PlanUsage) => (plan.status === "past_due" ? "Payment failed" : plan.trialLeft ? `${plan.trialLeft} days of trial left` : "Pick a plan");
+
+/** Tasks used and left this month, in words and as a share. */
+function tasksOf(plan: PlanUsage | null) {
+  const tasks = plan?.allowances.find((a) => a.metric === "tasks");
+  if (!plan || !tasks || tasks.limit <= 0) return null;
+  const left = Math.max(0, tasks.limit - tasks.used);
+  const reset = new Date(plan.resetsAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const packs = plan.credits ? `, plus ${plan.credits.toLocaleString("en-US")} in packs` : "";
+  return {
+    left,
+    used: Math.min(1, tasks.used / tasks.limit),
+    low: left / tasks.limit < 0.1,
+    line: `${left.toLocaleString("en-US")} of ${tasks.limit.toLocaleString("en-US")} tasks left${packs}. Resets ${reset}.`,
+  };
+}
+
+const RING_R = 12;
+/** Tasks left this month: a ring that fills as they're used. Opens Plans & billing. */
+function TasksRing({ plan, onOpen }: { plan: PlanUsage | null; onOpen: () => void }) {
+  const t = tasksOf(plan);
+  if (!t) return null;
+  const round = 2 * Math.PI * RING_R;
+  return (
+    <button type="button" onClick={onOpen} className="aw-rail__item" title={t.line} aria-label={`${t.line} See Plans & billing`}>
+      <svg className={`aw-ring ${t.low ? "is-low" : ""}`} viewBox="0 0 30 30" width="30" height="30" aria-hidden="true">
+        <circle cx="15" cy="15" r={RING_R} />
+        <circle cx="15" cy="15" r={RING_R} strokeDasharray={round} strokeDashoffset={round * (1 - t.used)} />
+      </svg>
+      {t.left.toLocaleString("en-US", { notation: "compact" })} left
+    </button>
+  );
+}
+
+/** Arrowsterr's mark in its blue tile. Opens Zippie, the app's home. */
+function MarkTile({ onHome }: { onHome: () => void }) {
+  return (
+    <button type="button" onClick={onHome} className="aw-rail__mark" aria-label="Arrowsterr home" title="Home">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/arrowsterr-mark-white.svg" alt="" width={20} height={22} />
+    </button>
+  );
+}
+
+/** Every workspace, a new one, and signing out, behind the workspace's picture. */
+function WorkspaceMenu({ sb, email, workspaces, ws, brandLogo, onWorkspace, onNewWorkspace }: ShellProps) {
+  const menu = useAnchoredPop();
+  return (
+    <>
+      <button
+        type="button"
+        className="aw-rail__item"
+        title={ws.name}
+        aria-label={`Workspace: ${ws.name}`}
+        aria-expanded={Boolean(menu.anchor)}
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          menu.toggle(e.currentTarget);
+        }}
+      >
+        <WorkspaceAvatar ws={ws} brandLogo={brandLogo} size={30} />
+      </button>
+      {menu.anchor ? (
+        <Pop anchor={menu.anchor} onClose={menu.close} width={256} label="Workspaces">
+          <div className="aw-pop__group truncate" title={email}>
+            {email}
+          </div>
+          {workspaces.map((w) => (
+            <button
+              key={w.id}
+              type="button"
+              className={`aw-pop__item ${w.id === ws.id ? "is-on" : ""}`}
+              aria-current={w.id === ws.id ? "true" : undefined}
+              onClick={() => {
+                onWorkspace(w.id);
+                menu.close();
+              }}
+            >
+              <span className="min-w-0 flex-1 truncate">{w.name}</span>
+              <span className="text-note font-normal text-muted">{ROLE_LABEL[w.role]}</span>
+            </button>
+          ))}
+          <div className="my-1 h-px shrink-0 bg-rule-faint" />
+          <button
+            type="button"
+            className="aw-pop__item"
+            onClick={async () => {
+              menu.close();
+              const name = await askText({ title: "New workspace", action: "Create", placeholder: "Workspace name", about: { icon: "briefcase", kind: "Workspace" } });
+              if (name) await onNewWorkspace(name);
+            }}
+          >
+            <NavIcon name="plus" />
+            New workspace
+          </button>
+          <button
+            type="button"
+            className="aw-pop__item"
+            onClick={() => {
+              clearStash();
+              resetAnalytics();
+              sb.auth.signOut();
+            }}
+          >
+            Sign out
+          </button>
+        </Pop>
+      ) : null}
+    </>
+  );
+}
+
+/** The slim rail down the left: the mark, the app's sections, then the inbox, tasks, settings and workspace. */
+function Rail(p: ShellProps) {
+  const item = (icon: string, label: string, on: boolean, open: () => void) => (
+    <button key={label} type="button" onClick={open} aria-current={on ? "page" : undefined} className={`aw-rail__item ${on ? "is-on" : ""}`}>
+      <span className="aw-rail__tile">
+        <NavIcon name={icon} />
+      </span>
+      {label}
+    </button>
+  );
+  return (
+    <nav className="aw-rail print:hidden" aria-label="Sections">
+      <MarkTile onHome={() => p.onPage("zippie")} />
+      {item("voice", "Zippie", isZippie(p.page), () => p.onPage("zippie"))}
+      {p.sections.map((g) => item(g.icon, g.group, inSection(g, p.page), () => p.onPage(g.items[0].id)))}
+      <span className="flex-1" />
+      <Inbox sb={p.sb} workspaceId={p.ws.id} onOpen={() => p.onPage("plan")} rail />
+      {item("gear", "Settings", isSettings(p.page), () => p.onPage("settings"))}
+      <TasksRing plan={p.plan} onOpen={() => p.onPage("billing")} />
+      <WorkspaceMenu {...p} />
+    </nav>
+  );
+}
+
+/** One page in a list of pages. */
+function PageLink({ item, page, onPage }: { item: Section["items"][number]; page: Page; onPage: (p: Page) => void }) {
+  const on = page === item.id || Boolean(item.also?.includes(page));
+  return (
+    <button type="button" onClick={() => onPage(item.id)} aria-current={on ? "page" : undefined} className={`aw-nav-link ${on ? "is-on" : ""}`}>
+      <NavIcon name={item.icon} />
+      {item.label}
+    </button>
+  );
+}
+
+/** The pages of the section on screen, beside the work. */
+function SectionPages({ section, page, plan, onPage }: { section: Section; page: Page; plan: PlanUsage | null; onPage: (p: Page) => void }) {
+  const track = trackOf(section.items[0].id);
+  return (
+    <nav className="aw-side print:hidden" aria-label={`${section.group} pages`}>
+      <div className="aw-side__head">
+        {section.group}
+        {plan && track && !plan.open[track] ? <Tag tone="brand">Pro</Tag> : null}
+      </div>
+      {section.items.map((i) => (
+        <PageLink key={i.id} item={i} page={page} onPage={onPage} />
+      ))}
+    </nav>
+  );
+}
+
+/** On a phone the rail turns into one bar, with every page behind its menu button. */
+function PhoneBar(p: ShellProps) {
+  const [open, setOpen] = useState(false);
+  const tasks = tasksOf(p.plan);
+  const pick = (page: Page) => {
+    setOpen(false);
+    p.onPage(page);
   };
   return (
     <>
-    {hidden ? (
-      // Collapsed: a slim rail of module icons. Names show on hover; a click opens the full sidebar.
-      <nav className="aw-rail hidden print:hidden md:flex" aria-label="Modules">
-        <button type="button" onClick={() => expand()} className="aw-rail__btn" aria-label="Show sidebar" data-tip={`Show sidebar (${NAV_KEY})`}>
-          <PanelIcon />
-        </button>
-        <button type="button" onClick={() => expand()} className="aw-rail__ws" aria-label={ws.name} data-tip={ws.name}>
-          <WorkspaceAvatar ws={ws} brandLogo={brandLogo} />
-        </button>
-        <button type="button" onClick={() => onPage("zippie")} aria-current={page === "zippie" ? "page" : undefined} className={`aw-rail__btn ${page === "zippie" ? "is-on" : ""}`} aria-label="Zippie Chats" data-tip="Zippie Chats">
-          <NavIcon name="home" />
-        </button>
-        {groups.map((g) => {
-          const on = g.items.some((item) => page === item.id || item.also?.includes(page));
-          return (
-            <button key={g.group} type="button" onClick={() => expand(g.group)} aria-current={on ? "page" : undefined} className={`aw-rail__btn ${on ? "is-on" : ""}`} aria-label={g.group} data-tip={g.group}>
-              <NavIcon name={g.icon} />
-            </button>
-          );
-        })}
-        <span className="flex-1" />
-        <button type="button" onClick={() => { onPage("settings"); expand(); }} className={`aw-rail__btn ${isSettings(page) ? "is-on" : ""}`} aria-label="Settings" data-tip="Settings">
-          <NavIcon name="gear" />
-        </button>
-      </nav>
-    ) : null}
-    <aside className={`aw-sidebar flex shrink-0 flex-col gap-0.5 px-2 py-3 print:hidden md:sticky md:top-0 md:h-screen md:w-56 md:overflow-y-auto ${hidden ? "md:hidden" : ""}`}>
-      <div className="relative flex items-center justify-between gap-1">
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            wsMenu.toggle(e.currentTarget);
-          }}
-          onMouseDown={(e) => e.stopPropagation()}
-          aria-expanded={Boolean(wsMenu.anchor)}
-          className="aw-ws-switch flex-1"
-        >
-          <WorkspaceAvatar ws={ws} brandLogo={brandLogo} />
-          <span className="min-w-0 truncate">{ws.name}</span>
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" className="shrink-0 text-faint">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
-        <Inbox sb={sb} workspaceId={ws.id} onOpen={() => onPage("plan")} />
-        <button type="button" onClick={onHide} className="aw-nav-toggle hidden md:inline-flex" aria-label="Hide sidebar" title={`Hide sidebar (${NAV_KEY})`}>
-          <PanelIcon />
-        </button>
-        <button type="button" onClick={() => setMenu(!menu)} className="aw-nav-toggle inline-flex md:hidden" aria-label={menu ? "Close menu" : "Open menu"} aria-expanded={menu}>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-            {menu ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-          </svg>
-        </button>
-        {wsMenu.anchor ? (
-          <Pop anchor={wsMenu.anchor} onClose={wsMenu.close} width={240} label="Workspaces">
-            <div className="px-1">
-              <div className="truncate px-2 py-1.5 text-[12px] text-muted" title={email}>
-                {email}
-              </div>
-              {workspaces.map((w) => (
-                <button
-                  key={w.id}
-                  type="button"
-                  onClick={() => {
-                    onWorkspace(w.id);
-                    wsMenu.close();
-                  }}
-                  className={`flex h-8 w-full items-center justify-between gap-2 rounded-aw px-2 text-left text-[13px] hover:bg-surface-2 ${w.id === ws.id ? "font-medium text-ink" : "text-muted"}`}
-                >
-                  <span className="truncate">{w.name}</span>
-                  <span className="text-[12px] text-faint">{ROLE_LABEL[w.role]}</span>
-                </button>
+      <div className="aw-phone print:hidden">
+        <MarkTile onHome={() => pick("zippie")} />
+        <span className="min-w-0 flex-1 truncate font-medium text-ink">{p.ws.name}</span>
+        <Inbox sb={p.sb} workspaceId={p.ws.id} onOpen={() => pick("plan")} />
+        <IconButton label={open ? "Close menu" : "Open menu"} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <NavIcon name={open ? "x" : "lines"} />
+        </IconButton>
+      </div>
+      {open ? (
+        <nav className="aw-phone__menu" aria-label="Pages">
+          <PageLink item={{ id: "zippie", label: "Zippie", icon: "voice", also: ["skills", "knowledge", "automations"] }} page={p.page} onPage={pick} />
+          {p.sections.map((g) => (
+            <div key={g.group}>
+              <div className="aw-side__label">{g.group}</div>
+              {g.items.map((i) => (
+                <PageLink key={i.id} item={i} page={p.page} onPage={pick} />
               ))}
-              <div className="my-1 border-t border-rule-faint" />
-              <button
-                type="button"
-                onClick={async () => {
-                  wsMenu.close();
-                  const name = await askText({ title: "New workspace", action: "Create", placeholder: "Workspace name", about: { icon: "briefcase", kind: "Workspace" } });
-                  if (name) await onNewWorkspace(name);
-                }}
-                className="flex h-8 w-full items-center rounded-aw px-2 text-left text-[13px] text-muted hover:bg-surface-2"
-              >
-                + New workspace
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  clearStash();
-                  resetAnalytics();
-                  sb.auth.signOut();
-                }}
-                className="flex h-8 w-full items-center rounded-aw px-2 text-left text-[13px] text-muted hover:bg-surface-2"
-              >
-                Sign out
-              </button>
             </div>
-          </Pop>
-        ) : null}
-      </div>
-
-      <nav className={`${menu ? "flex" : "hidden"} mt-2 flex-col gap-0.5 md:flex`} aria-label="Modules">
-        <button
-          type="button"
-          className="aw-side-new"
-          onClick={() => {
-            setMenu(false);
-            z.newChat();
-            onPage("zippie");
-          }}
-        >
-          <NavIcon name="plus" />
-          New chat
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setMenu(false);
-            onPage("zippie");
-          }}
-          aria-current={homeOn ? "page" : undefined}
-          className={`aw-nav-link aw-nav-link--top ${homeOn ? "is-on" : ""}`}
-        >
-          <NavIcon name="home" />
-          <span className="aw-nav-label min-w-0">Zippie Chats</span>
-        </button>
-        {groups.map((g) => {
-          const collapsed = closedGroups.has(g.group);
-          const track = trackOf(g.items[0].id);
-          const locked = Boolean(plan && track && !plan.open[track]);
-          const link = (item: (typeof g.items)[number], top = false) => {
-            const on = page === item.id || Boolean(item.also?.includes(page));
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setMenu(false);
-                  onPage(item.id);
-                }}
-                aria-current={on ? "page" : undefined}
-                className={`aw-nav-link ${top ? "aw-nav-link--top" : ""} ${on ? "is-on" : ""}`}
-              >
-                <NavIcon name={item.icon} />
-                <span className="aw-nav-label min-w-0">{item.label}</span>
-              </button>
-            );
-          };
-          // A group of one page with the group's own name is a plain link, like Reports.
-          if (g.items.length === 1 && g.items[0].label === g.group) return <div key={g.group}>{link(g.items[0], true)}</div>;
-          return (
-            <div key={g.group} className="aw-nav-tree-group">
-              <button
-                type="button"
-                className="aw-nav-group"
-                aria-expanded={!collapsed}
-                onClick={() => setClosedGroups((x) => (x.has(g.group) ? new Set([...x].filter((n) => n !== g.group)) : new Set(x).add(g.group)))}
-              >
-                <NavIcon name={g.icon} />
-                <span>{g.group}</span>
-                {locked ? (
-                  <span className="aw-chip h-4 px-1 text-[10px]" title="On Pro">
-                    Pro
-                  </span>
-                ) : null}
-                <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true" className={`aw-nav-group__caret ${collapsed ? "is-closed" : ""}`}>
-                  <path d="M6 9h12l-6 7z" />
-                </svg>
-              </button>
-              {!collapsed ? <div className="aw-nav-tree">{g.items.map((item) => link(item))}</div> : null}
-            </div>
-          );
-        })}
-      </nav>
-
-      <div className={`${menu ? "flex" : "hidden"} mt-auto flex-col gap-0.5 pt-4 md:flex`}>
-        {plan ? <TaskBar plan={plan} onOpen={() => onPage("billing")} /> : null}
-        {plan && (plan.plan === "trial" || plan.status !== "active") ? (
-          <button type="button" onClick={() => onPage("billing")} className="aw-nav-link text-brand">
-            <span className="flex-1">{plan.status === "past_due" ? "Payment failed" : plan.trialLeft ? `${plan.trialLeft} days of trial left` : plan.plan === "trial" || plan.status !== "active" ? "Pick a plan" : plan.name}</span>
-            <span aria-hidden="true">→</span>
+          ))}
+          <div className="aw-side__label">Workspace</div>
+          <button type="button" onClick={() => pick("settings")} className={`aw-nav-link ${isSettings(p.page) ? "is-on" : ""}`}>
+            <NavIcon name="gear" />
+            Settings
           </button>
-        ) : null}
-        <button
-          type="button"
-          onClick={() => {
-            setMenu(false);
-            onPage("settings");
-          }}
-          aria-current={isSettings(page) ? "page" : undefined}
-          className={`aw-nav-link ${isSettings(page) ? "is-on" : ""}`}
-        >
-          <NavIcon name="gear" />
-          Settings
-        </button>
-      </div>
-    </aside>
+          {tasks ? (
+            <button type="button" onClick={() => pick("billing")} className="aw-nav-link">
+              <NavIcon name="gauge" />
+              {tasks.line}
+            </button>
+          ) : null}
+        </nav>
+      ) : null}
     </>
   );
 }
@@ -1507,9 +1456,9 @@ function PageTitle({ group, label }: { group: string; label: string }) {
     <h1 className="aw-page-title">
       {group && group !== label ? (
         <>
-          <span className="aw-page-title__group">{group}</span>
-          <span className="aw-page-title__sep" aria-hidden="true">
-            /
+          <span className="aw-page-title__group max-sm:hidden">{group}</span>
+          <span className="contents max-sm:hidden">
+            <Slash />
           </span>
         </>
       ) : null}
@@ -1518,18 +1467,149 @@ function PageTitle({ group, label }: { group: string; label: string }) {
   );
 }
 
-/** The page header: where you are, then the brand, period, topic and model pickers. */
+const Slash = () => (
+  <span className="aw-page-title__sep" aria-hidden="true">
+    /
+  </span>
+);
+
+/** The bar over every page: the brand, the section and the page, then what you can do with it. */
 function TopBar(p: {
   title: { group: string; label: string };
-  /** Ask Zippie at the end of the bar. The Writer is Zippie already. */
-  ask: boolean;
-  visibility: boolean;
+  workspace: string;
   brands: Brand[];
   active: Brand | undefined;
   canEdit: boolean;
   onSwitch: (id: string) => void;
   onAdd: () => void;
   onRemove: (b: Brand) => void;
+  /** The list of pages beside the work, when this section has one: a button hides it for more room. */
+  pages?: { hidden: boolean; onToggle: () => void };
+  trial?: { label: string; onOpen: () => void };
+  /** The page's own Download PDF. Pages without one yet print the screen; null shows none. */
+  download?: React.ReactNode;
+  /** Share on Prompts and Competitors, next to Download PDF. */
+  share?: React.ReactNode;
+  /** Ask Zippie at the end of the bar. The Writer is Zippie already. */
+  ask: boolean;
+}) {
+  const settings = p.title.group === "Settings";
+  return (
+    <header className="aw-page-head print:hidden">
+      {p.pages ? (
+        <button
+          type="button"
+          onClick={p.pages.onToggle}
+          className="aw-nav-toggle max-md:hidden"
+          aria-pressed={!p.pages.hidden}
+          aria-label={p.pages.hidden ? "Show the list of pages" : "Hide the list of pages"}
+          title={`${p.pages.hidden ? "Show" : "Hide"} the list of pages (${NAV_KEY})`}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+            <path d="M9.5 4.5v15" />
+          </svg>
+        </button>
+      ) : null}
+      <div className="flex min-w-0 items-center gap-2">
+        {settings ? <span className="truncate text-lead font-semibold text-ink">{p.workspace}</span> : <BrandCrumb {...p} />}
+        <Slash />
+        <PageTitle {...p.title} />
+      </div>
+      <div className="aw-page-head__end">
+        {p.trial ? (
+          <button type="button" className="aw-chip aw-chip--btn aw-chip--brand" onClick={p.trial.onOpen}>
+            {p.trial.label}
+          </button>
+        ) : null}
+        {p.share}
+        {p.download === undefined ? (
+          <Button size="sm" onClick={() => window.print()} title="Download this page as a PDF">
+            Download PDF
+          </Button>
+        ) : (
+          p.download
+        )}
+        {p.ask ? <AskZippie /> : null}
+      </div>
+    </header>
+  );
+}
+
+/** The brand on screen, as the first crumb. It opens the list of brands. */
+function BrandCrumb(p: { brands: Brand[]; active: Brand | undefined; canEdit: boolean; onSwitch: (id: string) => void; onAdd: () => void; onRemove: (b: Brand) => void }) {
+  const menu = useAnchoredPop();
+  return (
+    <>
+      <button
+        type="button"
+        className="aw-crumb"
+        onClick={(e) => {
+          e.stopPropagation();
+          menu.toggle(e.currentTarget);
+        }}
+        onMouseDown={(e) => e.stopPropagation()}
+        aria-expanded={Boolean(menu.anchor)}
+      >
+        {p.active ? <BrandLogo src={p.active.logo} name={p.active.name} size={18} /> : null}
+        <span className="max-w-40 truncate">{p.active?.name ?? "Pick a brand"}</span>
+        <Chevron size={12} />
+      </button>
+      {menu.anchor ? (
+        <Pop anchor={menu.anchor} onClose={menu.close} width={280} label="Brands">
+          {p.brands.map((b) => (
+            <div key={b.id} className="flex items-center gap-1">
+              <button
+                type="button"
+                className={`aw-pop__item min-w-0 flex-1 ${b.id === p.active?.id ? "is-on" : ""}`}
+                aria-current={b.id === p.active?.id ? "true" : undefined}
+                onClick={() => {
+                  p.onSwitch(b.id);
+                  menu.close();
+                }}
+              >
+                <BrandLogo src={b.logo} name={b.name} size={18} />
+                <span className="truncate">{b.name}</span>
+                <span className="ml-auto truncate text-note font-normal text-muted">{b.domain}</span>
+              </button>
+              {p.canEdit ? (
+                <IconButton
+                  size="xs"
+                  label={`Remove ${b.name}`}
+                  onClick={() => {
+                    menu.close();
+                    p.onRemove(b);
+                  }}
+                >
+                  <NavIcon name="x" />
+                </IconButton>
+              ) : null}
+            </div>
+          ))}
+          {p.canEdit ? (
+            <>
+              <div className="my-1 h-px shrink-0 bg-rule-faint" />
+              <button
+                type="button"
+                className="aw-pop__item"
+                onClick={() => {
+                  menu.close();
+                  p.onAdd();
+                }}
+              >
+                <NavIcon name="plus" />
+                Add a brand
+              </button>
+            </>
+          ) : null}
+        </Pop>
+      ) : null}
+    </>
+  );
+}
+
+/** Which results to show: the period, the topic and the model, over the results they change. */
+function Filters(p: {
   days: number;
   onDays: (d: number) => void;
   topics: string[];
@@ -1541,115 +1621,28 @@ function TopBar(p: {
   running: boolean;
   progress: { done: number; total: number };
   hasRuns: boolean;
-  /** The page's own Download PDF. Pages without one yet print the screen; null shows none. */
-  download?: React.ReactNode;
-  /** Share on Prompts and Competitors, next to Download PDF. */
-  share?: React.ReactNode;
 }) {
-  const brandMenu = useAnchoredPop();
-  const pill = "aw-ctl";
   return (
-    <div className="aw-page-head sticky top-0 z-20 bg-paper print:hidden">
-      <PageTitle {...p.title} />
-      <span className="mx-1 hidden h-4 w-px bg-rule sm:block" aria-hidden="true" />
-      <div className="relative">
-        <button
-          type="button"
-          className={pill}
-          onClick={(e) => {
-            e.stopPropagation();
-            brandMenu.toggle(e.currentTarget);
-          }}
-          onMouseDown={(e) => e.stopPropagation()}
-          aria-expanded={Boolean(brandMenu.anchor)}
-        >
-          {p.active ? <BrandLogo src={p.active.logo} name={p.active.name} size={16} /> : null}
-          <span className="max-w-40 truncate">{p.active?.name ?? "Pick a brand"}</span>
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="text-faint">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
-        {brandMenu.anchor ? (
-          <Pop anchor={brandMenu.anchor} onClose={brandMenu.close} width={256} label="Brands">
-            <div className="px-1">
-              {p.brands.map((b) => (
-                <div key={b.id} className="group flex items-center rounded-aw hover:bg-surface-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      p.onSwitch(b.id);
-                      brandMenu.close();
-                    }}
-                    className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-aw px-2 text-left text-[13px] ${b.id === p.active?.id ? "font-medium text-ink" : "text-muted"}`}
-                  >
-                    <BrandLogo src={b.logo} name={b.name} size={18} />
-                    <span className="truncate">{b.name}</span>
-                    <span className="ml-auto truncate text-[12px] text-muted">{b.domain}</span>
-                  </button>
-                  {p.canEdit ? (
-                    <button
-                      type="button"
-                      aria-label={`Remove ${b.name}`}
-                      title={`Remove ${b.name}`}
-                      onClick={() => {
-                        brandMenu.close();
-                        p.onRemove(b);
-                      }}
-                      className="mr-1.5 rounded-none px-1.5 text-[15px] leading-none text-muted hover:text-neg"
-                    >
-                      ×
-                    </button>
-                  ) : null}
-                </div>
-              ))}
-              {p.canEdit ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    brandMenu.close();
-                    p.onAdd();
-                  }}
-                  className="mt-1 flex h-8 w-full items-center rounded-aw border-t border-rule-faint px-2 text-left text-[13px] text-muted hover:bg-surface-2"
-                >
-                  + Add a brand
-                </button>
-              ) : null}
-            </div>
-          </Pop>
-        ) : null}
-      </div>
-      {!p.visibility ? null : (
-        <>
-      <Dropdown label="Time period" value={p.days} onChange={p.onDays} className={pill} options={TIMEFRAMES.map((d) => ({ id: d, label: `Last ${d} days` }))} />
-      <Dropdown label="Topic" value={p.topic} onChange={p.onTopic} className={`${pill} max-w-56`} options={[{ id: "All", label: "All topics" }, ...p.topics.map((t) => ({ id: t, label: t }))]} />
-      <Dropdown label="Model" value={p.model} onChange={p.onModel} className={pill} options={[{ id: "All", label: "All models" }, ...p.models.map((m) => ({ id: m, label: m }))]} />
-        </>
-      )}
-      <div className="ml-auto flex items-center gap-3">
-        {p.share}
-        {p.download === undefined ? (
-          <button type="button" className="aw-ctl" onClick={() => window.print()} title="Download this page as a PDF">
-            Download PDF
-          </button>
-        ) : (
-          p.download
-        )}
-        {!p.visibility ? null : p.running ? (
-          <span className="flex items-center gap-3">
-            <span className="aw-label aw-label--brand">First check running</span>
+    <div className="aw-filterbar print:hidden">
+      <Dropdown label="Time period" value={p.days} onChange={p.onDays} className="aw-dropdown--bar" options={TIMEFRAMES.map((d) => ({ id: d, label: `Last ${d} days` }))} />
+      <Dropdown label="Topic" value={p.topic} onChange={p.onTopic} className="aw-dropdown--bar max-w-56" options={[{ id: "All", label: "All topics" }, ...p.topics.map((t) => ({ id: t, label: t }))]} />
+      <Dropdown label="Model" value={p.model} onChange={p.onModel} className="aw-dropdown--bar" options={[{ id: "All", label: "All models" }, ...p.models.map((m) => ({ id: m, label: m }))]} />
+      <div className="aw-filterbar__end">
+        {p.running ? (
+          <>
+            <span className="aw-label">First check running</span>
             <span className="aw-progress aw-progress--live w-32">
-              <span className="aw-progress__fill block" style={{ width: `${(p.progress.done / Math.max(p.progress.total, 1)) * 100}%` }} />
+              <span className="aw-progress__fill" style={{ width: `${(p.progress.done / Math.max(p.progress.total, 1)) * 100}%` }} />
             </span>
-            <span className="aw-num text-[12px] text-muted">
+            <span className="text-note text-muted tabular-nums">
               {p.progress.done}/{p.progress.total}
             </span>
-          </span>
+          </>
         ) : (
           <span className="aw-live" title="The daily job checks every prompt on every model">
             {p.hasRuns ? "Updates daily" : "First results after the next daily check"}
           </span>
         )}
-        {p.ask ? <AskZippie /> : null}
       </div>
     </div>
   );

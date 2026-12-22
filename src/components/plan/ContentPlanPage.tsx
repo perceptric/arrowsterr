@@ -29,7 +29,7 @@ import { currentSupabase } from "@/lib/supa";
 import type { View } from "@/lib/view";
 import { writeState, type WriteState } from "@/lib/writeFlow";
 import { writerStates, type BriefLite, type DraftLite } from "@/lib/writerLibrary";
-import { EmptyScreen } from "../Drawing";
+import { EmptyScreen } from "../Figure";
 import { DateField, Dropdown } from "../Pickers";
 import { post } from "../research/shared";
 import { Button, ErrorNote, Input, Tabs, TextArea, Thinking, toast } from "../ui";
@@ -112,7 +112,7 @@ export function ContentPlanPage({
     return siteError ? (
       <ErrorNote error={siteError} />
     ) : (
-      <EmptyScreen drawing="globe" title="Add your site first">
+      <EmptyScreen figure="dish" title="Add your site first">
         The plan lists the pages for the brand&apos;s website.
       </EmptyScreen>
     );
@@ -339,7 +339,7 @@ function Plan({
           />
 
           {!items.length ? (
-            <EmptyScreen drawing="calendar" title="No pieces yet">
+            <EmptyScreen figure="lockers" title="No pieces yet">
               Add a piece, or add keywords from Research.
             </EmptyScreen>
           ) : null}
@@ -419,7 +419,7 @@ function Toolbar({
       <Dropdown label="Assignee" value={filter.assignee} options={assigneeOptions} onChange={(v) => onFilter({ ...filter, assignee: v })} className="aw-dropdown--sm" />
       <Dropdown label="Status" value={filter.status} options={statusOptions} onChange={(v) => onFilter({ ...filter, status: v as PlanFilter["status"] })} className="aw-dropdown--sm" />
       {group ? (
-        <span className="flex items-center gap-1.5 text-[12px] text-muted">
+        <span className="flex items-center gap-1.5 text-note text-muted">
           Group by
           <Dropdown label="Group by" value={group} options={GROUPS} onChange={onGroup} className="aw-dropdown--sm" />
         </span>

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { BrandLogo } from "./BrandLogo";
-import { EmptyScreen } from "./Drawing";
+import { EmptyScreen } from "./Figure";
 import { Dropdown } from "./Pickers";
 import { Ga4Report } from "./analytics/Ga4Report";
 import { ga4Properties, GA4_LOGO, GSC_LOGO, propertyName, type Call, type Status } from "./analytics/google";
@@ -181,7 +181,7 @@ function Setup({ status, canEdit, call, brandName, onDone, onClose }: { status: 
   if (!signedIn)
     return (
       <EmptyScreen
-        drawing="chart"
+        figure="terrain"
         title="Google data"
         action={
           <div className="flex flex-col items-center gap-5">
@@ -215,18 +215,18 @@ function Setup({ status, canEdit, call, brandName, onDone, onClose }: { status: 
 
   return (
     <EmptyScreen
-      drawing="chart"
+      figure="terrain"
       title="Google properties"
       action={
         <div className="flex w-full max-w-[560px] flex-col gap-3 text-left">
           <div className="aw-an-account">
             <BrandLogo src={GOOGLE_LOGO} name="Google" size={20} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-medium text-ink">{status.email ?? "Your Google account"}</span>
-              <span className="block text-[12.5px] text-muted">Google account</span>
+              <span className="block truncate text-lead font-medium text-ink">{status.email ?? "Your Google account"}</span>
+              <span className="block text-note text-muted">Google account</span>
             </span>
             {canEdit ? (
-              <button type="button" className="aw-text-link text-[13px]" onClick={signIn} disabled={busy}>
+              <button type="button" className="aw-text-link text-ui" onClick={signIn} disabled={busy}>
                 {busy ? "Opening..." : "Switch"}
               </button>
             ) : null}
@@ -295,7 +295,7 @@ function Picks({ status, call, onDone }: { status: Status; call: Call; onDone: (
 
   const card = (name: string, logo: string, hint: string, l: Loaded, set: typeof setGsc, none: string, open: string) => (
     <div className="aw-an-pick">
-      <span className="flex items-center gap-2 text-[14px] font-medium text-ink">
+      <span className="flex items-center gap-2 text-lead font-medium text-ink">
         <BrandLogo src={logo} name={name} size={20} />
         {name}
       </span>
@@ -311,7 +311,7 @@ function Picks({ status, call, onDone }: { status: Status; call: Call; onDone: (
           </a>
         </span>
       )}
-      <span className="text-[12.5px] text-muted">{hint}</span>
+      <span className="text-note text-muted">{hint}</span>
     </div>
   );
 

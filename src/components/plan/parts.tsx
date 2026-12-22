@@ -10,7 +10,7 @@ import { Zippie } from "../Zippie";
 export type Person = { id: string; name: string };
 export type People = { list: Person[]; name: (id: string | null) => string };
 
-/** Avatar sizes in pixels, as in .aw-plan-av--xs and --sm. */
+/** Avatar sizes in pixels. */
 const AV_XS = 20;
 const AV_SM = 26;
 

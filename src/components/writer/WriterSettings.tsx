@@ -90,7 +90,7 @@ export type WriterSettingsApi = ReturnType<typeof useWriterSettings>;
 
 function SaveState({ api }: { api: WriterSettingsApi }) {
   return (
-    <span className="text-[12px] text-faint" aria-live="polite">
+    <span className="text-note text-faint" aria-live="polite">
       {api.state === "saving" ? "Saving…" : api.state === "saved" ? "Saved" : ""}
     </span>
   );
@@ -296,7 +296,7 @@ export function WriterSkills({ api, canEdit }: { api: WriterSettingsApi; canEdit
           </Group>
         );
       })}
-      <p className="text-[12px] leading-5 text-muted">Whatever you turn on, every edit still passes the fact check, so a skill can change the wording and never the facts, numbers or links.</p>
+      <p className="text-note leading-5 text-muted">Whatever you turn on, every edit still passes the fact check, so a skill can change the wording and never the facts, numbers or links.</p>
     </div>
   );
 }
@@ -336,7 +336,7 @@ export function WriterKnowledge({ api, canEdit }: { api: WriterSettingsApi; canE
             <Icon d={I.link} size={13} /> Add a link
           </Button>
           <input ref={fileInput} type="file" multiple accept={FILE_TYPES} className="hidden" onChange={(e) => (void add.upload(e.target.files), (e.target.value = ""))} />
-          {add.busy ? <span className="text-[12px] text-muted">{add.busy}…</span> : null}
+          {add.busy ? <span className="text-note text-muted">{add.busy}…</span> : null}
         </div>
       ) : null}
       <Group icon={I.doc} title="Workspace pages" count={pages.filter((p) => !s.knowledgeOff.includes(p.id)).length}>
@@ -361,7 +361,7 @@ export function WriterKnowledge({ api, canEdit }: { api: WriterSettingsApi; canE
           </tr>
         )}
       </Group>
-      <p className="text-[12px] leading-5 text-muted">These are the same pages as Zippie&apos;s Knowledge, so Zippie reads them in chats too. Personal pages stay with their owner, and the writer doesn&apos;t read them.</p>
+      <p className="text-note leading-5 text-muted">These are the same pages as Zippie&apos;s Knowledge, so Zippie reads them in chats too. Personal pages stay with their owner, and the writer doesn&apos;t read them.</p>
       {doc ? (
         <SidePanel
           title={doc.name || "Untitled"}
@@ -369,7 +369,7 @@ export function WriterKnowledge({ api, canEdit }: { api: WriterSettingsApi; canE
           onClose={() => setOpen("")}
           footer={
             <div className="flex w-full items-center gap-2">
-              <span className="flex-1 text-[12px] text-muted">{s.knowledgeOff.includes(doc.id) ? "The writer doesn't read this page." : "The writer reads this page."}</span>
+              <span className="flex-1 text-note text-muted">{s.knowledgeOff.includes(doc.id) ? "The writer doesn't read this page." : "The writer reads this page."}</span>
             </div>
           }
         >

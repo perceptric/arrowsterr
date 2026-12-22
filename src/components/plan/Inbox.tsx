@@ -17,7 +17,8 @@ const POLL_MS = 60_000;
 const BADGE_MAX = 9;
 const POP_WIDTH = 340;
 
-export function Inbox({ sb, workspaceId, onOpen }: { sb: SupabaseClient; workspaceId: string; onOpen: () => void }) {
+/** `rail`: as a tile with its name, in the rail. */
+export function Inbox({ sb, workspaceId, onOpen, rail = false }: { sb: SupabaseClient; workspaceId: string; onOpen: () => void; rail?: boolean }) {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const pop = useAnchoredPop();
@@ -50,7 +51,7 @@ export function Inbox({ sb, workspaceId, onOpen }: { sb: SupabaseClient; workspa
     <>
       <button
         type="button"
-        className="aw-nav-toggle relative inline-flex"
+        className={rail ? "aw-rail__item" : "aw-iconbtn relative"}
         aria-label={fresh.length ? `Inbox, ${fresh.length} new` : "Inbox"}
         title="Inbox"
         aria-expanded={Boolean(pop.anchor)}
@@ -60,8 +61,11 @@ export function Inbox({ sb, workspaceId, onOpen }: { sb: SupabaseClient; workspa
           pop.toggle(e.currentTarget);
         }}
       >
-        <PlanIcon name="bell" />
-        {fresh.length ? <span className="aw-plan-badge absolute -top-1 -right-1">{fresh.length > BADGE_MAX ? `${BADGE_MAX}+` : fresh.length}</span> : null}
+        <span className={rail ? "aw-rail__tile" : "contents"}>
+          <PlanIcon name="bell" />
+          {fresh.length ? <span className="aw-plan-badge absolute -top-1 -right-1">{fresh.length > BADGE_MAX ? `${BADGE_MAX}+` : fresh.length}</span> : null}
+        </span>
+        {rail ? "Inbox" : null}
       </button>
       {pop.anchor ? (
         <Pop anchor={pop.anchor} onClose={pop.close} width={POP_WIDTH} label="Inbox">
@@ -79,7 +83,7 @@ export function Inbox({ sb, workspaceId, onOpen }: { sb: SupabaseClient; workspa
                 <button key={a.id} type="button" className={`aw-plan-inbox__item ${a.read_at ? "" : "is-new"}`} onClick={() => open(a)}>
                   <span className="aw-plan-inbox__dot" aria-hidden="true" />
                   <span className="min-w-0 flex-1">{a.text}</span>
-                  <span className="shrink-0 text-[12px] font-normal text-faint">{ago(a.created_at, now)}</span>
+                  <span className="shrink-0 text-note font-normal text-faint">{ago(a.created_at, now)}</span>
                 </button>
               ))
             ) : (

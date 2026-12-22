@@ -48,7 +48,7 @@ function noteOf(r: Row): string {
   return "";
 }
 
-export function DraftsList({ sb, auth, site, brandId, canEdit, onOpen }: { sb: SupabaseClient; auth: RunAuth; site: Site; brandId: string; canEdit: boolean; onOpen: (open: LibraryOpen) => void }) {
+export function DraftsList({ sb, auth, site, brandId, canEdit, onOpen, tabs }: { sb: SupabaseClient; auth: RunAuth; site: Site; brandId: string; canEdit: boolean; onOpen: (open: LibraryOpen) => void; tabs?: React.ReactNode }) {
   const [topics, setTopics] = useStash<Topic[] | null>(`library:${brandId}:topics`, null);
   const [docs, setDocs] = useState<Map<string, DocLite>>(new Map());
   const [filter, setFilter] = useStash<Filter>(`library:${brandId}:filter`, "all");
@@ -97,15 +97,16 @@ export function DraftsList({ sb, auth, site, brandId, canEdit, onOpen }: { sb: S
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="aw-h2">Drafts</h1>
+          <h1 className="aw-h2">Content plan</h1>
           <p className="aw-small">Zippie writes every article for {site.domain}. Each one arrives ready to publish.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Input type="search" aria-label="Search drafts" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} className="w-56" />
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          <Input type="search" aria-label="Search drafts" placeholder="Search" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full sm:w-56" />
           <AddContent auth={auth} brandId={brandId} canEdit={canEdit} onAdded={(id) => (id ? onOpen({ kind: "doc", id }) : void load())} />
           <NewDraft auth={auth} siteId={site.id} canEdit={canEdit} primary onStarted={(id) => onOpen({ kind: "piece", id })} />
         </div>
       </header>
+      {tabs}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Seg
@@ -122,7 +123,7 @@ export function DraftsList({ sb, auth, site, brandId, canEdit, onOpen }: { sb: S
           }))}
         />
         {writing > 0 ? (
-          <span className="flex items-center gap-2 text-[12px] text-muted" role="status">
+          <span className="flex items-center gap-2 text-note text-muted" role="status">
             <span className="aw-spin" aria-hidden="true" />
             Writing {writing} {writing === 1 ? "article" : "articles"}
           </span>
@@ -135,7 +136,7 @@ export function DraftsList({ sb, auth, site, brandId, canEdit, onOpen }: { sb: S
       <Card>
         {shown.length ? (
           <div className="overflow-x-auto">
-            <table className="aw-table min-w-[760px]">
+            <table className="aw-table min-w-[640px]">
               <thead>
                 <tr>
                   <th scope="col" className="w-[46%]">

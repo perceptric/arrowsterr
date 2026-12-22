@@ -9,7 +9,7 @@ import { savedPlanPick, savePlanPick } from "@/lib/planPick";
 import type { RunAuth } from "@/lib/runner";
 import { IntervalSwitch, PlanGrid, type Choice } from "./PlanGrid";
 import { post } from "./research/shared";
-import { Button, ErrorNote, Meter } from "./ui";
+import { Button, buttonClass, ErrorNote, Meter } from "./ui";
 import { errorText } from "@/lib/errors";
 
 export const SALES = "mailto:sales@arrowsterr.com?subject=Arrowsterr%20Enterprise";
@@ -113,7 +113,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
   const button = (id: PlanId, choice: Choice | null) => {
     if (id === "enterprise" || !choice)
       return (
-        <a href={SALES} className="aw-btn aw-btn--block bg-white text-ink">
+        <a href={SALES} className={buttonClass("secondary", "md", true)}>
           Talk to us
         </a>
       );
@@ -146,8 +146,8 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-[14px] text-muted">Your plan, tasks and invoices.</p>
+      <div className="-mt-4 flex flex-wrap items-center justify-between gap-4">
+        <p className="text-lead text-muted">Your plan, tasks and invoices.</p>
         {plan?.customer && isAdmin ? (
           <Button
             variant="secondary"
@@ -159,7 +159,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
         ) : null}
       </div>
       {error ? <ErrorNote error={error} onRetry={plan ? undefined : () => (setError(""), void load())} /> : null}
-      {notice ? <p className="aw-callout text-[15px]">{notice}</p> : null}
+      {notice ? <p className="aw-callout text-read">{notice}</p> : null}
 
       {plan ? (
         <section className="flex flex-col gap-3">
@@ -175,7 +175,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
             {plan.cancelAt ? <span className="aw-small">Ends {date(plan.cancelAt)}</span> : plan.periodEnd && paying ? <span className="aw-small">Renews {date(plan.periodEnd)}</span> : null}
           </div>
           {plan.plan === "foundation" && plan.track ? (
-            <p className="text-[14px] text-muted">
+            <p className="text-lead text-muted">
               Your Starter plan, at its earlier price, opens <strong>{TRACKS[plan.track].label}</strong>. Choose Starter again below to get both toolsets, the Agentic Writer and MCP, or tick one toolset for a lower price.
             </p>
           ) : null}
@@ -185,10 +185,10 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
               .map((a) => (
                 <Meter key={a.metric} label="Tasks this month" used={a.used} limit={a.limit} />
               ))}
-            <div className="aw-frame flex flex-col justify-center gap-1 px-4 py-3">
-              <span className="aw-label">Task packs</span>
-              <span className="aw-num text-[22px] text-ink">{plan.credits.toLocaleString("en-US")}</span>
-              <span className="text-[12px] text-muted">Used after the month&apos;s tasks. Never expire.</span>
+            <div className="aw-card-stat">
+              <span className="aw-small">Task packs</span>
+              <span className="aw-num">{plan.credits.toLocaleString("en-US")}</span>
+              <span className="text-note text-muted">Used after the month&apos;s tasks. Never expire.</span>
             </div>
             {plan.allowances
               .filter((a) => a.metric === "checknow" && a.limit > 0)
@@ -202,22 +202,22 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h2 className="aw-h4 mb-0">Task packs</h2>
-          <p className="text-[14px] text-muted">Ran out of tasks? Top up any time. Pack tasks never expire. Tracking your prompts never uses tasks.</p>
+          <p className="text-lead text-muted">Ran out of tasks? Top up any time. Pack tasks never expire. Tracking your prompts never uses tasks.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           {TASK_PACKS.map((p) => (
             <div key={p.id} className="aw-frame flex flex-col gap-3 p-5">
-              <span className="aw-num text-[26px] text-ink">{p.tasks.toLocaleString("en-US")} tasks</span>
-              <span className="text-[14px] text-muted">
+              <span className="aw-num text-title font-semibold text-ink">{p.tasks.toLocaleString("en-US")} tasks</span>
+              <span className="text-lead text-muted">
                 ${p.price} · ${((p.price / p.tasks) * 1000).toFixed(2)} per 1,000
               </span>
-              <Button variant="primary" size="sm" className="self-start" disabled={!isAdmin || busy !== null} title={isAdmin ? undefined : "Ask an admin"} onClick={() => act(p.id, () => buyPack(auth, p.id))}>
+              <Button size="sm" className="self-start" disabled={!isAdmin || busy !== null} title={isAdmin ? undefined : "Ask an admin"} onClick={() => act(p.id, () => buyPack(auth, p.id))}>
                 {busy === p.id ? "Opening..." : "Buy"}
               </Button>
             </div>
           ))}
         </div>
-        <details className="aw-frame px-5 py-3 text-[14px]">
+        <details className="aw-frame px-5 py-3 text-lead">
           <summary className="cursor-pointer font-medium text-ink">Task costs</summary>
           <ul className="mt-3 grid gap-1.5 sm:grid-cols-2 text-muted">
             {[
@@ -237,7 +237,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-[13px] text-muted">Tracking prompts and publishing use no tasks.</p>
+          <p className="mt-3 text-ui text-muted">Tracking prompts and publishing use no tasks.</p>
         </details>
       </section>
 
@@ -246,7 +246,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
           <h2 className="aw-h4 mb-0">Plans</h2>
           <IntervalSwitch value={cycle} onChange={setCycle} />
         </div>
-        {plan && start ? <p className="text-[14px] text-muted">You picked {PLANS[start.plan].name} before you signed up, so its card is ready for you.</p> : null}
+        {plan && start ? <p className="text-lead text-muted">You picked {PLANS[start.plan].name} before you signed up, so its card is ready for you.</p> : null}
         {plan ? <PlanGrid key={current ? `${current.plan}-${current.mix}-${current.tasks}-${current.prompts}` : "new"} interval={cycle} current={current} start={start} action={button} /> : null}
       </section>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyScreen } from "./Drawing";
+import { EmptyScreen } from "./Figure";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { Dropdown } from "./Pickers";
@@ -19,7 +19,7 @@ const slug = (s: string) =>
 
 function Status({ error, saved }: { error: string; saved: string }) {
   if (error) return <ErrorNote error={error} />;
-  if (saved) return <p className="aw-callout text-[15px]">{saved}</p>;
+  if (saved) return <p className="aw-callout text-read">{saved}</p>;
   return null;
 }
 
@@ -153,7 +153,7 @@ export function ExportsSettings({ sb, ws, brands, onBrand }: { sb: SupabaseClien
             </label>
             <button
               type="button"
-              className="aw-text-link text-[13px]"
+              className="aw-text-link text-ui"
               onClick={() => downloadCsv("prompts-template.csv", ["prompt", "topic"], [["What is the best tool for tracking AI visibility?", "AI visibility"]])}
             >
               Get a template
@@ -353,7 +353,7 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
   return (
     <div className="flex max-w-4xl flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
-        <p className="text-[15px] text-muted">The last 50 things Arrowsterr ran for this workspace.</p>
+        <p className="text-read text-muted">The last 50 things Arrowsterr ran for this workspace.</p>
         <BusyButton className="aw-btn aw-btn--secondary aw-btn--sm" onClick={load} done={null}>
           Refresh
         </BusyButton>
@@ -362,7 +362,7 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
       {list === null ? (
         <SkeletonRows rows={6} cols={4} />
       ) : !list.length ? (
-        <EmptyScreen drawing="gears" title="No actions yet" fill={false}>
+        <EmptyScreen figure="elevator" title="No actions yet" fill={false}>
           Checks, plan builds and drafts show up here.
         </EmptyScreen>
       ) : (
@@ -381,7 +381,7 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
                   <td>
                     <div className="line-clamp-2 text-ink">{a.what}</div>
                     {a.detail ? <div className="aw-small">{a.detail}</div> : null}
-                    {a.status === "failed" && a.error ? <div className="text-[12px] text-neg">{errorText(a.error)}</div> : null}
+                    {a.status === "failed" && a.error ? <div className="text-note text-neg">{errorText(a.error)}</div> : null}
                   </td>
                   <td className="whitespace-nowrap">
                     <span className={`aw-tag ${STATUS[a.status]?.tone ?? ""}`}>{STATUS[a.status]?.label ?? a.status}</span>

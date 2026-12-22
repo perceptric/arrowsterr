@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fileLine, PDF_PAGES } from "@/lib/pdf/pages";
 import type { ReportLimits } from "@/lib/plans";
 import type { RunAuth } from "@/lib/runner";
-import { EmptyScreen } from "../Drawing";
+import { EmptyScreen } from "../Figure";
 import { Button, ErrorNote, Seg, Thinking } from "../ui";
 import { Confirm } from "../Dialogs";
 import { LinksTab } from "./LinksTab";
@@ -118,7 +118,7 @@ function Downloads({ sb, auth, brands, canEdit }: { sb: SupabaseClient; auth: Ru
     <>
       {error ? <ErrorNote error={error} /> : null}
       {!files.length ? (
-        <EmptyScreen drawing="reports" title="PDF downloads" fill={false}>
+        <EmptyScreen figure="chart" title="PDF downloads" fill={false}>
           Download a PDF from any page and it shows up here.
         </EmptyScreen>
       ) : (
@@ -142,9 +142,9 @@ function Downloads({ sb, auth, brands, canEdit }: { sb: SupabaseClient; auth: Ru
                     {f.source === "schedule" ? <span className="aw-tag aw-tag--muted ml-2 align-middle">Scheduled</span> : null}
                   </td>
                   <td>{brandName(f.brand_id)}</td>
-                  <td className="aw-num text-[13px]">{fileLine(f.page, f.params ?? {})}</td>
+                  <td className="aw-num text-ui">{fileLine(f.page, f.params ?? {})}</td>
                   <td>{f.design === "brand" ? "Brand Kit" : "Arrowsterr"}</td>
-                  <td className="text-[13px] text-muted">{when(f.created_at)}</td>
+                  <td className="text-ui text-muted">{when(f.created_at)}</td>
                   <td className="text-right">
                     <span className="inline-flex items-center gap-2">
                       {f.status === "ready" ? (

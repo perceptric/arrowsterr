@@ -219,12 +219,12 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
     <label className="flex flex-col gap-1.5">
       <span className="flex items-center justify-between">
         <span className="aw-label">{label}</span>
-        <span className="text-[11px] text-muted">{hint}</span>
+        <span className="text-tiny text-muted">{hint}</span>
       </span>
       {area ? (
-        <textarea value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} rows={id === "schema" ? 5 : 3} className="aw-textarea text-[13px]" />
+        <textarea value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} rows={id === "schema" ? 5 : 3} className="aw-textarea text-ui" />
       ) : (
-        <input value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} className="aw-input py-2 text-[14px]" />
+        <input value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} className="aw-input py-2 text-lead" />
       )}
     </label>
   );
@@ -327,7 +327,7 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
           </>
         }
       >
-        {done.url ? <p className="text-[14px] wrap-anywhere text-muted">{done.url}</p> : null}
+        {done.url ? <p className="text-lead wrap-anywhere text-muted">{done.url}</p> : null}
         {warnings.map((w) => (
           <ErrorNote key={w} error={w} />
         ))}
@@ -361,18 +361,18 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
           <div className="flex flex-col gap-2 border-y border-rule-faint py-3">
             <span className="flex flex-wrap items-center gap-2">
               {state ? <span className={`aw-tag ${state.tone}`}>{state.label}</span> : null}
-              {pub.status === "future" && pub.scheduledFor ? <span className="text-[13px] text-ink">{when(pub.scheduledFor)}</span> : null}
+              {pub.status === "future" && pub.scheduledFor ? <span className="text-ui text-ink">{when(pub.scheduledFor)}</span> : null}
               {pub.edited && !gone ? <span className="aw-tag aw-tag--warn">Edited in WordPress</span> : null}
               <Button variant="secondary" size="sm" className="ml-auto" disabled={syncing} onClick={() => void sync()}>
                 {syncing ? "Syncing..." : "Sync"}
               </Button>
             </span>
             {pub.url && !gone ? (
-              <a href={pub.url} target="_blank" rel="noopener noreferrer" className="text-[13px] wrap-anywhere">
+              <a href={pub.url} target="_blank" rel="noopener noreferrer" className="text-ui wrap-anywhere">
                 {pub.url}
               </a>
             ) : null}
-            {pub.syncedAt ? <span className="text-[12px] text-muted">Synced {when(pub.syncedAt)}</span> : null}
+            {pub.syncedAt ? <span className="text-note text-muted">Synced {when(pub.syncedAt)}</span> : null}
             {pub.syncError ? <ErrorNote error={pub.syncError} /> : null}
           </div>
         ) : null}
@@ -384,15 +384,15 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
               ) : before.scheduledFor ? (
                 <>
                   <span className="aw-tag aw-tag--warn">Scheduled</span>
-                  <span className="text-[13px] text-ink">{when(before.scheduledFor)}</span>
+                  <span className="text-ui text-ink">{when(before.scheduledFor)}</span>
                 </>
               ) : (
                 <span className="aw-tag aw-tag--muted">Draft</span>
               )}
-              <span className="text-[12px] text-muted">Sent {when(before.at)}</span>
+              <span className="text-note text-muted">Sent {when(before.at)}</span>
             </span>
             {before.url ? (
-              <a href={before.url} target="_blank" rel="noopener noreferrer" className="text-[13px] wrap-anywhere">
+              <a href={before.url} target="_blank" rel="noopener noreferrer" className="text-ui wrap-anywhere">
                 {before.url}
               </a>
             ) : null}
@@ -441,7 +441,7 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
       {field("schema", "Schema (JSON-LD)", f.schema ? "Added to the post" : "Optional", true)}
       {siteError ? <ErrorNote error={siteError} /> : null}
       {wp && site && hasModules && !site.plugin?.current ? (
-        <div className="aw-callout flex flex-col gap-2 text-[13px]">
+        <div className="aw-callout flex flex-col gap-2 text-ui">
           <span>{site.plugin ? `Arrowsterr Connector ${site.plugin.version} is out of date.` : "Arrowsterr Connector is not installed."} Modules publish at a fixed height without version 1.1.</span>
           <a href="/downloads/arrowsterr-connector.zip" download className={`${buttonClass("secondary", "sm")} self-start`}>
             Download the plugin

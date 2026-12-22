@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chatSkill, matchSkills, type Skill } from "@/lib/skills/format";
 import { GROUPS } from "@/lib/skills/defs/shared";
+import { figureOf } from "@/lib/skillFigures";
+import { Figure } from "../Figure";
 import { Chip } from "../ui";
 import { FILE_TYPES, goTo, I, Icon, readFile } from "./Cards";
 import { ConnectionsButton } from "./Connections";
@@ -152,6 +154,9 @@ export function Composer({
               </div>
               {sel ? (
                 <div className="zp-slash__prev">
+                  <div className="aw-fig-panel">
+                    <Figure name={figureOf(sel)} play />
+                  </div>
                   <b>{sel.title}</b>
                   <span className="flex flex-wrap gap-1">
                     <span className="aw-tag">{SPEED[sel.speed]}</span>
@@ -184,7 +189,7 @@ export function Composer({
                 </button>
               </span>
             ))}
-            {fileError ? <span className="self-center text-[12px] text-neg">{fileError}</span> : null}
+            {fileError ? <span className="self-center text-note text-neg">{fileError}</span> : null}
             {skill ? (
               <span className="zp-chip zp-chip--skill">
                 <Icon d={I.box} size={12} />

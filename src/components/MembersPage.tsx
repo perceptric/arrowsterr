@@ -127,7 +127,7 @@ export function MembersPage({
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       {error ? <ErrorNote error={error} /> : null}
-      {saved ? <p className="aw-callout text-[15px]">{saved}</p> : null}
+      {saved ? <p className="aw-callout text-read">{saved}</p> : null}
 
       {section === "workspace" ? (
         <>
@@ -153,7 +153,7 @@ export function MembersPage({
             </Button>
           </form>
         ) : (
-          <p id="ws-name" className="text-[16px] text-ink">
+          <p id="ws-name" className="text-read text-ink">
             {ws.name}
           </p>
         )}
@@ -185,7 +185,7 @@ export function MembersPage({
               {ws.avatar ? (
                 <button
                   type="button"
-                  className="aw-text-link text-[13px]"
+                  className="aw-text-link text-ui"
                   onClick={() =>
                     act(async () => {
                       await setWorkspaceAvatar(sb, ws.id, null);
@@ -220,7 +220,7 @@ export function MembersPage({
         <h2 className="aw-h4">
           Members
           {plan && members ? (
-            <span className="aw-num ml-2 text-[14px] font-normal text-muted">
+            <span className="aw-num ml-2 text-lead font-normal text-muted">
               {members.length + invites.length} of {plan.limits.seats} seats
             </span>
           ) : null}
@@ -324,11 +324,11 @@ export function MembersPage({
             </Button>
           </form>
           {made ? (
-            <div className="aw-callout flex flex-col gap-3 text-[15px]">
+            <div className="aw-callout flex flex-col gap-3 text-read">
               <span>
                 Send this link to {made.email}. They sign in or create an account with that email to join as {label(made.role)}.
               </span>
-              <code className="break-all text-[13px]">{inviteLink(made.token)}</code>
+              <code className="break-all text-ui">{inviteLink(made.token)}</code>
               <div>
                 <CopyButton text={inviteLink(made.token)} />
               </div>
@@ -381,7 +381,7 @@ export function MembersPage({
         <h2 className="aw-h4">Roles</h2>
         <ul className="aw-list aw-list--tight">
           {ROLES.map((r) => (
-            <li key={r.id} className="text-[15px]">
+            <li key={r.id} className="text-read">
               <strong>{r.label}:</strong> {r.can}
             </li>
           ))}

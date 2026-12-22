@@ -50,7 +50,7 @@ export function WriteButton({ state, busy, canEdit, onAct, onOpen }: { state: Wr
     <span className="aw-rowact flex items-center gap-1">
       {s.kind === "busy" ? (
         // The cell names the next step; while the writer works there's none, so it shows progress and the step on hover.
-        <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] text-muted" title={s.label} role="status">
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-note text-muted" title={s.label} role="status">
           <span className="aw-spin" aria-hidden="true" />
           Working
         </span>

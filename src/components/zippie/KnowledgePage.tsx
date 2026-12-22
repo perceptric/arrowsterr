@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { askConfirm, askText } from "@/components/Dialogs";
-import { EmptyNote } from "../Drawing";
+import { EmptyNote } from "../Figure";
 import { Markdown } from "../Markdown";
 import { FILE_TYPES, goTo, I, Icon, readFile } from "./Cards";
 import { useZippie, type KnowledgeRow } from "./ZippieContext";
@@ -76,7 +76,7 @@ export function KnowledgePanel() {
                 <Icon d={d.kind === "url" ? I.link : d.kind === "file" ? I.file : I.doc} size={15} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="wrap-break-word">{d.name || "Untitled"}</span>
-                  <span className="text-[11.5px] font-normal text-faint">Edited {ago(d.updated_at ?? d.created_at)}</span>
+                  <span className="text-tiny font-normal text-faint">Edited {ago(d.updated_at ?? d.created_at)}</span>
                 </span>
               </button>
             ))}
@@ -172,7 +172,7 @@ export function KnowledgePage() {
               <Icon d={d.kind === "url" ? I.link : d.kind === "file" ? I.file : I.doc} size={15} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="wrap-break-word">{d.name || "Untitled"}</span>
-                <span className="text-[11.5px] font-normal text-faint">Edited {ago(d.updated_at ?? d.created_at)}</span>
+                <span className="text-tiny font-normal text-faint">Edited {ago(d.updated_at ?? d.created_at)}</span>
               </span>
             </button>
           ))
@@ -197,17 +197,17 @@ export function KnowledgePage() {
         </div>
         {group("workspace", "Workspace")}
         {group("personal", "Personal")}
-        <p className="px-2 pt-4 text-[12px] text-faint">Zippie reads every page, and the writer reads the team pages that are on in Writer › Knowledge. {Math.round(total / 1000).toLocaleString("en-US")}K characters.</p>
+        <p className="px-2 pt-4 text-note text-faint">Zippie reads every page, and the writer reads the team pages that are on in Writer › Knowledge. {Math.round(total / 1000).toLocaleString("en-US")}K characters.</p>
       </aside>
       <section className="zp-pane">
-        {busy ? <p className="mx-6 mt-4 text-[13px] text-muted">{busy}...</p> : null}
+        {busy ? <p className="mx-6 mt-4 text-ui text-muted">{busy}...</p> : null}
         {error ? <ErrorNote error={error} className="mx-6 mt-4" /> : null}
         {current ? (
           <KnowledgeDoc key={current.id} doc={current} onDeleted={() => (z.reloadLib(), open(""))} />
         ) : (
           <div className="zp-pane__in">
             <EmptyNote
-              drawing="files"
+              figure="riffle"
               action={
                 z.canEdit ? (
                   <BusyButton className="aw-btn aw-btn--primary" onClick={() => create("workspace")} done={null}>
@@ -269,8 +269,8 @@ export function KnowledgeDoc({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted:
     <div className="zp-pane__in">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`aw-tag ${doc.scope === "workspace" ? "aw-tag--brand" : ""}`}>{doc.scope === "workspace" ? "Shared with the team" : "Only you"}</span>
-        {doc.source ? <span className="text-[12px] text-muted wrap-anywhere">{doc.kind === "url" ? doc.source : `From ${doc.source}`}</span> : null}
-        <span className="text-[12px] text-faint">{state}</span>
+        {doc.source ? <span className="text-note text-muted wrap-anywhere">{doc.kind === "url" ? doc.source : `From ${doc.source}`}</span> : null}
+        <span className="text-note text-faint">{state}</span>
         <span className="ml-auto flex items-center gap-2">
           {editable ? (
             <span className="aw-seg aw-seg--sm">
@@ -317,7 +317,7 @@ export function KnowledgeDoc({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted:
       {error ? <ErrorNote error={error} className="mt-2" /> : null}
       <div className="zp-filebox">
         {body === null ? (
-          <p className="px-5 py-4 text-[13px] text-muted">Opening...</p>
+          <p className="px-5 py-4 text-ui text-muted">Opening...</p>
         ) : editable && mode === "edit" ? (
           <textarea
             value={body}

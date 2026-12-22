@@ -578,7 +578,7 @@ export function ReportTable<R extends { children?: R[] }>({ cols, rows, rowKey, 
         <span className="aw-rep-tools__count aw-num">{q.trim() || filters.length ? `${kept.length.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} rows` : `${rows.length.toLocaleString("en-US")} ${rows.length === 1 ? "row" : "rows"}`}</span>
       </div>
       <div className="overflow-x-auto">
-        <table className="aw-table aw-table--keep">
+        <table className="aw-table">
           <thead>
             <tr>
               {cols.map((c, k) =>
@@ -770,7 +770,7 @@ export function usePageActions({ view, sb, auth, canEdit }: { view: View; sb: Su
       {notice ? (
         <div className="aw-callout flex items-center justify-between gap-3">
           <span>{notice}</span>
-          <button type="button" className="aw-text-link text-[13px]" onClick={() => setNotice("")}>
+          <button type="button" className="aw-text-link text-ui" onClick={() => setNotice("")}>
             Close
           </button>
         </div>

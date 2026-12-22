@@ -184,7 +184,7 @@ export function PlanProgress({
         </div>
         <ol className="flex flex-col gap-2">
           {STEPS.map((s, i) => (
-            <li key={s} className={`flex items-center gap-3 text-[14px] ${i < at ? "text-ink" : i === at ? "font-medium text-brand" : "text-muted"}`}>
+            <li key={s} className={`flex items-center gap-3 text-lead ${i < at ? "text-ink" : i === at ? "font-medium text-brand" : "text-muted"}`}>
               <span className="w-5 text-center" aria-hidden="true">
                 {i < at ? "✓" : i === at ? "●" : "○"}
               </span>

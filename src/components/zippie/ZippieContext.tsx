@@ -236,7 +236,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
       setBusy(true);
       const skill = skillKey ? lib.skills.find((s) => s.key === skillKey) : null;
       const at = opts.here === false ? null : here;
-      const reply: Msg = { id: `a${Date.now()}`, role: "assistant", text: "", tools: [], cards: [], working: skill ? `Using ${skill.title}` : "Thinking" };
+      const reply: Msg = { id: `a${Date.now()}`, role: "assistant", text: "", tools: [], cards: [], working: skill ? "Reading the skill" : "Thinking", run: skill ? { title: skill.title, slug: skill.slug } : undefined };
       const files = opts.files ?? [];
       const shown = files.length ? `${message}\n\nAttached: ${files.map((f) => f.name).join(", ")}` : message;
       setMessages((m) => [...m, { id: `u${Date.now()}`, role: "user", text: shown, sent: message, files: files.length ? files : undefined, tools: [], cards: [], skill: skill?.title, context: at && !onZippiePage ? at.page : undefined }, reply]);
@@ -271,7 +271,10 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
             else if (e.type === "text") patch((m) => ({ ...m, text: m.text + e.text, working: undefined }));
             else if (e.type === "tool") patch((m) => ({ ...m, working: e.label, text: m.text && !m.text.endsWith("\n\n") ? m.text + "\n\n" : m.text }));
             else if (e.type === "tool_done") patch((m) => ({ ...m, tools: e.name === "use_skill" ? m.tools : [...m.tools, e.name], working: "Thinking" }));
-            else if (e.type === "skill") patch((m) => ({ ...m, skill: e.title }));
+            else if (e.type === "skill") {
+              const used = lib.skills.find((s) => s.title === e.title);
+              patch((m) => ({ ...m, skill: e.title, run: { title: e.title, slug: used?.slug ?? "" } }));
+            }
             else if (e.type === "changeset") patch((m) => ({ ...m, cards: [...m.cards, { kind: "changeset", id: e.id }] }));
             else if (e.type === "setup") patch((m) => ({ ...m, cards: [...m.cards, { kind: "setup", id: e.id }] }));
             else if (e.type === "proposal") patch((m) => ({ ...m, cards: [...m.cards, { kind: "proposal", id: `p${Date.now()}${m.cards.length}`, proposal: e.proposal }] }));
