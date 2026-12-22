@@ -292,7 +292,7 @@ export function ListPicture({ title, count, rows, least = 6 }: { title: string; 
       <div className="flex items-center gap-3 px-7 pt-7 pb-5">
         <Mark brand={b} size={36} />
         <span className="flex min-w-0 flex-col">
-          <b className="text-[16px] leading-6 font-semibold wrap-anywhere text-ink">{title}</b>
+          <b className="text-[16px] leading-6 font-semibold wrap-anywhere text-ink">{title || b.name}</b>
           {count ? <span className="text-[13px] text-muted">{count}</span> : null}
         </span>
       </div>

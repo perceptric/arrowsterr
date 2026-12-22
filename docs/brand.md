@@ -8,7 +8,7 @@ v11 (December 2026) rebuilt the system on the model of Omniscient's: one token s
 1. **Clarity first.** Labels say what a number is. Units sit next to the number.
 2. **Numbers lead.** A screen opens with its key numbers, then the detail. A number shows its change when there is a previous value.
 3. **Signal Blue is the one accent.** It marks the primary button, the picked thing, focus and your brand in charts. If two things are blue and only one is the point, make the other gray.
-4. **Depth comes from rings.** Raised things (the page, cards, menus, dialogs) carry a soft 1px ring shadow, never a border or a dark frame.
+4. **Depth comes from rings.** Raised things (the page, cards, menus, side panels) carry a soft 1px ring shadow, never a border or a dark frame.
 5. **Color means status.** Green, amber and red only mark good, watch and bad. Everything else is white, gray and ink.
 6. **Explain once.** A tool explains itself on its first screen. Working screens hold labels, buttons and real errors only.
 
@@ -33,7 +33,7 @@ Write like the Navigator: the friend in the passenger seat with the map open. Ca
 | Body text | `--body` | `body` | #3F4250 |
 | Labels, captions, metadata | `--muted` | `muted` | #5E6270 |
 | Placeholders, disabled | `--faint` | `faint` | #8B8F9C |
-| Panels, cards, menus, dialogs | `--panel` | `paper` | #FFFFFF |
+| Panels, cards, menus, setup pages | `--panel` | `paper` | #FFFFFF |
 | The app shell | `--canvas` | | #FBFBFC |
 | Hover, bands, wells | `--soft` | `surface-2` | #F6F7F9 |
 | Pressed | `--pressed` | | #EEF0F4 |
@@ -58,7 +58,8 @@ Inter for every word. Geist Mono only for code and ids. The app's root size is 1
 |---|---|---|---|---|
 | `h1.aw-h2` | 26px | 600 | −0.03em | Page titles |
 | `aw-h2` | 20px | 600 | −0.025em | Section titles, empty states |
-| `aw-h3` | 18px | 600 | −0.02em | Dialog and panel titles |
+| `aw-wiz__title` | 30px (26px on phones) | 600 | −0.03em | The question on a setup page |
+| `aw-h3` | 18px | 600 | −0.02em | Side panel titles |
 | `aw-h4` | 14px | 600 | −0.01em | Card titles |
 | body | 13px | 400 | 0 | Default text |
 | `aw-label` | 12px | 500 | 0 | Field labels |
@@ -69,12 +70,12 @@ Article text in the editor reads at 15px with a 1.7 line height.
 
 ## Shape and depth
 - 4px grid: 4, 8, 12, 16, 24, 32px.
-- Corners grow with the size of the thing: `--r-xs` 4px (keys, kind tags), `--r-sm` 6px (status tags), `--r-md` 8px (inputs, menu rows, sidebar links), `--r-lg` 12px (cards, menus), `--r-xl` 16px (the page panel, dialogs, side panels), `--r-pill` (buttons, icon buttons, chips, segmented controls, switches, faces). In Tailwind: `rounded-aw-xs`, `rounded-aw-sm`, `rounded-aw`, `rounded-aw-lg`, `rounded-aw-xl`, `rounded-full`.
+- Corners grow with the size of the thing: `--r-xs` 4px (keys, kind tags), `--r-sm` 6px (status tags), `--r-md` 8px (inputs, menu rows, sidebar links), `--r-lg` 12px (cards, menus), `--r-xl` 16px (the page panel, side panels), `--r-pill` (buttons, icon buttons, chips, segmented controls, switches, faces). In Tailwind: `rounded-aw-xs`, `rounded-aw-sm`, `rounded-aw`, `rounded-aw-lg`, `rounded-aw-xl`, `rounded-full`.
 - Shadows, by job: `--sh-card` (cards, the page), `--sh-hover` (a card under the pointer), `--sh-chip` (chips, the picked segment), `--sh-outline` (secondary buttons), `--sh-input` and `--sh-focus` (fields), `--sh-primary` (the primary button), `--sh-pop` (menus, pickers, toasts), `--sh-modal` (dialogs, side panels). In Tailwind: `shadow-aw-sm` (chip), `shadow-aw` (card), `shadow-aw-lg` (pop).
 - App shell: the `canvas` shell with 8px of room, the 232px sidebar on the shell, and the page as one white panel (16px corners, `--sh-card`). Side panels and rails split from the page with a `--line` hairline.
 
 ## Motion
-Three speeds and two curves: `--t-fast` 120ms for small things, `--t` 150ms for hover and color, `--t-slow` 280ms for panels and dialogs; `--ease-out` for most things and `--ease-spring` for pops. Only transform, opacity, color and shadow animate. Buttons shrink to 98% when pressed, icon buttons to 94%. Nothing moves to decorate. "Reduce motion" turns all of it off. Getting-started, trial and usage emails are the one place motion is there for delight: a looping scene with Zippie and a short rise-in (`docs/emails.md`). Alerts, reports, errors and sign-in emails stay still. The sign-in page is the other place: the rows of keywords in its dark panel drift slowly past, so the size of the keyword database feels real. Everything on the form side stays still.
+Three speeds and two curves: `--t-fast` 120ms for small things, `--t` 150ms for hover and color, `--t-slow` 280ms for panels and setup pages; `--ease-out` for most things and `--ease-spring` for pops. Only transform, opacity, color and shadow animate. Buttons shrink to 98% when pressed, icon buttons to 94%. Nothing moves to decorate. "Reduce motion" turns all of it off. Getting-started, trial and usage emails are the one place motion is there for delight: a looping scene with Zippie and a short rise-in (`docs/emails.md`). Alerts, reports, errors and sign-in emails stay still. The sign-in page is the other place: the rows of keywords in its dark panel drift slowly past, so the size of the keyword database feels real. Everything on the form side stays still.
 
 ## Components
 Each part is one class family in `globals.css` and one component in `src/components/ui.tsx`. Use the component; write the class only where the component can't go (a link that looks like a button uses `buttonClass()`).
@@ -93,11 +94,26 @@ Each part is one class family in `globals.css` and one component in `src/compone
 | `Card` | `aw-frame` | The card: white, 12px corners, `--sh-card`, a 14px title. A card inside a card turns into a soft gray well. |
 | `StatStrip` | `aw-strip` | A page's key numbers in one card: the lead number with its trend line, then the rest, each a big tabular number over a muted label with its change. A plain row of numbers uses `aw-stats` with `aw-stat` cells. |
 | Tables | `aw-table`, `aw-sheet` | Every table and data grid looks the same, as in Notion: no column lines, a 12px muted header, hairline rows, a soft gray row on hover. The grid (`Sheet`) has no row numbers; its tick boxes and row buttons (`aw-rowact`) show on the row under the pointer, and stay once a row is picked. |
-| `SidePanel` | `tw-side-panel` | The one side panel: 16px corners, `--sh-modal`, a sticky head and foot. |
+| `Wizard` | `aw-wiz`, `aw-stage` | A setup page: the one place the app asks something. See Setup pages below. |
+| `Choice` | `aw-choice` | A card to pick on a setup page: an icon, a name and one line. The picked one has a Signal Blue ring. |
+| `SidePanel` | `tw-side-panel` | The one side panel, for looking at one thing beside its list: 16px corners, `--sh-modal`, a sticky head and foot. |
 | `Thinking`, `SkeletonRows` | `aw-think`, `aw-skel` | Loading: a short line with a spinner, or skeleton rows. |
 | `ErrorNote` | `aw-error` | What went wrong and what to do, with the ref to quote to support. |
 
-Other shared classes: `aw-ico` (the round white chip behind a row's kind icon, gray icon), `aw-text-link` (a Signal Blue text action), `aw-steps` (numbered steps), `aw-props` (a details rail), `tw-modal` (dialogs). Before adding a class or component, use or change the one that does the job.
+Other shared classes: `aw-ico` (the round white chip behind a row's kind icon, gray icon), `aw-text-link` (a Signal Blue text action), `aw-steps` (numbered steps), `aw-props` (a details rail). Before adding a class or component, use or change the one that does the job.
+
+### Setup pages
+
+The app has no pop-ups. Everything it asks is a page of its own in the page panel, always laid out the same way (`src/components/Wizard.tsx`):
+
+- **On top:** Back, the icon and name of what's being set up, then one short bar a step on the right.
+- **On the left:** one question in large type, a short line under it, the fields or choices, then the one primary button. Fields are 40px here, and dropdowns get a box like the fields around them. The column is 480px wide, 600px with `size="lg"` and 760px with `size="wide"` for tables.
+- **On the right, the stage:** a soft gray panel with a picture of what's being made. On narrow windows it sits above the question.
+- **The pictures** (`WizardPictures.tsx`) show the person's own brand, with its logo, name and domain, and change as they type. `LinkPicture` joins the brand to an app or a person. `BrowserPicture` is their site or a shared page. `MailPicture`, `DocPicture`, `CoverPicture`, `ListPicture` and `FlowPicture` are an email, an article, a PDF cover, a list and a set of steps. Parts still to come are gray bars.
+- **Never** a stand-in company, made-up names or made-up numbers in a picture.
+- A title may be a question ("Where should it go?"), and it stays the same while someone types.
+
+Onboarding asks its questions on the same page, filling the window under the logo bar.
 
 ## Icons
 Outline line icons with `currentColor`: 14px in tags, 16px by default, 20px in panel headers. Icons are gray; color stays for tools' own logos and status.

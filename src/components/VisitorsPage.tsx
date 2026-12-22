@@ -803,7 +803,7 @@ function TagPanel({ feed, site, onClose }: { feed: Feed; site: Site; onClose: ()
       stage={<BrowserPicture url={site.domain} live />}
       onClose={onClose}
       footer={
-        <Button variant="primary" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           Done
         </Button>
       }

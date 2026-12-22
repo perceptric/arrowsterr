@@ -47,7 +47,7 @@ export function BlockDialog({ kind, initial, kit, onDone, onClose }: { kind: Blo
       icon="code"
       name="Interactive block"
       about={info.label}
-      title={initial ? `Edit ${info.label.toLowerCase()}` : `Add ${info.label.toLowerCase()}`}
+      title={`${initial ? "Edit" : "Add"} ${/^[A-Z]{2}/.test(info.label) ? info.label : info.label.toLowerCase()}`}
       sub="The picture is the real block. Try it the way a reader would."
       size="lg"
       live

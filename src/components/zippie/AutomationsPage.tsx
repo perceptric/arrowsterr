@@ -501,21 +501,21 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
               {next(a.steps[index + 1])}
               {canEdit ? (
                 <>
-                  <Button variant="ghost" disabled={index === 0} onClick={() => setSteps(move(a.steps, index, -1))}>
-                    Move up
-                  </Button>
-                  <Button variant="ghost" disabled={index === a.steps.length - 1} onClick={() => setSteps(move(a.steps, index, 1))}>
-                    Move down
-                  </Button>
-                  <Button
-                    variant="ghost"
+                  <IconButton label="Move up" className="ml-auto" disabled={index === 0} onClick={() => setSteps(move(a.steps, index, -1))}>
+                    <Icon d={I.arrowUp} size={16} />
+                  </IconButton>
+                  <IconButton label="Move down" disabled={index === a.steps.length - 1} onClick={() => setSteps(move(a.steps, index, 1))}>
+                    <Icon d={I.arrowDown} size={16} />
+                  </IconButton>
+                  <IconButton
+                    label="Delete step"
                     onClick={() => {
                       setSteps(a.steps.filter((s) => s.id !== step.id));
                       setPanel(null);
                     }}
                   >
-                    Delete step
-                  </Button>
+                    <Icon d={I.trash} size={15} />
+                  </IconButton>
                 </>
               ) : null}
             </>
