@@ -81,7 +81,7 @@ export function AddContent({
   if (!canEdit) return null;
   return (
     <>
-      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
         <UploadIcon /> Add content
       </Button>
       {open ? <AddPanel auth={auth} brandId={brandId} siteId={siteId} onClose={() => setOpen(false)} onAdded={onAdded} /> : null}
@@ -220,9 +220,9 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
                       onAdded(d.id);
                     }}
                   >
-                    <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{d.title || "Untitled"}</span>
+                    <span className="min-w-0 flex-1 truncate text-lead text-ink">{d.title || "Untitled"}</span>
                     <SourceTag source={d.source} />
-                    <span className="shrink-0 text-[12px] text-muted">{ago(d.updated_at)}</span>
+                    <span className="shrink-0 text-note text-muted">{ago(d.updated_at)}</span>
                   </button>
                 </li>
               ))}
@@ -290,8 +290,8 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
           }}
         >
           <UploadIcon />
-          <p className="text-[14px] text-ink">{busy ? "Importing" : "Drop files here"}</p>
-          <p className="text-[13px] text-muted">Word (.docx), Markdown, HTML or text, up to 8 MB each</p>
+          <p className="text-lead text-ink">{busy ? "Importing" : "Drop files here"}</p>
+          <p className="text-ui text-muted">Word (.docx), Markdown, HTML or text, up to 8 MB each</p>
         </div>
         <input
           ref={file}
@@ -348,20 +348,20 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
             {folders.map((f) => (
               <li key={f.id} className="flex flex-col gap-1 px-3 py-2.5">
                 <span className="flex items-center gap-2">
-                  <a className="aw-text-link min-w-0 flex-1 truncate text-[14px]" href={`https://drive.google.com/drive/folders/${f.folder_id}`} target="_blank" rel="noopener noreferrer">
+                  <a className="aw-text-link min-w-0 flex-1 truncate text-lead" href={`https://drive.google.com/drive/folders/${f.folder_id}`} target="_blank" rel="noopener noreferrer">
                     {f.name || "Drive folder"}
                   </a>
-                  <button type="button" className="aw-text-link text-[12px]" disabled={busy} onClick={() => void folderCall({ action: "folder_sync", id: f.id })}>
+                  <button type="button" className="aw-text-link text-note" disabled={busy} onClick={() => void folderCall({ action: "folder_sync", id: f.id })}>
                     Sync now
                   </button>
-                  <button type="button" className="aw-text-link text-[12px]" disabled={busy} onClick={() => void folderCall({ action: "folder_remove", id: f.id })}>
+                  <button type="button" className="aw-text-link text-note" disabled={busy} onClick={() => void folderCall({ action: "folder_remove", id: f.id })}>
                     Stop
                   </button>
                 </span>
-                <span className="text-[12px] text-muted">
+                <span className="text-note text-muted">
                   {f.imported} imported · last read {when(f.last_run_at)}
                 </span>
-                {f.last_error ? <span className="text-[12px] text-neg">{f.last_error}</span> : null}
+                {f.last_error ? <span className="text-note text-neg">{f.last_error}</span> : null}
               </li>
             ))}
           </ul>
@@ -380,11 +380,11 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
         </Button>
       }
     >
-      <div className="flex items-start gap-3 rounded-aw-lg bg-surface-2 px-4 py-3 text-[14px]">
+      <div className="flex items-start gap-3 rounded-aw-lg bg-surface-2 px-4 py-3 text-lead">
         <p className="flex-1 text-ink">{AI_PROMPT}</p>
         <button
           type="button"
-          className="aw-text-link shrink-0 text-[13px]"
+          className="aw-text-link shrink-0 text-ui"
           onClick={() =>
             void navigator.clipboard.writeText(AI_PROMPT).then(() => {
               setCopied(true);
@@ -395,7 +395,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <p className="text-[13px] text-muted">Your AI reads the brand voice and the piece&apos;s brief, writes the draft, pushes it with create_draft, scores it with score_draft and fixes what it finds. Each tool call uses 1 task. Scripts can do the same with the REST API at /api/v1/drafts.</p>
+      <p className="text-ui text-muted">Your AI reads the brand voice and the piece&apos;s brief, writes the draft, pushes it with create_draft, scores it with score_draft and fixes what it finds. Each tool call uses 1 task. Scripts can do the same with the REST API at /api/v1/drafts.</p>
     </Wizard>
   );
 }

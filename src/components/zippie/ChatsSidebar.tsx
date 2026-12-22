@@ -17,8 +17,6 @@ import { useZippie, type Thread } from "./ZippieContext";
 /** The address part that opens one chat: /home?chat=<id>. */
 const CHAT_PARAM = "chat";
 const MENU_W = 200;
-/** The sidebar's width (zp-chatsbar in globals.css), so the chat bar on Zippie's other pages sits beside it. */
-export const CHATSBAR_W = 264;
 /** Automation runs shown in the list; the rest are on the Automations page. */
 const RUNS_SHOWN = 5;
 
@@ -28,6 +26,7 @@ export type ZippieSpot = "zippie" | "skills" | "knowledge" | "automations";
 export function ChatsSidebar({ page, onPage }: { page: ZippieSpot; onPage: (p: ZippieSpot) => void }) {
   const z = useZippie();
   const [q, setQ] = useState("");
+  const [listed, setListed] = useState(false);
   const [searching, setSearching] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const searchBox = useRef<HTMLInputElement>(null);
@@ -66,7 +65,7 @@ export function ChatsSidebar({ page, onPage }: { page: ZippieSpot; onPage: (p: Z
   const none = !live.length;
 
   return (
-    <aside className="zp-chatsbar print:hidden" aria-label="Chats">
+    <aside className={`aw-side aw-side--stay zp-chatsbar print:hidden ${listed ? "is-open" : ""}`} aria-label="Chats">
       <div className="zp-chatsbar__top">
         <button
           type="button"
@@ -78,6 +77,11 @@ export function ChatsSidebar({ page, onPage }: { page: ZippieSpot; onPage: (p: Z
         >
           <Icon d={I.plus} size={15} />
           New chat
+        </button>
+        {/* A phone shows the list only when asked. */}
+        <button type="button" className="zp-chatsbar__new md:hidden" aria-expanded={listed} onClick={() => setListed(!listed)}>
+          <Icon d={I.chat} size={15} />
+          Chats
         </button>
         {searching ? (
           <Input
@@ -92,7 +96,7 @@ export function ChatsSidebar({ page, onPage }: { page: ZippieSpot; onPage: (p: Z
             onBlur={() => !q.trim() && setSearching(false)}
           />
         ) : (
-          <button type="button" className="zp-chatsbar__new" onClick={() => setSearching(true)}>
+          <button type="button" className="zp-chatsbar__new" onClick={() => (setSearching(true), setListed(true))}>
             <Icon d={I.search} size={15} />
             Search
           </button>
@@ -150,7 +154,7 @@ function Spot({ icon, label, count, on, onClick }: { icon: string; label: string
     <button type="button" className={`zp-chatsbar__new ${on ? "is-on" : ""}`} aria-current={on ? "page" : undefined} onClick={onClick}>
       <Icon d={icon} size={15} />
       <span className="flex-1 text-left">{label}</span>
-      {count ? <span className="aw-num text-[12px] font-normal text-faint">{count}</span> : null}
+      {count ? <span className="aw-num text-note font-normal text-faint">{count}</span> : null}
     </button>
   );
 }

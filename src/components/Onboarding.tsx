@@ -296,7 +296,7 @@ export function Onboarding({
 
   return (
     <main className={`aw-onb flex flex-col ${asking ? "h-dvh" : "min-h-screen"}`}>
-      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-white/95 px-5 py-3 backdrop-blur">
+      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-paper/95 px-5 py-3 backdrop-blur">
         <Logo size="sm" />
         {step !== "site" && step !== "you" && step !== "workspace" && step !== "about" && !seo ? (
           <ol className="aw-steps" aria-label="Steps">
@@ -527,7 +527,7 @@ function WriterStep({ auth, name, brandId, build, onNext }: { auth: RunAuth; nam
             Retry
           </Button>
           {!built ? (
-            <button type="button" className="aw-text-link text-[13px]" onClick={onNext}>
+            <button type="button" className="aw-text-link text-ui" onClick={onNext}>
               Set it up later in Brand
             </button>
           ) : null}
@@ -742,7 +742,7 @@ function TopicsStep({ name, topics, setTopics, onBack, onNext, quick }: { name: 
             {topics.map((t, i) => (
               <tr key={i} className={t.on ? "" : "opacity-50"}>
                 <td>
-                  <input type="checkbox" aria-label={`Track ${t.topic}`} checked={t.on} onChange={(e) => setTopics(topics.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} className="h-4 w-4 accent-[var(--color-signal)]" />
+                  <input type="checkbox" aria-label={`Track ${t.topic}`} checked={t.on} onChange={(e) => setTopics(topics.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} className="h-4 w-4 accent-[var(--signal)]" />
                 </td>
                 <td>
                   <input aria-label="Topic" value={t.topic} onChange={(e) => setTopics(topics.map((x, j) => (j === i ? { ...x, topic: e.target.value } : x)))} className="aw-onb__cell font-medium text-ink" />
@@ -813,7 +813,7 @@ function PromptsStep(p: { name: string; plan: PlanTopic[]; setPlan: (v: PlanTopi
             <tbody key={t.name}>
               <tr className="bg-surface-2">
                 <td colSpan={2}>
-                  <span className="flex items-center gap-2 text-[15px] font-medium text-ink">
+                  <span className="flex items-center gap-2 text-read font-medium text-ink">
                     <span aria-hidden="true" className="text-muted">
                       <Chevron />
                     </span>
@@ -831,7 +831,7 @@ function PromptsStep(p: { name: string; plan: PlanTopic[]; setPlan: (v: PlanTopi
                 >
                   <td>
                     <span className="flex items-center gap-2 pl-5">
-                      <input type="checkbox" aria-label={`Track: ${x.text}`} checked={x.on} onChange={(e) => set(ti, pi, { on: e.target.checked })} className="h-4 w-4 shrink-0 accent-[var(--color-signal)]" />
+                      <input type="checkbox" aria-label={`Track: ${x.text}`} checked={x.on} onChange={(e) => set(ti, pi, { on: e.target.checked })} className="h-4 w-4 shrink-0 accent-[var(--signal)]" />
                       <textarea
                         rows={1}
                         ref={fit}

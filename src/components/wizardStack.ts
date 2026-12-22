@@ -6,8 +6,8 @@ export const NAVIGATE_EVENT = "arrowsterr:navigate";
 
 const open: { id: string; was: Element | null }[] = [];
 
-/** The white page panel beside the sidebar. None during sign-up. */
-export const pagePanel = () => document.querySelector<HTMLElement>("main.aw-page-body")?.parentElement ?? null;
+/** Everything beside the rail: the bar and the page. None during sign-up. */
+export const pagePanel = () => document.querySelector<HTMLElement>(".aw-work");
 const fullScreen = () => document.querySelector<HTMLElement>("[data-full]");
 const under = () => [pagePanel(), ...document.querySelectorAll<HTMLElement>("[data-full], .tw-side-overlay")].filter((el) => el !== null);
 
@@ -37,13 +37,12 @@ export function enter(id: string): () => void {
 }
 
 export type PanelBox = { left: number; top: number; right: number; bottom: number; full: boolean };
-const EDGE = 8;
 const WIDE_FROM = 768;
 
-/** The page panel's place in the window; the whole window on a phone, over a full-screen editor, or with no panel. */
+/** Where a setup page goes: over everything beside the rail; the whole window on a phone, over a full-screen editor, or with no panel. */
 export function panelBox(): PanelBox {
   const panel = pagePanel();
   if (!panel || fullScreen() || window.innerWidth < WIDE_FROM) return { left: 0, top: 0, right: 0, bottom: 0, full: true };
   const r = panel.getBoundingClientRect();
-  return { left: r.left, top: EDGE, right: document.documentElement.clientWidth - r.right, bottom: EDGE, full: false };
+  return { left: r.left, top: 0, right: document.documentElement.clientWidth - r.right, bottom: 0, full: false };
 }

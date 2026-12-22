@@ -20,7 +20,7 @@ export default async function Home() {
               <h1 className="aw-h3 mb-0">Supabase setup</h1>
               {missing.length ? (
                 <>
-                  <p className="text-[16px]">Add these to the server settings, then redeploy:</p>
+                  <p className="text-read">Add these to the server settings, then redeploy:</p>
                   <ul className="aw-list aw-list--tight aw-list--dots">
                     {missing.map((m) => (
                       <li key={m}>

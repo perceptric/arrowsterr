@@ -206,7 +206,7 @@ export function Permissions({ title = "Permissions", lines }: { title?: string; 
       <h3 className="aw-label">{title}</h3>
       <ul className="flex list-none flex-col gap-2.5">
         {lines.map((l) => (
-          <li key={l} className="flex items-start gap-2.5 text-[14px] leading-5 text-body">
+          <li key={l} className="flex items-start gap-2.5 text-lead leading-5 text-body">
             <span className="mt-0.5 shrink-0 text-pos [&_svg]:size-4">
               <NavIcon name="tick" />
             </span>

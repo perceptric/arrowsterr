@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { figureOf } from "@/lib/skillFigures";
+import { Figure } from "../Figure";
 import { Zippie } from "../Zippie";
 import { I, Icon, Reply } from "./Cards";
 import { Composer } from "./Composer";
@@ -30,7 +32,12 @@ const SUGGEST: Record<string, string[]> = {
   Skills: ["Create a skill from how we write", "Which skills fix technical SEO?"],
   Knowledge: ["Build our writer persona", "Add our pricing page to Knowledge"],
 };
-const START = ["Run a site health check", "Audit my homepage", "Can ChatGPT read my site?", "Write our monthly SEO report"];
+const START: Suggestion[] = [
+  { text: "Run a site health check", skill: "system:site-health-check" },
+  { text: "Audit my homepage", skill: "system:page-audit" },
+  { text: "Can ChatGPT read my site?", skill: "system:ai-crawlers" },
+  { text: "Write our monthly SEO report", skill: "system:monthly-report" },
+];
 
 const NEAR = 100; // px from the bottom that still counts as "at the bottom"
 
@@ -160,7 +167,7 @@ export function ZippieDock({ offset = 0 }: { offset?: number }) {
 export function AskZippie() {
   const z = useZippie();
   return (
-    <Button variant="secondary" size="sm" className="zp-ask" aria-pressed={z.panel} onClick={() => z.setPanel(!z.panel)}>
+    <Button variant="secondary" size="sm" className="zp-ask max-sm:hidden" aria-pressed={z.panel} onClick={() => z.setPanel(!z.panel)}>
       <span aria-hidden="true" className="flex">
         <Zippie size={16} mood={z.busy ? "thinking" : "idle"} />
       </span>
@@ -208,7 +215,7 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
           <Thread compact content={content} />
         ) : (
           <div className="zp-panel__empty">
-            <h3 className="text-[15px] font-semibold text-ink">Suggestions</h3>
+            <h3 className="text-read font-semibold text-ink">Suggestions</h3>
             <div className="zp-sugg zp-sugg--left">
               {(SUGGEST[z.where.page] ?? START).map((s) => (
                 <button key={s} type="button" onClick={() => z.send(s)}>
@@ -239,6 +246,44 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
 /** A suggestion under the box: plain text, or text sent with a skill. */
 export type Suggestion = string | { text: string; skill: string };
 
+/** First questions to pick from. One that runs a skill is a card with the skill's picture. */
+function Starters({ list, onPick }: { list: Suggestion[]; onPick: (text: string, skill?: string) => void }) {
+  const cards = list.filter((s): s is Exclude<Suggestion, string> => typeof s !== "string");
+  const words = list.filter((s): s is string => typeof s === "string");
+  return (
+    <>
+      {cards.length ? (
+        <div className="zp-starts">
+          {cards.map((s) => (
+            <Starter key={s.text} s={s} onPick={() => onPick(s.text, s.skill)} />
+          ))}
+        </div>
+      ) : null}
+      {words.length ? (
+        <div className="zp-sugg">
+          {words.map((s) => (
+            <button key={s} type="button" onClick={() => onPick(s)}>
+              {s}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function Starter({ s, onPick }: { s: Exclude<Suggestion, string>; onPick: () => void }) {
+  const [on, setOn] = useState(false);
+  return (
+    <button type="button" className="zp-start" onClick={onPick} onPointerEnter={() => setOn(true)} onPointerLeave={() => setOn(false)} onFocus={() => setOn(true)} onBlur={() => setOn(false)}>
+      <span className="aw-fig-panel">
+        <Figure name={figureOf({ slug: s.skill.replace("system:", "") })} play={on} />
+      </span>
+      {s.text}
+    </button>
+  );
+}
+
 /** The Zippie page, and the Writer (Plan & Create › Writer) with its own hello, suggestions and a line under them. */
 export function ZippieHome({
   hello = "What should Zippie do?",
@@ -265,23 +310,14 @@ export function ZippieHome({
   if (!z.messages.length)
     return (
       <div className="zp-home">
-        <Zippie size={84} mood="happy" />
+        <Figure name="zippie" className="w-64" label="Zippie" />
         {titled ? <h2 className="zp-hello">{hello}</h2> : <h1 className="zp-hello">{hello}</h1>}
-        <p className="max-w-md text-center text-[14px] text-muted">{intro}</p>
+        <p className="max-w-md text-center text-lead text-muted">{intro}</p>
         <div className="w-full max-w-2xl">
           {nudge ? <ConnectNudge /> : null}
           <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k, _here, files) => z.send(t, k, { files })} big autoFocus initial={ask} />
         </div>
-        <div className="zp-sugg">
-          {start.map((s) => {
-            const text = typeof s === "string" ? s : s.text;
-            return (
-              <button key={text} type="button" onClick={() => (typeof s === "string" ? z.send(s) : z.send(s.text, s.skill))}>
-                {text}
-              </button>
-            );
-          })}
-        </div>
+        <Starters list={start} onPick={(text, skill) => z.send(text, skill)} />
         {footer}
         {z.error ? <ErrorNote error={z.error} onRetry={z.retry} className="w-full max-w-2xl" /> : null}
       </div>

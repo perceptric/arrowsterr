@@ -23,7 +23,7 @@ export default async function InstallPage({ params }: { params: Promise<{ token:
             {data?.umami_website_id ? (
               <>
                 <h1 className="aw-h3">Add website tracking to {data.domain}</h1>
-                <p className="text-[15px] text-muted">
+                <p className="text-read text-muted">
                   {data.name} uses Arrowsterr to see how many visitors come from ChatGPT and other AI assistants. They asked you to add one line of code to
                   the site. It takes about 2 minutes.
                 </p>
@@ -33,7 +33,7 @@ export default async function InstallPage({ params }: { params: Promise<{ token:
             ) : (
               <>
                 <h1 className="aw-h3">This link isn&apos;t valid</h1>
-                <p className="text-[15px] text-muted">Ask the person who sent it to copy a fresh link from Arrowsterr.</p>
+                <p className="text-read text-muted">Ask the person who sent it to copy a fresh link from Arrowsterr.</p>
               </>
             )}
           </div>

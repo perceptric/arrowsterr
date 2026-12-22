@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FROM_SIGNUP, passkeyError, wantsSignup } from "@/lib/authLink";
 import { passwordProblem, strength } from "@/lib/passwordCheck";
+import { Figure } from "./Figure";
 import { Logo } from "./Logo";
 import { Turnstile } from "./Turnstile";
 import { errorText, httpError } from "@/lib/errors";
@@ -11,10 +12,9 @@ import { Button, ErrorNote } from "./ui";
 
 type Mode = "signin" | "signup" | "forgot" | "link";
 
-
 /**
- * Every sign-in screen: the logo and the form on the left, a dark panel on the right with a field of keywords drifting
- * past and what Arrowsterr gives your AI. The panel is hidden on small screens, where the form gets the whole page.
+ * Every sign-in screen: the logo and the form on the left, the mark drawn in lines on the right. The picture is hidden
+ * on small screens, where the form gets the whole page.
  */
 function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -41,69 +41,16 @@ function Frame({ children }: { children: React.ReactNode }) {
   );
 }
 
-// The keywords drifting across the panel: what people search for, with how often they search it each month. Each row
-// is drawn twice in a line, so it can scroll forever without a seam. A few are lit, as if an AI just picked them.
-const FIELD: [string, string, boolean?][][] = [
-  [["crm for startups", "12.1K", true], ["best running shoes", "90.5K"], ["how to start a podcast", "33.1K"], ["vegan protein powder", "40.5K"], ["project management tool", "27.1K"], ["cheap flights to tokyo", "74K"], ["standing desk", "165K"]],
-  [["email marketing software", "18.1K"], ["seo audit", "22.2K", true], ["meal prep ideas", "60.5K"], ["best vpn", "201K"], ["how to learn python", "49.5K"], ["coffee grinder", "110K"], ["invoice template", "135K"]],
-  [["ai writing tool", "14.8K"], ["dog friendly hotels", "33.1K"], ["home workout plan", "27.1K"], ["electric bike", "246K"], ["best crm for agencies", "2.9K", true], ["noise cancelling headphones", "135K"], ["sourdough starter", "90.5K"]],
-  [["keyword research", "40.5K"], ["wedding venues near me", "301K"], ["budget app", "22.2K"], ["how to fix a leaky faucet", "18.1K"], ["remote jobs", "368K"], ["plant based recipes", "49.5K"], ["chatgpt alternatives", "33.1K", true]],
-  [["solar panels cost", "60.5K"], ["best laptop for students", "74K"], ["shopify themes", "18.1K"], ["yoga for beginners", "110K"], ["link building", "12.1K"], ["air fryer recipes", "673K"], ["accounting software", "49.5K"]],
-  [["mortgage calculator", "1.2M"], ["learn spanish online", "27.1K"], ["content calendar", "14.8K", true], ["hiking boots", "135K"], ["web hosting", "90.5K"], ["skin care routine", "201K"], ["free logo maker", "60.5K"]],
-];
-const ROWS = [...FIELD, ...FIELD.map((r) => [...r.slice(3), ...r.slice(0, 3)].map(([k, v]): [string, string] => [k, v]))];
-
-const LOOKUP = [
-  { keyword: "crm for startups", volume: "12,100", kd: 34 },
-  { keyword: "best crm for agencies", volume: "2,900", kd: 22 },
-  { keyword: "free crm software", volume: "22,200", kd: 58 },
-];
-
-/** The dark side of the sign-in page. Hidden on small screens. */
+/** The picture beside the form: the Arrowsterr mark, drawn in lines. Hidden on small screens. */
 function Showcase() {
   return (
-    <aside className="aw-auth-show sticky top-3 m-3 hidden h-[calc(100vh-24px)] min-h-[600px] overflow-hidden rounded-aw-xl lg:flex lg:flex-col">
-      <div className="aw-auth-field" aria-hidden="true">
-        {ROWS.map((row, i) => (
-          <div key={i} className={`aw-auth-row ${i % 2 ? "aw-auth-row--back" : ""}`} style={{ "--speed": `${70 + (i % 6) * 9}s` } as React.CSSProperties}>
-            {[...row, ...row].map(([kw, vol, on], j) => (
-              <span key={j} className={`aw-auth-kw ${on ? "is-on" : ""}`}>
-                {kw}
-                <span>{vol}</span>
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-
-      {/* An AI asking Arrowsterr for keywords, the way it would through the connector. */}
-      <div className="absolute top-[14%] right-12 z-[2] w-[300px] rounded-aw-lg bg-paper p-4 text-ink shadow-aw-lg" aria-hidden="true">
-        <div className="flex items-center gap-2.5">
-          {/* eslint-disable-next-line @next/next/no-img-element -- a small local logo */}
-          <img src="/logos/claude.svg" alt="" width={20} height={20} className="size-5" />
-          <span className="text-[13px] font-semibold">Claude</span>
-          <span className="text-[12px] text-muted">asked Arrowsterr</span>
-        </div>
-        <p className="mt-2 text-[13px] text-body">Keywords for a CRM aimed at startups</p>
-        <ul className="mt-3 flex flex-col border-t border-rule-faint">
-          {LOOKUP.map((k) => (
-            <li key={k.keyword} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-rule-faint py-2 text-[12px] last:border-0">
-              <span className="truncate text-ink">{k.keyword}</span>
-              <span className="aw-num text-muted">{k.volume}</span>
-              <span className="aw-num w-11 rounded-aw-xs bg-surface-2 py-0.5 text-center text-[11px] text-muted">KD {k.kd}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="relative z-[2] mt-auto flex flex-col gap-3 p-12">
-        <p className="text-[15px] text-white/70">Did you know?</p>
-        {/* One phrase a line, so "your favorite AI" and "8.4 billion keywords" never split. The size follows the
-            window, so the longest line still fits beside the form. */}
-        <p className="text-[clamp(22px,2.15vw,34px)] leading-[1.15] font-semibold tracking-[-0.025em] text-white">
+    <aside className="hidden lg:flex">
+      <div className="aw-auth-show">
+        <Figure name="mark" play />
+        {/* One phrase a line, so "your favorite AI" and "8.4 billion keywords" never split. */}
+        <p className="text-title text-ink">
           <span className="block">Arrowsterr grants your favorite AI</span>
-          <span className="block">access to a database of</span>
-          <em className="block">8.4 billion keywords.</em>
+          <span className="block">access to a database of 8.4 billion keywords.</span>
         </p>
       </div>
     </aside>
@@ -190,7 +137,7 @@ function PasswordField({ id, label, value, onChange, autoComplete, autoFocus, me
         </button>
       </div>
       {caps ? (
-        <p id={`${id}-caps`} className="mt-1.5 text-[12px] text-warn" role="status">
+        <p id={`${id}-caps`} className="mt-1.5 text-note text-warn" role="status">
           Caps Lock is on.
         </p>
       ) : null}
@@ -201,7 +148,7 @@ function PasswordField({ id, label, value, onChange, autoComplete, autoFocus, me
               <span key={n} className={`h-1 flex-1 rounded-full ${value && n <= s.score ? tone : "bg-rule"}`} />
             ))}
           </div>
-          <span className="min-w-16 shrink-0 text-right text-[12px] whitespace-nowrap text-muted" aria-live="polite">
+          <span className="min-w-16 shrink-0 text-right text-note whitespace-nowrap text-muted" aria-live="polite">
             {value ? s.label : "8+ characters"}
           </span>
         </div>
@@ -361,12 +308,12 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
   return (
     <AuthLayout>
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.02em] text-ink">{title}</h1>
-        <p className="text-[15px] text-muted">{sub}</p>
+        <h1 className="text-title text-ink">{title}</h1>
+        <p className="text-read text-muted">{sub}</p>
       </div>
-      {invited ? <p className="aw-callout text-[14px]">You were invited to a workspace. Use the email address the invite was sent to.</p> : null}
+      {invited ? <p className="aw-callout text-lead">You were invited to a workspace. Use the email address the invite was sent to.</p> : null}
       {note ? (
-        <p className="aw-callout text-[14px]" role="status">
+        <p className="aw-callout text-lead" role="status">
           {note}
         </p>
       ) : null}
@@ -393,7 +340,7 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
               Sign in with a passkey
             </Button>
           ) : null}
-          <div className="flex items-center gap-3 text-[12px] text-muted">
+          <div className="flex items-center gap-3 text-note text-muted">
             <span className="h-px flex-1 bg-rule" />
             or use your email
             <span className="h-px flex-1 bg-rule" />
@@ -411,7 +358,7 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
           <div className="flex flex-col gap-1.5">
             <PasswordField id="password" label="Password" value={password} onChange={setPassword} autoComplete={mode === "signup" ? "new-password" : "current-password"} meter={mode === "signup"} />
             {mode === "signin" ? (
-              <button type="button" className="aw-text-link self-end text-[13px]" onClick={() => switchTo("forgot")}>
+              <button type="button" className="aw-text-link self-end text-ui" onClick={() => switchTo("forgot")}>
                 Forgot password?
               </button>
             ) : null}
@@ -419,7 +366,7 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
         ) : null}
         {turnstileSiteKey ? <Turnstile siteKey={turnstileSiteKey} round={round} onToken={onToken} /> : null}
         {error ? <ErrorNote error={error} /> : null}
-        {sent ? <p className="aw-callout text-[14px]">{sent}</p> : null}
+        {sent ? <p className="aw-callout text-lead">{sent}</p> : null}
         <Button type="submit" variant="primary" block className="mt-1" disabled={busy}>
           {busy ? "Please wait..." : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : mode === "link" ? "Email me a sign-in link" : "Send reset link"}
         </Button>
@@ -438,14 +385,14 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
             required
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            className="aw-input aw-mono text-center text-[22px] tracking-[0.3em]"
+            className="aw-input aw-mono text-center text-title tracking-[0.3em]"
           />
           <Button type="submit" variant="secondary" block disabled={busy || code.length < 6}>
             {busy ? "Checking..." : "Continue"}
           </Button>
         </form>
       ) : null}
-      <div className="flex flex-col gap-3 border-t border-rule-faint pt-5 text-[14px] text-muted">
+      <div className="flex flex-col gap-3 border-t border-rule-faint pt-5 text-lead text-muted">
         {mode === "signin" ? (
           <>
             <span>
@@ -471,7 +418,7 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
           </button>
         )}
         {mode === "signup" || mode === "link" ? (
-          <p className="text-[12px] text-muted">
+          <p className="text-note text-muted">
             {mode === "link" ? "New here? The link also creates your account. " : null}By creating an account you agree to the{" "}
             <a className="aw-text-link" href="https://arrowsterr.com/terms" target="_blank" rel="noopener noreferrer">
               Terms
@@ -511,7 +458,7 @@ export function NewPassword({ sb, onDone }: { sb: SupabaseClient; onDone: () => 
 
   return (
     <Frame>
-      <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.02em] text-ink">New password</h1>
+      <h1 className="text-title text-ink">New password</h1>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <PasswordField id="new-password" label="New password" value={password} onChange={setPassword} autoComplete="new-password" autoFocus meter />
         {error ? <ErrorNote error={error} /> : null}
@@ -550,8 +497,8 @@ export function CodeCheck({ sb, onDone }: { sb: SupabaseClient; onDone: () => vo
 
   return (
     <Frame>
-      <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.02em] text-ink">Sign-in code</h1>
-      <p className="text-[15px] text-muted">Open your authenticator app and type the 6-digit code for Arrowsterr.</p>
+      <h1 className="text-title text-ink">Sign-in code</h1>
+      <p className="text-read text-muted">Open your authenticator app and type the 6-digit code for Arrowsterr.</p>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <input
           aria-label="6-digit code"
@@ -563,13 +510,13 @@ export function CodeCheck({ sb, onDone }: { sb: SupabaseClient; onDone: () => vo
           autoFocus
           value={code}
           onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-          className="aw-input aw-mono text-center text-[22px] tracking-[0.3em]"
+          className="aw-input aw-mono text-center text-title tracking-[0.3em]"
         />
         {error ? <ErrorNote error={error} /> : null}
         <Button type="submit" variant="primary" block disabled={busy || code.length !== 6}>
           {busy ? "Checking..." : "Continue"}
         </Button>
-        <button type="button" className="aw-text-link text-[13px]" onClick={() => sb.auth.signOut()}>
+        <button type="button" className="aw-text-link text-ui" onClick={() => sb.auth.signOut()}>
           Sign out
         </button>
       </form>

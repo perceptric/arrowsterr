@@ -23,8 +23,8 @@ import { ArticleResults } from "../analytics/ArticleResults";
 import { post } from "../research/shared";
 import { brandTables } from "../research/Writer";
 import { exportClean } from "../research/writerNodes";
-import { EmptyScreen } from "../Drawing";
-import { Button, ErrorNote, SidePanel, Tag, Thinking } from "../ui";
+import { EmptyScreen } from "../Figure";
+import { Button, Chevron, ErrorNote, SidePanel, Tag, Thinking } from "../ui";
 import { BLOCK_INFO, BLOCK_KINDS } from "@/lib/blockTemplates";
 import { NEW_BLOCK_EVENT } from "../content/PlainEditor";
 import { CommandMenu, modKey, type Command } from "./CommandMenu";
@@ -40,7 +40,7 @@ import { errorText } from "@/lib/errors";
 // piece opens to one page that follows it while it's written (PieceView), then shows the finished article as a page:
 // its properties, then the text to read or edit, with Versions, Export and Publish.
 
-export function LibraryPage({ view, auth, canEdit }: { view: View; auth: RunAuth; canEdit: boolean; onCalendar?: () => void }) {
+export function LibraryPage({ view, auth, canEdit, tabs }: { view: View; auth: RunAuth; canEdit: boolean; /** The Content plan's tabs, under the title. */ tabs?: React.ReactNode }) {
   const [sb] = useState(() => currentSupabase());
   const brand = view.brand;
   const { site, error: siteError } = useBrandSite(sb, brand, canEdit);
@@ -69,7 +69,7 @@ export function LibraryPage({ view, auth, canEdit }: { view: View; auth: RunAuth
     return siteError ? (
       <ErrorNote error={siteError} />
     ) : (
-      <EmptyScreen drawing="globe" title="Add your site to start drafts">
+      <EmptyScreen figure="dish" title="Add your site to start drafts">
         Zippie needs the brand&apos;s website to write in its voice.
       </EmptyScreen>
     );
@@ -79,7 +79,7 @@ export function LibraryPage({ view, auth, canEdit }: { view: View; auth: RunAuth
   const kind = open?.kind as string | undefined;
   if (open && (kind === "piece" || kind === "outline")) return <PieceView key={open.id} sb={sb} auth={auth} site={site} brandId={brand.id} id={open.id} canEdit={canEdit} onBack={back} />;
   if (open?.kind === "doc") return <DocView key={open.id} sb={sb} auth={auth} site={site} brandId={brand.id} id={open.id} canEdit={canEdit} onBack={back} />;
-  return <DraftsList sb={sb} auth={auth} site={site} brandId={brand.id} canEdit={canEdit} onOpen={setOpen} />;
+  return <DraftsList sb={sb} auth={auth} site={site} brandId={brand.id} canEdit={canEdit} onOpen={setOpen} tabs={tabs} />;
 }
 
 /** The bar above a piece: back to Drafts, its title (cut short before the bar wraps), a tag after it, and actions. */
@@ -88,14 +88,14 @@ function Back({ onBack, title, tag, children }: { onBack: () => void; title: str
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="flex min-w-0 flex-1 basis-60 items-center gap-2">
         <Button variant="ghost" size="sm" className="shrink-0" onClick={onBack}>
-          ← Drafts
+          <Chevron dir="left" size={12} /> Drafts
         </Button>
         {title ? (
           <>
             <span className="text-faint" aria-hidden="true">
               /
             </span>
-            <span className="truncate text-[13px] font-medium text-ink" title={title}>
+            <span className="truncate text-ui font-medium text-ink" title={title}>
               {title}
             </span>
           </>
@@ -233,8 +233,8 @@ function Stage({ onBack, title, status, note, children }: { onBack: () => void; 
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-8">
       <Back onBack={onBack} title="" tag={<Tag tone={status === "failed" ? "neg" : "neutral"}>{status === "failed" ? "Failed" : "Writing"}</Tag>} />
       <header className="flex flex-col gap-3">
-        <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{title}</h1>
-        <p className="text-[16px] leading-relaxed text-muted">{note}</p>
+        <h1 className="text-title text-ink [overflow-wrap:anywhere]">{title}</h1>
+        <p className="text-read leading-relaxed text-muted">{note}</p>
       </header>
       {children}
     </div>
@@ -258,7 +258,7 @@ function Writing({ title, brief, draft, onBack }: { title: string; brief: FullBr
   return (
     <Stage onBack={onBack} title={title} status="generating" note="Zippie is writing the draft. Each section fills in here as it's done. Then Zippie checks the facts and adds the blocks.">
       <div className="flex flex-col gap-2">
-        <span className="flex flex-wrap items-baseline justify-between gap-3 text-[13px] text-muted">
+        <span className="flex flex-wrap items-baseline justify-between gap-3 text-ui text-muted">
           <span>
             <span className="aw-num font-medium text-ink">
               {doneCount} of {heads.length}
@@ -271,18 +271,18 @@ function Writing({ title, brief, draft, onBack }: { title: string; brief: FullBr
           <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${share}%` }} />
         </div>
       </div>
-      <ol className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-white" aria-live="polite">
+      <ol className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-paper" aria-live="polite">
         {heads.map((h, i) => {
           const done = Boolean(sections[i]) || (draft.step !== "sections" && i < heads.length);
           const now = i === next;
           return (
             <li key={`${i}:${h}`} className="flex items-center gap-4 px-6 py-4 not-first:border-t not-first:border-rule-faint">
-              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] ${done ? "bg-pos-bg text-pos" : now ? "bg-brand-pale text-brand" : "bg-surface-2 text-muted"}`} aria-hidden="true">
+              <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-note ${done ? "bg-pos-bg text-pos" : now ? "bg-brand-pale text-brand" : "bg-surface-2 text-muted"}`} aria-hidden="true">
                 {done ? "✓" : now ? "●" : ""}
               </span>
-              <span className={`flex-1 text-[16px] leading-snug [overflow-wrap:anywhere] ${i === 0 ? "text-muted" : done || now ? "font-medium text-ink" : "text-muted"}`}>{h}</span>
+              <span className={`flex-1 text-read leading-snug [overflow-wrap:anywhere] ${i === 0 ? "text-muted" : done || now ? "font-medium text-ink" : "text-muted"}`}>{h}</span>
               <span className="sr-only">{done ? "written" : now ? "being written" : "waiting"}</span>
-              {now ? <span className="text-[13px] text-brand">Writing</span> : null}
+              {now ? <span className="text-ui text-brand">Writing</span> : null}
             </li>
           );
         })}
@@ -544,7 +544,7 @@ function ArticleView({
         ]}
       />
       <Back onBack={onBack} title={title || "Untitled"}>
-        <span className="flex items-center gap-1.5 px-1 text-[12px] whitespace-nowrap text-muted">
+        <span className="flex items-center gap-1.5 px-1 text-note whitespace-nowrap text-muted">
           <i className={`inline-block h-1.5 w-1.5 rounded-full ${state.s === "error" ? "bg-neg" : state.s === "saving" ? "bg-warn" : "bg-pos"}`} aria-hidden="true" />
           {state.note || (state.s === "error" ? "Not saved" : state.s === "saving" ? "Saving" : "Saved")}
         </span>

@@ -4,15 +4,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "@/components/Dialogs";
 import { blankSkill, chatSkill, copyFiles, MAIN, matchSkills, parseSkill, type Skill } from "@/lib/skills/format";
 import { GROUPS } from "@/lib/skills/defs/shared";
-import { Drawing, EmptyNote, type DrawingKind } from "../Drawing";
+import { figureOf } from "@/lib/skillFigures";
+import { EmptyNote, Figure } from "../Figure";
 import { Markdown } from "../Markdown";
-import { Button, ErrorNote, toast } from "../ui";
+import { Button, ErrorNote, Seg, Tag, toast } from "../ui";
 import { I, Icon } from "./Cards";
 import { useZippie } from "./ZippieContext";
 import { errorText } from "@/lib/errors";
 
-// Skills: every skill as a card with its picture (the isometric art from the empty screens), with search and the
-// groups as tabs. Clicking a card opens the skill and its files; Use puts it in the chat box. Your own skills edit in
+// Skills: every skill as a card with its moving picture (src/lib/skillFigures.ts), with search and the groups as tabs.
+// A picture plays while its card is pointed at. Clicking a card opens the skill and its files; Use puts it in the chat box. Your own skills edit in
 // place and save a moment after you stop typing.
 
 const SPEED = { quick: "Quick", deep: "Deep" } as const;
@@ -20,21 +21,6 @@ const SCOPE = { system: "System", workspace: "Workspace", personal: "Personal" }
 const short = (d: string) => d.split(/\s+Use it /)[0] ?? d;
 const groupLabel = (g: string) => GROUPS.find((x) => x.key === g)?.label ?? "";
 const FEATURED = ["system:site-health-check", "system:write-article", "system:ai-visibility-review"];
-
-/** The picture on each skill's card. Skills not listed take their group's picture. */
-const ART: Record<string, DrawingKind> = {
-  "site-health-check": "gears", "page-audit": "search", "indexing-check": "lock", "page-speed": "clock", "broken-links": "link", "structured-data": "files",
-  "image-check": "palette", canonicals: "flag", hreflang: "globe", "site-move": "refresh", "ai-crawlers": "zippie", "llms-txt": "drafts",
-  "cluster-link-plan": "sources", "add-internal-links": "link", "orphan-pages": "flag", "link-new-post": "plug", "anchor-review": "prompts", cannibalization: "gap",
-  "write-outline": "files", "write-article": "drafts", "meta-writer": "prompts", "faq-builder": "queue", "content-refresh": "refresh", "answer-first": "zippie",
-  "content-brief": "reports", "ai-visibility-review": "globe", "competitor-teardown": "gap", "prompt-finder": "prompts", "source-outreach": "sources",
-  "community-replies": "visitors", "content-gaps": "opportunities", "cluster-review": "chart", "rank-drop": "traffic", "monthly-report": "reports",
-  "writer-persona": "palette", humanize: "drafts", "anti-ai-review": "lock", "pattern-check": "queue", "fix-structure": "files", "claim-check": "flag",
-  "fact-safety": "lock", "house-lint": "gears", "plain-language": "prompts", "brand-review": "palette", copyedit: "drafts", proofread: "search",
-  "cut-to-length": "clock", "style-sheet": "files", "business-writing": "reports", "press-release": "globe", "create-a-skill": "gears", "add-to-knowledge": "files",
-};
-const GROUP_ART: Record<string, DrawingKind> = { tech: "gears", links: "link", page: "drafts", ai: "globe", research: "reports", writing: "drafts", helpers: "gears" };
-const artOf = (s: Skill): DrawingKind => (s.scope === "system" ? (ART[s.slug] ?? GROUP_ART[s.group]) : undefined) ?? "zippie";
 
 /** The card's line: a system skill's opening line, or the start of the description. */
 function blurb(s: Skill) {
@@ -117,15 +103,11 @@ export function SkillsPage() {
 
 /** One skill as a card: its picture, name, opening line and what it hands back. The name opens it; Use puts it in the chat. */
 function SkillCard({ s, big, onOpen, onUse }: { s: Skill; big?: boolean; onOpen: (key: string) => void; onUse: (s: Skill) => void }) {
+  const [on, setOn] = useState(false);
   return (
-    <div className={`zp-skill ${big ? "zp-skill--big" : ""}`}>
-      <div className="zp-skill__art">
-        <span className="zp-skill__tags">
-          <span className={`zp-skill__tag ${s.speed === "deep" ? "is-deep" : ""}`}>{SPEED[s.speed]}</span>
-          {s.scope !== "system" ? <span className="zp-skill__tag">{SCOPE[s.scope]}</span> : null}
-          {!s.ready ? <span className="zp-skill__tag">Soon</span> : null}
-        </span>
-        <Drawing kind={artOf(s)} size={big ? 260 : 210} crop />
+    <div className={`zp-skill ${big ? "zp-skill--big" : ""}`} onPointerEnter={() => setOn(true)} onPointerLeave={() => setOn(false)} onFocus={() => setOn(true)} onBlur={() => setOn(false)}>
+      <div className="zp-skill__art aw-fig-panel">
+        <Figure name={figureOf(s)} play={big || on} />
       </div>
       <h3 className="zp-skill__title">
         <button type="button" onClick={() => onOpen(s.key)}>
@@ -136,9 +118,10 @@ function SkillCard({ s, big, onOpen, onUse }: { s: Skill; big?: boolean; onOpen:
       <span className="zp-skill__meta">
         <Icon d={I.file} size={13} />
         {s.result || "Answer"}
+        <span className="is-end">{!s.ready ? "Soon" : s.scope !== "system" ? SCOPE[s.scope] : SPEED[s.speed]}</span>
       </span>
       {chatSkill(s) ? (
-        <Button variant="secondary" size="sm" className="zp-skill__use" onClick={() => onUse(s)} aria-label={`Use ${s.title} in the chat`}>
+        <Button size="sm" className="zp-skill__use" onClick={() => onUse(s)} aria-label={`Use ${s.title} in the chat`}>
           Use
         </Button>
       ) : null}
@@ -166,7 +149,7 @@ function Explore({ list, onOpen, onUse, onNew }: { list: Skill[]; onOpen: (key: 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="aw-h2">Skills</h2>
-          <p className="mt-1 text-[14px] text-muted">Pick a skill and Zippie runs it on your site. You can also type / in the chat.</p>
+          <p className="mt-1 text-lead text-muted">Pick a skill and Zippie runs it on your site. You can also type / in the chat.</p>
         </div>
         {onNew ? (
           <Button variant="primary" size="sm" onClick={() => onNew(group === "workspace" ? "workspace" : "personal")}>
@@ -210,11 +193,11 @@ function Explore({ list, onOpen, onUse, onNew }: { list: Skill[]; onOpen: (key: 
           </div>
         ))
       ) : mine && !q.trim() ? (
-        <EmptyNote drawing="gears" action={onNew ? <Button variant="secondary" size="sm" onClick={() => onNew(group as "workspace" | "personal")}><Icon d={I.plus} size={13} /> New skill</Button> : undefined}>
+        <EmptyNote figure="zippie" action={onNew ? <Button variant="secondary" size="sm" onClick={() => onNew(group as "workspace" | "personal")}><Icon d={I.plus} size={13} /> New skill</Button> : undefined}>
           {group === "workspace" ? "Skills you make for the whole team show up here." : "Skills only you can see show up here."}
         </EmptyNote>
       ) : (
-        <p className="py-10 text-center text-[13px] text-muted">No skills match {`"${q.trim()}"`}.</p>
+        <p className="py-10 text-center text-ui text-muted">No skills match {`"${q.trim()}"`}.</p>
       )}
     </div>
   );
@@ -252,28 +235,13 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
   return (
     <div className="zp-pane__in">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="aw-text-link text-[12px]" onClick={onExplore}>
-          ← Skills
-        </button>
-        <span className={`aw-tag ${skill.scope === "workspace" ? "aw-tag--brand" : ""}`}>{SCOPE[skill.scope]}</span>
-        <span className="aw-tag">{SPEED[parsed.head.speed]}</span>
-        {!skill.ready ? <span className="aw-tag aw-tag--warn">Soon</span> : null}
-        {editable ? <span className="text-[12px] text-faint">{state === "saving" ? "Saving" : state === "unsaved" ? "Not saved" : state === "saved" ? "Saved" : ""}</span> : null}
+        <Button variant="ghost" size="sm" className="-ml-2" onClick={onExplore}>
+          <Icon d={I.back} size={13} /> All skills
+        </Button>
+        {editable ? <span className="text-note text-faint">{state === "saving" ? "Saving" : state === "unsaved" ? "Not saved" : state === "saved" ? "Saved" : ""}</span> : null}
         <span className="ml-auto flex flex-wrap items-center gap-2">
           {editable ? (
-            <span className="aw-seg aw-seg--sm">
-              <button type="button" aria-pressed={mode === "read"} onClick={() => setMode("read")}>
-                Preview
-              </button>
-              <button type="button" aria-pressed={mode === "edit"} onClick={() => setMode("edit")}>
-                Edit
-              </button>
-            </span>
-          ) : null}
-          {chatSkill(skill) ? (
-            <Button variant="ghost" size="sm" onClick={onUse}>
-              <Icon d={I.bolt} size={13} /> Use in chat
-            </Button>
+            <Seg label="View" value={mode} onChange={setMode} options={[{ id: "read", label: "Preview" }, { id: "edit", label: "Edit" }]} />
           ) : null}
           {skill.scope === "system" ? (
             z.canEdit ? (
@@ -302,13 +270,25 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
           ) : null}
         </span>
       </div>
-      <h2 className="zp-stitle">
-        <span className="zp-stitle__box">
-          <Drawing kind={artOf(skill)} size={64} crop />
-        </span>
-        <span className="min-w-0 wrap-break-word">{parsed.title || skill.title}</span>
-      </h2>
-      <p className="mt-4 text-[14px] leading-relaxed text-muted wrap-break-word">{parsed.head.description || <span className="text-faint">No description yet</span>}</p>
+      <header className="zp-shead">
+        <div className="zp-shead__words">
+          <h2 className="aw-h2 wrap-break-word">{parsed.title || skill.title}</h2>
+          <p className="text-lead text-muted wrap-break-word">{parsed.head.description || "No description yet"}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {chatSkill(skill) ? (
+              <Button variant="primary" onClick={onUse}>
+                Use in chat
+              </Button>
+            ) : null}
+            <Tag tone={skill.scope === "workspace" ? "brand" : "neutral"}>{SCOPE[skill.scope]}</Tag>
+            <Tag>{SPEED[parsed.head.speed]}</Tag>
+            {!skill.ready ? <Tag tone="warn">Soon</Tag> : null}
+          </div>
+        </div>
+        <div className="aw-fig-panel">
+          <Figure name={figureOf(skill)} play />
+        </div>
+      </header>
       <dl className="zp-facts">
         <dt>Result</dt>
         <dd>{parsed.head.result || "Answer"}</dd>

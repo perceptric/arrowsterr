@@ -18,13 +18,13 @@ export function PromptsDoc({ r }: { r: PromptsSnapshot }) {
   const s = r.scores;
   const [open, setOpen] = useState<{ prompt: string; topic: string; detail: PromptDetailSnap[] } | null>(null);
   return (
-    <article className="mx-auto flex max-w-6xl flex-col gap-6 bg-white p-8 print:max-w-none print:p-0">
+    <article className="mx-auto flex max-w-6xl flex-col gap-6 bg-paper p-8 print:max-w-none print:p-0">
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-rule pb-4">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- a remote logo on a static report */}
           {r.brand.logo ? <img src={r.brand.logo} alt="" width={36} height={36} className="h-9 w-9 object-contain" /> : null}
           <div className="flex flex-col">
-            <h1 className="text-[24px] font-medium text-ink">{r.brand.name}: prompts</h1>
+            <h1 className="text-title text-ink">{r.brand.name}: prompts</h1>
             <span className="aw-small">
               {r.brand.domain} · last {r.days} days · as of {new Date(r.at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
             </span>
@@ -39,9 +39,9 @@ export function PromptsDoc({ r }: { r: PromptsSnapshot }) {
             { lab: "Sentiment", v: s.sentiment === null ? "–" : `${Math.round(s.sentiment)}`, help: "How well AI talks about you" },
             { lab: "Position", v: s.position === null ? "–" : `#${s.position.toFixed(1)}`, help: s.rank ? `Rank ${s.rank} of ${s.of} brands by visibility` : "Average spot in the list" },
           ].map((m) => (
-            <div key={m.lab} className="flex flex-col gap-2 bg-white p-5">
+            <div key={m.lab} className="flex flex-col gap-2 bg-paper p-5">
               <span className="aw-label">{m.lab}</span>
-              <span className="aw-num text-[32px] leading-none text-ink">{m.v}</span>
+              <span className="aw-num text-title font-semibold leading-none text-ink">{m.v}</span>
               <span className="aw-small">{m.help}</span>
             </div>
           ))}
@@ -82,7 +82,7 @@ export function PromptsDoc({ r }: { r: PromptsSnapshot }) {
                 <td className="aw-num">{pct(p.visibility)}</td>
                 {r.engines.map((e) => (
                   <td key={e} className="aw-num">
-                    {p.ranks[e] ? <span className="aw-tag aw-tag--pos px-1.5 py-0.5 text-[12px]">#{p.ranks[e]}</span> : null}
+                    {p.ranks[e] ? <span className="aw-tag aw-tag--pos px-1.5 py-0.5 text-note">#{p.ranks[e]}</span> : null}
                   </td>
                 ))}
               </tr>
@@ -115,13 +115,13 @@ function PromptDive({ brand, prompt, topic, detail, onClose }: { brand: string; 
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-[rgba(16,20,30,0.45)] print:hidden" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={prompt} onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-[1100px] flex-col gap-6 overflow-y-auto rounded-l-aw-lg bg-white px-6 py-6 md:px-10">
+      <div role="dialog" aria-modal="true" aria-label={prompt} onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-[1100px] flex-col gap-6 overflow-y-auto rounded-l-aw-lg bg-paper px-6 py-6 md:px-10">
         <div className="flex items-start justify-between gap-6">
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="aw-micro">Prompt · {topic}</span>
-            <h2 className="text-[24px] leading-snug font-medium text-ink">{prompt}</h2>
+            <h2 className="text-title text-ink">{prompt}</h2>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="px-2 py-1 text-[26px] leading-none text-muted hover:text-ink">
+          <button type="button" aria-label="Close" onClick={onClose} className="px-2 py-1 text-title leading-none text-muted hover:text-ink">
             ×
           </button>
         </div>
@@ -137,7 +137,7 @@ function PromptDive({ brand, prompt, topic, detail, onClose }: { brand: string; 
               className="aw-tile-pick flex flex-col gap-2 p-3"
             >
               <EngineName engine={e.engine} size={14} />
-              <span className="aw-num text-[24px] leading-none text-ink">{e.rank !== null ? `#${e.rank}` : "\u00a0"}</span>
+              <span className="aw-num text-title font-semibold leading-none text-ink">{e.rank !== null ? `#${e.rank}` : "\u00a0"}</span>
               <span className="aw-small">{e.rank === null ? `${brand} not named` : e.sentiment !== null ? `Sentiment ${Math.round(e.sentiment)}` : "\u00a0"}</span>
             </button>
           ))}
@@ -178,12 +178,12 @@ function PromptDive({ brand, prompt, topic, detail, onClose }: { brand: string; 
             <ol className="divide-y divide-rule-faint">
               {cur.sources.map((x, i) => (
                 <li key={x.url} className={`flex gap-3 px-4 py-2.5 ${x.isYou ? "bg-brand-pale" : ""}`}>
-                  <span className="aw-num w-7 shrink-0 text-[13px] text-muted">#{i + 1}</span>
+                  <span className="aw-num w-7 shrink-0 text-ui text-muted">#{i + 1}</span>
                   <span className="flex min-w-0 flex-col">
-                    <a href={x.url} target="_blank" rel="noopener noreferrer nofollow" className="truncate text-[14px]">
+                    <a href={x.url} target="_blank" rel="noopener noreferrer nofollow" className="truncate text-lead">
                       {x.title || shortUrl(x.url)}
                     </a>
-                    <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted">
+                    <span className="flex min-w-0 items-center gap-1.5 text-note text-muted">
                       <BrandLogo src={favicon(x.domain)} name={x.domain} size={12} />
                       <span className="truncate">{shortUrl(x.url)}</span>
                     </span>

@@ -286,13 +286,13 @@ function ColumnMenu<T>({
             </button>
             {open === "vals" ? (
               <div className="flex flex-col gap-2 px-3 pb-2">
-                <div className="flex items-center justify-between text-[12px]">
+                <div className="flex items-center justify-between text-note">
                   <span className="flex gap-1">
-                    <button type="button" className="aw-text-link text-[12px]" onClick={() => setPicked(new Set([...picked, ...listed]))}>
+                    <button type="button" className="aw-text-link text-note" onClick={() => setPicked(new Set([...picked, ...listed]))}>
                       Select all {listed.length}
                     </button>
                     <span className="text-muted">·</span>
-                    <button type="button" className="aw-text-link text-[12px]" onClick={() => setPicked(new Set([...picked].filter((v) => !listed.includes(v))))}>
+                    <button type="button" className="aw-text-link text-note" onClick={() => setPicked(new Set([...picked].filter((v) => !listed.includes(v))))}>
                       Clear
                     </button>
                   </span>
@@ -334,7 +334,7 @@ function ColumnMenu<T>({
         {canFilter ? (
           <div className="mt-1 flex items-center justify-between gap-2 border-t border-rule-faint px-3 pt-3 pb-1">
             {filterOn(filter) ? (
-              <button type="button" className="aw-text-link text-[12px]" onClick={() => (onApply(undefined), onClose())}>
+              <button type="button" className="aw-text-link text-note" onClick={() => (onApply(undefined), onClose())}>
                 Remove filter
               </button>
             ) : (
@@ -635,7 +635,7 @@ export function Sheet<T>({
               />
             </td>
           ) : null}
-          <td colSpan={cols.length} className="aw-sheet__grouphead">
+          <td colSpan={cols.length} className="bg-canvas font-medium">
             <span className="aw-sheet__groupin" style={{ left: onSelect ? 40 : 8 }}>
               <button
                 type="button"
@@ -1015,14 +1015,14 @@ export function Sheet<T>({
   return (
     <div className="flex flex-col">
       {hasBar ? (
-        <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-[12px] text-muted">
+        <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-note text-muted">
           {toolbar}
           {counts ? <span className="aw-num">{sorted.length === rows.length ? `${rows.length} rows` : `${sorted.length} of ${rows.length} rows`}</span> : null}
           {box && manyCells ? <span className="aw-num text-ink">{(box.r1 - box.r0 + 1) * (box.c1 - box.c0 + 1)} cells selected</span> : null}
           {active.length ? (
             <button
               type="button"
-              className="aw-text-link text-[12px]"
+              className="aw-text-link text-note"
               onClick={() => {
                 setFilters({});
                 setPage(0);
@@ -1055,7 +1055,7 @@ export function Sheet<T>({
               </button>
               {keysMenu.anchor ? (
                 <Pop anchor={keysMenu.anchor} onClose={keysMenu.close} width={288} label="Keyboard shortcuts">
-                  <div className="p-3 text-[12px] text-ink" onMouseLeave={keysMenu.close}>
+                  <div className="p-3 text-note text-ink" onMouseLeave={keysMenu.close}>
                   <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
                     {[
                       ["Click", "Edit the cell"],
@@ -1110,7 +1110,7 @@ export function Sheet<T>({
                 <Pop anchor={menu.anchor} onClose={menu.close} width={256} label="Columns">
                   <div className="flex max-h-96 flex-col overflow-y-auto py-1">
                   {ordered.map((c, i) => (
-                    <div key={c.id} className="flex items-center gap-2 px-3 py-1.5 text-[13px] text-ink hover:bg-surface-2">
+                    <div key={c.id} className="flex items-center gap-2 px-3 py-1.5 text-ui text-ink hover:bg-surface-2">
                       <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                         <input type="checkbox" checked={!layout.hidden.includes(c.id)} onChange={() => toggle(c.id)} className="h-3.5 w-3.5" />
                         <span className="truncate">{c.label}</span>
@@ -1134,7 +1134,7 @@ export function Sheet<T>({
                       ) : null}
                     </div>
                   ))}
-                  <button type="button" className="aw-text-link px-3 py-2 text-left text-[12px]" onClick={() => setLayout(EMPTY)}>
+                  <button type="button" className="aw-text-link px-3 py-2 text-left text-note" onClick={() => setLayout(EMPTY)}>
                     Reset layout
                   </button>
                   </div>
@@ -1364,7 +1364,7 @@ export function Sheet<T>({
         </table>
       </div>
       {paged ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule px-4 py-2.5 text-[12px] text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule px-4 py-2.5 text-note text-muted">
           <label className="flex items-center gap-2">
             Rows per page
             <Dropdown

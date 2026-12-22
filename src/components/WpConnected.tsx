@@ -28,7 +28,7 @@ export function WpConnected() {
   }, []);
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
-      <p className="max-w-md text-center text-[14px] text-muted">{text}</p>
+      <p className="max-w-md text-center text-lead text-muted">{text}</p>
     </main>
   );
 }

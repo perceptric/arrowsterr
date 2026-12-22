@@ -79,13 +79,13 @@ export function ConnectionsButton() {
                 <Row logo={<CmsLogo kind="wordpress" size={18} />} name="Your website" on={false} onConnect={() => go(SITES)} />
               )}
               <div className="mt-1 border-t border-rule px-2 pt-2">
-                <button type="button" className="aw-text-link text-[12.5px]" onClick={() => go(SITES)}>
+                <button type="button" className="aw-text-link text-note" onClick={() => go(SITES)}>
                   All integrations
                 </button>
               </div>
             </div>
           ) : (
-            <p className="px-2 py-1.5 text-[12.5px] text-muted">Checking your integrations</p>
+            <p className="px-2 py-1.5 text-note text-muted">Checking your integrations</p>
           )}
         </Pop>
       ) : null}
@@ -122,7 +122,7 @@ export function ConnectNudge() {
   return (
     <div className="zp-nudge">
       {n.logo ? img(n.logo) : <CmsLogo kind="wordpress" size={18} />}
-      <span className="min-w-0 flex-1 text-[13px] text-ink">{n.text}</span>
+      <span className="min-w-0 flex-1 text-ui text-ink">{n.text}</span>
       <Button size="sm" variant="ghost" onClick={() => goTo(n.path)}>
         Connect
       </Button>

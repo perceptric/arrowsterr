@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyNote } from "./Drawing";
+import { EmptyNote } from "./Figure";
 import { useState } from "react";
 import type { Metric, Point } from "@/lib/metrics";
 
@@ -61,7 +61,7 @@ export function TrendChart({ points, lines, metric, mode, wide = false, legend =
   const bx = (i: number, j: number) => PAD.l + slot * i + slot / 2 - (barW * lines.length) / 2 + j * barW;
   const p = hover !== null ? points[hover] : null;
 
-  if (!n) return <EmptyNote drawing="chart">No results in this period yet.</EmptyNote>;
+  if (!n) return <EmptyNote figure="terrain">No results in this period yet.</EmptyNote>;
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${VW} ${H}`} className="block h-auto w-full" role="img" aria-label={`${metric} over time`} onMouseLeave={() => setHover(null)}>

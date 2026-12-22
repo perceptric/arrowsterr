@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyNote } from "./Drawing";
+import { EmptyNote } from "./Figure";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { cleanGuidelines, cleanLinks, filePath, FILES_BUCKET, MAX_BODY, MAX_FILE_BYTES, MAX_FILES, type GuidelineFile, type GuidelinesRow } from "@/lib/brandGuidelines";
@@ -151,7 +151,7 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
             }}
             rows={16}
             placeholder="Markdown"
-            className="aw-textarea font-mono text-[13px]"
+            className="aw-textarea text-ui"
           />
         </label>
         <label className="flex flex-col gap-1.5">
@@ -165,7 +165,7 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
             }}
             rows={3}
             placeholder="https://"
-            className="aw-textarea text-[13px]"
+            className="aw-textarea text-ui"
           />
         </label>
         {canEdit ? (
@@ -173,7 +173,7 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
             <Button variant="primary" size="sm" disabled={Boolean(busy) || !changed} onClick={save}>
               {busy === "save" ? "Saving..." : "Save"}
             </Button>
-            {saved ? <span className="text-[12px] text-muted">Saved</span> : changed ? <span className="text-[12px] text-muted">Not saved</span> : null}
+            {saved ? <span className="text-note text-muted">Saved</span> : changed ? <span className="text-note text-muted">Not saved</span> : null}
           </span>
         ) : null}
       </div>
@@ -203,12 +203,12 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
           <ul>
             {files.map((f) => (
               <li key={f.path} className="flex items-center gap-3 border-t border-rule-faint px-5 py-2.5 first:border-t-0">
-                <button type="button" className="aw-text-link min-w-0 flex-1 truncate text-left text-[14px]" onClick={() => openFile(f)}>
+                <button type="button" className="aw-text-link min-w-0 flex-1 truncate text-left text-lead" onClick={() => openFile(f)}>
                   {f.name}
                 </button>
-                <span className="aw-num text-[12px] text-muted">{size(f.size)}</span>
+                <span className="aw-num text-note text-muted">{size(f.size)}</span>
                 {canEdit ? (
-                  <button type="button" className="aw-text-link text-[13px] text-neg" disabled={Boolean(busy)} onClick={() => setDropping(f)}>
+                  <button type="button" className="aw-text-link text-ui text-neg" disabled={Boolean(busy)} onClick={() => setDropping(f)}>
                     Delete
                   </button>
                 ) : null}
@@ -216,7 +216,7 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
             ))}
           </ul>
         ) : (
-          <EmptyNote drawing="files">Add a style guide or brand book.</EmptyNote>
+          <EmptyNote figure="riffle">Add a style guide or brand book.</EmptyNote>
         )}
       </div>
 

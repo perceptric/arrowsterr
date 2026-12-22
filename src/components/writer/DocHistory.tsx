@@ -112,7 +112,7 @@ export function DocHistory({
             void saveNow();
           }}
         >
-          <label className="flex min-w-0 flex-1 flex-col gap-1 text-[12px] text-muted">
+          <label className="flex min-w-0 flex-1 flex-col gap-1 text-note text-muted">
             Name this version (optional)
             <input value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder="Sent to the client" className="aw-input" />
           </label>
@@ -121,9 +121,9 @@ export function DocHistory({
           </Button>
         </form>
       ) : null}
-      {error ? <p className="text-[13px] text-muted">{errorText(error)}</p> : null}
-      {!rows && !error ? <p className="text-[13px] text-muted">Loading versions</p> : null}
-      {rows && !rows.length ? <p className="text-[13px] text-muted">No versions yet. One is saved before your first edit, then every ten minutes while you edit.</p> : null}
+      {error ? <p className="text-ui text-muted">{errorText(error)}</p> : null}
+      {!rows && !error ? <p className="text-ui text-muted">Loading versions</p> : null}
+      {rows && !rows.length ? <p className="text-ui text-muted">No versions yet. One is saved before your first edit, then every ten minutes while you edit.</p> : null}
       {rows?.length ? (
         <ul className="flex flex-col">
           {rows.map((v, i) => {
@@ -131,12 +131,12 @@ export function DocHistory({
             const d = older ? v.words - older.words : 0;
             return (
               <li key={v.id} className={`flex flex-col gap-1 py-2.5 ${i ? "border-t border-rule-faint" : ""}`}>
-                <span className="text-[13px] font-medium text-ink">{versionName(v)}</span>
-                <span className="aw-num text-[12px] text-muted">
+                <span className="text-ui font-medium text-ink">{versionName(v)}</span>
+                <span className="aw-num text-note text-muted">
                   {v.author_name || "Someone"} · {ago(v.created_at)} · {v.words.toLocaleString("en-US")} words
                   {d ? ` (${d > 0 ? "+" : "−"}${Math.abs(d)})` : ""}
                 </span>
-                <span className="flex items-center gap-3 text-[12px]">
+                <span className="flex items-center gap-3 text-note">
                   <button type="button" className="aw-text-link" disabled={busy === v.id} onClick={() => void open(v)}>
                     Read
                   </button>
@@ -161,13 +161,13 @@ export function DocHistory({
           sub={`${view.v.author_name || "Someone"} · ${ago(view.v.created_at)} · ${view.v.words.toLocaleString("en-US")} words`}
           live
           stage={
-            <article className="m-3 rounded-aw-lg bg-white px-6 py-8 shadow-aw sm:m-8 sm:px-10">
-              <span className="mb-8 flex min-w-0 items-center gap-2.5 text-[13px] text-muted">
+            <article className="m-3 rounded-aw-lg bg-paper px-6 py-8 shadow-aw sm:m-8 sm:px-10">
+              <span className="mb-8 flex min-w-0 items-center gap-2.5 text-ui text-muted">
                 <Mark brand={brand} size={28} />
                 <b className="font-semibold wrap-anywhere text-ink">{brand.name}</b>
               </span>
               <div className="aw-editor aw-editor--draft [&_img]:h-auto [&_img]:max-w-full">
-                <h1 className="mb-4 text-[24px] font-semibold text-ink">{view.v.title}</h1>
+                <h1 className="mb-4 text-title text-ink">{view.v.title}</h1>
                 {/* A saved version of this workspace's own article, rendered by docToHtml (which escapes text and drops unsafe links). */}
                 <div dangerouslySetInnerHTML={{ __html: view.html.replace(/<div data-aw-module="[^"]*"[^>]*><\/div>/g, '<p class="text-muted">[Interactive element]</p>') }} />
               </div>
@@ -186,7 +186,7 @@ export function DocHistory({
             )
           }
         >
-          {canEdit ? <p className="text-[14px] leading-6 text-muted">Restoring brings this text back. Your current text is saved as a version first, and the title stays as it is.</p> : null}
+          {canEdit ? <p className="text-lead leading-6 text-muted">Restoring brings this text back. Your current text is saved as a version first, and the title stays as it is.</p> : null}
           {error ? <ErrorNote error={error} /> : null}
         </Wizard>
       ) : null}

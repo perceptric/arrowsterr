@@ -491,7 +491,7 @@ export function PlainEditor({
   const toolbar = !page || picked;
   return (
     <section className={page ? "flex min-w-0 flex-col" : "aw-frame flex min-w-0 flex-col"}>
-      <div className={toolbar ? "sticky top-[57px] z-20 flex flex-wrap items-center gap-2 border-b border-rule bg-white px-3 py-2" : "hidden"}>
+      <div className={toolbar ? "sticky top-[57px] z-20 flex flex-wrap items-center gap-2 border-b border-rule bg-paper px-3 py-2" : "hidden"}>
         {editor && canEdit && !page ? <PlainToolbar editor={editor} onImage={() => fileInput.current?.click()} onComment={onComment} /> : <span className="flex-1" />}
         {editor && !canEdit && onComment ? <CommentButton editor={editor} onComment={onComment} /> : null}
         {editor && canEdit && assist ? <AssistButtons editor={editor} assist={assist} /> : null}
@@ -555,7 +555,7 @@ export function PlainEditor({
             }}
             placeholder="Untitled"
             aria-label="Article title"
-            className="mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 font-mono text-[12px] tracking-[0.08em] text-muted uppercase outline-none placeholder:text-faint"
+            className="mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 text-note text-muted outline-none placeholder:text-faint"
           />
         )}
         {page ? header : null}
@@ -593,7 +593,7 @@ const ICON = {
 function ImagePanel({ editor, alt, caption }: { editor: Editor; alt: string; caption: string }) {
   const id = useId();
   const set = (attrs: { alt: string } | { caption: string }) => editor.chain().updateAttributes("image", attrs).run();
-  const input = "aw-input h-8 min-w-0 flex-1 py-0 text-[13px]";
+  const input = "aw-input h-8 min-w-0 flex-1 py-0 text-ui";
   return (
     <div className="aw-props w-full border-t border-rule-faint" role="group" aria-label="Image">
       <div className="aw-props__row">
@@ -701,7 +701,7 @@ function PlainToolbar({ editor, onImage, onComment }: { editor: Editor; onImage:
             onKeyDown={(e) => e.key === "Escape" && setLink(null)}
             placeholder="https://"
             aria-label="Link to"
-            className="aw-input h-8 w-56 py-0 text-[13px]"
+            className="aw-input h-8 w-56 py-0 text-ui"
           />
           <Button type="submit" variant="secondary" size="sm">
             Add link

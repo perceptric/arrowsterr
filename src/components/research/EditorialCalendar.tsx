@@ -20,7 +20,7 @@ import { KeywordDeepDive } from "./KeywordDeepDive";
 import { DayPanel } from "./DayPanel";
 import { byStage, CalendarViewIcon, Difficulty, downloadCsv, ListViewIcon, pageError, post, slugify, slugOf, STAGE_LABEL, StageTag, STATUS_PICK, STATUSES, statusLabel, ViewSwitch, type WriterAccess } from "./shared";
 import { isRunning, PlanProgress, planRows } from "./AgenticResearch";
-import { EmptyScreen } from "../Drawing";
+import { EmptyScreen } from "../Figure";
 import { EngineName } from "../Engines";
 import { LEVELS } from "@/lib/oppData";
 import { usePlan } from "./usePlan";
@@ -103,6 +103,7 @@ export function EditorialCalendar({
   onSite,
   refresh,
   mode = "calendar",
+  tabs,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -114,6 +115,7 @@ export function EditorialCalendar({
   refresh?: Refresh;
   /** "plan" is Opportunities: the list only. "calendar" adds the month and week. */
   mode?: "plan" | "calendar";
+  tabs?: React.ReactNode;
 }) {
   const { items, runs, error, setError, load, patch, addOn, remove: removeItems, importToWriter, toast } = usePlan({ sb, auth, site });
   const [stored, setViewState] = useState<CalView>(readView);
@@ -352,7 +354,7 @@ export function EditorialCalendar({
       type: "text",
       value: (i) => slugOf(i),
       width: 220,
-      cell: (i) => <span className="font-mono text-[12px] text-muted">{slugOf(i)}</span>,
+      cell: (i) => <span className="text-note text-muted">{slugOf(i)}</span>,
       edit: ed<Edit<CalendarItem>>({ kind: "text", value: (i) => slugOf(i), save: (i, v) => patch(i.id, { extra: { ...(i.extra ?? {}), slug: v ? `/${slugify(v)}` : null } }) }),
     },
     {
@@ -495,8 +497,7 @@ export function EditorialCalendar({
   const head = (
     <header className="flex flex-wrap items-center justify-between gap-3">
       <span className="flex flex-wrap items-center gap-3">
-        <h1 className="aw-h2 mb-0">{mode === "plan" ? "Opportunities" : "Calendar"}</h1>
-        {built && mode !== "plan" ? <ViewSwitch value={view} onChange={setView} options={VIEWS} /> : null}
+        <h1 className="aw-h2 mb-0">{mode === "plan" ? "Opportunities" : "Content plan"}</h1>
       </span>
       {built ? (
         <span className="flex flex-wrap items-center gap-2">
@@ -508,7 +509,7 @@ export function EditorialCalendar({
                   {building ? "Starting..." : "Refresh plan"}
                 </Button>
               ) : nextRefresh ? (
-                <span className="text-[13px] text-muted">Next refresh {short(nextRefresh)}</span>
+                <span className="text-ui text-muted">Next refresh {short(nextRefresh)}</span>
               ) : null
             ) : (
               <Button variant="secondary" size="sm" onClick={refresh?.onUpgrade}>
@@ -538,6 +539,11 @@ export function EditorialCalendar({
       ) : null}
     </header>
   );
+  const views = built && mode !== "plan" ? (
+    <div>
+      <ViewSwitch value={view} onChange={setView} options={VIEWS} />
+    </div>
+  ) : null;
   const progress = <PlanProgress sb={sb} site={site} refresh={tick} onRows={onPlan} onStop={canEdit ? (runId) => post(auth, "/api/research/agentic", { action: "stop", runId }).then(() => {}) : undefined} />;
 
   // Before the first plan: the picture and one button. While the first plan builds, the progress shows and the button goes.
@@ -546,9 +552,10 @@ export function EditorialCalendar({
       <div className="flex flex-col gap-5">
         {error ? <ErrorNote error={error} /> : null}
         {head}
+        {tabs}
         {progress}
         <EmptyScreen
-          drawing="calendar"
+          figure="lockers"
           title="Editorial calendar"
           action={
             canEdit && !running ? (
@@ -557,7 +564,7 @@ export function EditorialCalendar({
                   {building ? "Starting..." : "Build my plan"}
                 </Button>
                 {refresh && !refresh.paid ? (
-                  <button type="button" className="aw-text-link text-[13px]" onClick={refresh.onUpgrade}>
+                  <button type="button" className="aw-text-link text-ui" onClick={refresh.onUpgrade}>
                     Get the full 120-item plan
                   </button>
                 ) : null}
@@ -611,6 +618,8 @@ export function EditorialCalendar({
       {error ? <ErrorNote error={error} /> : null}
       {actions.error ? <ErrorNote error={actions.error} /> : null}
       {head}
+      {tabs}
+      {views}
       {progress}
       {!items.length && lastDone && !running ? (
         <section className="aw-frame flex flex-col items-center gap-3 px-6 py-12 text-center">
@@ -630,13 +639,13 @@ export function EditorialCalendar({
             {ordered.map((i) => (
               <li key={i.id} className="aw-frame flex min-w-0 flex-col">
                 <button type="button" onClick={() => setPanel({ day: null, piece: i.id })} className="flex min-w-0 items-center gap-3 px-4 pt-3 pb-2 text-left">
-                  <span className="min-w-0 flex-1 text-[15px] font-medium text-ink">{i.keyword}</span>
+                  <span className="min-w-0 flex-1 text-read font-medium text-ink">{i.keyword}</span>
                   <span className="text-muted" aria-hidden="true">
                     ›
                   </span>
                 </button>
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
-                  <span className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                  <span className="flex flex-wrap items-center gap-2 text-ui text-muted">
                     {statusTag(i)}
                     <span>{dueText(i)}</span>
                   </span>
@@ -655,7 +664,7 @@ export function EditorialCalendar({
                 <Button variant="secondary" size="sm" onClick={() => remove([...picked])}>
                   Delete
                 </Button>
-                <button type="button" className="aw-text-link ml-auto text-[13px]" onClick={() => setPicked(new Set())}>
+                <button type="button" className="aw-text-link ml-auto text-ui" onClick={() => setPicked(new Set())}>
                   Clear
                 </button>
               </div>

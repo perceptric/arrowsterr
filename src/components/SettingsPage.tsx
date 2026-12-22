@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
 import { NavIcon } from "./NavIcon";
 
 export type SettingsTab = "profile" | "security" | "notifications" | "settings" | "members" | "access" | "ai" | "brandkit" | "retention" | "integrations" | "publishing" | "billing" | "exports" | "jobs" | BrandTab;
@@ -54,29 +56,36 @@ export const SETTINGS_GROUPS: {
 
 export const SETTINGS_TABS = SETTINGS_GROUPS.flatMap((g) => g.tabs);
 
-/** Settings: a sidebar of areas on the left and the chosen page on the right. */
-export function SettingsPage({ tab, onTab, children }: { tab: SettingsTab; onTab: (t: SettingsTab) => void; children: ReactNode }) {
-  const title = SETTINGS_TABS.find((t) => t.id === tab)?.label ?? "Settings";
+/** Settings' pages, beside the work like every section's. */
+export function SettingsPages({ tab, onTab }: { tab: SettingsTab; onTab: (t: SettingsTab) => void }) {
+  // The open page stays in sight in a long list, or in the row it becomes on a phone.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    nav.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [tab]);
   return (
-    <div className="flex flex-col gap-6 md:flex-row md:gap-10">
-      <nav className="flex shrink-0 flex-col gap-4 md:sticky md:top-6 md:w-52 md:self-start" aria-label="Settings">
-        <h1 className="aw-h2 mb-0">Settings</h1>
-        {SETTINGS_GROUPS.map((g) => (
-          <div key={g.label} className="flex flex-col gap-0.5">
-            <span className="px-2 pb-1 text-[12px] font-semibold text-muted">{g.label}</span>
-            {g.tabs.map((t) => (
-              <button key={t.id} type="button" aria-current={tab === t.id ? "page" : undefined} onClick={() => onTab(t.id)} className={`aw-mod__item ${tab === t.id ? "is-on" : ""}`}>
-                <NavIcon name={t.icon} />
-                {t.label}
-              </button>
-            ))}
-          </div>
-        ))}
-      </nav>
-      <div className="flex min-w-0 flex-1 flex-col gap-6">
-        <h2 className="aw-h3 mb-0">{title}</h2>
-        {children}
-      </div>
+    <nav ref={nav} className="aw-side aw-side--stay" aria-label="Settings">
+      {SETTINGS_GROUPS.map((g) => (
+        <div key={g.label} className="aw-side__group">
+          <span className="aw-side__label">{g.label}</span>
+          {g.tabs.map((t) => (
+            <button key={t.id} type="button" aria-current={tab === t.id ? "page" : undefined} onClick={() => onTab(t.id)} className={`aw-nav-link ${tab === t.id ? "is-on" : ""}`}>
+              <NavIcon name={t.icon} />
+              {t.label}
+            </button>
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/** One page of Settings: its name, then what it holds. */
+export function SettingsPage({ tab, children }: { tab: SettingsTab; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-6">
+      <h2 className="aw-h2">{SETTINGS_TABS.find((t) => t.id === tab)?.label ?? "Settings"}</h2>
+      {children}
     </div>
   );
 }

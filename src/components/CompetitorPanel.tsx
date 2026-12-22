@@ -21,7 +21,7 @@ export const B_COLOR = RIVAL_COLOR;
 export function Bar({ v, color }: { v: number | null; color: string }) {
   return (
     <span className="flex items-center gap-3">
-      <span className="aw-num w-11 text-right text-[14px] text-ink">{pct(v)}</span>
+      <span className="aw-num w-11 text-right text-lead text-ink">{pct(v)}</span>
       <span className="h-2 flex-1 bg-rule-faint">
         <span className="block h-full" style={{ width: `${v ?? 0}%`, background: color }} />
       </span>
@@ -157,8 +157,8 @@ export function CompetitorPanel({
   /** Their value on top, yours under it, each by its logo. */
   const pair = (v: React.ReactNode, p: string | null) => (
     <span className="flex flex-col">
-      <span className="aw-num text-[14px] text-ink">{v}</span>
-      {p ? <span className="aw-num text-[12px] text-muted">{p}</span> : null}
+      <span className="aw-num text-lead text-ink">{v}</span>
+      {p ? <span className="aw-num text-note text-muted">{p}</span> : null}
     </span>
   );
 
@@ -175,7 +175,7 @@ export function CompetitorPanel({
         <span className="aw-stat__num">{v}</span>
         {delta}
       </span>
-      <span className="flex items-center gap-2 text-[13px] text-muted" title={brand.name}>
+      <span className="flex items-center gap-2 text-ui text-muted" title={brand.name}>
         <BrandLogo src={youLogo} name={brand.name} size={16} />
         <span className="aw-num">{mine}</span>
       </span>
@@ -191,7 +191,7 @@ export function CompetitorPanel({
       kicker={`Competitor · last ${days} days`}
       title={
         <span className="flex items-center gap-3">
-          <span className="rounded-aw border border-rule bg-white p-1 shadow-aw-sm">
+          <span className="rounded-aw border border-rule bg-paper p-1 shadow-aw-sm">
             <BrandLogo src={favicon(s.domain || guessDomain(s.name))} name={s.name} size={32} />
           </span>
           <span className="truncate">{s.name}</span>
@@ -201,7 +201,7 @@ export function CompetitorPanel({
     >
       <div className="-mt-2 flex flex-wrap items-center gap-2">
         {domain ? (
-          <a href={`https://${domain}`} target="_blank" rel="noopener noreferrer nofollow" className="text-[14px]">
+          <a href={`https://${domain}`} target="_blank" rel="noopener noreferrer nofollow" className="text-lead">
             {domain} ↗
           </a>
         ) : null}
@@ -229,7 +229,7 @@ export function CompetitorPanel({
           TIPS.mentions,
           <>
             {s.mentions.toLocaleString("en-US")}
-            <span className="text-[15px] font-normal text-muted"> / {chats.length.toLocaleString("en-US")}</span>
+            <span className="text-read font-normal text-muted"> / {chats.length.toLocaleString("en-US")}</span>
           </>,
           hadBefore && before ? <Delta now={s.mentions} before={before.mentions} digits={0} /> : null,
           you.mentions.toLocaleString("en-US"),
@@ -268,8 +268,8 @@ export function CompetitorPanel({
                   <tr key={w.prompt}>
                     <td>
                       <span className="flex flex-col gap-0.5">
-                        <span className="text-[14px] text-ink">{w.prompt}</span>
-                        {w.topic ? <span className="text-[12px] text-muted">{w.topic}</span> : null}
+                        <span className="text-lead text-ink">{w.prompt}</span>
+                        {w.topic ? <span className="text-note text-muted">{w.topic}</span> : null}
                       </span>
                     </td>
                     <td>{pair(pct(w.them), w.themPos !== null ? pos(w.themPos) : null)}</td>
@@ -308,7 +308,7 @@ export function CompetitorPanel({
               { id: "topic", label: "By topic" },
             ]}
           />
-          <span className="flex items-center gap-3 text-[12px] text-muted">
+          <span className="flex items-center gap-3 text-note text-muted">
             <span className="flex items-center gap-1.5">
               <i className="inline-block h-2 w-2 rounded-full" style={{ background: B_COLOR }} aria-hidden="true" />
               <BrandLogo src={themLogo} name={s.name} size={14} />
@@ -324,9 +324,9 @@ export function CompetitorPanel({
         <ul className="grid gap-x-10 gap-y-5 p-5 md:grid-cols-2">
           {(by === "model" ? models : fight.byTopic.map((r) => ({ ...r, position: null as number | null }))).map((m) => (
             <li key={m.key} className="flex min-w-0 flex-col gap-1.5">
-              <span className="flex items-center justify-between gap-3 text-[14px] text-ink">
+              <span className="flex items-center justify-between gap-3 text-lead text-ink">
                 {by === "model" ? <EngineName engine={m.key} size={16} /> : <span className="truncate">{m.key}</span>}
-                {by === "model" ? <span className="aw-num text-[12px] text-muted">{pos(m.position)}</span> : null}
+                {by === "model" ? <span className="aw-num text-note text-muted">{pos(m.position)}</span> : null}
               </span>
               <Bar v={m.a} color={B_COLOR} />
               <Bar v={m.b} color={YOU_COLOR} />
@@ -359,7 +359,7 @@ export function CompetitorPanel({
                       {siteNameOf(x.site, siteNames) !== x.site ? (
                         <span className="flex min-w-0 flex-col">
                           <span className="truncate text-ink">{siteNameOf(x.site, siteNames)}</span>
-                          <span className="truncate text-[12px] text-muted">{x.site}</span>
+                          <span className="truncate text-note text-muted">{x.site}</span>
                         </span>
                       ) : (
                         <span className="truncate text-ink">{x.site}</span>
@@ -412,7 +412,7 @@ export function CompetitorPanel({
                     {
                       lab: "New · lost",
                       v: (
-                        <span className="text-[22px]">
+                        <span className="text-title">
                           <span className="text-pos">↗ {short(o.newKw)}</span> <span className="text-neg">↘ {short(o.lostKw)}</span>
                         </span>
                       ),

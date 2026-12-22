@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyScreen } from "../Drawing";
+import { EmptyScreen } from "../Figure";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect } from "react";
 import { putStash, useStash } from "@/lib/stash";
@@ -41,6 +41,7 @@ export function ResearchPage({
   onSeo,
   refresh,
   writer,
+  planTabs,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -53,6 +54,8 @@ export function ResearchPage({
   onSeo?: (target: string, scope: SeoStart["scope"]) => void;
   refresh?: Refresh;
   writer?: WriterAccess;
+  /** The Content plan's tabs, under the Calendar's title. */
+  planTabs?: React.ReactNode;
 }) {
   const brand = view.brand;
   const [site, setSite] = useStash<Site | null | undefined>(`site:${brand.id}`, undefined);
@@ -110,7 +113,7 @@ export function ResearchPage({
         <Thinking text={`Loading ${brand.domain}...`} />
       ) : !site ? (
         error ? null : (
-          <EmptyScreen drawing="search" title="Research not set up">
+          <EmptyScreen figure="loupe" title="Research not set up">
             Ask an editor to open Research once for {brand.domain}.
           </EmptyScreen>
         )
@@ -141,6 +144,7 @@ export function ResearchPage({
           brandName={brand.name}
           onSite={setSite}
           mode="calendar"
+          tabs={planTabs}
         />
       )}
     </div>

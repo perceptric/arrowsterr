@@ -8,7 +8,7 @@ import type { Stage } from "@/lib/research";
 import type { RunAuth } from "@/lib/runner";
 import { errorText, httpError } from "@/lib/errors";
 
-export const STAGE_COLORS: Record<Stage, string> = { bofu: "#0943B0", mofu: "#F5B70A", tofu: "#28A745" };
+export const STAGE_COLORS: Record<Stage, string> = { bofu: "var(--data-1)", mofu: "var(--data-2)", tofu: "var(--data-3)" };
 /** What a piece does for the business. Stored as bofu, mofu and tofu; shown as its impact. */
 export const STAGE_LABEL: Record<Stage, string> = { bofu: "Pipeline generation", mofu: "Solution awareness", tofu: "Brand awareness" };
 
@@ -208,7 +208,7 @@ export function Check({ checked, some = false, onChange, label, disabled = false
 
 /** A small input or select for toolbars and table cells. */
 /** A select that sits in a search bar, as tall as the search box next to it. */
-export const BAR_FIELD = "aw-dropdown--bare h-12 bg-white px-3.5 text-[15px] text-ink focus:outline-none disabled:bg-surface-2 disabled:text-muted";
+export const BAR_FIELD = "aw-dropdown--bare h-12 bg-paper px-3.5 text-read text-ink focus:outline-none disabled:bg-surface-2 disabled:text-muted";
 export const BAR_INPUT = "aw-input h-12 min-w-56 flex-1 py-0";
 export const BAR_BUTTON = "aw-btn aw-btn--primary h-12 py-0";
 

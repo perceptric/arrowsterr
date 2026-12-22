@@ -1,133 +1,185 @@
-# Arrowsterr brand (v11)
+# Arrowsterr brand
 
-Arrowsterr's app is calm and white: a near-white shell, white panels, dark ink, gray hairlines, Inter at 13px on a 4px grid, pill buttons, 6px status tags, 8px inputs and 12px cards. **Signal Blue `#0943B0` is the one accent**: the logo, the primary button, the picked thing, focus and your own brand in charts. Color only means status or a series in a chart. Depth comes from soft ring shadows, never borders. Tokens live in `src/app/globals.css`, one set of names, and the Tailwind names used across the app map onto them. The parts live in `src/components/ui.tsx`. Where anything else in the repo disagrees with this file, this file wins.
+This guide helps you build a screen that looks like Arrowsterr on the first try. The app is the window drawn on arrowsterr.com, at full size: a slim rail, a breadcrumb bar and thin lines on white paper. When you move from the website into the product, you should feel that you walked through a door in the same house.
 
-v11 (December 2026) rebuilt the system on the model of Omniscient's: one token set in place of three, one part per job, and the shared parts as components. The brand itself (Signal Blue, Inter, the logo, Zippie and the voice) did not change.
+Tokens and parts live in `src/app/globals.css`, and the components live in `src/components/ui.tsx`. If something else in the repo disagrees with this file, this file wins.
 
-## Principles
-1. **Clarity first.** Labels say what a number is. Units sit next to the number.
-2. **Numbers lead.** A screen opens with its key numbers, then the detail. A number shows its change when there is a previous value.
-3. **Signal Blue is the one accent.** It marks the primary button, the picked thing, focus and your brand in charts. If two things are blue and only one is the point, make the other gray.
-4. **Depth comes from rings.** Raised things (the page, cards, menus, side panels) carry a soft 1px ring shadow, never a border or a dark frame.
-5. **Color means status.** Green, amber and red only mark good, watch and bad. Everything else is white, gray and ink.
-6. **Explain once.** A tool explains itself on its first screen. Working screens hold labels, buttons and real errors only.
+## The idea in two rules
 
-## Voice and copy
-Write like the Navigator: the friend in the passenger seat with the map open. Calm about the problem, glad about the win, always pointing somewhere.
-- 9th grade words and a warm, friendly tone. Mix short and longer sentences (most 12 to 25 words, as in `docs/agentic-writing.md`) and give each tip its reason. "You" for the reader, "we" only for what Arrowsterr does.
-- **Nouns for names.** Page titles, section and card headings, tabs, menu items, field labels and empty-state titles are short nouns: "Sources", "Competitors", "Fixes". Never a phrase or a question such as "Needs you" or "Who AI recommends". The line under the heading explains it.
-- **Verbs for buttons.** "Run check", "Add prompts", "Publish". An action keeps its name through the flow: "Publish" gives "Published".
-- Numbers over adjectives: "Named in 38% of answers". Digits for every number, "38%", "+6.1 pts", "#3", "$99/mo", "3,960".
-- Sentence case. Product names keep their case: ChatGPT, Perplexity, Gemini, Claude, Google AI Overviews.
-- Say "competitor", never "rival". No em dashes. No "not X, Y" or "X, not Y". No lists of three in prose. No emoji or exclamation marks in the product.
-- Errors say what happened and what to do: "Gemini timed out on 3 prompts. We retry in 1 hour." Deletes name the thing: "Delete Acme and its 214 answers?"
+1. **Ink acts.** Every button that does something is dark ink. One filled button per screen, so people always know the main step.
+2. **Blue answers.** Signal Blue `#0943B0` is kept for data, the thing you picked, links and Zippie. When you see blue, the app is telling you something.
+
+Three habits follow from those rules:
+
+- **Lines draw the boxes.** A card is white with one thin gray line. Shadows are for things that float (menus, the chat bar) or press (buttons), so depth always means something.
+- **Color means status or data.** Green, amber and red mark good, careful and bad. The six data colors belong to charts.
+- **Numbers lead.** A screen opens with its key numbers, then the detail, because that's what people came for.
+
+## Why parts don't fight
+
+The stylesheet has three layers, and each one is stronger than the one before:
+
+| Layer | Holds | Example |
+|---|---|---|
+| `base` | Plain tags | How any `<table>` or `<input>` looks |
+| `components` | One flat class per part | `.aw-btn`, `.aw-tabs` |
+| `utilities` | Tailwind classes on an element | `mt-4`, `text-muted` |
+
+So a class you put on an element always wins, and you never need a trick to change one spot. If a class seems to do nothing, a rule is in the wrong layer, and fixing that rule helps every screen.
+
+You can also change how tight a whole area feels. Put `data-density="compact"` or `data-density="roomy"` on any wrapper, and the rows, tables and boxes inside follow.
 
 ## Color
-| Role | Token | Tailwind | Light |
-|---|---|---|---|
-| Primary action, picked, focus, your brand | `--signal` | `brand` | #0943B0 |
-| Hover on primary, blue text on a tint | `--signal-strong` | | #072F80 |
-| Picked fill, brand tag | `--signal-soft` | `brand-pale` | #EEF3FD |
-| Focus halo | `--signal-ring` | | 15% Signal Blue |
-| Headings, numbers, values | `--ink` | `ink` | #171717 |
-| Body text | `--body` | `body` | #3F4250 |
-| Labels, captions, metadata | `--muted` | `muted` | #5E6270 |
-| Placeholders, disabled | `--faint` | `faint` | #8B8F9C |
-| Panels, cards, menus, setup pages | `--panel` | `paper` | #FFFFFF |
-| The app shell | `--canvas` | | #FBFBFC |
-| Hover, bands, wells | `--soft` | `surface-2` | #F6F7F9 |
-| Pressed | `--pressed` | | #EEF0F4 |
-| Tooltips, inverted chips | `--inverted` | `dark` | #171717 |
-| Default line, table grid | `--line` | `rule` | #E7E9EE |
-| Light line | `--line-light` | `rule-faint` | #F0F1F4 |
-| Input ring, emphasis line | `--line-strong` | `rule-strong` | #D5D8E0 |
-| Good / its fill | `--pos` / `--pos-soft` | `pos` / `pos-bg` | #15803D / #EAF6EE |
-| Watch / its fill | `--warn` / `--warn-soft` | `warn` / `warn-bg` | #B45309 / #FDF3E2 |
-| Bad / its fill | `--neg` / `--neg-soft` | `neg` / `neg-bg` | #B91C1C / #FCECEC |
-| Logo's inner chevron, second chart series | `--sky` | | #4F7FE0 |
-| One win per view, never text | `--spark` | | #F5B70A |
 
-- AI engines keep their own marks: `--e-chatgpt`, `--e-perplexity`, `--e-claude`, `--e-gemini`, `--e-grok`, `--e-aimode`.
-- Charts: you are always Signal Blue; competitors are dark to light gray in rank order (#1F2937, #6B7280, #A3A8B3), everyone else #E5E7EB. Lines are 2px with one soft area fill under the main line; grids are dashed `--line`, three or four of them, no vertical lines. Every chart has a legend or direct labels.
-- Dark mode: `data-theme="dark"` on `<html>` swaps the same tokens to cool darks (#151821 panels on a #0E1015 shell). Never hard-code a hex in a component.
+| Role | Token | Tailwind | Value |
+|---|---|---|---|
+| Headings, values | `--ink` | `ink` | #0F0F0F |
+| Body text | `--body` | `body` | #333333 |
+| Labels, captions | `--muted` | `muted` | #616161 |
+| Placeholders, quiet marks | `--faint` | `faint` | #767676 |
+| Filled buttons | `--act` | `act` | #333333 |
+| Data, picks, links, Zippie | `--signal` | `brand` | #0943B0 |
+| Blue text on a tint | `--signal-strong` | | #072F80 |
+| Fill of the picked thing | `--signal-soft` | `brand-pale` | #E8EEFA |
+| Behind a figure | `--mist` | `mist` | #F1F4FA |
+| Page, cards, menus | `--panel` | `paper` | #FFFFFF |
+| The rail | `--canvas` | `canvas` | #FBFBFB |
+| Hover, tags, wells | `--soft` | `surface-2` | #F5F5F5 |
+| Line around a box | `--line` | `rule` | #E8E8E8 |
+| Line between rows | `--line-light` | `rule-faint` | #F1F1F1 |
+| Line around a field | `--line-strong` | `rule-strong` | #D4D4D4 |
+| Good / its fill | `--pos` / `--pos-soft` | `pos` / `pos-bg` | #086444 / #E3F4EC |
+| Careful / its fill | `--warn` / `--warn-soft` | `warn` / `warn-bg` | #8A4B00 / #FDF0DC |
+| Bad / its fill | `--neg` / `--neg-soft` | `neg` / `neg-bg` | #B42318 / #FDECEA |
+
+Screens use the Tailwind names and never a raw hex, because that's how one token change reaches every screen.
+
+### Charts
+
+Lines and bars take `--data-1` to `--data-6` in order: blue, orange, green, red, sky, brown. The set was checked so people who are color-blind can tell neighbors apart.
+
+- **You are always blue.** Competitors take the next colors, and a brand keeps its color when a filter changes.
+- **Six is the limit.** Past that, group the rest as "Other", because a seventh color is hard to tell apart.
+- **Lines are 2px on a light grid.** Every chart has a legend or names at the line ends, so color is never the only clue.
 
 ## Type
-Inter for every word. Geist Mono only for code and ids. The app's root size is 13px, numbers are tabular, and big type is tight.
 
-| Class | Size | Weight | Tracking | Use |
-|---|---|---|---|---|
-| `h1.aw-h2` | 26px | 600 | −0.03em | Page titles |
-| `aw-h2` | 20px | 600 | −0.025em | Section titles, empty states |
-| `aw-wiz__title` | 30px (26px on phones) | 600 | −0.03em | The question on a setup page |
-| `aw-h3` | 18px | 600 | −0.02em | Side panel titles |
-| `aw-h4` | 14px | 600 | −0.01em | Card titles |
-| body | 13px | 400 | 0 | Default text |
-| `aw-label` | 12px | 500 | 0 | Field labels |
-| `aw-small` | 13px | 400 | 0 | Secondary text, in `muted` |
-| `aw-micro` | 12px | 500 | 0 | Captions, section labels in the sidebar |
+Inter for every word, and Geist Mono for code. There are eight sizes, and each one sets its own line height, spacing and weight, so you only pick a name.
 
-Article text in the editor reads at 15px with a 1.7 line height.
+| Class | Size | Use |
+|---|---|---|
+| `text-tiny` | 11/16 | Rail names, chart ticks |
+| `text-note` | 12/18 | Captions, table heads |
+| `text-ui` | 13/20 | The default for the app |
+| `text-lead` | 14/22 | A line under a title |
+| `text-read` | 15/24 | Longer reading, the chat |
+| `text-head` | 18/26 | Section titles |
+| `text-title` | 24/30 | Page titles |
+| `text-display` | 34/40 | One big number or a greeting |
 
-## Shape and depth
-- 4px grid: 4, 8, 12, 16, 24, 32px.
-- Corners grow with the size of the thing: `--r-xs` 4px (keys, kind tags), `--r-sm` 6px (status tags), `--r-md` 8px (inputs, menu rows, sidebar links), `--r-lg` 12px (cards, menus), `--r-xl` 16px (the page panel, side panels), `--r-pill` (buttons, icon buttons, chips, segmented controls, switches, faces). In Tailwind: `rounded-aw-xs`, `rounded-aw-sm`, `rounded-aw`, `rounded-aw-lg`, `rounded-aw-xl`, `rounded-full`.
-- Shadows, by job: `--sh-card` (cards, the page), `--sh-hover` (a card under the pointer), `--sh-chip` (chips, the picked segment), `--sh-outline` (secondary buttons), `--sh-input` and `--sh-focus` (fields), `--sh-primary` (the primary button), `--sh-pop` (menus, pickers, toasts), `--sh-modal` (dialogs, side panels). In Tailwind: `shadow-aw-sm` (chip), `shadow-aw` (card), `shadow-aw-lg` (pop).
-- App shell: the `canvas` shell with 8px of room, the 232px sidebar on the shell, and the page as one white panel (16px corners, `--sh-card`). Side panels and rails split from the page with a `--line` hairline.
+Titles are medium weight (500) with tight spacing, as on the website. Labels stay in sentence case. A size such as `text-[13px]` fails a test, since that's how the old app ended up with 26 sizes.
+
+## Shape
+
+Corners grow with the thing: 4px marks (`rounded-aw-xs`), 6px tags (`rounded-aw-sm`), 8px fields and rows (`rounded-aw`), 10px boxes (`rounded-aw-lg`), 14px windows and large cards (`rounded-aw-xl`). Buttons, chips and switches are pills (`rounded-full`). Spacing sits on a 4px grid.
+
+## The frame
+
+| Part | Size | Holds |
+|---|---|---|
+| Rail | 76px | The mark, the five sections, then Inbox, Settings and your tasks |
+| Bar | 53px | The brand, where you are, and the page's actions |
+| Side list | 240px | The pages of the open section, or your chats |
+| Page | The rest | One title, its filters under it, then the work |
+
+The bar can hide the side list for more room. On a phone the rail becomes one bar with a menu, and a side list becomes a row of pills that scrolls sideways. Tables keep their columns on a phone and scroll inside their card, so a number never loses its name.
+
+A page's title comes first, then its tabs or filters. That order stays the same on every page, so people learn it once.
+
+## Figures
+
+Figures are small line drawings that move, built with [Hairline](https://github.com/lucasmarkes/hairline) (MIT). They're how Zippie shows a skill before it runs: links that join up, a page that gets its headings, a stamp that prints.
+
+- **One figure per skill.** `src/lib/skillFigures.ts` maps every skill to its figure, and a test checks that none is missing.
+- **Same pen everywhere.** Thin gray-blue lines, one stroke in Signal Blue on the part that matters, no fills, no shadows and no words.
+- **They answer, then rest.** A figure turns toward the pointer and settles. `play` gives it a slow tour for places nobody points at, such as a skill at work.
+- **One part draws them all.** Use `<Figure name="chain" />`. It loads when it's near the screen, and it stays still for people who asked for less motion.
+- **Our own figures** live in `src/lib/hairline/figures`, next to a copy of Hairline's core. Its README explains how to draw a new one.
+
+Figures appear on skill cards, a skill's page, the `/` menu, a running skill, empty screens, sign-in and Home. Charts, tables and forms go without them, because there people are reading.
 
 ## Motion
-Three speeds and two curves: `--t-fast` 120ms for small things, `--t` 150ms for hover and color, `--t-slow` 280ms for panels and setup pages; `--ease-out` for most things and `--ease-spring` for pops. Only transform, opacity, color and shadow animate. Buttons shrink to 98% when pressed, icon buttons to 94%. Nothing moves to decorate. "Reduce motion" turns all of it off. Getting-started, trial and usage emails are the one place motion is there for delight: a looping scene with Zippie and a short rise-in (`docs/emails.md`). Alerts, reports, errors and sign-in emails stay still. The sign-in page is the other place: the rows of keywords in its dark panel drift slowly past, so the size of the keyword database feels real. Everything on the form side stays still.
 
-## Components
-Each part is one class family in `globals.css` and one component in `src/components/ui.tsx`. Use the component; write the class only where the component can't go (a link that looks like a button uses `buttonClass()`).
+Three speeds: `--t-fast` 120ms, `--t` 160ms and `--t-slow` 400ms. Two curves: `--ease-ui` for hover and color, `--ease-out` for things that arrive. A filled button shrinks a touch when pressed. Apart from figures, things only move to answer the person.
+
+## Parts
+
+Use the component, and change it in place when it falls short. A second version beside the first is how parts start to drift.
 
 | Component | Class | What it is |
 |---|---|---|
-| `Button` | `aw-btn` | A 32px pill, 13px medium. `variant`: primary (Signal Blue with its ring, one per screen), secondary (white on a ring), ghost (text, gray on hover), danger (soft red). `size`: sm 28px, lg 36px. `block` fills the width. |
-| `IconButton` | `aw-iconbtn` | A round 32px button (sm 28px, xs 24px) with a 16px gray icon, an `aria-label` and a tooltip. Secondary actions are icons. |
-| `Tag` | `aw-tag` | A 22px status tag with 6px corners, a soft fill and deep text. `tone`: neutral, brand, pos, warn, neg, muted. |
-| `Chip` | `aw-chip` | A 24px white chip on a ring. With `onClick` it is a 28px toggle; the picked one takes the soft blue. |
-| `Input`, `TextArea` | `aw-input`, `aw-textarea` | 32px fields, white, 8px corners, a ring that turns Signal Blue on focus. Bare `<input>`, `<textarea>` and `<select>` look the same. |
-| Pickers | `aw-dropdown`, `aw-ctl`, `aw-composer` | Dropdowns, date fields and the page header's controls have no box: the value as plain text with a faint chevron, a soft gray fill on hover and while open, as in Notion. Only typing gets a field. A comment box is a soft gray `aw-composer` with the send arrow inside; Enter sends. |
-| `Field` | `aw-label` | A label over its control (or beside it with `row`), with an optional line of help. |
-| `Seg` | `aw-seg` | A segmented control: a soft pill track, the picked option a raised white pill. `aw-seg--sm` for tight spots. |
-| `Tabs` | `aw-tabs` | Tabs under a header: plain words with a 2px Signal Blue line under the open one. |
-| `Card` | `aw-frame` | The card: white, 12px corners, `--sh-card`, a 14px title. A card inside a card turns into a soft gray well. |
-| `StatStrip` | `aw-strip` | A page's key numbers in one card: the lead number with its trend line, then the rest, each a big tabular number over a muted label with its change. A plain row of numbers uses `aw-stats` with `aw-stat` cells. |
-| Tables | `aw-table`, `aw-sheet` | Every table and data grid looks the same, as in Notion: no column lines, a 12px muted header, hairline rows, a soft gray row on hover. The grid (`Sheet`) has no row numbers; its tick boxes and row buttons (`aw-rowact`) show on the row under the pointer, and stay once a row is picked. |
-| `Wizard` | `aw-wiz`, `aw-stage` | A setup page: the one place the app asks something. See Setup pages below. |
-| `Choice` | `aw-choice` | A card to pick on a setup page: an icon, a name and one line. The picked one has a Signal Blue ring. |
-| `SidePanel` | `tw-side-panel` | The one side panel, for looking at one thing beside its list: 16px corners, `--sh-modal`, a sticky head and foot. |
-| `Thinking`, `SkeletonRows` | `aw-think`, `aw-skel` | Loading: a short line with a spinner, or skeleton rows. |
-| `ErrorNote` | `aw-error` | What went wrong and what to do, with the ref to quote to support. |
-
-Other shared classes: `aw-ico` (the round white chip behind a row's kind icon, gray icon), `aw-text-link` (a Signal Blue text action), `aw-steps` (numbered steps), `aw-props` (a details rail). Before adding a class or component, use or change the one that does the job.
+| `Button` | `aw-btn` | A pill. `primary` is dark ink (one per screen), `secondary` is white with a ring, `ghost` is text, `danger` is red. Sizes `sm` 28px, `md` 34px, `lg` 40px. |
+| `IconButton` | `aw-iconbtn` | A 32px button with one icon and a name for screen readers. |
+| `Tag` | `aw-tag` | A status, with a soft fill and deep text. |
+| `Chip` | `aw-chip` | A small white pill. With `onClick` it turns on and off, and the picked one goes soft blue. |
+| `Input`, `TextArea`, `Field` | `aw-input`, `aw-label` | White fields with one line that turns blue on focus. |
+| Pickers | `aw-dropdown` | Plain by default. `--field` in a form, `--bar` for the filters under a title. |
+| `Seg` | `aw-seg` | Two to five views of the same thing. |
+| `Tabs` | `aw-tabs` | Pages inside a page, with an ink line under the open one. |
+| `Card` | `aw-frame` | A white box with one line. Inside a card, use `aw-well`, a soft gray area. |
+| `StatStrip`, `Meter` | `aw-strip`, `aw-card-stat` | Key numbers, each with its name and change. |
+| Tables | `aw-table`, `aw-sheet` | A quiet head, thin lines between rows, gray on hover. |
+| `SidePanel` | `aw-side-panel` | One thing in detail, beside its list. |
+| `Wizard` | `aw-wiz` | A setup page. See below. |
+| `Figure`, `EmptyScreen`, `EmptyNote` | `aw-fig`, `aw-empty` | A figure, alone or over an empty screen's title and first step. |
+| `Thinking`, `SkeletonRows`, `ErrorNote` | `aw-think`, `aw-skel`, `aw-error` | Loading and errors. |
 
 ### Setup pages
 
-The app has no pop-ups. Everything it asks is a page of its own in the page panel, always laid out the same way (`src/components/Wizard.tsx`):
+The app has no pop-ups. Everything it asks is a page of its own beside the rail (`src/components/Wizard.tsx`), always laid out the same way:
 
 - **On top:** Back, the icon and name of what's being set up, then one short bar a step on the right.
-- **On the left:** one question in large type, a short line under it, the fields or choices, then the one primary button. Fields are 40px here, and dropdowns get a box like the fields around them. The column is 480px wide, 600px with `size="lg"` and 760px with `size="wide"` for tables.
-- **On the right, the stage:** a soft gray panel with a picture of what's being made. On narrow windows it sits above the question.
-- **The pictures** (`WizardPictures.tsx`) show the person's own brand, with its logo, name and domain, and change as they type. `LinkPicture` joins the brand to an app or a person. `BrowserPicture` is their site or a shared page. `MailPicture`, `DocPicture`, `CoverPicture`, `ListPicture` and `FlowPicture` are an email, an article, a PDF cover, a list and a set of steps. Parts still to come are gray bars.
+- **On the left:** one question in large type, a short line under it, the fields or choices, then the one filled button.
+- **On the right:** a mist panel with a picture of what's being made. On narrow windows it sits above the question.
+- **The pictures** (`WizardPictures.tsx`) show the person's own brand, with its logo, name and domain, and change as they type. Parts still to come are gray bars.
 - **Never** a stand-in company, made-up names or made-up numbers in a picture.
 - A title may be a question ("Where should it go?"), and it stays the same while someone types.
 
 Onboarding asks its questions on the same page, filling the window under the logo bar.
 
+## Voice and copy
+
+Write like the friend in the passenger seat with the map open: calm about the problem, glad about the win, always pointing somewhere.
+
+- Use 9th grade words and a warm tone. Mix short and longer sentences and give each tip its reason. "You" is the reader, and "we" is only for what Arrowsterr does.
+- **Nouns for names.** Page titles, tabs, menu items and field labels are short nouns: "Sources", "Competitors", "Fixes". The line under the heading explains it.
+- **Verbs for buttons.** "Run check", "Add prompts", "Publish". An action keeps its name through the flow, so "Publish" gives "Published".
+- Numbers over adjectives: "Named in 38% of answers". Digits for every number: "38%", "+6.1 pts", "#3", "$99/mo".
+- Sentence case. Product names keep their case: ChatGPT, Perplexity, Gemini, Claude, Google AI Overviews.
+- Say "competitor", never "rival". No em dashes, no lists of three in prose, no emoji or exclamation marks in the product.
+- Errors say what happened and what to do: "Gemini timed out on 3 prompts. We retry in 1 hour." Deletes name the thing: "Delete Acme and its 214 answers?"
+
 ## Icons
-Outline line icons with `currentColor`: 14px in tags, 16px by default, 20px in panel headers. Icons are gray; color stays for tools' own logos and status.
+
+Outline icons in `currentColor`: 15px in buttons, 16px by default, 17px in the rail. They're gray, and color stays for tools' own logos and status.
 
 ## Logo
-The **Climb and Spark**: an outer chevron in Signal Blue, an inner chevron in Sky and a four-point sparkle in Signal Blue above. The wordmark sets "Arrowsterr" in `--ink`, Inter 600, −0.02em. Files are in `public/brand/` (color and white versions of the logo and the mark). Use 24px in the sidebar, 28px in emails, 40px on deck covers, never under 16px. Never recolor or reorder the chevrons, fill the sparkle with gold, or set the name in a font as a logo.
+
+The **Climb and Spark**: an outer chevron in Signal Blue, an inner chevron in Sky and a four-point sparkle in Signal Blue above. The wordmark sets "Arrowsterr" in ink, Inter 600, −0.02em. Files are in `public/brand/`, in color and white. On the rail the white mark sits on a Signal Blue tile. Use 28px in emails and 40px on deck covers, and never go under 16px. Please don't recolor or reorder the chevrons, fill the sparkle with gold, or set the name in a font as a logo.
 
 ## Zippie
-Zippie is the AI assistant and the mascot: a small navy character with a gold spark. In the app, Zippie is the chat (Ask Zippie, the Zippie panel and Skills). The character appears on empty states, onboarding, the 404 page and the scenes at the top of getting-started, trial and usage emails, never next to errors or in charts.
+
+Zippie is the AI assistant and the mascot. In a chat and on buttons, Zippie is the small blue character. On Home, empty screens and full-page messages such as the 404, Zippie is a figure: a drawn solid with eyes that follow the pointer. Zippie stays out of charts.
+
+Emails have their own scenes with Zippie, described in `docs/emails.md`.
 
 ## Accessibility
-- Body text meets 4.5:1 and large text 3:1. `--faint` and `--sky` never carry text that has to be read.
-- Every control shows focus: the Signal Blue ring (`--sh-focus`) on fields, a 2px Signal Blue outline elsewhere, keyboard only.
-- Icon-only buttons have an `aria-label` and a tooltip. Charts have a summary line or a table. Never color alone: pair it with a number, a label or a position.
 
-## Running cost
-None. The system is styles and browser code only: no new services or AI calls.
+- Body text meets 4.5:1 and large text 3:1.
+- Every control shows focus: a blue line and halo on fields, a 2px blue outline elsewhere, for the keyboard only.
+- Icon buttons have a name and a tooltip. A chart has a summary line or a table. Color always comes with a number, a name or a place.
+- "Reduce motion" stops every figure and transition.
+
+## Checks
+
+`tests/oneStylesheet.test.ts`, `tests/noPopups.test.ts` and `tests/skillFigures.test.ts` guard these rules. If one fails, its message says which rule to look at, so start there.

@@ -74,7 +74,7 @@ export function FeedHealth({ auth, brandId, canEdit, onCatalog }: { auth: RunAut
     return (
       <Card title="Product feed health">
         <div className="flex flex-col gap-3 p-5">
-          <p className="text-[14px] text-muted">Connect Google Merchant Center to see which products Google holds back and the missing details that keep items out of AI shopping answers.</p>
+          <p className="text-lead text-muted">Connect Google Merchant Center to see which products Google holds back and the missing details that keep items out of AI shopping answers.</p>
           {data.ready === false ? <p className="aw-small">Google sign-in is not set up on the server yet.</p> : null}
           {canEdit ? (
             <Button variant="primary" size="sm" className="self-start" disabled={data.ready === false} onClick={onCatalog}>
@@ -122,7 +122,7 @@ export function FeedHealth({ auth, brandId, canEdit, onCatalog }: { auth: RunAut
   return (
     <Card title="Product feed health" action={action}>
       <div className="flex flex-col gap-5 p-5">
-        <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+        <div className="flex flex-wrap items-center gap-2 text-ui text-muted">
           <span className="aw-chip">Merchant Center{src.name ? ` · ${src.name}` : ""}</span>
           {data.healthAt ? <span>Checked {when(data.healthAt)}</span> : null}
         </div>
@@ -193,11 +193,11 @@ export function FeedHealth({ auth, brandId, canEdit, onCatalog }: { auth: RunAut
                 {missing.map((m) => (
                   <li key={m.k} className="flex flex-col gap-1 rounded-aw border border-rule-faint bg-surface-2 p-3">
                     <span className="flex items-center justify-between gap-2">
-                      <span className="text-[14px] font-medium text-ink">{m.label}</span>
+                      <span className="text-lead font-medium text-ink">{m.label}</span>
                       <span className={`aw-tag ${m.items ? "aw-tag--warn" : "aw-tag--pos"}`}>{m.items ? `${m.items.toLocaleString("en-US")} missing` : "All set"}</span>
                     </span>
                     <span className="aw-small">{m.why}</span>
-                    {m.items && m.examples.length ? <span className="truncate text-[12px] text-muted">{m.examples.map((x) => x.title || x.id).join(", ")}</span> : null}
+                    {m.items && m.examples.length ? <span className="truncate text-note text-muted">{m.examples.map((x) => x.title || x.id).join(", ")}</span> : null}
                   </li>
                 ))}
               </ul>

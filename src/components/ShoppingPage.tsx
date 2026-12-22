@@ -5,7 +5,7 @@ import type { RunAuth } from "@/lib/runner";
 import type { ShopMode, ShopReason } from "@/lib/shopDetect";
 import { askConfirm } from "./Dialogs";
 import { BrandLogo } from "./BrandLogo";
-import { EmptyScreen } from "./Drawing";
+import { EmptyScreen } from "./Figure";
 import { Dropdown } from "./Pickers";
 import { post } from "./research/shared";
 import { NavIcon } from "./NavIcon";
@@ -85,7 +85,7 @@ export function ShoppingSwitch({ auth, brand, canEdit }: { auth: RunAuth; brand:
       {fail ? <ErrorNote error={fail} /> : null}
       <div className="aw-frame flex flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-[15px] font-medium text-ink">AI Shopping</span>
+          <span className="text-read font-medium text-ink">AI Shopping</span>
           <span className={`aw-tag ${state.on ? "aw-tag--pos" : ""}`}>{state.on ? "On" : "Off"}</span>
         </div>
         <p className="aw-small">Product cards in ChatGPT and Google AI Mode.</p>
@@ -108,7 +108,7 @@ function Aliases({ saved, canEdit, onSave }: { saved: string[]; canEdit: boolean
   const changed = list.join("|") !== saved.join("|");
   return (
     <div className="aw-frame flex flex-col gap-3 p-5">
-      <span className="text-[15px] font-medium text-ink">Other names</span>
+      <span className="text-read font-medium text-ink">Other names</span>
       <p className="aw-small">Names your brand goes by on product cards, separated by commas.</p>
       {error ? <ErrorNote error={error} /> : null}
       <div className="flex flex-wrap items-center gap-2">
@@ -157,7 +157,7 @@ function StoreRules({ retailers, floor, canEdit, onSave }: { retailers: string[]
         <span className="aw-label">Retailers</span>
         <div className="flex flex-wrap items-center gap-1.5">
           {list.map((r) => (
-            <span key={r} className="inline-flex items-center gap-1.5 rounded-aw border border-rule px-2 py-1 text-[12.5px] text-ink">
+            <span key={r} className="inline-flex items-center gap-1.5 rounded-aw border border-rule px-2 py-1 text-note text-ink">
               {r}
               {canEdit ? (
                 <button type="button" aria-label={`Remove ${r}`} title="Remove" className="text-muted" onClick={() => setList(list.filter((x) => x !== r))}>
@@ -176,7 +176,7 @@ function StoreRules({ retailers, floor, canEdit, onSave }: { retailers: string[]
                 addName();
               }}
             >
-              <input className="aw-input h-8 w-36 py-1 text-[12.5px]" value={name} onChange={(e) => setName(e.target.value)} placeholder="Add a store" aria-label="Add a retailer" />
+              <input className="aw-input h-8 w-36 py-1 text-note" value={name} onChange={(e) => setName(e.target.value)} placeholder="Add a store" aria-label="Add a retailer" />
             </form>
           ) : null}
         </div>
@@ -186,7 +186,7 @@ function StoreRules({ retailers, floor, canEdit, onSave }: { retailers: string[]
           <span className="aw-label">Price floor</span>
           <span className={`aw-tag ${pct ? "aw-tag--pos" : ""}`}>{pct ? `${pct}% of your price` : "Off"}</span>
         </div>
-        <input type="range" min={0} max={100} step={5} value={pct} disabled={!canEdit} onChange={(e) => setPct(Number(e.target.value))} aria-label="Price floor, percent of your price" className="w-full accent-[var(--color-signal)]" />
+        <input type="range" min={0} max={100} step={5} value={pct} disabled={!canEdit} onChange={(e) => setPct(Number(e.target.value))} aria-label="Price floor, percent of your price" className="w-full accent-[var(--signal)]" />
       </div>
       {canEdit && changed ? (
         <div className="flex justify-end">
@@ -283,7 +283,7 @@ function Review({ auth, brand, canEdit, products }: { auth: RunAuth; brand: Bran
               <Picture src={g.image} />
               <Ring value={g.score} />
               <Picture src={g.suggestion?.image ?? null} />
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-[12.5px]">
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-note">
                 <span className="break-words font-medium text-ink">{g.title}</span>
                 <span className="text-muted">{[g.seller, g.price !== null ? `$${g.price}` : null, g.cards > 1 ? `${g.cards} cards` : null].filter(Boolean).join(", ")}</span>
                 {g.suggestion ? <span className="break-words text-muted">{g.suggestion.title}?</span> : null}
@@ -376,10 +376,10 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
     <div className="aw-frame flex flex-col gap-3 p-4">
       <div className="flex items-center gap-2.5">
         {logo}
-        <span className="min-w-0 flex-1 text-[14px] font-medium text-ink">{title}</span>
+        <span className="min-w-0 flex-1 text-lead font-medium text-ink">{title}</span>
         {s ? <SourceStatus s={s} /> : null}
       </div>
-      {s?.error ? <ErrorNote error={s.error} className="text-[12.5px]" /> : null}
+      {s?.error ? <ErrorNote error={s.error} className="text-note" /> : null}
       {s && s.name && s.kind !== "csv" ? <span className="aw-small">{s.name}</span> : null}
       {canEdit ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -391,7 +391,7 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
                   Sync now
                 </Button>
               ) : null}
-              <button type="button" className="aw-text-link text-[13px]" disabled={Boolean(busy)} onClick={() => remove(s, label)}>
+              <button type="button" className="aw-text-link text-ui" disabled={Boolean(busy)} onClick={() => remove(s, label)}>
                 Remove
               </button>
             </>
@@ -534,7 +534,7 @@ export function ShoppingPage({ auth, brand, canEdit, onPublishing }: { auth: Run
       <div className="flex flex-col gap-5">
         {panel}
         <EmptyScreen
-          drawing="shop"
+          figure="basket"
           title={reading ? "Product sync" : "AI Shopping"}
           action={
             canEdit ? (

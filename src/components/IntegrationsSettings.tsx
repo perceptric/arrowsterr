@@ -25,18 +25,18 @@ function ChatHookCard({ kind, on, canEdit, act, ask, onConnect }: { kind: "teams
   return (
     <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
       <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-[15px] font-medium text-ink">
+        <span className="flex items-center gap-2 text-read font-medium text-ink">
           <img src={logo} alt="" width={18} height={18} />
           {name}
         </span>
         {on ? <span className="aw-tag aw-tag--pos">Connected</span> : null}
       </div>
-      <p className="text-[13px] text-muted">The same visibility and AI Shopping alerts as Slack, sent to one {kind === "teams" ? "Teams" : "Discord"} channel for the whole workspace.</p>
+      <p className="text-ui text-muted">The same visibility and AI Shopping alerts as Slack, sent to one {kind === "teams" ? "Teams" : "Discord"} channel for the whole workspace.</p>
       {canEdit ? (
         on ? (
           <button
             type="button"
-            className="aw-text-link self-start text-[13px] text-neg"
+            className="aw-text-link self-start text-ui text-neg"
             onClick={() => ask({ title: `Disconnect ${name}`, text: `Stop sending alerts to ${name}?`, action: "Disconnect", about: { icon: "bell", kind: "Alerts", name, logo }, run: () => act(`${kind}Off`, { action: `${kind}Off` }) })}
           >
             Disconnect
@@ -105,18 +105,18 @@ function McpCard({ off }: { off: boolean }) {
   return (
     <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
       <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-[15px] font-medium text-ink">
+        <span className="flex items-center gap-2 text-read font-medium text-ink">
           <img src="https://www.google.com/s2/favicons?domain=claude.ai&sz=64" alt="" width={18} height={18} />
           AI apps
         </span>
         <span className="aw-chip">MCP</span>
       </div>
-      <p className="text-[13px] text-muted">
+      <p className="text-ui text-muted">
         Ask your AI app about your AI visibility, competitors and Content Plan, in plain words. &quot;How did our visibility change this week, and who passed us?&quot; Add this server address to any app that supports MCP.
       </p>
-      {off ? <p className="text-[13px] text-muted">Connecting AI apps is on Starter and up.</p> : null}
+      {off ? <p className="text-ui text-muted">Connecting AI apps is on Starter and up.</p> : null}
       <CopyRow value={url} label="MCP server address" />
-      <div className="flex flex-col divide-y divide-rule-faint border-y border-rule-faint text-[13px]">
+      <div className="flex flex-col divide-y divide-rule-faint border-y border-rule-faint text-ui">
         <details className="py-2.5" open>
           <summary className="cursor-pointer font-medium text-ink">Claude (web and desktop)</summary>
           <ol className="mt-2 ml-4 flex list-decimal flex-col gap-1 text-muted">
@@ -140,7 +140,7 @@ function McpCard({ off }: { off: boolean }) {
           <summary className="cursor-pointer font-medium text-ink">Cursor and other apps</summary>
           <div className="mt-2 flex flex-col gap-2 text-muted">
             <span>Add this to your MCP settings (in Cursor: ~/.cursor/mcp.json). The app opens a sign-in page the first time.</span>
-            <pre className="overflow-x-auto rounded-aw-sm border border-rule bg-surface-2 p-2 text-[12px] text-ink">{cursor}</pre>
+            <pre className="overflow-x-auto rounded-aw-sm border border-rule bg-surface-2 p-2 text-note text-ink">{cursor}</pre>
             <span>Apps without sign-in can send an API key from below as a header: Authorization: Bearer aw_live_…</span>
           </div>
         </details>
@@ -226,13 +226,13 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
     <div className="aw-frame flex max-w-2xl flex-col gap-5 p-5">
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[15px] font-medium text-ink">Apps for Zippie</span>
+          <span className="text-read font-medium text-ink">Apps for Zippie</span>
           {connected.length ? <span className="aw-tag aw-tag--pos">{connected.length} connected</span> : null}
         </div>
-        <p className="text-[13px] text-muted">Connect your tools, then ask Zippie about them in chat. Zippie reads them for everyone in the workspace. It only adds or changes things when an editor says yes, and it never deletes.</p>
+        <p className="text-ui text-muted">Connect your tools, then ask Zippie about them in chat. Zippie reads them for everyone in the workspace. It only adds or changes things when an editor says yes, and it never deletes.</p>
       </div>
-      {!s.allowed ? <div className="aw-callout text-[13px]">Apps for Zippie are on Starter and up.</div> : null}
-      {returned ? <div className="aw-callout text-[13px]">{returned.connection ? `${returned.name} is connected. Ask Zippie about it below.` : `${returned.name} didn't finish connecting. Try again.`}</div> : null}
+      {!s.allowed ? <div className="aw-callout text-ui">Apps for Zippie are on Starter and up.</div> : null}
+      {returned ? <div className="aw-callout text-ui">{returned.connection ? `${returned.name} is connected. Ask Zippie about it below.` : `${returned.name} didn't finish connecting. Try again.`}</div> : null}
       {error ? <ErrorNote error={error} /> : null}
 
       {connected.length ? (
@@ -243,8 +243,8 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
               <li key={a.slug} className="flex flex-wrap items-center gap-3 px-3 py-3">
                 <AppLogo src={a.logo} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-[14px] font-medium text-ink">{a.name}</span>
-                  <span className="text-[12px] text-muted">{a.why}</span>
+                  <span className="text-lead font-medium text-ink">{a.name}</span>
+                  <span className="text-note text-muted">{a.why}</span>
                 </span>
                 <span className="flex items-center gap-1.5">
                   {zippie ? (
@@ -288,11 +288,11 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
                 >
                   <span className="flex w-full items-center justify-between gap-2">
                     <AppLogo src={a.logo} size={32} />
-                    {canConnect ? <span className="text-[12px] font-medium text-brand opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Connect →</span> : null}
+                    {canConnect ? <span className="text-note font-medium text-brand opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Connect →</span> : null}
                   </span>
                   <span className="flex flex-col gap-0.5">
-                    <span className="text-[13px] font-medium text-ink">{a.name}</span>
-                    <span className="text-[12px] leading-snug text-muted">{a.why}</span>
+                    <span className="text-ui font-medium text-ink">{a.name}</span>
+                    <span className="text-note leading-snug text-muted">{a.why}</span>
                   </span>
                 </button>
               </li>
@@ -300,7 +300,7 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
           </ul>
         </section>
       ) : null}
-      <p className="text-[12px] text-faint">Sign-ins go through Composio. Each workspace connects its own accounts.</p>
+      <p className="text-note text-faint">Sign-ins go through Composio. Each workspace connects its own accounts.</p>
       {adding ? (
         <Wizard
           icon="plug"
@@ -316,7 +316,7 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
           }
         >
           <Permissions lines={["Zippie reads it for everyone in the workspace", "It only adds or changes things when an editor says yes", "It never deletes anything"]} />
-          <p className="text-[13px] text-muted">The sign-in goes through Composio. You can disconnect it here any time.</p>
+          <p className="text-ui text-muted">The sign-in goes through Composio. You can disconnect it here any time.</p>
           {error ? <ErrorNote error={error} /> : null}
         </Wizard>
       ) : null}
@@ -384,7 +384,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="aw-h4">Integrations</h2>
-        <p className="max-w-2xl text-[14px] text-muted">Use Arrowsterr from Claude, ChatGPT and Cursor, connect your apps to Zippie, get alerts in Slack, Teams or Discord, and connect Zapier or your own tools with the API.</p>
+        <p className="max-w-2xl text-lead text-muted">Use Arrowsterr from Claude, ChatGPT and Cursor, connect your apps to Zippie, get alerts in Slack, Teams or Discord, and connect Zapier or your own tools with the API.</p>
       </div>
       {off ? <div className="aw-callout max-w-2xl">{s.mcp ? "Slack, Zapier and the API are on Pro and up." : "AI apps are on Starter and up. Slack, Zapier and the API are on Pro and up."}</div> : null}
       {s.setup ? <div className="aw-callout max-w-2xl">{s.setup}</div> : null}
@@ -397,17 +397,17 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
       {/* Slack */}
       <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-2 text-[15px] font-medium text-ink">
+          <span className="flex items-center gap-2 text-read font-medium text-ink">
             <img src={CHANNELS.slack.logo} alt="" width={18} height={18} />
             Slack
           </span>
           {s.slack ? <span className="aw-tag aw-tag--pos">Connected</span> : null}
         </div>
-        <p className="text-[13px] text-muted">The workspace&apos;s channel and default alert size. A brand can have its own in Settings → Brand → Slack and alerts.</p>
+        <p className="text-ui text-muted">The workspace&apos;s channel and default alert size. A brand can have its own in Settings → Brand → Slack and alerts.</p>
         {isAdmin && !off ? (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-2 text-[13px] text-muted">
+              <label className="flex items-center gap-2 text-ui text-muted">
                 Default alert size
                 <Dropdown label="Points" value={points} onChange={setPoints} className="aw-dropdown--sm" options={ALERT_POINTS.map((p) => ({ id: p, label: `${p} points` }))} />
               </label>
@@ -416,7 +416,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
                   <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => act("points", { action: "points", points }, "Saved.")}>
                     Save
                   </Button>
-                  <button type="button" className="aw-text-link text-[13px] text-neg" onClick={() => setAsking({ title: "Disconnect Slack", text: "Stop Slack alerts for brands without their own channel?", action: "Disconnect", about: { icon: "bell", kind: "Alerts", name: "Slack", logo: CHANNELS.slack.logo }, run: () => act("off", { action: "slackOff" }) })}>
+                  <button type="button" className="aw-text-link text-ui text-neg" onClick={() => setAsking({ title: "Disconnect Slack", text: "Stop Slack alerts for brands without their own channel?", action: "Disconnect", about: { icon: "bell", kind: "Alerts", name: "Slack", logo: CHANNELS.slack.logo }, run: () => act("off", { action: "slackOff" }) })}>
                     Disconnect
                   </button>
                 </>
@@ -435,18 +435,18 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
 
       {/* API keys */}
       <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
-        <span className="flex items-center gap-2 text-[15px] font-medium text-ink">
+        <span className="flex items-center gap-2 text-read font-medium text-ink">
           <img src="https://www.google.com/s2/favicons?domain=zapier.com&sz=64" alt="" width={18} height={18} />
           API keys and Zapier
         </span>
-        <p className="text-[13px] text-muted">
+        <p className="text-ui text-muted">
           Use a key in Zapier, or call the API from your own tools. Send it in the <code>X-API-Key</code> header to <code>{typeof window === "undefined" ? "/api/v1" : api()}</code>.
         </p>
         {fresh ? (
           <div className="flex flex-col gap-2 rounded-aw bg-brand-pale p-3">
-            <span className="text-[13px] font-medium text-ink">Copy your key now. It won&apos;t be shown again.</span>
+            <span className="text-ui font-medium text-ink">Copy your key now. It won&apos;t be shown again.</span>
             <span className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-aw-sm bg-white">{fresh}</code>
+              <code className="min-w-0 flex-1 truncate rounded-aw-sm bg-paper">{fresh}</code>
               <Button variant="secondary" size="sm" onClick={() => navigator.clipboard.writeText(fresh)}>
                 Copy
               </Button>
@@ -456,7 +456,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
         {s.keys?.length ? (
           <ul className="flex flex-col divide-y divide-rule-faint border-y border-rule-faint">
             {s.keys.map((k) => (
-              <li key={k.id} className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
+              <li key={k.id} className="flex items-center justify-between gap-3 py-2.5 text-ui">
                 <span className="flex min-w-0 flex-col">
                   <span className="text-ink">
                     {k.name}
@@ -467,7 +467,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
                   </span>
                 </span>
                 {isAdmin ? (
-                  <button type="button" className="aw-text-link text-[13px] text-neg" onClick={() => setAsking({ title: "Revoke key", text: `Revoke "${k.name}"? Anything using it stops working.`, action: "Revoke", about: { icon: "key", kind: "API key", name: k.name }, run: () => act("revoke", { action: "revoke", id: k.id }) })}>
+                  <button type="button" className="aw-text-link text-ui text-neg" onClick={() => setAsking({ title: "Revoke key", text: `Revoke "${k.name}"? Anything using it stops working.`, action: "Revoke", about: { icon: "key", kind: "API key", name: k.name }, run: () => act("revoke", { action: "revoke", id: k.id }) })}>
                     Revoke
                   </button>
                 ) : null}
@@ -484,7 +484,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
               setKeyName("");
             }}
           >
-            <input value={keyName} onChange={(e) => setKeyName(e.target.value)} placeholder="Key name, like Zapier" aria-label="Key name" className="aw-input py-2 text-[14px]" />
+            <input value={keyName} onChange={(e) => setKeyName(e.target.value)} placeholder="Key name, like Zapier" aria-label="Key name" className="aw-input py-2 text-lead" />
             <Button type="submit" variant="primary" size="sm" className="shrink-0" disabled={Boolean(busy)}>
               Create key
             </Button>
@@ -492,15 +492,15 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
         ) : null}
         {isAdmin && !off && s.partner ? (
           <div className="flex flex-col gap-2">
-            <span className="text-[13px] text-muted">A partner key makes a brand for each of your customers, and keys that see only that brand. Only the owner can make one.</span>
+            <span className="text-ui text-muted">A partner key makes a brand for each of your customers, and keys that see only that brand. Only the owner can make one.</span>
             <Button variant="secondary" size="sm" className="self-start" disabled={Boolean(busy)} onClick={() => act("partnerKey", { action: "partnerKey", name: keyName || "Partner key" })}>
               Create partner key
             </Button>
           </div>
         ) : null}
-        <details className="text-[13px]">
+        <details className="text-ui">
           <summary className="cursor-pointer font-medium text-ink">Endpoints and events</summary>
-          <ul className="mt-2 flex flex-col gap-1 font-mono text-[12px] text-muted">
+          <ul className="mt-2 flex flex-col gap-1 font-mono text-note text-muted">
             <li>GET /me</li>
             <li>GET /brands</li>
             <li>GET /visibility?brand_id=…&amp;days=30</li>
@@ -522,10 +522,10 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
       {/* Webhooks made by Zapier or the API */}
       {s.hooks?.length ? (
         <div className="aw-frame flex max-w-2xl flex-col gap-2 p-5">
-          <span className="text-[15px] font-medium text-ink">Webhooks</span>
+          <span className="text-read font-medium text-ink">Webhooks</span>
           <ul className="flex flex-col divide-y divide-rule-faint">
             {s.hooks.map((h) => (
-              <li key={h.id} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+              <li key={h.id} className="flex items-center justify-between gap-3 py-2 text-ui">
                 <span className="flex min-w-0 flex-col">
                   <span className="text-ink">
                     <code>{h.event}</code> → {h.url}
@@ -533,7 +533,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
                   <span className="text-muted">{h.source === "zapier" ? "Zapier" : "API"} · {date(h.created_at)}</span>
                 </span>
                 {isAdmin ? (
-                  <button type="button" className="aw-text-link text-[13px] text-neg" disabled={Boolean(busy)} aria-busy={busy === "unhook" || undefined} onClick={() => act("unhook", { action: "unhook", id: h.id }, "Webhook removed.")}>
+                  <button type="button" className="aw-text-link text-ui text-neg" disabled={Boolean(busy)} aria-busy={busy === "unhook" || undefined} onClick={() => act("unhook", { action: "unhook", id: h.id }, "Webhook removed.")}>
                     {busy === "unhook" ? "Removing..." : "Remove"}
                   </button>
                 ) : null}

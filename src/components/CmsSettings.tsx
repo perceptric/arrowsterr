@@ -88,7 +88,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
       {notice && isAdmin ? (
         <div className="aw-callout flex max-w-2xl items-start justify-between gap-3">
           <span>Each brand now has its own publishing sites. Your sites were added to {brands[0]?.name ?? "your first brand"}. Move any that belong to another brand.</span>
-          <button type="button" className="aw-text-link shrink-0 text-[13px]" onClick={dismiss}>
+          <button type="button" className="aw-text-link shrink-0 text-ui" onClick={dismiss}>
             Dismiss
           </button>
         </div>
@@ -104,8 +104,8 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
               <li key={c.id} className="aw-int-row">
                 <CmsLogo kind={c.kind} size={40} />
                 <div className="flex min-w-0 flex-1 basis-40 flex-col">
-                  <span className="text-[15px] font-medium text-ink wrap-anywhere">{c.name}</span>
-                  <span className="text-[13px] text-muted">{CMS.find((x) => x.id === c.kind)?.label}</span>
+                  <span className="text-read font-medium text-ink wrap-anywhere">{c.name}</span>
+                  <span className="text-ui text-muted">{CMS.find((x) => x.id === c.kind)?.label}</span>
                 </div>
                 <span className="aw-tag aw-tag--pos">Connected</span>
                 {isAdmin ? (
@@ -127,7 +127,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
       {list?.some((c) => c.kind === "wordpress") || kind === "wordpress" ? (
         <div className="aw-int-note">
           <CmsLogo kind="wordpress" size={36} />
-          <span className="flex-1 text-[14px] text-muted">
+          <span className="flex-1 text-lead text-muted">
             <span className="font-medium text-ink">Arrowsterr Connector for WordPress (1.1)</span> carries interactive modules, SEO titles and structured data. Works with Yoast SEO and Rank Math.
           </span>
           <a href="/downloads/arrowsterr-connector.zip" download className="aw-btn aw-btn--secondary aw-btn--sm">
@@ -146,8 +146,8 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
                 <li key={c.id} className="aw-int-card">
                   <CmsLogo kind={c.id} size={36} />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-[14px] font-medium text-ink">{c.label}</span>
-                    {count ? <span className="text-[12px] text-muted">{count} connected</span> : null}
+                    <span className="text-lead font-medium text-ink">{c.label}</span>
+                    {count ? <span className="text-note text-muted">{count} connected</span> : null}
                   </span>
                   <Button variant="secondary" size="sm" disabled={!isAdmin} title={isAdmin ? undefined : "Admins connect sites"} onClick={() => setKind(c.id)}>
                     Connect

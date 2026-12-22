@@ -123,10 +123,10 @@ export function SlashMenu({
         >
           <span className={`aw-slash__icon ${s.icon === "✦" ? "is-ai" : ""}`}>{s.icon}</span>
           <span className="flex min-w-0 flex-col items-start">
-            <span className="text-[13px] text-ink">{s.label}</span>
-            <span className="text-[11px] text-muted">{s.hint}</span>
+            <span className="text-ui text-ink">{s.label}</span>
+            <span className="text-tiny text-muted">{s.hint}</span>
           </span>
-          <span className="ml-auto font-mono text-[11px] text-faint">/{s.keys.split(" ")[0]}</span>
+          <span className="ml-auto text-tiny text-faint">/{s.keys.split(" ")[0]}</span>
         </button>
       ))}
     </div>

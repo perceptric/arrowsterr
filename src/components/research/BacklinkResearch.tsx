@@ -8,7 +8,7 @@ import type { RunAuth } from "@/lib/runner";
 import { useStash } from "@/lib/stash";
 import { errorText } from "@/lib/errors";
 import { BrandLogo } from "../BrandLogo";
-import { EmptyScreen } from "../Drawing";
+import { EmptyScreen } from "../Figure";
 import { Sheet } from "../Sheet";
 import { TrendChart } from "../TrendChart";
 import { Button, Card, ErrorNote, favicon, Seg, StatStrip, Tag, Thinking } from "../ui";
@@ -24,8 +24,8 @@ const ANCHOR_COL = 340; // px
 const LOGO = 16; // px
 const HEAD_LOGO = 32; // px
 // Chart colors match the --pos and --neg tokens; the chart draws in SVG, which takes plain colors.
-const GAINED = "#15803D";
-const LOST = "#B91C1C";
+const GAINED = "var(--data-3)";
+const LOST = "var(--data-4)";
 const REGIONAL_A = 127397; // turns "U" into the flag letter for U
 const MONTH = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
 const MONTH_YEAR = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -105,7 +105,7 @@ export function BacklinkResearch({ auth, site, canEdit }: { sb: SupabaseClient; 
       {!busy && report ? <Report report={report} view={view} onView={setView} onOpen={canEdit ? analyze : undefined} /> : null}
 
       {!busy && !report ? (
-        <EmptyScreen drawing="link" title="Backlink research" examples={[site.domain, "hubspot.com", "notion.so"]} onExample={canEdit ? analyze : undefined} fill={false}>
+        <EmptyScreen figure="chain" title="Backlink research" examples={[site.domain, "hubspot.com", "notion.so"]} onExample={canEdit ? analyze : undefined} fill={false}>
           Type a site or page to see who links to it and with what words.
         </EmptyScreen>
       ) : null}
@@ -206,7 +206,7 @@ function Profile({ report }: { report: BacklinkReport }) {
     <Card title="Link profile">
       <div className="flex flex-col gap-6 p-5">
         <section className="flex flex-col gap-2">
-          <div className="flex justify-between text-[13px]">
+          <div className="flex justify-between text-ui">
             <span className="text-ink">Followed {followed}%</span>
             <span className="text-muted">Nofollow {PERCENT - followed}%</span>
           </div>
@@ -228,7 +228,7 @@ function Bars({ title, rows }: { title: string; rows: { key: string; name: strin
       <h3 className="aw-micro">{title}</h3>
       <ul className="flex flex-col gap-2.5">
         {rows.map((r) => (
-          <li key={r.key} className="grid grid-cols-[minmax(0,7rem)_1fr_3.5rem] items-center gap-3 text-[13px]">
+          <li key={r.key} className="grid grid-cols-[minmax(0,7rem)_1fr_3.5rem] items-center gap-3 text-ui">
             <span className="truncate text-ink">{r.name}</span>
             <span className="aw-meter h-1.5">
               <span className="block h-full bg-brand" style={{ width: `${(r.count / max) * PERCENT}%` }} />
@@ -303,7 +303,7 @@ function LinksTable({ rows }: { rows: BacklinkRow[] }) {
               <BrandLogo src={favicon(r.domain)} name={r.domain} size={LOGO} />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate">{r.title || r.domain}</span>
-                <span className="truncate text-[12px] text-muted">{r.domain}</span>
+                <span className="truncate text-note text-muted">{r.domain}</span>
               </span>
             </a>
           ),
@@ -337,7 +337,7 @@ function AnchorsTable({ rows, total }: { rows: AnchorRow[]; total: number }) {
           value: (r) => r.domains,
           cell: (r) => (
             <span className="inline-flex items-baseline gap-2">
-              <span className="w-10 text-right text-[12px] text-muted">{pct(r.domains, total)}%</span>
+              <span className="w-10 text-right text-note text-muted">{pct(r.domains, total)}%</span>
               <span className="w-12 text-right tabular-nums">{short(r.domains)}</span>
             </span>
           ),

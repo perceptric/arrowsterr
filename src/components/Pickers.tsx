@@ -161,7 +161,7 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
                   {o.icon ? <OptIcon src={o.icon} /> : null}
                   <span className="flex min-w-0 flex-col">
                     <span className="break-words">{o.label}</span>
-                    {o.sub ? <span className="break-words text-[12px] leading-4 text-muted">{o.sub}</span> : null}
+                    {o.sub ? <span className="break-words text-note leading-4 text-muted">{o.sub}</span> : null}
                   </span>
                 </span>
               )}
@@ -169,7 +169,7 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
             </button>
           </li>
         ))}
-        {!list.length ? <li className="px-3 py-2 text-[12px] text-muted">No match</li> : null}
+        {!list.length ? <li className="px-3 py-2 text-note text-muted">No match</li> : null}
       </ul>
     </Pop>
   );
@@ -193,7 +193,7 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
         <button type="button" className="aw-pop__nav" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
           ‹
         </button>
-        <span className="text-[13px] font-medium text-ink">
+        <span className="text-ui font-medium text-ink">
           {month.toLocaleDateString("en-US", {
             month: "long",
             year: "numeric",
@@ -205,7 +205,7 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
       </div>
       <div className="grid grid-cols-7 gap-0.5 px-2 text-center">
         {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
-          <span key={i} className="py-1 text-[11px] text-muted">
+          <span key={i} className="py-1 text-tiny text-muted">
             {d}
           </span>
         ))}
@@ -224,11 +224,11 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
         })}
       </div>
       <div className="mt-2 flex justify-between border-t border-rule-faint px-2 pt-2">
-        <button type="button" className="aw-text-link text-[12px]" onClick={() => onPick(today)}>
+        <button type="button" className="aw-text-link text-note" onClick={() => onPick(today)}>
           Today
         </button>
         {clear ? (
-          <button type="button" className="aw-text-link text-[12px] text-neg" onClick={() => onPick(null)}>
+          <button type="button" className="aw-text-link text-note text-neg" onClick={() => onPick(null)}>
             {clear}
           </button>
         ) : null}

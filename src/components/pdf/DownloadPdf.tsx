@@ -159,7 +159,7 @@ export function DownloadPdf({
           ) : null}
           {state.at === "failed" ? <ErrorNote error={state.error} /> : null}
           {state.at === "stalled" ? (
-            <p className="aw-callout flex flex-wrap items-center gap-3 text-[13px]">
+            <p className="aw-callout flex flex-wrap items-center gap-3 text-ui">
               The PDF is taking longer than usual.
               <Button variant="secondary" size="sm" onClick={() => window.print()}>
                 Print this page instead

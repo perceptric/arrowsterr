@@ -78,9 +78,9 @@ test("screens use the corner and shadow tokens", () => {
 });
 
 test("one set of tokens", () => {
-  // The v10 names, the aw- aliases and the Twenty-style names were folded into one set in v11 (docs/brand.md).
+  // Older names for the same colors, sizes and shadows stay out. --text-* belongs to the eight type styles.
   const defined = [...css.matchAll(/(?:^|[;{\s])(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]);
-  const old = defined.filter((n) => /^--(v10-|bg-|text-|accent-|border-|shadow-(rest|menu|chip|hover|input|focus|modal)|space-)/.test(n) || /^--aw-(r-|fs-|w-|brand|ink|body|muted|faint|rule|line|paper|surface|pos|neg|warn|font|ease|fast)/.test(n));
+  const old = defined.filter((n) => /^--(v10-|bg-|text-(?!(tiny|note|ui|lead|read|head|title|display)(--|$))|accent-|border-|shadow-(rest|menu|chip|hover|input|focus|modal)|space-)/.test(n) || /^--aw-(r-|fs-|w-|brand|ink|body|muted|faint|rule|line|paper|surface|pos|neg|warn|font|ease|fast)/.test(n));
   assert.deepEqual(old, []);
   assert.equal(css.includes("corner-shape"), false, "corners are plain rounded corners");
 });
@@ -105,4 +105,27 @@ test("screens don't force Tailwind classes with !", () => {
   const forced = /(?<=[\s"'`])(?:[a-z0-9-]+:)*-?[a-z]+-[a-z0-9\-[\]./%#]*!(?=[\s"'`])/g;
   const found = files.flatMap((f) => (readFileSync(new URL(f, root), "utf8").match(forced) ?? []).map((m) => `${f}: ${m}`));
   assert.deepEqual(found, ["components/research/CalendarGrid.tsx: bg-brand-pale!"]);
+});
+
+test("words use the eight type styles", () => {
+  // text-tiny, note, ui, lead, read, head, title and display (docs/brand.md, Type). The report PDF pages set their own.
+  const root = new URL("../src/", import.meta.url);
+  const files = readdirSync(root, { recursive: true }).map(String).filter((f) => f.endsWith(".tsx"));
+  const raw = /(?<=[\s"'`:])text-(\[(\d|clamp)[^\]]*\]|xs|sm|base|lg|[2-9]?xl)(?=[\s"'`])/g;
+  const found = files.flatMap((f) => (readFileSync(new URL(f, root), "utf8").match(raw) ?? []).map((m) => `${f}: ${m}`));
+  assert.deepEqual(found, []);
+});
+
+test("classes carry no raw colors", () => {
+  const root = new URL("../src/", import.meta.url);
+  const files = readdirSync(root, { recursive: true }).map(String).filter((f) => f.endsWith(".tsx"));
+  const raw = /(?<=[\s"'`:])(bg|text|border|ring|fill|stroke|from|to|via)-\[#[0-9a-f]{3,8}\]/gi;
+  const found = files.flatMap((f) => (readFileSync(new URL(f, root), "utf8").match(raw) ?? []).map((m) => `${f}: ${m}`));
+  assert.deepEqual(found, []);
+});
+
+test("a part never styles the plain tags of whatever sits inside it", () => {
+  // ".aw-frame p" or ".aw-page table" reach into other parts: that is how one part breaks another.
+  const found = [...css.matchAll(/^\.(aw-frame|aw-page[\w-]*|aw-shell|aw-work|aw-stack|aw-desk|aw-well) (?!> )(p|h[1-6]|a|ul|ol|li|table|t[dhr]|button|input|select|svg|span|div)\b[^{]*\{/gm)].map((m) => m[0]);
+  assert.deepEqual(found, []);
 });

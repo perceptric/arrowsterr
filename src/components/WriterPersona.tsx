@@ -18,11 +18,11 @@ const terms = (s: string) => s.split(/[,\n]/).map((x) => x.trim()).filter(Boolea
 function Row({ icon, label, children }: { icon: GlyphName; label: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-2 border-t border-rule-faint py-3.5 first:border-t-0 first:pt-0 last:pb-0 sm:grid-cols-[168px_minmax(0,1fr)] sm:gap-6">
-      <span className="flex items-center gap-2.5 self-start text-[13px] font-medium text-ink">
+      <span className="flex items-center gap-2.5 self-start text-ui font-medium text-ink">
         <Glyph name={icon} />
         {label}
       </span>
-      <div className="min-w-0 pt-0.5 text-[14px] leading-relaxed text-ink wrap-break-word">{children}</div>
+      <div className="min-w-0 pt-0.5 text-lead leading-relaxed text-ink wrap-break-word">{children}</div>
     </div>
   );
 }
@@ -33,7 +33,7 @@ function Section({ title, note, children }: { title: string; note?: string; chil
     <section className="aw-frame aw-rise">
       <header className="aw-frame__head">
         <h2>{title}</h2>
-        {note ? <span className="text-[13px] font-normal text-muted">{note}</span> : null}
+        {note ? <span className="text-ui font-normal text-muted">{note}</span> : null}
       </header>
       <div className="aw-frame__body flex flex-col pt-1">{children}</div>
     </section>
@@ -57,14 +57,14 @@ function Tags({ list }: { list: string[] }) {
 /** The persona, read or edited field by field. */
 export function PersonaCard({ persona, edit, onChange }: { persona: WriterPersona; edit: boolean; onChange: (p: WriterPersona) => void }) {
   const set = (patch: Partial<WriterPersona>) => onChange({ ...persona, ...patch });
-  const text = (v: string, f: (s: string) => void, rows = 2) => <textarea value={v} rows={rows} onChange={(e) => f(e.target.value)} className="aw-textarea text-[13.5px]" />;
+  const text = (v: string, f: (s: string) => void, rows = 2) => <textarea value={v} rows={rows} onChange={(e) => f(e.target.value)} className="aw-textarea text-ui" />;
   const none = <span className="text-muted">None</span>;
   return (
     <Section title="Voice">
       <Row icon="persona" label="Persona">{edit ? text(persona.writer, (v) => set({ writer: v })) : persona.writer || <span className="text-muted">Not on the site yet</span>}</Row>
       <Row icon="reader" label="Who reads">{edit ? text(persona.reader, (v) => set({ reader: v })) : persona.reader}</Row>
       <Row icon="compass" label="Point of view">{edit ? text(persona.pov, (v) => set({ pov: v })) : persona.pov || none}</Row>
-      <Row icon="wave" label="Tone">{edit ? <input value={persona.tone.join(", ")} onChange={(e) => set({ tone: terms(e.target.value) })} className="aw-input py-2 text-[13.5px]" /> : <Tags list={persona.tone} />}</Row>
+      <Row icon="wave" label="Tone">{edit ? <input value={persona.tone.join(", ")} onChange={(e) => set({ tone: terms(e.target.value) })} className="aw-input py-2 text-ui" /> : <Tags list={persona.tone} />}</Row>
       <Row icon="lines" label="Sentences">{edit ? text(persona.sentences, (v) => set({ sentences: v }), 1) : persona.sentences}</Row>
     </Section>
   );
@@ -77,10 +77,10 @@ export function SharperBox({ busy, onBuild }: { busy: boolean; onBuild: (urls: s
   const list = urls.split(/[\s,]+/).filter((u) => /^https?:\/\//i.test(u));
   return (
     <section className="aw-frame flex flex-col gap-3 p-5">
-      <span className="text-[14px] font-medium text-ink">Sample posts</span>
+      <span className="text-lead font-medium text-ink">Sample posts</span>
       <p className="aw-small">Add 2 posts you like to make the persona sharper.</p>
-      <textarea value={urls} rows={2} onChange={(e) => setUrls(e.target.value)} placeholder="https://" aria-label="Links to posts" className="aw-textarea text-[13px]" />
-      <textarea value={text} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Or paste writing" aria-label="Pasted writing" className="aw-textarea text-[13px]" />
+      <textarea value={urls} rows={2} onChange={(e) => setUrls(e.target.value)} placeholder="https://" aria-label="Links to posts" className="aw-textarea text-ui" />
+      <textarea value={text} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Or paste writing" aria-label="Pasted writing" className="aw-textarea text-ui" />
       <Button variant="secondary" size="sm" className="self-start" disabled={busy || (!list.length && text.trim().split(/\s+/).length < 80)} onClick={() => onBuild(list.slice(0, 3), text)}>
         Build again
       </Button>

@@ -74,7 +74,7 @@ export function ChatsMenu({ link, onOpen }: { link?: string; onOpen?: () => void
   return (
     <>
       {link ? (
-        <button type="button" className="aw-text-link text-[13px]" aria-expanded={Boolean(pop.anchor)} onClick={(e) => toggle(e.currentTarget)}>
+        <button type="button" className="aw-text-link text-ui" aria-expanded={Boolean(pop.anchor)} onClick={(e) => toggle(e.currentTarget)}>
           {link}
         </button>
       ) : (
@@ -99,7 +99,7 @@ export function ChatsMenu({ link, onOpen }: { link?: string; onOpen?: () => void
                 {d.chats.map((t) => row(t, false))}
               </div>
             ))}
-            {none ? <p className="px-2 py-2 text-[13px] text-muted">{words ? "No chats match" : "No chats yet"}</p> : null}
+            {none ? <p className="px-2 py-2 text-ui text-muted">{words ? "No chats match" : "No chats yet"}</p> : null}
           </div>
         </Pop>
       ) : null}

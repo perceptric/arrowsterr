@@ -52,7 +52,7 @@ function useSettings(sb: SupabaseClient, ws: Workspace) {
 
 function Status({ error, saved }: { error: string; saved: string }) {
   if (error) return <ErrorNote error={error} />;
-  if (saved) return <p className="aw-callout text-[15px]">{saved}</p>;
+  if (saved) return <p className="aw-callout text-read">{saved}</p>;
   return null;
 }
 
@@ -179,7 +179,7 @@ export function AiSettingsPage({ sb, ws }: { sb: SupabaseClient; ws: Workspace }
     }
   }
 
-  if (s === null) return <p className="aw-callout max-w-xl text-[15px]">{NOT_RUN}</p>;
+  if (s === null) return <p className="aw-callout max-w-xl text-read">{NOT_RUN}</p>;
   return (
     <form
       className="flex max-w-2xl flex-col gap-6"
@@ -188,7 +188,7 @@ export function AiSettingsPage({ sb, ws }: { sb: SupabaseClient; ws: Workspace }
         if (draft && s) save(draft, s.ai_settings, "AI notes saved. The writer uses them from now on.");
       }}
     >
-      <p className="text-[15px] text-muted">
+      <p className="text-read text-muted">
         The AI reads these notes before it writes a draft or helps you in the writer. They add to each website&apos;s brand guideline, and win when the two disagree.
       </p>
       <Status error={error} saved={saved} />
@@ -259,7 +259,7 @@ export function AccessSettings({ sb, ws, email }: { sb: SupabaseClient; ws: Work
     }
   }
 
-  if (s === null) return <p className="aw-callout max-w-xl text-[15px]">{NOT_RUN}</p>;
+  if (s === null) return <p className="aw-callout max-w-xl text-read">{NOT_RUN}</p>;
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <Status error={error} saved={saved} />
@@ -274,7 +274,7 @@ export function AccessSettings({ sb, ws, email }: { sb: SupabaseClient; ws: Work
             </p>
           </div>
           {isAdmin && !shared ? (
-            <label className="flex shrink-0 cursor-pointer items-center gap-2 text-[14px] text-ink">
+            <label className="flex shrink-0 cursor-pointer items-center gap-2 text-lead text-ink">
               <input
                 type="checkbox"
                 checked={on}
@@ -295,7 +295,7 @@ export function AccessSettings({ sb, ws, email }: { sb: SupabaseClient; ws: Work
         </div>
         {on && s ? (
           <div className="flex flex-wrap items-center gap-3 border-t border-rule-faint pt-4">
-            <span className="text-[14px] text-muted">
+            <span className="text-lead text-muted">
               People from <strong className="text-ink">@{s.allowed_domain}</strong> join as
             </span>
             <Dropdown<"viewer" | "editor">
@@ -362,8 +362,8 @@ export function RetentionSettings({ plan }: { plan: PlanUsage | null }) {
       <section className="flex flex-col gap-2">
         <h3 className="aw-h4">Data removal</h3>
         <ul className="aw-list aw-list--tight">
-          <li className="text-[15px]">Removing a brand deletes all of its answers and history.</li>
-          <li className="text-[15px]">
+          <li className="text-read">Removing a brand deletes all of its answers and history.</li>
+          <li className="text-read">
             <span>
               To delete the whole workspace or your account, write to <a href="mailto:support@arrowsterr.com">support@arrowsterr.com</a> from your account email.
             </span>

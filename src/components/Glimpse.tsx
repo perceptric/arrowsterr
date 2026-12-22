@@ -1,7 +1,7 @@
 "use client";
 
 import { PLANS, priceOf, SELF_SERVE, TRACKS, type Interval, type PlanId, type Track } from "@/lib/plans";
-import { EmptyScreen } from "./Drawing";
+import { EmptyScreen } from "./Figure";
 import { Button } from "@/components/ui";
 
 // A toolset the plan doesn't have (docs/empty-screens-plan.md): the lock picture, what to add, and the way to add it.
@@ -14,7 +14,7 @@ export function Glimpse({ track, plan, interval, title, pitch, admin, busy, onBo
   const to = addPlanFor(plan);
   return (
     <EmptyScreen
-      drawing="lock"
+      figure="padlock"
       title={title ?? TRACKS[track].label}
       action={
         <>

@@ -133,7 +133,7 @@ export function WriterPage({ sb, brand, canEdit, userId, workspaceId }: { sb: Su
               footer={
                 <>
                   {auto.on ? (
-                    <p className="flex items-center gap-2 text-[13px] text-muted">
+                    <p className="flex items-center gap-2 text-ui text-muted">
                       <span className="inline-block h-2 w-2 rounded-full bg-pos" aria-hidden="true" />
                       Autopilot writes {auto.count === 1 ? "1 article" : `${auto.count} articles`} {auto.cadence === "weekdays" ? "every weekday" : "every day"} at {hourLabel(auto.hour)}.
                     </p>
@@ -181,12 +181,12 @@ function NextUp({ items }: { items: CalendarItem[] }) {
   return (
     <section aria-label="Next up" className="mt-6 flex w-full max-w-2xl flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[15px] font-semibold text-ink">Next up</h2>
-        <button type="button" className="aw-text-link text-[13px]" onClick={() => goTo(`/calendar${window.location.search}`)}>
+        <h2 className="text-read font-semibold text-ink">Next up</h2>
+        <button type="button" className="aw-text-link text-ui" onClick={() => goTo(`/calendar${window.location.search}`)}>
           Open Calendar
         </button>
       </div>
-      <ul className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-white">
+      <ul className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-paper">
         {next.map((i) => {
           const inDrafts = i.status === "writing" || i.status === "review";
           const pick = STATUS_PICK.find((s) => s.id === statusChoice(i));
@@ -198,8 +198,8 @@ function NextUp({ items }: { items: CalendarItem[] }) {
                 title={inDrafts ? "Open in Drafts" : "Write with Zippie"}
                 onClick={() => (inDrafts ? goTo(`/drafts?item=${i.id}`) : z.send(`Write "${i.keyword}"`, "system:write-article"))}
               >
-                <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{i.keyword}</span>
-                <span className="aw-num flex-none text-[13px] text-muted">{i.due_date ? dueLabel(i.due_date) : "No date"}</span>
+                <span className="min-w-0 flex-1 truncate text-lead font-medium text-ink">{i.keyword}</span>
+                <span className="aw-num flex-none text-ui text-muted">{i.due_date ? dueLabel(i.due_date) : "No date"}</span>
                 <span className={`aw-tag flex-none ${pick?.tone ?? ""}`}>{statusLabel(i)}</span>
               </button>
             </li>
@@ -305,7 +305,7 @@ function AutopilotDialog({ sb, site, brand, tz, userId, canEdit, onClose }: { sb
         <Field label="Articles per run">
           <Dropdown label="Articles per run" value={a.count} disabled={!canEdit} onChange={(v) => setA({ ...a, count: v })} className="aw-dropdown--field w-full" options={[1, 2, 3].map((n) => ({ id: n, label: String(n) }))} />
         </Field>
-        <p className="text-[13px] text-muted">{next}</p>
+        <p className="text-ui text-muted">{next}</p>
         {problem}
       </Wizard>
     );
