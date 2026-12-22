@@ -5,8 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BLOCK_INFO, blockProblems, cleanSpec, DEFAULT_SPEC, LIMITS, themedBlock, type BlockKind, type BlockSpec } from "@/lib/blockTemplates";
 import { cleanKit, type BrandKit } from "@/lib/brandKit";
 import type { CalculatorSpec } from "@/lib/interactiveTemplates";
-import { Modal } from "../reports/Dialog";
 import { Button } from "@/components/ui";
+import { useShownBrand } from "@/lib/shownBrand";
+import { Wizard } from "../Wizard";
+import { Mark } from "../WizardPictures";
 
 // Add or change an interactive block (blockTemplates.ts): the block's settings on one side and a live preview on
 // the other, running in the same sandbox as the article. Done puts the block in the article in the brand's colors.
@@ -39,42 +41,50 @@ export function BlockDialog({ kind, initial, kit, onDone, onClose }: { kind: Blo
   const html = useMemo(() => themedBlock(kind, spec, kit), [kind, spec, kit]);
   const set = (patch: Partial<AnySpec>) => setSpec((s) => ({ ...s, ...patch }) as AnySpec);
   const info = BLOCK_INFO[kind];
+  const brand = useShownBrand();
   return (
-    <Modal title={initial ? `Edit ${info.label.toLowerCase()}` : `Add ${info.label.toLowerCase()}`} onClose={onClose} width="max-w-4xl">
+    <Wizard
+      icon="code"
+      name="Interactive block"
+      about={info.label}
+      title={`${initial ? "Edit" : "Add"} ${/^[A-Z]{2}/.test(info.label) ? info.label : info.label.toLowerCase()}`}
+      sub="The picture is the real block. Try it the way a reader would."
+      size="lg"
+      live
+      stage={
+        <div className="m-3 flex flex-col gap-5 rounded-aw-lg bg-white p-6 shadow-aw sm:m-8">
+          <span className="flex min-w-0 items-center gap-2.5 text-[13px]">
+            <Mark brand={brand} size={28} />
+            <b className="font-semibold wrap-anywhere text-ink">{brand.name}</b>
+          </span>
+          <Preview html={html} />
+        </div>
+      }
+      onClose={onClose}
+      footer={
+        <Button type="submit" form="aw-block" variant="primary" disabled={problems.length > 0}>
+          {initial ? "Save block" : "Add block"}
+        </Button>
+      }
+    >
       <form
-        className="flex flex-col gap-5"
+        id="aw-block"
+        className="flex min-w-0 flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (!problems.length) onDone(html);
         }}
       >
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="flex max-h-[60vh] min-w-0 flex-col gap-4 overflow-y-auto pr-1">
-            <Fields kind={kind} spec={spec} set={set} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-2">
-            <span className="aw-micro">Preview</span>
-            <Preview html={html} />
-            <span className="text-[12px] text-muted">This is how readers see it. Try it here.</span>
-          </div>
-        </div>
-        {problems.length ? (
-          <ul className="flex flex-col gap-1 text-[13px] text-warn" aria-live="polite">
-            {problems.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        ) : null}
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" size="sm" disabled={problems.length > 0}>
-            {initial ? "Save block" : "Add block"}
-          </Button>
-        </div>
+        <Fields kind={kind} spec={spec} set={set} />
       </form>
-    </Modal>
+      {problems.length ? (
+        <ul className="flex flex-col gap-1 text-[13px] text-warn" aria-live="polite">
+          {problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      ) : null}
+    </Wizard>
   );
 }
 

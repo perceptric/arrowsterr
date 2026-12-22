@@ -4,8 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import type { RunAuth } from "@/lib/runner";
 import { EmptyScreen } from "../Drawing";
-import { Button, ErrorNote, Thinking } from "../ui";
-import { Confirm, Modal } from "./Dialog";
+import { Button, ErrorNote, Field, Input, Thinking } from "../ui";
+import { shown } from "../ShareDialog";
+import { Wizard } from "../Wizard";
+import { BrowserPicture } from "../WizardPictures";
+import type { ReportBrand } from "./ReportsPage";
+import { Confirm } from "../Dialogs";
 import { LinkSettings, type LinkLock } from "./LinkSettings";
 import { ago, post } from "./reportApi";
 import { errorText } from "@/lib/errors";
@@ -20,7 +24,7 @@ const COLS = "id, token, mode, brand_id, kind:snapshot->>kind, locked, expires_a
 const TITLES: Record<string, string> = { prompts: "Prompts", competitors: "Competitors", intel: "Content Performance", pdf: "PDF report" };
 const day = (t: string) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseClient; auth: RunAuth; brands: { id: string; name: string }[]; canEdit: boolean; secure: boolean }) {
+export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseClient; auth: RunAuth; brands: ReportBrand[]; canEdit: boolean; secure: boolean }) {
   const [links, setLinks] = useState<LinkRow[] | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
@@ -144,8 +148,23 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
         </section>
       )}
       {editing ? (
-        <Modal title="Link settings" onClose={() => setEditing(null)} width="max-w-lg">
-          <input readOnly value={url(editing)} aria-label="Share link" onFocus={(e) => e.target.select()} className="aw-input w-full" />
+        <Wizard
+          icon="chain"
+          name="Link settings"
+          about={brandName(editing.brand_id)}
+          title={TITLES[editing.kind ?? ""] ?? "Client report"}
+          sub="Choose when the link stops working, or add a password."
+          stage={<BrowserPicture brand={brands.find((b) => b.id === editing.brand_id)} url={shown(url(editing))} title={TITLES[editing.kind ?? ""] ?? "Client report"} shows="report" live={!expired(editing, now)} />}
+          onClose={() => setEditing(null)}
+          footer={
+            <Button variant="primary" onClick={() => copy(editing)}>
+              {copied === editing.id ? "Copied" : "Copy link"}
+            </Button>
+          }
+        >
+          <Field label="Link" htmlFor="aw-link">
+            <Input id="aw-link" readOnly value={url(editing)} onFocus={(e) => e.target.select()} />
+          </Field>
           <LinkSettings
             auth={auth}
             link={editing}
@@ -155,10 +174,10 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
               setEditing((x) => (x ? { ...x, ...l } : x));
             }}
           />
-        </Modal>
+        </Wizard>
       ) : null}
       {revoking ? (
-        <Confirm title="Revoke this link?" text="It stops opening for everyone at once. Share the page again for a new link." action="Revoke" busy={busy} onConfirm={() => revoke(revoking)} onClose={() => setRevoking(null)} />
+        <Confirm title="Revoke this link?" text="It stops opening for everyone at once. Share the page again for a new link." action="Revoke" about={{ icon: "chain", kind: "Link", name: TITLES[revoking.kind ?? ""] ?? "Shared report" }} busy={busy} onConfirm={() => revoke(revoking)} onClose={() => setRevoking(null)} />
       ) : null}
     </>
   );

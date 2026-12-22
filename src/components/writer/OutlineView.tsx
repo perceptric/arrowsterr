@@ -10,9 +10,10 @@ import { briefMarkdown } from "@/lib/briefDoc";
 import { answered, countTerm, type DocSection } from "@/lib/draftTerms";
 import { relevance } from "@/lib/promptCoverage";
 import { askConfirm } from "../Dialogs";
-import { Modal } from "../reports/Dialog";
+import { Wizard } from "../Wizard";
+import { DocPicture } from "../WizardPictures";
 import { post } from "../research/shared";
-import { Button, ErrorNote, Thinking } from "../ui";
+import { Button, ErrorNote, StatStrip, Thinking } from "../ui";
 import { CommandMenu, type Command } from "./CommandMenu";
 import { StateTag, usePoll } from "./parts";
 import { VisualSketch } from "./VisualSketch";
@@ -196,7 +197,7 @@ export function OutlineView({
   const addH2 = (h2: string) => void save({ sections: [...rows, { from: null, h2, h3: [] }] });
   const setH3s = (i: number, h3: string[]) => void save({ sections: rows.map((r, k) => (k === i ? { ...r, h3 } : r)) });
   const removeH2 = async (i: number) => {
-    const ok = await askConfirm({ title: `Remove “${b.outline[i]?.h2 ?? "this section"}”?`, text: "Its points and the visuals planned under it go too.", action: "Remove" });
+    const ok = await askConfirm({ title: `Remove “${b.outline[i]?.h2 ?? "this section"}”?`, text: "Its points and the visuals planned under it go too.", action: "Remove", about: { icon: "lines", kind: "Section", name: b.outline[i]?.h2 } });
     if (ok) await save({ sections: rows.filter((_, k) => k !== i) });
   };
   const indexOf = (c: SectionCard) => (c.key === "intro" ? -1 : Number(c.key.slice(H2_KEY.length)));
@@ -278,6 +279,8 @@ export function OutlineView({
 
       {asking ? (
         <WriteDialog
+          title={b.h1}
+          headings={b.outline.map((o) => o.h2)}
           sections={cards.length}
           words={words}
           monthly={monthly}
@@ -707,6 +710,8 @@ function VisualCard({ visual: v, fixed, onVisual }: { visual: VisualChip; fixed:
 
 /** Write asks once: what the draft is built from. */
 function WriteDialog({
+  title,
+  headings,
   sections,
   words,
   monthly,
@@ -714,6 +719,8 @@ function WriteDialog({
   onWrite,
   onClose,
 }: {
+  title: string;
+  headings: string[];
   sections: number;
   words: number;
   monthly: number;
@@ -721,31 +728,28 @@ function WriteDialog({
   onWrite: () => void;
   onClose: () => void;
 }) {
-  const stat = (n: string, l: string) => (
-    <div className="flex flex-col rounded-aw border border-rule-faint px-3 py-2">
-      <span className="aw-num text-[18px] font-medium text-ink">{n}</span>
-      <span className="text-[12px] text-muted">{l}</span>
-    </div>
-  );
   return (
-    <Modal title="Write the draft?" onClose={onClose} width="max-w-md">
-      <div className="flex flex-col gap-4">
-        <p className="text-[13px] text-muted">The writer drafts every section from this outline. You can edit the draft afterwards.</p>
-        <div className="grid grid-cols-3 gap-2">
-          {stat(String(sections), "sections")}
-          {stat(`~${words.toLocaleString("en-US")}`, "words")}
-          {stat(monthly ? monthly.toLocaleString("en-US") : "–", "searches a month")}
-        </div>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" size="sm" disabled={busy} onClick={onWrite}>
-            {busy ? "Starting" : "Write"}
-          </Button>
-        </div>
-      </div>
-    </Modal>
+    <Wizard
+      icon="pen"
+      name="Draft"
+      title="Write the draft?"
+      sub="The writer drafts every section from this outline. You can edit the draft afterwards."
+      stage={<DocPicture title={title} sections={headings} />}
+      onClose={onClose}
+      footer={
+        <Button variant="primary" disabled={busy} onClick={onWrite}>
+          {busy ? "Starting" : "Write"}
+        </Button>
+      }
+    >
+      <StatStrip
+        stats={[
+          { label: "Words", value: `~${words.toLocaleString("en-US")}` },
+          { label: "Sections", value: String(sections) },
+          { label: "Searches a month", value: monthly ? monthly.toLocaleString("en-US") : "–" },
+        ]}
+      />
+    </Wizard>
   );
 }
 

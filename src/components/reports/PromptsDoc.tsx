@@ -115,7 +115,7 @@ function PromptDive({ brand, prompt, topic, detail, onClose }: { brand: string; 
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-[rgba(16,20,30,0.45)] print:hidden" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={prompt} onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-[1100px] flex-col gap-6 overflow-y-auto bg-white px-6 py-6 md:px-10">
+      <div role="dialog" aria-modal="true" aria-label={prompt} onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-[1100px] flex-col gap-6 overflow-y-auto rounded-l-aw-lg bg-white px-6 py-6 md:px-10">
         <div className="flex items-start justify-between gap-6">
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="aw-micro">Prompt · {topic}</span>

@@ -7,7 +7,7 @@ import type { ReportLimits } from "@/lib/plans";
 import type { RunAuth } from "@/lib/runner";
 import { EmptyScreen } from "../Drawing";
 import { Button, ErrorNote, Seg, Thinking } from "../ui";
-import { Confirm } from "./Dialog";
+import { Confirm } from "../Dialogs";
 import { LinksTab } from "./LinksTab";
 import { openFile, post } from "./reportApi";
 import { SchedulesTab } from "./SchedulesTab";
@@ -21,6 +21,9 @@ const COLS = "id, brand_id, page, title, design, params, status, error, source, 
 export const when = (t: string) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 type Tab = "files" | "schedules" | "links";
 
+/** A brand as the reports show it. */
+export type ReportBrand = { id: string; name: string; domain: string; logo: string };
+
 export function ReportsPage({
   sb,
   auth,
@@ -32,7 +35,7 @@ export function ReportsPage({
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
-  brands: { id: string; name: string }[];
+  brands: ReportBrand[];
   canEdit: boolean;
   limits: ReportLimits | null;
   historyDays: number;
@@ -168,7 +171,7 @@ function Downloads({ sb, auth, brands, canEdit }: { sb: SupabaseClient; auth: Ru
           </table>
         </section>
       )}
-      {deleting ? <Confirm title="Delete this PDF?" text="The file goes for everyone in this workspace." action="Delete" busy={busy === deleting.id} onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} /> : null}
+      {deleting ? <Confirm title="Delete this PDF?" text="The file goes for everyone in this workspace." action="Delete" about={{ icon: "report", kind: "PDF", name: deleting.title }} busy={busy === deleting.id} onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} /> : null}
     </>
   );
 }

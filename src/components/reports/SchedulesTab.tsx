@@ -9,10 +9,13 @@ import type { RunAuth } from "@/lib/runner";
 import { MAX_MONTHDAY, recipientList, WEEKDAYS, whenLine, type Cadence } from "@/lib/schedules";
 import { Dropdown } from "../Pickers";
 import { EmptyScreen } from "../Drawing";
-import { Button, ErrorNote, Seg, Thinking } from "../ui";
-import { Confirm, Modal } from "./Dialog";
+import { Button, Chip, ErrorNote, Field, Input, Seg, TextArea, Thinking } from "../ui";
+import { Wizard } from "../Wizard";
+import { MailPicture } from "../WizardPictures";
+import { Confirm } from "../Dialogs";
 import { openFile, post } from "./reportApi";
 import { errorText } from "@/lib/errors";
+import type { ReportBrand } from "./ReportsPage";
 
 // Reports → Schedules (docs/reports.md, section 32.4): a brand's pages emailed weekly or monthly as PDFs, one email
 // per send. Editors add, change, pause and delete; everyone sees the history. Research pages are download-only.
@@ -54,7 +57,7 @@ export function SchedulesTab({
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
-  brands: { id: string; name: string }[];
+  brands: ReportBrand[];
   canEdit: boolean;
   limits: ReportLimits | null;
   historyDays: number;
@@ -213,15 +216,15 @@ export function SchedulesTab({
           onUpgrade={onUpgrade}
         />
       ) : null}
-      {history ? <History sb={sb} auth={auth} schedule={history} onClose={() => setHistory(null)} /> : null}
+      {history ? <History sb={sb} auth={auth} schedule={history} brand={brands.find((b) => b.id === history.brand_id)} onClose={() => setHistory(null)} /> : null}
       {deleting ? (
-        <Confirm title="Delete this schedule?" text="No more emails go out from it. PDFs it already made stay in Downloads." action="Delete" busy={busy === deleting.id} onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} />
+        <Confirm title="Delete this schedule?" text="No more emails go out from it. PDFs it already made stay in Downloads." action="Delete" about={{ icon: "calendar", kind: "Schedule", name: deleting.name }} busy={busy === deleting.id} onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} />
       ) : null}
     </>
   );
 }
 
-/** Add a schedule, or change one. */
+/** Add a schedule, or change one: what it covers, when it goes out, who gets it. The picture is the email itself. */
 function Editor({
   auth,
   brands,
@@ -233,7 +236,7 @@ function Editor({
   onUpgrade,
 }: {
   auth: RunAuth;
-  brands: { id: string; name: string }[];
+  brands: ReportBrand[];
   start: Schedule | null;
   whiteLabel: boolean;
   historyDays: number;
@@ -260,6 +263,9 @@ function Editor({
     return [...new Set([timezone, ...all])].map((z) => ({ id: z, label: z.replace(/_/g, " ") }));
   }, [timezone]);
   const emails = recipientList(recipients);
+  const [step, setStep] = useState(1);
+  const brand = brands.find((b) => b.id === brandId);
+  const title = name.trim() || (cadence === "weekly" ? "Weekly report" : "Monthly report");
 
   async function save() {
     setBusy(true);
@@ -275,47 +281,88 @@ function Editor({
     }
   }
 
-  const label = (text: string, field: React.ReactNode) => (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-[12px] font-medium text-muted">{text}</span>
-      {field}
-    </label>
+  const ready = Boolean(brandId && pages.length && emails.emails.length);
+  const problem = error ? (
+    <div className="flex flex-wrap items-center gap-3">
+      <ErrorNote error={error.text} />
+      {error.limit ? (
+        <Button variant="secondary" size="sm" onClick={onUpgrade}>
+          Upgrade
+        </Button>
+      ) : null}
+    </div>
+  ) : null;
+  const saveButton = (last: boolean) => (
+    <Button variant={last ? "primary" : "ghost"} disabled={busy || !ready} onClick={save}>
+      {busy ? "Saving…" : start || !last ? "Save" : "Add schedule"}
+    </Button>
+  );
+  const page = {
+    icon: "calendar",
+    name: start ? "Edit schedule" : "New schedule",
+    about: brand?.name,
+    step,
+    of: 3,
+    onClose,
+    onBack: step > 1 ? () => setStep(step - 1) : undefined,
+    stage: <MailPicture brand={brand} subject={subject.trim() || `${brand?.name ?? ""}: ${title}`} to={emails.emails} when={whenLine({ cadence, weekday, monthday, hour, timezone })} files={AI_PAGES.filter((p) => pages.includes(p.id)).map((p) => p.title)} />,
+  };
+  const next = (ok: boolean) => (
+    <>
+      <Button variant="primary" disabled={!ok} onClick={() => setStep(step + 1)}>
+        Continue
+      </Button>
+      {start ? saveButton(false) : null}
+    </>
   );
 
-  return (
-    <Modal title={start ? "Edit schedule" : "New schedule"} onClose={onClose} width="max-w-2xl">
-      <div className="grid gap-4 sm:grid-cols-2">
-        {label("Name", <input value={name} onChange={(e) => setName(e.target.value)} placeholder={cadence === "weekly" ? "Weekly report" : "Monthly report"} maxLength={120} className="aw-input w-full" />)}
-        {label("Brand", <Dropdown label="Brand" value={brandId} onChange={setBrandId} className="aw-dropdown--field w-full" options={brands.map((b) => ({ id: b.id, label: b.name }))} />)}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-muted">Pages</span>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Pages">
-          {AI_PAGES.map((p) => {
-            const on = pages.includes(p.id);
-            return (
-              <button key={p.id} type="button" aria-pressed={on} className={`aw-chip aw-chip--btn ${on ? "aw-chip--brand" : ""}`} onClick={() => setPages((x) => (on ? x.filter((y) => y !== p.id) : AI_PAGES.map((q) => q.id).filter((id) => id === p.id || x.includes(id))))}>
-                {p.title}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {label("Dates", <Dropdown label="Dates" value={days} onChange={setDays} className="aw-dropdown--field w-full" options={DAYS.filter((d) => d <= historyDays).map((d) => ({ id: d, label: `Last ${d} days` }))} />)}
-        {label(
-          "Design",
-          <Dropdown
-            label="Design"
-            value={design}
-            onChange={setDesign}
-            className="aw-dropdown--field w-full"
-            options={[{ id: "arrowsterr" as const, label: "Arrowsterr" }, ...(whiteLabel ? [{ id: "brand" as const, label: "Brand Kit" }] : [])]}
-          />,
-        )}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-muted">Repeats</span>
+  if (step === 1) {
+    return (
+      <Wizard {...page} title="What goes in the report?" sub="Each page is a PDF attached to one email." footer={next(Boolean(brandId && pages.length))}>
+        {brands.length > 1 ? (
+          <Field label="Brand">
+            <Dropdown label="Brand" value={brandId} onChange={setBrandId} className="aw-dropdown--field w-full" options={brands.map((b) => ({ id: b.id, label: b.name, icon: b.logo || undefined }))} />
+          </Field>
+        ) : null}
+        <Field label="Pages">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Pages">
+            {AI_PAGES.map((p) => {
+              const on = pages.includes(p.id);
+              return (
+                <Chip key={p.id} on={on} onClick={() => setPages((x) => (on ? x.filter((y) => y !== p.id) : AI_PAGES.map((q) => q.id).filter((id) => id === p.id || x.includes(id))))}>
+                  {p.title}
+                </Chip>
+              );
+            })}
+          </div>
+        </Field>
+        <Field label="Dates">
+          <Dropdown label="Dates" value={days} onChange={setDays} className="aw-dropdown--field w-full" options={DAYS.filter((d) => d <= historyDays).map((d) => ({ id: d, label: `Last ${d} days` }))} />
+        </Field>
+        {whiteLabel ? (
+          <Field label="Design">
+            <Dropdown
+              label="Design"
+              value={design}
+              onChange={setDesign}
+              className="aw-dropdown--field w-full"
+              options={[
+                { id: "arrowsterr" as const, label: "Arrowsterr" },
+                { id: "brand" as const, label: "Brand Kit" },
+              ]}
+            />
+          </Field>
+        ) : null}
+        <Field label="Name" htmlFor="aw-schedule-name">
+          <Input id="aw-schedule-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={title} maxLength={120} />
+        </Field>
+        {problem}
+      </Wizard>
+    );
+  }
+  if (step === 2) {
+    return (
+      <Wizard {...page} title="When does it go out?" footer={next(true)}>
         <div className="flex">
           <Seg
             label="Repeats"
@@ -327,43 +374,38 @@ function Editor({
             ]}
           />
         </div>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {cadence === "weekly"
-          ? label("Day", <Dropdown label="Day of the week" value={weekday} onChange={setWeekday} className="aw-dropdown--field w-full" options={WEEKDAYS.map((d, i) => ({ id: i, label: d }))} />)
-          : label("Day", <Dropdown label="Day of the month" value={monthday} onChange={setMonthday} className="aw-dropdown--field w-full" options={Array.from({ length: MAX_MONTHDAY }, (_, i) => ({ id: i + 1, label: String(i + 1) }))} />)}
-        {label("Time", <Dropdown label="Time" value={hour} onChange={setHour} className="aw-dropdown--field w-full" options={Array.from({ length: 24 }, (_, h) => ({ id: h, label: `${String(h).padStart(2, "0")}:00` }))} />)}
-        {label("Time zone", <Dropdown label="Time zone" value={timezone} onChange={setTimezone} className="aw-dropdown--field w-full" options={zones} />)}
-      </div>
-      {label(
-        "Email addresses",
-        <textarea value={recipients} onChange={(e) => setRecipients(e.target.value)} rows={3} placeholder={"client@acme.com\nteam@acme.com"} className="aw-textarea w-full" aria-label="Email addresses, one per line" />,
-      )}
-      {label("Subject", <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={`${brands.find((b) => b.id === brandId)?.name ?? "Brand"}: ${name || (cadence === "weekly" ? "Weekly report" : "Monthly report")}`} maxLength={200} className="aw-input w-full" />)}
-      {error ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <ErrorNote error={error.text} />
-          {error.limit ? (
-            <Button variant="primary" size="sm" onClick={onUpgrade}>
-              Upgrade
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="tw-modal__actions">
-        <Button variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button variant="primary" disabled={busy || !brandId || !pages.length || !emails.emails.length} onClick={save}>
-          {busy ? "Saving…" : "Save"}
-        </Button>
-      </div>
-    </Modal>
+        <Field label="Day">
+          {cadence === "weekly" ? (
+            <Dropdown label="Day of the week" value={weekday} onChange={setWeekday} className="aw-dropdown--field w-full" options={WEEKDAYS.map((d, i) => ({ id: i, label: d }))} />
+          ) : (
+            <Dropdown label="Day of the month" value={monthday} onChange={setMonthday} className="aw-dropdown--field w-full" options={Array.from({ length: MAX_MONTHDAY }, (_, i) => ({ id: i + 1, label: String(i + 1) }))} />
+          )}
+        </Field>
+        <Field label="Time">
+          <Dropdown label="Time" value={hour} onChange={setHour} className="aw-dropdown--field w-full" options={Array.from({ length: 24 }, (_, h) => ({ id: h, label: `${String(h).padStart(2, "0")}:00` }))} />
+        </Field>
+        <Field label="Time zone">
+          <Dropdown label="Time zone" value={timezone} onChange={setTimezone} className="aw-dropdown--field w-full" options={zones} />
+        </Field>
+        {problem}
+      </Wizard>
+    );
+  }
+  return (
+    <Wizard {...page} title="Who gets it?" sub={`${whenLine({ cadence, weekday, monthday, hour, timezone })}.`} footer={saveButton(true)}>
+      <Field label="Email addresses" htmlFor="aw-schedule-to" hint="One per line.">
+        <TextArea id="aw-schedule-to" autoFocus value={recipients} onChange={(e) => setRecipients(e.target.value)} rows={4} placeholder={brand?.domain ? `team@${brand.domain}` : "team@example.com"} />
+      </Field>
+      <Field label="Subject" htmlFor="aw-schedule-subject">
+        <Input id="aw-schedule-subject" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={`${brand?.name ?? "Brand"}: ${title}`} maxLength={200} />
+      </Field>
+      {problem}
+    </Wizard>
   );
 }
 
 /** Every send of one schedule, newest first, with its PDFs. */
-function History({ sb, auth, schedule, onClose }: { sb: SupabaseClient; auth: RunAuth; schedule: Schedule; onClose: () => void }) {
+function History({ sb, auth, schedule, brand, onClose }: { sb: SupabaseClient; auth: RunAuth; schedule: Schedule; brand?: ReportBrand; onClose: () => void }) {
   const [sends, setSends] = useState<Send[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -400,7 +442,16 @@ function History({ sb, auth, schedule, onClose }: { sb: SupabaseClient; auth: Ru
   }
 
   return (
-    <Modal title={schedule.name} onClose={onClose} width="max-w-2xl">
+    <Wizard
+      icon="clock"
+      name="Send history"
+      about={brand?.name}
+      title={schedule.name}
+      sub={`${whenLine(schedule)}.`}
+      size="lg"
+      stage={<MailPicture brand={brand} subject={schedule.subject || `${brand?.name ?? ""}: ${schedule.name}`} to={schedule.recipients} when={whenLine(schedule)} files={AI_PAGES.filter((p) => schedule.pages.includes(p.id)).map((p) => p.title)} />}
+      onClose={onClose}
+    >
       {error ? <ErrorNote error={error} /> : null}
       {!sends ? (
         error ? null : <Thinking text="Loading the history..." />
@@ -451,6 +502,6 @@ function History({ sb, auth, schedule, onClose }: { sb: SupabaseClient; auth: Ru
           </table>
         </div>
       )}
-    </Modal>
+    </Wizard>
   );
 }

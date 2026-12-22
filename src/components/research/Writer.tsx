@@ -97,7 +97,7 @@ export function Writer({ sb, auth, site, canEdit }: { sb: SupabaseClient; auth: 
   }, [sb, openId, setOpenId]);
 
   async function remove(id: string) {
-    if (!(await askConfirm({ title: "Delete this draft?", action: "Delete" }))) return;
+    if (!(await askConfirm({ title: "Delete this draft?", action: "Delete", about: { icon: "doc", kind: "Draft", name: docs?.find((d) => d.id === id)?.title } }))) return;
     try {
       await deleteDoc(sb, id);
       setDocs((docs ?? []).filter((d) => d.id !== id));
@@ -329,7 +329,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
       {b("</>", editor.isActive("codeBlock"), () => c().toggleCodeBlock().run(), "Code block")}
       {b("🔗", editor.isActive("link"), () => {
         if (editor.isActive("link")) return c().unsetLink().run();
-        void askText({ title: "Link to", placeholder: "https://", action: "Add link" }).then((url) => url && c().setLink({ href: url }).run());
+        void askText({ title: "Link to", placeholder: "https://", action: "Add link", about: { icon: "sources", kind: "Link" } }).then((url) => url && c().setLink({ href: url }).run());
       }, "Link")}
       <span className="mx-1 h-5 w-px bg-rule" />
       {b("↶", false, () => c().undo().run(), "Undo")}
@@ -444,7 +444,7 @@ export function DocEditor({
   );
 
   return (
-    <div className={full ? "fixed inset-0 z-[70] overflow-y-auto bg-surface-2 p-3 md:p-6" : ""}>
+    <div data-full={full || undefined} className={full ? "fixed inset-0 z-[70] overflow-y-auto bg-surface-2 p-3 md:p-6" : ""}>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section className="aw-frame flex min-w-0 flex-col">
           <div className={`sticky z-20 flex flex-wrap items-center gap-2 rounded-t-[inherit] border-b border-rule bg-white px-3 py-2 ${full ? "top-0" : "top-[57px]"}`}>

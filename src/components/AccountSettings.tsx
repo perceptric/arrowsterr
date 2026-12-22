@@ -223,7 +223,7 @@ function PasskeySection({ sb }: { sb: SupabaseClient }) {
     await load();
   }
   async function remove(id: string) {
-    if (!(await askConfirm({ title: "Remove this passkey?", text: "You won't be able to sign in with it anymore.", action: "Remove" }))) return;
+    if (!(await askConfirm({ title: "Remove this passkey?", text: "You won't be able to sign in with it anymore.", action: "Remove", about: { icon: "key", kind: "Passkey", name: keys?.find((k) => k.id === id)?.friendly_name } }))) return;
     const { error: err } = await sb.auth.passkey.delete({ passkeyId: id });
     if (err) setError(errorText(err));
     await load();
@@ -476,7 +476,7 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
               variant="secondary"
               disabled={busy}
               onClick={async () => {
-                if (!(await askConfirm({ title: "Turn off 2-step sign-in?", text: "You will only need your password or Google to sign in.", action: "Turn off" }))) return;
+                if (!(await askConfirm({ title: "Turn off 2-step sign-in?", text: "You will only need your password or Google to sign in.", action: "Turn off", about: { icon: "shield", kind: "Sign-in", name: "2-step sign-in" } }))) return;
                 run(async () => {
                   for (const f of factors ?? []) {
                     const { error: err } = await sb.auth.mfa.unenroll({

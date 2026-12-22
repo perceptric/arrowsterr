@@ -135,7 +135,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
         disabled={!isAdmin || busy !== null}
         title={isAdmin ? undefined : "Ask an admin"}
         onClick={async () => {
-          if (paying && !(await askConfirm({ title: plan?.plan === id ? `Update your ${PLANS[id].name} plan?` : `Switch to ${PLANS[id].name}?`, text: "The difference is charged or credited today.", action: "Switch", danger: false }))) return;
+          if (paying && !(await askConfirm({ title: plan?.plan === id ? `Update your ${PLANS[id].name} plan?` : `Switch to ${PLANS[id].name}?`, text: "The difference is charged or credited today.", action: plan?.plan === id ? "Update plan" : "Switch plan", danger: false, about: { icon: "card", kind: "Plan", name: PLANS[id].name } }))) return;
           act(key, () => choosePlan(auth, id, cycle, choice));
         }}
       >

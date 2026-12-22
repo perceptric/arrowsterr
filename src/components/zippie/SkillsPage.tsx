@@ -288,7 +288,7 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
               aria-label="Delete skill"
               title="Delete skill"
               onClick={async () => {
-                if (!(await askConfirm({ title: `Delete ${skill.title}?`, text: "Chats that used it stay.", action: "Delete", danger: true }))) return;
+                if (!(await askConfirm({ title: `Delete ${skill.title}?`, text: "Chats that used it stay.", action: "Delete", danger: true, about: { icon: "spark", kind: "Skill", name: skill.title } }))) return;
                 try {
                   await z.api("/api/ask/library", { action: "skill_delete", id: skill.key });
                   onDeleted();

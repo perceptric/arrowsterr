@@ -13,7 +13,7 @@ import { writerStates, type BriefLite, type DraftLite } from "@/lib/writerLibrar
 import { usePoll } from "../writer/parts";
 import { useWriteActions, WriteButton } from "../writer/WriteButton";
 import { Sheet, type Col, type Edit } from "../Sheet";
-import { Confirm } from "../reports/Dialog";
+import { Confirm } from "../Dialogs";
 import { BusyButton, Button, Chevron, ErrorNote, SidePanel, Thinking } from "../ui";
 import { CalendarGrid, TopicSidebar } from "./CalendarGrid";
 import { KeywordDeepDive } from "./KeywordDeepDive";
@@ -701,6 +701,7 @@ export function EditorialCalendar({
           title="Delete column"
           text={`"${dropCol.name}" leaves the sheet. Its values stay saved but hidden.`}
           action="Delete"
+          about={{ icon: "board", kind: "Column", name: dropCol.name }}
           onConfirm={() => {
             saveColumns(custom.filter((x) => x.id !== dropCol.id));
             setDropCol(null);

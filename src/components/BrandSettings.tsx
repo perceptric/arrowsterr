@@ -4,10 +4,12 @@ import { EmptyNote } from "./Drawing";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { ALERT_POINTS } from "@/lib/integrationTypes";
+import { useShowBrand } from "@/lib/shownBrand";
 import type { RunAuth } from "@/lib/runner";
 import { CmsSettings } from "./CmsSettings";
 import { Dropdown } from "./Pickers";
-import { Confirm } from "./reports/Dialog";
+import { ConnectChannel } from "./ConnectChannel";
+import { Confirm } from "./Dialogs";
 import { post } from "./research/shared";
 import type { BrandTab } from "./SettingsPage";
 import { BrandLogo } from "./BrandLogo";
@@ -19,7 +21,7 @@ import { Button, ErrorNote, favicon, Thinking } from "./ui";
 import { ShoppingSwitch } from "./ShoppingPage";
 import { errorText, httpError } from "@/lib/errors";
 
-type BrandRef = { id: string; name: string; domain: string };
+type BrandRef = { id: string; name: string; domain: string; logo: string };
 
 /**
  * Settings › Brand: what each brand has of its own. Its tone of voice, Brand Kit and guidelines (what the Agentic
@@ -45,6 +47,8 @@ export function BrandSettings({
   isAdmin: boolean;
   onBrand: (id: string) => void;
 }) {
+  // The picker here can be on another brand than the rest of the app: its setup pages show the picked one.
+  useShowBrand(brand?.name ?? "", brand?.domain ?? "", brand?.logo ?? "", "page");
   if (!brand) return <EmptyNote drawing="flag">This workspace has no brands yet.</EmptyNote>;
   return (
     <div className="flex flex-col gap-6">
@@ -134,7 +138,7 @@ type AlertState = { allowed: boolean; setup?: string; slack?: boolean; workspace
 /** This brand's Slack channel and alert size. Empty means the workspace's. */
 function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef; isAdmin: boolean }) {
   const [s, setS] = useState<AlertState | null>(null);
-  const [url, setUrl] = useState("");
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -158,7 +162,6 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
     try {
       await post(auth, "/api/integrations", { ...body, brandId: brand.id });
       if (done) setNotice(done);
-      setUrl("");
       await load();
     } catch (e) {
       setError(errorText(e));
@@ -191,12 +194,9 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
               Disconnect
             </button>
           ) : (
-            <div className="flex flex-col gap-2">
-              <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.slack.com/services/…" aria-label="Slack webhook URL" className="aw-input py-2 text-[14px]" />
-              <Button variant="primary" size="sm" className="self-start" disabled={!url.trim() || Boolean(busy)} onClick={() => act("slack", { action: "brandSlack", url }, "Connected. Check Slack for a test message.")}>
-                {busy === "slack" ? "Testing..." : "Connect and send a test"}
-              </Button>
-            </div>
+            <Button variant="primary" size="sm" className="self-start" onClick={() => setAdding(true)}>
+              Connect
+            </Button>
           )
         ) : null}
       </div>
@@ -218,11 +218,23 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
           title="Disconnect channel"
           text={`${brand.name}'s alerts go back to the workspace's channel.`}
           action="Disconnect"
+          about={{ icon: "bell", kind: "Alerts", name: "Slack channel", logo: "/logos/slack.png" }}
           onConfirm={() => {
             setAsking(false);
             act("off", { action: "brandSlackOff" });
           }}
           onClose={() => setAsking(false)}
+        />
+      ) : null}
+      {adding ? (
+        <ConnectChannel
+          channel="slack"
+          scope={`${brand.name}'s alerts go to a channel of their own.`}
+          connect={async (url) => {
+            await post(auth, "/api/integrations", { action: "brandSlack", url, brandId: brand.id });
+            await load();
+          }}
+          onClose={() => setAdding(false)}
         />
       ) : null}
     </section>

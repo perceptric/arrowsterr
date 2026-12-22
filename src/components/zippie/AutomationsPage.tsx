@@ -28,7 +28,9 @@ import {
 } from "@/lib/zippieTasks";
 import { EmptyScreen } from "../Drawing";
 import { Dropdown, Pop, useAnchoredPop } from "../Pickers";
-import { Button, ErrorNote, Field, IconButton, Input, SidePanel, Tabs, Tag, TextArea, Thinking, toast } from "../ui";
+import { Choice, Wizard } from "../Wizard";
+import { FlowPicture } from "../WizardPictures";
+import { Button, ErrorNote, Field, IconButton, Input, Tabs, Tag, TextArea, Thinking, toast } from "../ui";
 import { I, Icon } from "./Cards";
 import { useZippie } from "./ZippieContext";
 
@@ -37,7 +39,7 @@ import { useZippie } from "./ZippieContext";
 // + to add a step between two others. The builder saves as you go. Run starts one now; Turn on lets a schedule or an
 // event start it. Each run's answers wait in a chat under Automation runs.
 
-type Brand = { id: string; name: string };
+type Brand = { id: string; name: string; domain: string; logo: string };
 type Who = { me?: string; editor?: boolean };
 type Starter = { name: string; blurb: string; automation: Partial<Automation> };
 
@@ -375,7 +377,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
     }
   };
   const remove = async () => {
-    if (!(await askConfirm({ title: "Delete this automation?", text: "It won't run again. Chats from earlier runs stay in Zippie Chats.", action: "Delete", danger: true }))) return;
+    if (!(await askConfirm({ title: "Delete this automation?", text: "It won't run again. Chats from earlier runs stay in Zippie Chats.", action: "Delete", danger: true, about: { icon: "zap", kind: "Automation", name: a?.name } }))) return;
     try {
       await api("/api/zippie-tasks", { action: "delete", id });
       toast("Automation deleted");
@@ -387,6 +389,26 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
 
   const step = panel?.kind === "step" ? a.steps.find((s) => s.id === panel.id) : null;
   const index = step ? a.steps.indexOf(step) : -1;
+  // The setup page of the trigger or a step: the whole automation as the picture, under the brand it's for.
+  const of = brands.find((b) => b.id === a.brand_id);
+  const site = of ? { name: of.name, domain: of.domain, logo: of.logo } : undefined;
+  const flow = [
+    { icon: <Icon d={TRIGGER_ICON[a.trigger]} size={20} />, name: "Trigger", line: triggerLine(a) },
+    ...a.steps.map((s) => ({ icon: <Icon d={STEP_ICON[s.type]} size={20} />, name: STEP_TYPES.find((t) => t.id === s.type)?.label ?? "Step", line: s.type === "ask" ? s.prompt.trim().slice(0, 90) : stepLine(s) })),
+  ];
+  const page = { icon: "zap", name: "Automation", about: a.name, of: a.steps.length + 1, onClose: () => setPanel(null) };
+  const next = (s: Step | undefined) => (
+    <>
+      <Button variant="primary" onClick={() => setPanel(null)}>
+        Done
+      </Button>
+      {s ? (
+        <Button variant="secondary" onClick={() => setPanel({ kind: "step", id: s.id })}>
+          Next step
+        </Button>
+      ) : null}
+    </>
+  );
 
   return (
     <div className="zp-split">
@@ -458,45 +480,56 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
         </div>
       </section>
       {panel?.kind === "trigger" ? (
-        <SidePanel title="What starts it" kicker="Trigger" narrow onClose={() => setPanel(null)}>
+        <Wizard
+          {...page}
+          step={1}
+          title="What starts it?"
+          stage={<FlowPicture steps={flow} now={0} brand={site} />}
+          footer={next(a.steps[0])}
+        >
           <TriggerForm a={a} brands={brands} disabled={!canEdit} onChange={change} />
-        </SidePanel>
+        </Wizard>
       ) : step ? (
-        <SidePanel
-          title={STEP_TYPES.find((t) => t.id === step.type)?.label ?? "Step"}
-          kicker={`Step ${index + 1}`}
-          narrow
-          onClose={() => setPanel(null)}
+        <Wizard
+          {...page}
+          step={index + 2}
+          title={STEP_ASKS[step.type]}
+          label={STEP_TYPES.find((t) => t.id === step.type)?.label ?? "Step"}
+          stage={<FlowPicture steps={flow} now={index + 1} brand={site} />}
           footer={
-            canEdit ? (
-              <div className="flex w-full items-center gap-2">
-                <Button variant="ghost" size="sm" disabled={index === 0} onClick={() => setSteps(move(a.steps, index, -1))}>
-                  Move up
-                </Button>
-                <Button variant="ghost" size="sm" disabled={index === a.steps.length - 1} onClick={() => setSteps(move(a.steps, index, 1))}>
-                  Move down
-                </Button>
-                <span className="flex-1" />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setSteps(a.steps.filter((s) => s.id !== step.id));
-                    setPanel(null);
-                  }}
-                >
-                  Delete step
-                </Button>
-              </div>
-            ) : null
+            <>
+              {next(a.steps[index + 1])}
+              {canEdit ? (
+                <>
+                  <IconButton label="Move up" className="ml-auto" disabled={index === 0} onClick={() => setSteps(move(a.steps, index, -1))}>
+                    <Icon d={I.arrowUp} size={16} />
+                  </IconButton>
+                  <IconButton label="Move down" disabled={index === a.steps.length - 1} onClick={() => setSteps(move(a.steps, index, 1))}>
+                    <Icon d={I.arrowDown} size={16} />
+                  </IconButton>
+                  <IconButton
+                    label="Delete step"
+                    onClick={() => {
+                      setSteps(a.steps.filter((s) => s.id !== step.id));
+                      setPanel(null);
+                    }}
+                  >
+                    <Icon d={I.trash} size={15} />
+                  </IconButton>
+                </>
+              ) : null}
+            </>
           }
         >
           <StepForm s={step} disabled={!canEdit} onChange={(s) => setSteps(a.steps.map((x) => (x.id === s.id ? s : x)))} />
-        </SidePanel>
+        </Wizard>
       ) : null}
     </div>
   );
 }
+
+/** What each step's setup page asks. */
+const STEP_ASKS: Record<StepType, string> = { ask: "What should Zippie do?", email: "Who gets the answer?", chat: "Post the answer to chat", wait: "How long should it wait?" };
 
 const move = (steps: Step[], i: number, by: -1 | 1) => {
   const next = [...steps];
@@ -597,21 +630,15 @@ function TriggerForm({ a, brands, disabled, onChange }: { a: ZippieTask; brands:
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2" role="radiogroup" aria-label="What starts it">
         {TRIGGERS.map((t) => (
-          <button
+          <Choice
             key={t.id}
-            type="button"
-            role="radio"
-            aria-checked={a.trigger === t.id}
+            on={a.trigger === t.id}
             disabled={disabled}
-            className={`zp-choice ${a.trigger === t.id ? "is-on" : ""}`}
-            onClick={() => onChange({ trigger: t.id, ...(t.id === "schedule" && a.repeat === "manual" ? { repeat: "weekly", weekday: 1 } : {}) })}
-          >
-            <Icon d={TRIGGER_ICON[t.id]} size={15} />
-            <span>
-              <span className="block font-medium text-ink">{t.label}</span>
-              <span className="block text-[12px] text-muted">{t.hint}</span>
-            </span>
-          </button>
+            onPick={() => onChange({ trigger: t.id, ...(t.id === "schedule" && a.repeat === "manual" ? { repeat: "weekly", weekday: 1 } : {}) })}
+            icon={<Icon d={TRIGGER_ICON[t.id]} size={18} />}
+            title={t.label}
+            sub={t.hint}
+          />
         ))}
       </div>
       {a.trigger === "schedule" ? (
@@ -648,7 +675,7 @@ function StepForm({ s, disabled, onChange }: { s: Step; disabled: boolean; onCha
     return (
       <div className="flex flex-col gap-4">
         {field(
-          "What should Zippie do?",
+          "Instructions",
           <TextArea className="w-full" rows={8} maxLength={MAX_PROMPT} disabled={disabled} value={s.prompt} placeholder="Check how often AI answers named us this week, and tell me the one thing worth fixing first." onChange={(e) => onChange({ ...s, prompt: e.target.value })} />,
           "Write it the way you'd ask in the chat. It helps to say what a good answer looks like, so every run comes back in the same shape. Each Ask Zippie step uses tasks, like a message.",
         )}

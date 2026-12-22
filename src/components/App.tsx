@@ -48,6 +48,8 @@ import { AuthScreen, CodeCheck, NewPassword } from "./AuthScreen";
 import { hasLinkParams, linkNotice, withoutLinkParams } from "@/lib/authLink";
 import { readPlanPick, savePlanPick, withoutPlanPick } from "@/lib/planPick";
 import { WorkspaceAvatar } from "./WorkspaceAvatar";
+import { useShowBrand } from "@/lib/shownBrand";
+import { NAVIGATE_EVENT } from "./wizardStack";
 import { BrandLogo } from "./BrandLogo";
 import { CompetitorsPage } from "./CompetitorsPage";
 import { MembersPage } from "./MembersPage";
@@ -356,6 +358,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   }, [toggleNav]);
   // Keep the address bar in step with the page, and follow the back and forward buttons.
   const go = useCallback((p: Page) => {
+    // An open setup page leaves with the page it was on (Wizard.tsx).
+    window.dispatchEvent(new Event(NAVIGATE_EVENT));
     setPage(p);
     // A search belongs to the page it was made on, so it stays behind.
     if (window.location.pathname !== SLUGS[p]) window.history.pushState(null, "", SLUGS[p] + withoutResearch(window.location.search));
@@ -524,6 +528,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   }, [sb, ws, userId]);
 
   const active = brands?.find((b) => b.id === activeId);
+  // Every setup page's picture carries this brand's logo, name and site; before the first brand, the workspace's.
+  useShowBrand(active?.name ?? ws?.name ?? "", active?.domain ?? "", active?.logo ?? ws?.avatar ?? "");
   // AI Shopping shows for brands that sell products (docs/ai-shopping-plan.md, section 3.1). Read on its own, so the
   // brand list still loads before supabase/079_ai_shopping.sql has run.
   const [shopping, setShopping] = useState<Record<string, boolean>>({});
@@ -830,7 +836,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
             }}
             onAdd={() => setAdding(true)}
             onRemove={async (b) => {
-              if (await askConfirm({ title: `Stop tracking ${b.name}?`, text: "Its results will be deleted.", action: "Stop tracking" })) remove(b.id);
+              if (await askConfirm({ title: `Stop tracking ${b.name}?`, text: "Its results will be deleted.", action: "Stop tracking", about: { icon: "trend", kind: "Results", name: `Answers about ${b.name}` } })) remove(b.id);
             }}
             days={days}
             onDays={setDays}
@@ -964,7 +970,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                 ) : page === "knowledge" ? (
                   <KnowledgePage />
                 ) : page === "automations" ? (
-                  <AutomationsPage onChat={() => go("zippie")} brands={brands.map((b) => ({ id: b.id, name: b.name }))} />
+                  <AutomationsPage onChat={() => go("zippie")} brands={brands.map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))} />
                 ) : (
                   <ZippieHome
                     nudge
@@ -1011,8 +1017,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                   sb={sb}
                   tab={page}
                   auth={auth}
-                  brand={active ? { id: active.id, name: active.name, domain: active.domain } : null}
-                  brands={(brands ?? []).map((b) => ({ id: b.id, name: b.name, domain: b.domain }))}
+                  brand={active ? { id: active.id, name: active.name, domain: active.domain, logo: active.logo } : null}
+                  brands={(brands ?? []).map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))}
                   canEdit={canEdit}
                   isAdmin={atLeast(ws.role, "admin")}
                   onBrand={setActiveId}
@@ -1102,7 +1108,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               key={ws.id}
               sb={sb}
               auth={auth}
-              brands={(brands ?? []).map((b) => ({ id: b.id, name: b.name }))}
+              brands={(brands ?? []).map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))}
               canEdit={canEdit}
               limits={plan ? reportLimits(plan.plan) : null}
               historyDays={plan?.limits.historyDays ?? 30}
@@ -1358,7 +1364,7 @@ function Sidebar({
                 type="button"
                 onClick={async () => {
                   wsMenu.close();
-                  const name = await askText({ title: "New workspace", action: "Create" });
+                  const name = await askText({ title: "New workspace", action: "Create", placeholder: "Workspace name", about: { icon: "briefcase", kind: "Workspace" } });
                   if (name) await onNewWorkspace(name);
                 }}
                 className="flex h-8 w-full items-center rounded-aw px-2 text-left text-[13px] text-muted hover:bg-surface-2"

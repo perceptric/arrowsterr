@@ -4,46 +4,47 @@ import { Dropdown } from "./Pickers";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ALERT_POINTS, EVENTS } from "@/lib/integrationTypes";
 import type { RunAuth } from "@/lib/runner";
-import { Confirm } from "./reports/Dialog";
+import { type Channel, CHANNELS, ConnectChannel } from "./ConnectChannel";
+import { type About, Confirm } from "./Dialogs";
 import { post } from "./research/shared";
 import { useZippieMaybe } from "./zippie/ZippieContext";
 import { errorText } from "@/lib/errors";
 import { Button, ErrorNote, SkeletonRows } from "./ui";
+import { Permissions, Wizard } from "./Wizard";
+import { appMark, LinkPicture } from "./WizardPictures";
 
 type Key = { id: string; name: string; prefix: string; created_at: string; last_used_at: string | null; partner?: boolean };
 type Hook = { id: string; url: string; event: string; source: string; created_at: string };
+/** A yes or no to ask before something stops working. */
+type Asking = { title: string; text: string; action: string; about: About; run: () => void };
 type State = { allowed: boolean; mcp?: boolean; setup?: string; slack?: boolean; teams?: boolean; discord?: boolean; points?: number; keys?: Key[]; hooks?: Hook[]; partner?: boolean };
 
 /** Alerts in Microsoft Teams or Discord through a channel webhook. Same alerts as Slack, workspace-wide. */
-function ChatHookCard({ kind, on, canEdit, busy, act, ask }: { kind: "teams" | "discord"; on: boolean; canEdit: boolean; busy: string; act: (name: string, body: Record<string, unknown>, done?: string) => Promise<void>; ask: (a: { title: string; text: string; action: string; run: () => void }) => void }) {
-  const [url, setUrl] = useState("");
-  const teams = kind === "teams";
-  const name = teams ? "Microsoft Teams" : "Discord";
+function ChatHookCard({ kind, on, canEdit, act, ask, onConnect }: { kind: "teams" | "discord"; on: boolean; canEdit: boolean; act: (name: string, body: Record<string, unknown>, done?: string) => Promise<void>; ask: (a: Asking) => void; onConnect: () => void }) {
+  const { name, logo } = CHANNELS[kind];
   return (
     <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-[15px] font-medium text-ink">
-          <img src={`https://www.google.com/s2/favicons?domain=${teams ? "teams.microsoft.com" : "discord.com"}&sz=64`} alt="" width={18} height={18} />
+          <img src={logo} alt="" width={18} height={18} />
           {name}
         </span>
         {on ? <span className="aw-tag aw-tag--pos">Connected</span> : null}
       </div>
-      <p className="text-[13px] text-muted">The same visibility and AI Shopping alerts as Slack, sent to one {teams ? "Teams" : "Discord"} channel for the whole workspace.</p>
+      <p className="text-[13px] text-muted">The same visibility and AI Shopping alerts as Slack, sent to one {kind === "teams" ? "Teams" : "Discord"} channel for the whole workspace.</p>
       {canEdit ? (
         on ? (
-          <button type="button" className="aw-text-link self-start text-[13px] text-neg" onClick={() => ask({ title: `Disconnect ${name}`, text: `Stop sending alerts to ${name}?`, action: "Disconnect", run: () => act(`${kind}Off`, { action: `${kind}Off` }) })}>
+          <button
+            type="button"
+            className="aw-text-link self-start text-[13px] text-neg"
+            onClick={() => ask({ title: `Disconnect ${name}`, text: `Stop sending alerts to ${name}?`, action: "Disconnect", about: { icon: "bell", kind: "Alerts", name, logo }, run: () => act(`${kind}Off`, { action: `${kind}Off` }) })}
+          >
             Disconnect
           </button>
         ) : (
-          <div className="flex flex-col gap-2">
-            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={teams ? "https://….logic.azure.com/workflows/…" : "https://discord.com/api/webhooks/…"} aria-label={`${name} webhook URL`} className="aw-input py-2 text-[14px]" />
-            <span className="text-[12px] text-muted">
-              {teams ? "In Teams, open the channel, click the three dots, then Workflows, and pick \"Send webhook alerts to a channel\". Copy the URL it gives you." : "In Discord, open the channel settings, then Integrations, then Webhooks. Create one and copy its URL."}
-            </span>
-            <Button variant="primary" size="sm" className="self-start" disabled={!url.trim() || Boolean(busy)} onClick={() => act(kind, { action: kind, url }, `Connected. Check ${name} for a test message.`)}>
-              {busy === kind ? "Testing..." : "Connect and send a test"}
-            </Button>
-          </div>
+          <Button variant="secondary" size="sm" className="self-start" onClick={onConnect}>
+            Connect
+          </Button>
         )
       ) : null}
     </div>
@@ -178,6 +179,7 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [asking, setAsking] = useState<App | null>(null);
+  const [adding, setAdding] = useState<App | null>(null);
   const load = () =>
     post<AppsState>(auth, "/api/ask/apps", { action: "list" })
       .then(setS)
@@ -282,11 +284,11 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
                   className="group flex w-full flex-col items-start gap-2.5 rounded-aw-lg border border-rule-faint p-3 text-left transition-colors hover:border-rule hover:bg-surface-2 disabled:cursor-default disabled:hover:border-rule-faint disabled:hover:bg-transparent"
                   disabled={!canConnect || Boolean(busy)}
                   title={canConnect ? `Connect ${a.name}` : s.allowed ? "Workspace admins connect apps" : undefined}
-                  onClick={() => connect(a.slug)}
+                  onClick={() => (setError(""), setAdding(a))}
                 >
                   <span className="flex w-full items-center justify-between gap-2">
                     <AppLogo src={a.logo} size={32} />
-                    {canConnect ? <span className="text-[12px] font-medium text-brand opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{busy === a.slug ? "Opening..." : "Connect →"}</span> : null}
+                    {canConnect ? <span className="text-[12px] font-medium text-brand opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Connect →</span> : null}
                   </span>
                   <span className="flex flex-col gap-0.5">
                     <span className="text-[13px] font-medium text-ink">{a.name}</span>
@@ -299,11 +301,31 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
         </section>
       ) : null}
       <p className="text-[12px] text-faint">Sign-ins go through Composio. Each workspace connects its own accounts.</p>
+      {adding ? (
+        <Wizard
+          icon="plug"
+          name="Apps for Zippie"
+          title={`Connect ${adding.name}`}
+          sub={`${adding.why.replace(/\.$/, "")}. Sign in on the next page, and you'll come back here when it's done.`}
+          stage={<LinkPicture to={{ icon: appMark(adding.logo, adding.name), name: adding.name, line: adding.group }} />}
+          onClose={() => setAdding(null)}
+          footer={
+            <Button variant="primary" disabled={Boolean(busy)} onClick={() => connect(adding.slug)}>
+              {busy === adding.slug ? "Opening..." : `Connect ${adding.name}`}
+            </Button>
+          }
+        >
+          <Permissions lines={["Zippie reads it for everyone in the workspace", "It only adds or changes things when an editor says yes", "It never deletes anything"]} />
+          <p className="text-[13px] text-muted">The sign-in goes through Composio. You can disconnect it here any time.</p>
+          {error ? <ErrorNote error={error} /> : null}
+        </Wizard>
+      ) : null}
       {asking ? (
         <Confirm
           title={`Disconnect ${asking.name}`}
           text={`Zippie stops reading ${asking.name} for everyone in this workspace.`}
           action="Disconnect"
+          about={{ icon: "plug", kind: "App for Zippie", name: asking.name, logo: asking.logo }}
           onConfirm={() => {
             disconnect(asking);
             setAsking(null);
@@ -318,14 +340,14 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
 /** AI apps (Starter and up), and Slack alerts, API keys and webhooks (Pro and up). */
 export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
   const [s, setS] = useState<State | null>(null);
-  const [slackUrl, setSlackUrl] = useState("");
+  const [adding, setAdding] = useState<Channel | null>(null);
   const [points, setPoints] = useState(5);
   const [keyName, setKeyName] = useState("");
   const [fresh, setFresh] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [asking, setAsking] = useState<{ title: string; text: string; action: string; run: () => void } | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
 
   const load = () =>
     post<State>(auth, "/api/integrations", { action: "get" })
@@ -376,7 +398,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
       <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-2 text-[15px] font-medium text-ink">
-            <img src="https://www.google.com/s2/favicons?domain=slack.com&sz=64" alt="" width={18} height={18} />
+            <img src={CHANNELS.slack.logo} alt="" width={18} height={18} />
             Slack
           </span>
           {s.slack ? <span className="aw-tag aw-tag--pos">Connected</span> : null}
@@ -384,12 +406,6 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
         <p className="text-[13px] text-muted">The workspace&apos;s channel and default alert size. A brand can have its own in Settings → Brand → Slack and alerts.</p>
         {isAdmin && !off ? (
           <>
-            {!s.slack ? (
-              <div className="flex flex-col gap-2">
-                <input value={slackUrl} onChange={(e) => setSlackUrl(e.target.value)} placeholder="https://hooks.slack.com/services/…" aria-label="Slack webhook URL" className="aw-input py-2 text-[14px]" />
-                <span className="text-[12px] text-muted">In Slack: Apps → Incoming Webhooks → Add to Slack, pick a channel, then copy the Webhook URL.</span>
-              </div>
-            ) : null}
             <div className="flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-2 text-[13px] text-muted">
                 Default alert size
@@ -400,13 +416,13 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
                   <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => act("points", { action: "points", points }, "Saved.")}>
                     Save
                   </Button>
-                  <button type="button" className="aw-text-link text-[13px] text-neg" onClick={() => setAsking({ title: "Disconnect Slack", text: "Stop Slack alerts for brands without their own channel?", action: "Disconnect", run: () => act("off", { action: "slackOff" }) })}>
+                  <button type="button" className="aw-text-link text-[13px] text-neg" onClick={() => setAsking({ title: "Disconnect Slack", text: "Stop Slack alerts for brands without their own channel?", action: "Disconnect", about: { icon: "bell", kind: "Alerts", name: "Slack", logo: CHANNELS.slack.logo }, run: () => act("off", { action: "slackOff" }) })}>
                     Disconnect
                   </button>
                 </>
               ) : (
-                <Button variant="primary" size="sm" disabled={!slackUrl.trim() || Boolean(busy)} onClick={() => act("slack", { action: "slack", url: slackUrl, points }, "Connected. Check Slack for a test message.")}>
-                  {busy === "slack" ? "Testing..." : "Connect and send a test"}
+                <Button variant="secondary" size="sm" onClick={() => setAdding("slack")}>
+                  Connect
                 </Button>
               )}
             </div>
@@ -414,8 +430,8 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
         ) : null}
       </div>
 
-      <ChatHookCard kind="teams" on={Boolean(s.teams)} canEdit={isAdmin && !off} busy={busy} act={act} ask={setAsking} />
-      <ChatHookCard kind="discord" on={Boolean(s.discord)} canEdit={isAdmin && !off} busy={busy} act={act} ask={setAsking} />
+      <ChatHookCard kind="teams" on={Boolean(s.teams)} canEdit={isAdmin && !off} act={act} ask={setAsking} onConnect={() => setAdding("teams")} />
+      <ChatHookCard kind="discord" on={Boolean(s.discord)} canEdit={isAdmin && !off} act={act} ask={setAsking} onConnect={() => setAdding("discord")} />
 
       {/* API keys */}
       <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
@@ -451,7 +467,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
                   </span>
                 </span>
                 {isAdmin ? (
-                  <button type="button" className="aw-text-link text-[13px] text-neg" onClick={() => setAsking({ title: "Revoke key", text: `Revoke "${k.name}"? Anything using it stops working.`, action: "Revoke", run: () => act("revoke", { action: "revoke", id: k.id }) })}>
+                  <button type="button" className="aw-text-link text-[13px] text-neg" onClick={() => setAsking({ title: "Revoke key", text: `Revoke "${k.name}"? Anything using it stops working.`, action: "Revoke", about: { icon: "key", kind: "API key", name: k.name }, run: () => act("revoke", { action: "revoke", id: k.id }) })}>
                     Revoke
                   </button>
                 ) : null}
@@ -531,11 +547,23 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
           title={asking.title}
           text={asking.text}
           action={asking.action}
+          about={asking.about}
           onConfirm={() => {
             asking.run();
             setAsking(null);
           }}
           onClose={() => setAsking(null)}
+        />
+      ) : null}
+      {adding ? (
+        <ConnectChannel
+          channel={adding}
+          scope={adding === "slack" ? "Alerts go to one channel for the whole workspace. A brand can have its own channel too." : "Alerts go to one channel for the whole workspace."}
+          connect={async (url) => {
+            await post(auth, "/api/integrations", adding === "slack" ? { action: "slack", url, points } : { action: adding, url });
+            await load();
+          }}
+          onClose={() => setAdding(null)}
         />
       ) : null}
     </section>

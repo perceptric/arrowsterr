@@ -9,7 +9,12 @@ import { KitLearn } from "./BrandKit";
 import { ENGINE_LOGOS } from "./Engines";
 import { Dropdown } from "./Pickers";
 import { Logo } from "./Logo";
-import { Button, Chevron, ErrorNote, Thinking } from "./ui";
+import { NavIcon } from "./NavIcon";
+import { Button, Chevron, ErrorNote, Field, Input, Thinking } from "./ui";
+import { WizardFrame, type WizardFrameProps } from "./Wizard";
+import { BrowserPicture, DocPicture, LinkPicture, ListPicture, personMark } from "./WizardPictures";
+import { useShowBrand } from "@/lib/shownBrand";
+import { cleanDomain } from "@/lib/visits";
 import { PersonaCard, SharperBox, type Built } from "./WriterPersona";
 import { errorText, httpError } from "@/lib/errors";
 
@@ -49,6 +54,12 @@ async function call(path: string, auth: RunAuth, body: Record<string, unknown>) 
   if (!res.ok) throw httpError(res.status, data);
   return data;
 }
+
+/** "acme.com" as "Acme", until the research reads the site's own name. */
+const nameFrom = (domain: string) => {
+  const word = domain.split(".")[0] ?? "";
+  return word ? word[0].toUpperCase() + word.slice(1) : "";
+};
 
 /** Grow a text box to fit its text, so nothing hides behind a scroll bar. */
 const fit = (el: HTMLTextAreaElement | null) => {
@@ -123,7 +134,8 @@ export function Onboarding({
   // Kept from the first render: saving a step changes the account, which would otherwise drop it from the list.
   const [welcomeSteps] = useState(() => ([welcome?.you ? "you" : null, welcome?.workspace != null ? "workspace" : null, welcome?.about ? "about" : null] as (Step | null)[]).filter((x): x is Step => Boolean(x)));
   const after = (s: Step): Step => welcomeSteps[welcomeSteps.indexOf(s) + 1] ?? saved?.step ?? "site";
-  const stepLabel = (s: Step) => (welcomeSteps.length > 1 ? `Welcome, ${welcomeSteps.indexOf(s) + 1} of ${welcomeSteps.length}` : "Welcome");
+  /** How far through the welcome a step is, for the bars on top. */
+  const welcomeAt = (s: Step) => ({ step: welcomeSteps.indexOf(s) + 1, of: welcomeSteps.length });
   const [step, setStep] = useState<Step>(welcomeSteps[0] ?? saved?.step ?? "site");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -141,6 +153,9 @@ export function Onboarding({
   const [role, setRole] = useState(kit?.role ?? "");
   const [companyType, setCompanyType] = useState(welcome?.about?.type ?? "");
   const cap = Math.max(1, promptRoom);
+  // Every picture shows the brand being set up: the address as it's typed, then the name and logo its site has.
+  const typed = cleanDomain(website);
+  useShowBrand(name || nameFrom(typed), domain || typed, logo, "page");
 
   useEffect(() => {
     try {
@@ -222,8 +237,7 @@ export function Onboarding({
     setReady(null);
     go(to);
   };
-  const readSite = (e: React.FormEvent) => {
-    e.preventDefault();
+  const readSite = () => {
     if (kit) setKitOpen(true);
     run("Researching your brand and finding its best topics...", async () => {
       const d = await call("/api/onboard", auth, { website });
@@ -277,9 +291,11 @@ export function Onboarding({
     { id: "writer", label: "Writer" },
   ];
   const at = step === "done" ? steps.length : steps.findIndex((s) => s.id === step);
+  // A question fills the window under the logo bar, and scrolls inside it so its picture stays in view.
+  const asking = !busy && !ready && !kitOpen;
 
   return (
-    <main className="aw-onb flex min-h-screen flex-col">
+    <main className={`aw-onb flex flex-col ${asking ? "h-dvh" : "min-h-screen"}`}>
       <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-white/95 px-5 py-3 backdrop-blur">
         <Logo size="sm" />
         {step !== "site" && step !== "you" && step !== "workspace" && step !== "about" && !seo ? (
@@ -311,10 +327,10 @@ export function Onboarding({
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:px-6">
-        {error ? <ErrorNote error={error} /> : null}
-        {kitOpen && kit ? <KitStep auth={auth} website={website} agency={role === "Agency" || companyType === "agency"} agencySite={kit.agencySite} onClose={() => setKitOpen(false)} /> : null}
-        {(busy || ready) && !kitOpen ? (
+      {error ? <ErrorNote error={error} className="mx-4 mt-4" /> : null}
+      {kitOpen && kit ? <KitStep auth={auth} website={website} agency={role === "Agency" || companyType === "agency"} agencySite={kit.agencySite} onClose={() => setKitOpen(false)} /> : null}
+      {(busy || ready) && !kitOpen ? (
+        <div className="aw-onb__wait">
           <div className="mx-auto w-full max-w-4xl">
             <Thinking text={ready ? (ready === "done" || ready === "writer" ? "Setup done" : "Research done") : busy} done={Boolean(ready)}>
               {ready ? (
@@ -326,74 +342,72 @@ export function Onboarding({
               )}
             </Thinking>
           </div>
-        ) : null}
+        </div>
+      ) : null}
+      {step === "you" && !busy && welcome?.you ? (
+        <YouStep
+          at={welcomeAt("you")}
+          init={welcome.you}
+          onNext={(you) => run("Saving your profile...", async () => {
+            await onWelcome?.({ you });
+            go(after("you"));
+          })}
+        />
+      ) : null}
+      {step === "workspace" && !busy && welcome?.workspace != null ? (
+        <WorkspaceStep
+          at={welcomeAt("workspace")}
+          init={welcome.workspace}
+          onBack={welcome.you ? () => go("you") : undefined}
+          onNext={(name) => run("Creating your workspace...", async () => {
+            await onWelcome?.({ workspace: name });
+            go(after("workspace"));
+          })}
+        />
+      ) : null}
+      {step === "about" && !busy && welcome?.about ? (
+        <AboutStep
+          at={welcomeAt("about")}
+          workspace={welcome.workspace ?? ""}
+          init={welcome.about}
+          onBack={welcomeSteps.indexOf("about") > 0 ? () => go(welcomeSteps[welcomeSteps.indexOf("about") - 1]) : undefined}
+          onNext={(about) => run("Saving...", async () => {
+            await onWelcome?.({ about });
+            setRole(about.role);
+            setCompanyType(about.type);
+            go(after("about"));
+          })}
+        />
+      ) : null}
 
-        {step === "you" && !busy && welcome?.you ? (
-          <YouStep
-            step={stepLabel("you")}
-            init={welcome.you}
-            onNext={(you) => run("Saving your profile...", async () => {
-              await onWelcome?.({ you });
-              go(after("you"));
-            })}
-          />
-        ) : null}
-        {step === "workspace" && !busy && welcome?.workspace != null ? (
-          <WorkspaceStep
-            step={stepLabel("workspace")}
-            init={welcome.workspace}
-            onBack={welcome.you ? () => go("you") : undefined}
-            onNext={(name) => run("Creating your workspace...", async () => {
-              await onWelcome?.({ workspace: name });
-              go(after("workspace"));
-            })}
-          />
-        ) : null}
-        {step === "about" && !busy && welcome?.about ? (
-          <AboutStep
-            step={stepLabel("about")}
-            init={welcome.about}
-            onBack={welcomeSteps.indexOf("about") > 0 ? () => go(welcomeSteps[welcomeSteps.indexOf("about") - 1]) : undefined}
-            onNext={(about) => run("Saving...", async () => {
-              await onWelcome?.({ about });
-              setRole(about.role);
-              setCompanyType(about.type);
-              go(after("about"));
-            })}
-          />
-        ) : null}
+      {step === "site" && !busy && !ready && !kitOpen ? <SiteStep seo={seo} website={website} setWebsite={setWebsite} onSubmit={readSite} importCount={importCount} onImport={onImport} /> : null}
 
-        {step === "site" && !busy && !ready && !kitOpen ? <SiteStep seo={seo} website={website} setWebsite={setWebsite} onSubmit={readSite} importCount={importCount} onImport={onImport} /> : null}
+      {step === "topics" && !busy && !ready ? (
+        <TopicsStep
+          name={name}
+          topics={topics}
+          setTopics={setTopics}
+          onBack={() => go("site")}
+          onNext={makePrompts}
+          quick={chosen.length ? { label: "Looks good, set it all up", onClick: acceptAll } : undefined}
+        />
+      ) : null}
 
-        {step === "topics" && !busy && !ready ? (
-          <TopicsStep
-            name={name}
-            logo={logo}
-            topics={topics}
-            setTopics={setTopics}
-            onBack={() => go("site")}
-            onNext={makePrompts}
-            quick={chosen.length ? { label: "Looks good, set it all up", onClick: acceptAll } : undefined}
-          />
-        ) : null}
+      {step === "prompts" && !busy && !ready ? (
+        <PromptsStep name={name} plan={plan} setPlan={setPlan} used={used} cap={cap} engines={engines} checkEvery={checkEvery} onBack={() => go("topics")} onNext={() => finish(plan)} />
+      ) : null}
 
-        {step === "prompts" && !busy && !ready ? (
-          <PromptsStep plan={plan} setPlan={setPlan} used={used} cap={cap} engines={engines} checkEvery={checkEvery} onBack={() => go("topics")} onNext={() => finish(plan)} />
-        ) : null}
+      {step === "writer" && !busy && !ready ? (
+        <WriterStep
+          auth={auth}
+          name={name}
+          brandId={brandId}
+          build={(added, fresh) => getPersona(domain, name, added, fresh)}
+          onNext={() => go("done")}
+        />
+      ) : null}
 
-        {step === "writer" && !busy && !ready ? (
-          <WriterStep
-            auth={auth}
-            name={name}
-            logo={logo}
-            brandId={brandId}
-            build={(added, fresh) => getPersona(domain, name, added, fresh)}
-            onNext={() => go("done")}
-          />
-        ) : null}
-
-        {step === "done" && !busy && !ready ? <DoneStep name={name} logo={logo} seo={seo} engines={engines} prompts={used} checking={checking ?? null} onExit={onExit} /> : null}
-      </div>
+      {step === "done" && !busy && !ready ? <DoneStep name={name} domain={domain} seo={seo} engines={engines} prompts={used} checking={checking ?? null} onExit={onExit} /> : null}
     </main>
   );
 }
@@ -414,19 +428,31 @@ function KitStep({ auth, website, agency, agencySite, onClose }: { auth: RunAuth
   };
   if (!site)
     return (
-      <WelcomeCard step="Brand" title={agency ? "Agency website" : "Brand website"} onSubmit={() => draft.trim() && setSite(draft.trim())}>
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={agency ? "agency.com" : "acme.com"} aria-label="Website" required autoFocus className="aw-input" />
-        <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!draft.trim()}>
-          Learn my brand
-        </Button>
-        <button type="button" className="aw-text-link self-start text-muted" onClick={onClose}>
-          Skip for now
-        </button>
-      </WelcomeCard>
+      <Ask
+        icon="palette"
+        name="Brand"
+        title={agency ? "What's your agency's website?" : "What's your website?"}
+        sub={agency ? "Reports you send to clients use its logo and colors." : "Every report and article uses its logo and colors."}
+        stage={<BrowserPicture url={draft.trim()} brand={{ name: nameFrom(cleanDomain(draft)), domain: cleanDomain(draft), logo: "" }} />}
+        onSubmit={() => draft.trim() && setSite(draft.trim())}
+        footer={
+          <>
+            <Button type="submit" form={FORM} variant="primary" disabled={!draft.trim()}>
+              Learn my brand
+            </Button>
+            <Button variant="ghost" onClick={onClose}>
+              Skip for now
+            </Button>
+          </>
+        }
+      >
+        <Field label="Website" htmlFor="aw-kit-site">
+          <Input id="aw-kit-site" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={agency ? "youragency.com" : "yoursite.com"} required autoFocus />
+        </Field>
+      </Ask>
     );
   return (
-    <div className="flex flex-col items-center gap-2">
-      <span className="aw-onb__kicker">Brand</span>
+    <div className="aw-onb__wait">
       <KitLearn key={site} auth={auth} website={site} onDone={confirm} onAnother={() => setSite(null)} onSkip={onClose} />
     </div>
   );
@@ -436,7 +462,7 @@ function KitStep({ auth, website, agency, agencySite, onClose }: { auth: RunAuth
  * "Writer": the persona built from the brand's site and posts, with its sample paragraph. Looks right saves it
  * to the brand's voice and to Knowledge. The brand already exists here, so there is no way back to the prompts.
  */
-function WriterStep({ auth, name, logo, brandId, build, onNext }: { auth: RunAuth; name: string; logo: string; brandId: string; build: (added?: { urls?: string[]; text?: string }, fresh?: boolean) => Promise<Built>; onNext: () => void }) {
+function WriterStep({ auth, name, brandId, build, onNext }: { auth: RunAuth; name: string; brandId: string; build: (added?: { urls?: string[]; text?: string }, fresh?: boolean) => Promise<Built>; onNext: () => void }) {
   const [built, setBuilt] = useState<Built | null>(null);
   const [edit, setEdit] = useState(false);
   const [busy, setBusy] = useState<"" | "build" | "save">("build");
@@ -473,10 +499,27 @@ function WriterStep({ auth, name, logo, brandId, build, onNext }: { auth: RunAut
     }
   };
   return (
-    <>
-      <StepHead n={3} logo={logo ? <BrandLogo src={logo} name={name} size={18} /> : null} kicker={name || "Writer"} title="Writer">
-        Every article is written by this persona, from your own pages and posts.
-      </StepHead>
+    <Ask
+      icon="pen"
+      name="Writer"
+      about={name}
+      title="Meet your writer"
+      sub="Every article is written by this persona, from your own pages and posts."
+      size="lg"
+      stage={<DocPicture title="" meta={built?.persona.reader ? `Written for ${built.persona.reader}` : undefined} />}
+      footer={
+        built && busy !== "build" ? (
+          <>
+            <Button variant="primary" disabled={Boolean(busy) || !built.persona.tone.length || !built.persona.reader} onClick={() => void save()}>
+              {busy === "save" ? "Saving..." : "Looks right"}
+            </Button>
+            <Button variant="secondary" disabled={Boolean(busy)} onClick={() => setEdit(!edit)}>
+              {edit ? "Done editing" : "Edit"}
+            </Button>
+          </>
+        ) : null
+      }
+    >
       {error ? (
         <div className="flex flex-wrap items-center gap-3">
           <ErrorNote error={error} />
@@ -495,162 +538,159 @@ function WriterStep({ auth, name, logo, brandId, build, onNext }: { auth: RunAut
         <>
           <PersonaCard persona={built.persona} edit={edit} onChange={(persona) => setBuilt({ ...built, persona })} />
           {built.noBlog ? <SharperBox busy={Boolean(busy)} onBuild={(urls, text) => load({ urls, text }, true)} /> : null}
-          <div className="aw-onb__foot">
-            <Button variant="secondary" disabled={Boolean(busy)} onClick={() => setEdit(!edit)}>
-              {edit ? "Done editing" : "Edit"}
-            </Button>
-            <Button variant="primary" size="lg" disabled={Boolean(busy) || !built.persona.tone.length || !built.persona.reader} onClick={() => void save()}>
-              {busy === "save" ? "Saving..." : "Looks right"} →
-            </Button>
-          </div>
         </>
       ) : null}
-    </>
+    </Ask>
   );
 }
 
-function StepHead({ n, logo, kicker, title, children }: { n?: number; logo?: React.ReactNode; kicker: string; title: string; children?: React.ReactNode }) {
+const FORM = "aw-onb-form";
+/** One onboarding question: a setup page (Wizard.tsx) in the window under the logo bar. */
+function Ask({ onSubmit, children, ...page }: WizardFrameProps & { onBack?: () => void; onSubmit?: () => void }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="aw-onb__kicker">
-        {n ? <b>{String(n).padStart(2, "0")}</b> : null}
-        {logo}
-        {kicker}
-      </span>
-      <h1 className="aw-onb__title">{title}</h1>
-      {children ? <p className="max-w-2xl text-[15px] text-muted">{children}</p> : null}
-    </div>
+    <section className="aw-wiz aw-wiz--window" aria-label={page.title}>
+      <WizardFrame {...page}>
+        {onSubmit ? (
+          <form
+            id={FORM}
+            className="contents"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSubmit();
+            }}
+          >
+            {children}
+          </form>
+        ) : (
+          children
+        )}
+      </WizardFrame>
+    </section>
   );
 }
-
+type At = { step: number; of: number };
 type Quick = { label: string; onClick: () => void };
-function Footer({ onBack, next, onNext, disabled, note, quick }: { onBack?: () => void; next: string; onNext: () => void; disabled?: boolean; note?: React.ReactNode; quick?: Quick }) {
-  return (
-    <div className="aw-onb__foot">
-      {onBack ? (
-        <button type="button" className="aw-text-link text-muted" onClick={onBack}>
-          ← Back
-        </button>
-      ) : (
-        <span />
-      )}
-      <div className="flex items-center gap-4">
-        {note ? <span className="aw-small">{note}</span> : null}
-        {quick ? (
-          <button type="button" className="aw-text-link text-[14px]" onClick={quick.onClick}>
-            {quick.label}
-          </button>
-        ) : null}
-        <Button variant="primary" size="lg" disabled={disabled} onClick={onNext}>
-          {next} →
-        </Button>
-      </div>
-    </div>
-  );
-}
+const next = (label: string, ready: boolean) => (
+  <Button type="submit" form={FORM} variant="primary" disabled={!ready}>
+    {label}
+  </Button>
+);
 
-/** A small centered card for the welcome steps. */
-function WelcomeCard({ step, title, lead, children, onSubmit }: { step: string; title: string; lead?: string; children: React.ReactNode; onSubmit: () => void }) {
-  return (
-    <form
-      className="mx-auto flex w-full max-w-md flex-col gap-5 pt-[12vh]"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSubmit();
-      }}
-    >
-      <span className="aw-onb__kicker">{step}</span>
-      <div className="flex flex-col gap-2">
-        <h1 className="aw-h2 mb-0">{title}</h1>
-        {lead ? <p className="text-[15px] text-muted">{lead}</p> : null}
-      </div>
-      {children}
-    </form>
-  );
-}
-
-function YouStep({ step, init, onNext }: { step: string; init: { first: string; last: string }; onNext: (v: { first: string; last: string }) => void }) {
+function YouStep({ at, init, onNext }: { at: At; init: { first: string; last: string }; onNext: (v: { first: string; last: string }) => void }) {
   const [first, setFirst] = useState(init.first);
   const [last, setLast] = useState(init.last);
   return (
-    <WelcomeCard step={step} title="Profile" onSubmit={() => first.trim() && onNext({ first: first.trim(), last: last.trim() })}>
-      <div className="flex flex-col gap-1.5">
-        <span className="aw-label">Name</span>
-        <div className="grid grid-cols-2 gap-3">
-          <input value={first} onChange={(e) => setFirst(e.target.value)} placeholder="First name" aria-label="First name" required autoFocus className="aw-input" />
-          <input value={last} onChange={(e) => setLast(e.target.value)} placeholder="Last name" aria-label="Last name" className="aw-input" />
-        </div>
+    <Ask
+      {...at}
+      icon="user"
+      name="Welcome"
+      title="What's your name?"
+      sub="Your team sees it beside your comments and drafts."
+      stage={<LinkPicture to={{ icon: personMark(first), name: `${first} ${last}`.trim(), line: "Your profile" }} />}
+      onSubmit={() => first.trim() && onNext({ first: first.trim(), last: last.trim() })}
+      footer={next("Continue", Boolean(first.trim()))}
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="First name" htmlFor="aw-first">
+          <Input id="aw-first" value={first} onChange={(e) => setFirst(e.target.value)} autoComplete="given-name" required autoFocus />
+        </Field>
+        <Field label="Last name" htmlFor="aw-last">
+          <Input id="aw-last" value={last} onChange={(e) => setLast(e.target.value)} autoComplete="family-name" />
+        </Field>
       </div>
-      <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!first.trim()}>
-        Continue
-      </Button>
-    </WelcomeCard>
+    </Ask>
   );
 }
 
-function AboutStep({ step, init, onBack, onNext }: { step: string; init: About; onBack?: () => void; onNext: (v: About) => void }) {
+function AboutStep({ at, workspace, init, onBack, onNext }: { at: At; workspace: string; init: About; onBack?: () => void; onNext: (v: About) => void }) {
   const [role, setRole] = useState(init.role);
   const [size, setSize] = useState(init.size);
   const [type, setType] = useState(init.type);
   const ok = Boolean(role && size && type);
+  const kind = COMPANY_TYPES.find((t) => t.id === type)?.label;
   return (
-    <WelcomeCard step={step} title="Company" onSubmit={() => ok && onNext({ role, size, type })}>
-      <div className="flex flex-col gap-1.5">
-        <span className="aw-label">Role</span>
-        <Dropdown label="Your role" value={role} onChange={setRole} placeholder="Pick one" className="aw-dropdown--field h-11 w-full" options={ROLES.map((r) => ({ id: r, label: r }))} />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="aw-label">Company size</span>
-        <div className="aw-onb__choices grid grid-cols-3 gap-2" role="radiogroup" aria-label="Company size">
+    <Ask
+      {...at}
+      icon="briefcase"
+      name="Welcome"
+      title="What's your company like?"
+      sub="It helps Arrowsterr pick topics and prompts that fit."
+      stage={
+        <ListPicture
+          title={workspace}
+          count="Company"
+          rows={[
+            { icon: <NavIcon name="user" />, name: role || "Your role" },
+            { icon: <NavIcon name="competitors" />, name: size ? (size === COMPANY_SIZES[0] ? size : `${size} people`) : "Company size" },
+            { icon: <NavIcon name="briefcase" />, name: kind ?? "Company type" },
+          ]}
+          least={3}
+        />
+      }
+      onBack={onBack}
+      onSubmit={() => ok && onNext({ role, size, type })}
+      footer={next("Continue", ok)}
+    >
+      <Field label="Role">
+        <Dropdown label="Your role" value={role} onChange={setRole} placeholder="Pick one" className="aw-dropdown--field w-full" options={ROLES.map((r) => ({ id: r, label: r }))} />
+      </Field>
+      <Field label="Company size">
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Company size">
           {COMPANY_SIZES.map((x) => (
             <button key={x} type="button" role="radio" aria-checked={size === x} className={`aw-onb__choice ${size === x ? "is-on" : ""}`} onClick={() => setSize(x)}>
               {x}
             </button>
           ))}
         </div>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="aw-label">Company type</span>
-        <div className="aw-onb__choices grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Company type">
+      </Field>
+      <Field label="Company type">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Company type">
           {COMPANY_TYPES.map((t) => (
             <button key={t.id} type="button" role="radio" aria-checked={type === t.id} className={`aw-onb__choice ${type === t.id ? "is-on" : ""}`} onClick={() => setType(t.id)}>
               {t.label}
             </button>
           ))}
         </div>
-      </div>
-      <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!ok}>
-        Continue
-      </Button>
-      {onBack ? (
-        <button type="button" className="aw-text-link self-start text-muted" onClick={onBack}>
-          ← Back
-        </button>
-      ) : null}
-    </WelcomeCard>
+      </Field>
+    </Ask>
   );
 }
 
-function WorkspaceStep({ step, init, onBack, onNext }: { step: string; init: string; onBack?: () => void; onNext: (name: string) => void }) {
+function WorkspaceStep({ at, init, onBack, onNext }: { at: At; init: string; onBack?: () => void; onNext: (name: string) => void }) {
   const [name, setName] = useState(init);
   return (
-    <WelcomeCard step={step} title="Workspace" lead="Your team shares one workspace: brands, prompts, research and the Content Plan." onSubmit={() => name.trim() && onNext(name.trim())}>
-      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Company or team name" aria-label="Workspace name" required autoFocus className="aw-input" />
-      <Button type="submit" variant="primary" size="lg" className="w-full" disabled={!name.trim()}>
-        Continue
-      </Button>
-      {onBack ? (
-        <button type="button" className="aw-text-link self-start text-muted" onClick={onBack}>
-          ← Back
-        </button>
-      ) : null}
-    </WelcomeCard>
+    <Ask
+      {...at}
+      icon="layers"
+      name="Welcome"
+      title="What's your workspace called?"
+      sub="Your team shares one workspace: brands, prompts, research and the Content Plan."
+      stage={<ListPicture title={name.trim()} count="Workspace" rows={[]} />}
+      onBack={onBack}
+      onSubmit={() => name.trim() && onNext(name.trim())}
+      footer={next("Continue", Boolean(name.trim()))}
+    >
+      <Field label="Workspace name" htmlFor="aw-workspace">
+        <Input id="aw-workspace" value={name} onChange={(e) => setName(e.target.value)} placeholder="Company or team name" required autoFocus />
+      </Field>
+    </Ask>
   );
 }
 
-function SiteStep(p: { seo: boolean; website: string; setWebsite: (v: string) => void; onSubmit: (e: React.FormEvent) => void; importCount: number; onImport: () => Promise<void> }) {
+function SiteStep(p: { seo: boolean; website: string; setWebsite: (v: string) => void; onSubmit: () => void; importCount: number; onImport: () => Promise<void> }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pt-6">
+    <Ask
+      icon="globe"
+      name="Brand setup"
+      title="What's your website?"
+      sub={`${p.seo ? "Find the keywords that bring you buyers." : "Track your brand in AI search."} Our AI analyst researches your business on its own, then picks the buying topics and prompts worth tracking.`}
+      stage={<BrowserPicture url={p.website.trim().replace(/^https?:\/\//, "")} />}
+      onSubmit={p.onSubmit}
+      footer={next("Analyze my brand", Boolean(p.website.trim()))}
+    >
+      <Field label="Website" htmlFor="website">
+        <Input id="website" value={p.website} onChange={(e) => p.setWebsite(e.target.value)} placeholder="yoursite.com" required autoFocus />
+      </Field>
       {p.importCount ? (
         <div className="aw-callout flex flex-wrap items-center justify-between gap-3">
           This browser has {p.importCount} brands from before accounts existed.
@@ -659,58 +699,50 @@ function SiteStep(p: { seo: boolean; website: string; setWebsite: (v: string) =>
           </Button>
         </div>
       ) : null}
-      <form onSubmit={p.onSubmit} className="aw-frame aw-onb__hero">
-        <div className="flex flex-col gap-6 p-7 sm:p-10">
-          <span className="aw-onb__kicker">Brand setup</span>
-          <h1 className="aw-h2 mb-0">{p.seo ? "Keyword research" : "AI visibility"}</h1>
-          <p className="text-[16px] text-muted">{p.seo ? "Find the keywords that bring you buyers." : "Track your brand in AI search."} Our AI analyst researches your business on its own, then picks the buying topics and prompts worth tracking.</p>
-          <div>
-            <label className="aw-label" htmlFor="website">
-              Website
-            </label>
-            <input id="website" value={p.website} onChange={(e) => p.setWebsite(e.target.value)} placeholder="acme.com" required autoFocus className="aw-input aw-input--hero" />
-          </div>
-          <Button type="submit" variant="primary" size="lg" className="self-start">
-            Analyze my brand →
-          </Button>
-        </div>
-        {p.seo ? null : (
-          <ul className="aw-onb__path aw-onb__path--3" aria-label="Next steps">
-            {["Research", "Topics", "Prompts"].map((x, i) => (
-              <li key={x}>
-                <b>{i + 1}</b>
-                {x}
-              </li>
-            ))}
-          </ul>
-        )}
-      </form>
-    </div>
+    </Ask>
   );
 }
 
-function TopicsStep({ name, logo, topics, setTopics, onBack, onNext, quick }: { name: string; logo: string; topics: TopicPick[]; setTopics: (t: TopicPick[]) => void; onBack: () => void; onNext: () => void; quick?: Quick }) {
-  const on = topics.filter((t) => t.on).length;
+function TopicsStep({ name, topics, setTopics, onBack, onNext, quick }: { name: string; topics: TopicPick[]; setTopics: (t: TopicPick[]) => void; onBack: () => void; onNext: () => void; quick?: Quick }) {
+  const on = topics.filter((t) => t.on);
+  const count = `${on.length} of ${topics.length} topics`;
   return (
-    <>
-      <StepHead n={1} logo={logo ? <BrandLogo src={logo} name={name} size={18} /> : null} kicker={name || "Topics"} title="Topics">
-        The buying categories your customers ask AI about. Untick any that do not fit.
-      </StepHead>
-
+    <Ask
+      icon="tag"
+      name="Topics"
+      about={name}
+      title="Which topics matter to you?"
+      sub="The buying categories your customers ask AI about. Untick any that do not fit."
+      size="lg"
+      stage={<ListPicture title={name} count={count} rows={on.map((t) => ({ icon: <NavIcon name="tag" />, name: t.topic, line: kindLabel(t.kind) }))} />}
+      onBack={onBack}
+      footer={
+        <>
+          <Button variant="primary" disabled={!on.length} onClick={onNext}>
+            Write my prompts
+          </Button>
+          {quick ? (
+            <Button variant="ghost" onClick={quick.onClick}>
+              {quick.label}
+            </Button>
+          ) : null}
+        </>
+      }
+    >
       <section className="aw-frame overflow-x-auto">
         <table className="aw-table aw-table--compact">
           <thead>
             <tr>
               <th className="w-10" aria-label="Track" />
               <th>Topic</th>
-              <th className="w-48">Type</th>
+              <th className="w-36">Type</th>
             </tr>
           </thead>
           <tbody>
             {topics.map((t, i) => (
               <tr key={i} className={t.on ? "" : "opacity-50"}>
                 <td>
-                  <input type="checkbox" aria-label={`Track ${t.topic}`} checked={t.on} onChange={(e) => setTopics(topics.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} className="h-4 w-4 accent-[#0943B0]" />
+                  <input type="checkbox" aria-label={`Track ${t.topic}`} checked={t.on} onChange={(e) => setTopics(topics.map((x, j) => (j === i ? { ...x, on: e.target.checked } : x)))} className="h-4 w-4 accent-[var(--color-signal)]" />
                 </td>
                 <td>
                   <input aria-label="Topic" value={t.topic} onChange={(e) => setTopics(topics.map((x, j) => (j === i ? { ...x, topic: e.target.value } : x)))} className="aw-onb__cell font-medium text-ink" />
@@ -723,9 +755,7 @@ function TopicsStep({ name, logo, topics, setTopics, onBack, onNext, quick }: { 
           </tbody>
         </table>
       </section>
-
-      <Footer onBack={onBack} next="Write my prompts" onNext={onNext} disabled={!on} note={`${on} of ${topics.length} topics`} quick={quick} />
-    </>
+    </Ask>
   );
 }
 
@@ -740,14 +770,28 @@ function costLine(prompts: number, engines: string[], checkEvery: number) {
   return { left: `${prompts} prompts × ${daily.length} AI engines`, right: `${(prompts * daily.length).toLocaleString("en-US")} answers ${per}${weekly.length ? `, plus ${weekly.join(" and ")} weekly` : ""}` };
 }
 
-function PromptsStep(p: { plan: PlanTopic[]; setPlan: (v: PlanTopic[]) => void; used: number; cap: number; engines: string[]; checkEvery: number; onBack: () => void; onNext: () => void }) {
+function PromptsStep(p: { name: string; plan: PlanTopic[]; setPlan: (v: PlanTopic[]) => void; used: number; cap: number; engines: string[]; checkEvery: number; onBack: () => void; onNext: () => void }) {
   const set = (ti: number, pi: number, x: Partial<PromptPick>) => p.setPlan(p.plan.map((t, i) => (i === ti ? { ...t, prompts: t.prompts.map((y, j) => (j === pi ? { ...y, ...x } : y)) } : t)));
   const cost = costLine(p.used, p.engines, p.checkEvery);
   return (
-    <>
-      <StepHead n={2} kicker="Daily checks" title="Prompts">
-        We will ask AI these prompts, five per topic, written the way your buyers ask. Untick or edit any of them.
-      </StepHead>
+    <Ask
+      icon="prompts"
+      name="Prompts"
+      about={p.name}
+      title="What should we ask AI?"
+      sub="Five prompts per topic, written the way your buyers ask. Untick or edit any of them."
+      size="wide"
+      stage={<ListPicture title={p.name} count={`${p.used} of ${p.cap} prompts`} rows={p.plan.filter((t) => t.prompts.some((x) => x.on)).map((t) => ({ icon: <NavIcon name="prompts" />, name: t.name, line: `${t.prompts.filter((x) => x.on).length} prompts` }))} />}
+      onBack={p.onBack}
+      footer={
+        <>
+          <Button variant="primary" disabled={!p.used || p.used > p.cap} onClick={p.onNext}>
+            Start tracking
+          </Button>
+          <span className="aw-small ml-2">{`${p.used} of ${p.cap} prompts`}</span>
+        </>
+      }
+    >
       {cost ? (
         <div className="aw-cost">
           <b>{cost.left}</b>
@@ -787,7 +831,7 @@ function PromptsStep(p: { plan: PlanTopic[]; setPlan: (v: PlanTopic[]) => void; 
                 >
                   <td>
                     <span className="flex items-center gap-2 pl-5">
-                      <input type="checkbox" aria-label={`Track: ${x.text}`} checked={x.on} onChange={(e) => set(ti, pi, { on: e.target.checked })} className="h-4 w-4 shrink-0 accent-[#0943B0]" />
+                      <input type="checkbox" aria-label={`Track: ${x.text}`} checked={x.on} onChange={(e) => set(ti, pi, { on: e.target.checked })} className="h-4 w-4 shrink-0 accent-[var(--color-signal)]" />
                       <textarea
                         rows={1}
                         ref={fit}
@@ -812,32 +856,36 @@ function PromptsStep(p: { plan: PlanTopic[]; setPlan: (v: PlanTopic[]) => void; 
           ))}
         </table>
       </section>
-
-      <Footer onBack={p.onBack} next="Start tracking" onNext={p.onNext} disabled={!p.used || p.used > p.cap} note={`${p.used} of ${p.cap} prompts`} />
-    </>
+    </Ask>
   );
 }
 
 /** The last page: what happens now, and the way into the app. */
-export function DoneStep({ name, logo, seo, engines, prompts, checking, onExit }: { name: string; logo: string; seo: boolean; engines: string[]; prompts: number; checking: Checking | null; onExit: () => void }) {
+function DoneStep({ name, domain, seo, engines, prompts, checking, onExit }: { name: string; domain: string; seo: boolean; engines: string[]; prompts: number; checking: Checking | null; onExit: () => void }) {
   // While the check runs each model fills its own bar. Once it is done, every bar is full.
   const rows = engines.map((e) => checking?.find((c) => c.engine === e) ?? { engine: e, done: prompts, total: prompts });
   const left = rows.filter((r) => r.done < r.total).length;
   return (
-    <section className="aw-frame aw-onb__done">
-      <span className="aw-onb__seal">{logo ? <BrandLogo src={logo} name={name} size={40} /> : "✓"}</span>
-      <span className="aw-onb__kicker">Setup</span>
-      <h1 className="aw-onb__title">{seo ? name || "Brand" : "First check"}</h1>
-      {seo ? (
-        <p className="text-[16px] text-muted">{name || "Your brand"} is ready. Open the Content Plan and click Build to plan 12 weeks of revenue-driven content.</p>
-      ) : (
-        <>
-          <p className="text-[16px] text-muted">
-            {left
-              ? `We are asking ${prompts} prompts on ${engines.length} AI models right now. Results fill in as each one answers, in about 10 minutes. You can leave this page while it runs.`
-              : `Every AI model answered your ${prompts} prompts. Your dashboard is ready.`}
-          </p>
-          {rows.length ? (
+    <Ask
+      icon="tick"
+      name="Setup"
+      about={name}
+      title={seo ? `${name || "Your brand"} is ready` : left ? "Your first check is running" : "Your dashboard is ready"}
+      sub={
+        seo
+          ? "Open the Content Plan and click Build to plan 12 weeks of revenue-driven content."
+          : left
+            ? `We are asking ${prompts} prompts on ${engines.length} AI models right now. Results fill in as each one answers, in about 10 minutes. You can leave this page while it runs.`
+            : `Every AI model answered your ${prompts} prompts.`
+      }
+      stage={<BrowserPicture url={domain} title={seo ? "Content Plan" : "AI visibility"} shows="report" live={!left} />}
+      footer={
+        <Button variant="primary" onClick={onExit}>
+          {seo ? "Open the Content Plan" : "Go to my dashboard"}
+        </Button>
+      }
+    >
+          {rows.length && !seo ? (
             <ul className="aw-checks" aria-label="First check by model">
               {rows.map((r) => {
                 const full = r.done >= r.total;
@@ -854,11 +902,6 @@ export function DoneStep({ name, logo, seo, engines, prompts, checking, onExit }
               })}
             </ul>
           ) : null}
-        </>
-      )}
-      <Button variant="primary" size="lg" onClick={onExit}>
-        {seo ? "Open the Content Plan" : "Go to my dashboard"} →
-      </Button>
-    </section>
+    </Ask>
   );
 }

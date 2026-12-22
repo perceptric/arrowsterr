@@ -134,7 +134,7 @@ The first screen under **Reports** in the nav. It replaces "Client report". Rout
 | Open | Opens the builder |
 | Preview | Opens the live view in a new tab |
 | Duplicate | Copies the doc, names it "Name (copy)", opens it |
-| Share | Opens the share dialog (section 13) |
+| Share | Opens the share page (section 13) |
 | Schedule | Opens the schedule panel (section 14) |
 | Download PDF | Queues a PDF and shows a toast with a download link when ready |
 | Save as template | Section 16.3 |

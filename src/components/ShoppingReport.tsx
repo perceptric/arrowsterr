@@ -414,7 +414,7 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
                         title="Delete"
                         disabled={busy === `rm-${q.id}`}
                         onClick={async () => {
-                          if (await askConfirm({ title: "Delete this prompt?", text: "Its runs and numbers go with it.", action: "Delete", danger: true })) run(`rm-${q.id}`, () => post(auth, "/api/shop", { action: "prompt_remove", brandId: brand.id, id: q.id }), "Prompt deleted.");
+                          if (await askConfirm({ title: "Delete this prompt?", text: "Its runs and numbers go with it.", action: "Delete", danger: true, about: { icon: "bag", kind: "Prompt", name: q.prompt } })) run(`rm-${q.id}`, () => post(auth, "/api/shop", { action: "prompt_remove", brandId: brand.id, id: q.id }), "Prompt deleted.");
                         }}
                       >
                         <svg className="aw-icon" viewBox="0 0 24 24" aria-hidden="true">
