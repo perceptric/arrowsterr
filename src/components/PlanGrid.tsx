@@ -398,18 +398,23 @@ function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; in
 /**
  * Starter, Pro and Agency side by side, then Enterprise. Each card has its own toolset ticks and prompt and task
  * steppers. `action` draws each plan's button for what's picked on its card. `current` starts the current plan's card
- * on what it has.
+ * on what it has. `start` does the same for someone with no plan yet, who picked one before signing up.
  */
 export function PlanGrid({
   interval,
   current,
+  start,
   action,
 }: {
   interval: Interval;
   current?: ({ plan: PlanId } & Choice) | null;
+  start?: ({ plan: PlanId } & Choice) | null;
   action: (plan: PlanId, choice: Choice | null) => React.ReactNode;
 }) {
-  const [picks, setPicks] = useState<Partial<Record<PlanId, Pick>>>(() => (current ? { [current.plan]: pickOf(current) } : {}));
+  const [picks, setPicks] = useState<Partial<Record<PlanId, Pick>>>(() => {
+    const first = current ?? start;
+    return first ? { [first.plan]: pickOf(first) } : {};
+  });
   const [open, setOpen] = useState<string | null>(null);
   // A click outside the open tooltip and its (i), or Escape, closes it.
   useEffect(() => {

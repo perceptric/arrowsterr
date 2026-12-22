@@ -8,6 +8,7 @@ import { BrandLogo } from "./BrandLogo";
 import { Logo } from "./Logo";
 import { NavIcon } from "./NavIcon";
 import { AIS, CMS, CMS_MORE, IntervalSwitch, LogoRow, LogoStack, LOGOS, MCP_APPS, PlanGrid } from "./PlanGrid";
+import { signupHref } from "@/lib/planPick";
 
 const n = (v: number) => (v >= UNLIMITED ? "Unlimited" : v.toLocaleString("en-US"));
 const yes = (on: boolean) => (on ? "✓" : "–");
@@ -97,8 +98,8 @@ const FAQ: { q: string; a: string }[] = [
 /** The public pricing page. */
 export function PricingPage() {
   const [cycle, setCycle] = useState<Interval>("month");
-  const trial = (primary: boolean) => (
-    <Link href="/" className={`aw-btn aw-btn--block ${primary ? "aw-btn--primary" : "aw-btn--secondary"}`}>
+  const trial = (href: string, primary: boolean) => (
+    <Link href={href} className={`aw-btn aw-btn--block ${primary ? "aw-btn--primary" : "aw-btn--secondary"}`}>
       Try 7 days free
       <svg viewBox="0 0 24 24" aria-hidden="true" className="h-[15px] w-[15px] fill-none stroke-current stroke-[2.2]" strokeLinecap="round" strokeLinejoin="round">
         <path d="M7 17 17 7M8 7h9v9" />
@@ -116,7 +117,7 @@ export function PricingPage() {
             <Link href="/" className="aw-btn aw-btn--secondary aw-btn--sm">
               Sign in
             </Link>
-            <Link href="/" className="aw-btn aw-btn--primary aw-btn--sm hidden sm:inline-flex">
+            <Link href="/signup" className="aw-btn aw-btn--primary aw-btn--sm hidden sm:inline-flex">
               Try 7 days free
             </Link>
           </nav>
@@ -140,13 +141,13 @@ export function PricingPage() {
       <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-8">
         <PlanGrid
           interval={cycle}
-          action={(id) =>
-            id === "enterprise" ? (
+          action={(id, choice) =>
+            id === "enterprise" || !choice ? (
               <a href={SALES} className="aw-btn aw-btn--block bg-white text-ink">
                 Talk to us
               </a>
             ) : (
-              trial(id === "scale")
+              trial(signupHref({ plan: id, interval: cycle, ...choice }), id === "scale")
             )
           }
         />
@@ -225,7 +226,7 @@ export function PricingPage() {
           <LogoStack size={30} />
           <h2 className="text-[32px] leading-tight font-medium text-white sm:text-[40px]">AI visibility</h2>
           <p className="max-w-xl text-[16px] text-white/80">Find out what AI says about you. Your first results in minutes. 7 days free, no card.</p>
-          <Link href="/" className="aw-btn aw-btn--lg bg-white text-brand">
+          <Link href="/signup" className="aw-btn aw-btn--lg bg-white text-brand">
             Try 7 days free
           </Link>
         </div>

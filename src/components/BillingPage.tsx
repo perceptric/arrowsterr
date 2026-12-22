@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { atLeast, getPlanUsage, type PlanUsage, type Workspace } from "@/lib/db";
 import { LADDER, mixOf, PLANS, TASK_COST, TASK_PACKS, TRACKS, type Interval, type Mix, type PackId, type PlanId } from "@/lib/plans";
+import { savedPlanPick, savePlanPick } from "@/lib/planPick";
 import type { RunAuth } from "@/lib/runner";
 import { IntervalSwitch, PlanGrid, type Choice } from "./PlanGrid";
 import { post } from "./research/shared";
@@ -35,7 +36,9 @@ export async function buyPack(auth: RunAuth, pack: PackId) {
 export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: Workspace; auth: RunAuth; onPlan: () => void }) {
   const isAdmin = atLeast(ws.role, "admin");
   const [plan, setPlan] = useState<PlanUsage | null>(null);
-  const [cycle, setCycle] = useState<Interval>("month");
+  // The plan picked on a pricing card before signing up. It only counts until they pay.
+  const [picked] = useState(savedPlanPick);
+  const [cycle, setCycle] = useState<Interval>(picked?.interval ?? "month");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -96,6 +99,10 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
   }
 
   const paying = Boolean(plan && plan.customer && plan.plan !== "trial" && plan.plan !== "legacy" && plan.status !== "read_only");
+  useEffect(() => {
+    if (paying) savePlanPick(null);
+  }, [paying]);
+  const start = paying ? null : picked;
   const portal = () =>
     act("portal", async () => {
       const r = await post<{ url: string }>(auth, "/api/billing/portal", {});
@@ -239,7 +246,8 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
           <h2 className="aw-h4 mb-0">Plans</h2>
           <IntervalSwitch value={cycle} onChange={setCycle} />
         </div>
-        {plan ? <PlanGrid key={current ? `${current.plan}-${current.mix}-${current.tasks}-${current.prompts}` : "new"} interval={cycle} current={current} action={button} /> : null}
+        {plan && start ? <p className="text-[14px] text-muted">You picked {PLANS[start.plan].name} before you signed up, so its card is ready for you.</p> : null}
+        {plan ? <PlanGrid key={current ? `${current.plan}-${current.mix}-${current.tasks}-${current.prompts}` : "new"} interval={cycle} current={current} start={start} action={button} /> : null}
       </section>
     </div>
   );
