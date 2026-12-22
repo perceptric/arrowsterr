@@ -46,6 +46,7 @@ import { getSupabase, type SupaConfig } from "@/lib/supa";
 import { clearStash, primeStash } from "@/lib/stash";
 import { AuthScreen, CodeCheck, NewPassword } from "./AuthScreen";
 import { hasLinkParams, linkNotice, withoutLinkParams } from "@/lib/authLink";
+import { readPlanPick, savePlanPick, withoutPlanPick } from "@/lib/planPick";
 import { WorkspaceAvatar } from "./WorkspaceAvatar";
 import { BrandLogo } from "./BrandLogo";
 import { CompetitorsPage } from "./CompetitorsPage";
@@ -252,6 +253,12 @@ export function App({ config, turnstileSiteKey = null, passkeys = false }: { con
       writeLocal(INVITE_KEY, invite);
       params.delete("invite");
       window.history.replaceState(null, "", window.location.pathname + (params.size ? `?${params}` : ""));
+    }
+    // A pricing card's link carries the plan picked on it. Billing starts on it (src/lib/planPick.ts).
+    const pick = readPlanPick(window.location.search);
+    if (pick) {
+      savePlanPick(pick);
+      window.history.replaceState(null, "", window.location.pathname + withoutPlanPick(window.location.search));
     }
     sb.auth.getSession().then(({ data }) => {
       // Supabase has read the link by now. What it left (?code= it couldn't use, ?from=, an error) comes off the address.
