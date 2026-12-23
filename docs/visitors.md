@@ -28,6 +28,10 @@ A person's name comes only from their own form fill on your site. When someone s
 - Throwaway inboxes are dropped. A work email names the company when the network didn't, and Gmail-style addresses never do.
 - A fill only names a visit that already has a page view today, from the same browser on the same address.
 
+## The overview
+
+Above the views sit five key numbers and three pictures: visits by day with the part AI sent in blue, countries as flags sized by their visits, and sources as bars. Pointing at a flag shows the country's name, and pointing at a day shows its counts. Picking a flag or a source opens Visits with only those rows. The server sends the newest 2,000 visits (`VISIT_CAP`), so on a busier site the chart starts at the first whole day it has.
+
 ## Accounts, score and journey
 
 The page opens on **Accounts**, because a B2B buyer is usually a company rather than one person. Each account adds up its visits and form fills into a score out of 100, and the reasons always add up to the score:
@@ -64,6 +68,8 @@ A touch counts in full on its day and half as much every 14 days after, so an ac
 - `src/app/api/visits/[key]/route.ts`: what the beacon posts to.
 - `src/app/api/visitors/route.ts`: the page's data, the site key, the live tag check and the email to a developer.
 - `src/components/VisitorsPage.tsx`: the setup checklist, Accounts, Visits and the panels.
+- `src/components/VisitorsOverview.tsx`: the pictures on top.
+- `src/components/Flag.tsx` and `public/flags/`: a country as its flag. The pictures are from country-flag-icons under the MIT license (`public/flags/LICENSE`), and load from our own server, so they look the same on Windows, Mac and phones.
 - `public/avatars/notionists-1.svg` to `notionists-24.svg`: the drawn faces for people. These are drawings from the Notionists set by Zoish, shared under CC0 (free to use with no credit needed), and made with DiceBear. Each person who fills in a form gets one picked from their email (`avatarOf` in `src/lib/visitorAccounts.ts`), so the same person always has the same face. Nothing is fetched from another site, and the drawing says nothing about what the real person looks like.
 - `public/logos/{google,perplexity,claude}.svg`: source logos for the setup example, from Simple Icons, also CC0.
 - `tests/visitors.test.ts`: the rules above, MoltSets with a fake fetch, the server with a fake database, and the beacon in a fake page.

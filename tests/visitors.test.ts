@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 import { test } from "node:test";
 import { parseHTML } from "linkedom";
-import { AVATARS, avatarOf, buildAccounts, criteriaOf, relatedVisits, scoreOf, stageOf, storyOf, visitsFrom, type Touch, type Visit } from "../src/lib/visitorAccounts.ts";
+import { AVATARS, avatarOf, buildAccounts, criteriaOf, relatedVisits, scoreOf, stageOf, storyOf, VISIT_CAP, visitCountries, visitDays, visitSources, visitsFrom, type Touch, type Visit } from "../src/lib/visitorAccounts.ts";
 import { cleanDomain, cleanPath, hasTag, isBot, isCompanyDomain, Limiter, publicIp, sourceOf, trackerTag } from "../src/lib/visits.ts";
 import { VISITS } from "../src/lib/visitsScript.ts";
 
@@ -335,4 +335,19 @@ test("a person's avatar comes from their email and stays the same", () => {
     const n = Number(src.match(/(\d+)\.svg$/)![1]);
     assert.ok(n >= 1 && n <= AVATARS);
   }
+});
+
+// ─────────────── the overview ───────────────
+
+test("the overview counts every day, country and source, and starts at a whole day when the list was cut off", () => {
+  const now = Date.UTC(2026, 5, 30, 12);
+  const v = (daysAgo: number, source: Visit["source"], referrer: string, country: string) => ({ at: now - daysAgo * DAY, source, referrer, country });
+  const list = [v(0, "AI", "chatgpt.com", "us"), v(0, "Direct", "", "US"), v(29, "Search", "google.com", "DE"), v(30, "Search", "google.com", "")];
+  const days = visitDays(list, now);
+  assert.equal(days.length, 30);
+  assert.deepEqual([days[0].visits, days[0].ai, days[1].visits, days[29].visits, days[29].ai], [1, 0, 0, 2, 1]);
+  assert.deepEqual(visitCountries(list), [{ code: "US", visits: 2 }, { code: "DE", visits: 1 }]);
+  assert.deepEqual(visitSources(list).map((s) => [s.name, s.visits]), [["Google", 2], ["ChatGPT", 1], ["Direct", 1]]);
+  const full = Array.from({ length: VISIT_CAP }, (_, i) => v(i % 5, "Direct", "", "US"));
+  assert.equal(visitDays(full, now).length, 4);
 });

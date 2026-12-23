@@ -20,7 +20,7 @@ export type Option = {
 /** The small logo before an option's label, like a site's favicon. */
 const OptIcon = ({ src }: { src: string }) => <BrandLogo src={src} name="" size={16} />;
 
-const portalRoot = () => (typeof document === "undefined" ? null : ((document.querySelector(".aw") as HTMLElement | null) ?? document.body));
+export const portalRoot = () => (typeof document === "undefined" ? null : ((document.querySelector(".aw") as HTMLElement | null) ?? document.body));
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 // Open pop-ups, newest last. Escape closes only the newest, so a list opened from a menu closes first.

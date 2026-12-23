@@ -17,6 +17,8 @@ import {
   relatedVisits,
   sourceName,
   storyOf,
+  VISIT_CAP,
+  visitDays,
   visitsFrom,
   type Account,
   type Milestone,
@@ -27,14 +29,16 @@ import {
 import { cleanDomain, type Source } from "@/lib/visits";
 import { AiCrawlers } from "./AiCrawlers";
 import { EmptyScreen } from "./Figure";
+import { countryName, Flag } from "./Flag";
 import { Copy, PLATFORMS, snippetFor } from "./InstallGuide";
 import { NavIcon } from "./NavIcon";
 import { Dropdown } from "./Pickers";
 import { Sheet, type Col } from "./Sheet";
 import { useShownBrand } from "@/lib/shownBrand";
+import { VisitorsOverview, type VisitPick } from "./VisitorsOverview";
 import { Wizard } from "./Wizard";
 import { BrowserPicture, Mark } from "./WizardPictures";
-import { Button, buttonClass, Card, Chevron, ErrorNote, favicon, IconButton, Input, Prop, Seg, SidePanel, Tabs, Tag, Thinking, toast, type TagTone } from "./ui";
+import { Button, buttonClass, Card, Chevron, Chip, ErrorNote, favicon, IconButton, Input, Prop, Seg, SidePanel, StatStrip, Tabs, Tag, Thinking, toast, type TagTone } from "./ui";
 
 // Visibility › Visitors (docs/visitors.md): which companies visit the brand's site and what they read, the way
 // Claritia's Visitors works. Before the tag is in, a setup checklist of four steps beside a preview of
@@ -57,19 +61,12 @@ const SHOWS: [Show, string][] = [
   ["ai", "From AI"],
   ["unknown", "Unknown"],
 ];
+const inPick = (p: VisitPick | null, v: Visit) => !p || (p.kind === "country" ? v.country.toUpperCase() === p.id : sourceName(v) === p.id);
 const inShow = (s: Show, v: Visit) =>
   s === "forms" ? !!v.person : s === "companies" ? !!v.company : s === "ai" ? v.source === "AI" : s === "unknown" ? !v.company : true;
 
-const regionName = (() => {
-  try {
-    const n = new Intl.DisplayNames(["en"], { type: "region" });
-    return (c: string) => (c ? (n.of(c.toUpperCase()) ?? c) : "");
-  } catch {
-    return (c: string) => c;
-  }
-})();
-const placeOf = (x: { city: string; country: string }) => [x.city, regionName(x.country)].filter(Boolean).join(", ");
-const nameOf = (v: Visit) => v.person?.name ?? v.company?.name ?? (v.country ? `Unknown, ${regionName(v.country)}` : "Unknown");
+const placeOf = (x: { city: string; country: string }) => [x.city, x.country && countryName(x.country)].filter(Boolean).join(", ");
+const nameOf = (v: Visit) => v.person?.name ?? v.company?.name ?? "Unknown visitor";
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 const DAY_MS = 86_400_000;
 function dayLabel(ms: number, now: number) {
@@ -250,13 +247,40 @@ function Faces({ people, max = 3 }: { people: { name: string; email: string }[];
   );
 }
 
-/** Who a visit is, as a mark: the person, else the company, else a pin for a place. */
+/** Where someone is: the flag, with the country's name on hover, then the city. */
+function Place({ x }: { x: { city: string; country: string } }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-2">
+      <Flag code={x.country} />
+      <span className="truncate">{x.city}</span>
+    </span>
+  );
+}
+
+/** An account's visits as one small bar a day over the last 30 days, then the count. */
+function Activity({ a, now }: { a: Account; now: number }) {
+  const days = visitDays(a.touches.filter((t) => t.kind === "visit").map((t) => ({ at: t.at, source: t.source ?? "Direct" })), now);
+  const top = Math.max(1, ...days.map((d) => d.visits));
+  return (
+    <span className="inline-flex items-center gap-3">
+      <span className="aw-num w-5 text-right">{a.visits}</span>
+      <svg width={90} height={18} viewBox={`0 0 ${days.length * 3} 18`} preserveAspectRatio="none" aria-hidden="true">
+        {days.map((d, i) => {
+          const h = d.visits ? Math.max(4, (d.visits / top) * 18) : 1;
+          return <rect key={d.day} x={i * 3} y={18 - h} width={2} height={h} fill={d.visits ? "var(--signal)" : "var(--line-strong)"} />;
+        })}
+      </svg>
+    </span>
+  );
+}
+
+/** Who a visit is, as a mark: the person, else the company, else a plain figure. */
 function VisitorMark({ v, size = 28 }: { v: Visit; size?: number }) {
   if (v.person) return <Face name={v.person.name} size={size} src={avatarOf(v.person.email)} />;
   if (v.company) return <Logo domain={v.company.domain} name={v.company.name} size={size} />;
   return (
     <span className="flex shrink-0 items-center justify-center rounded-full bg-surface-2 text-faint" style={{ width: size, height: size }} aria-hidden="true">
-      <NavIcon name="pin" />
+      <NavIcon name="user" />
     </span>
   );
 }
@@ -839,7 +863,6 @@ const VIEWS: { id: ViewKey; label: string; icon: string }[] = [
   { id: "visits", label: "Visits", icon: "eye" },
 ];
 const count = (n: number, one: string, many: string) => `${num(n)} ${n === 1 ? one : many}`;
-const B = ({ children }: { children: React.ReactNode }) => <span className="aw-num font-medium text-ink">{children}</span>;
 
 function Visits({
   visits,
@@ -864,6 +887,7 @@ function Visits({
   const [show, setShow] = useState<Show>("all");
   const [stage, setStage] = useState<StageShow>("all");
   const [q, setQ] = useState("");
+  const [picked, setPicked] = useState<VisitPick | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [openDomain, setOpenDomain] = useState<string | null>(null);
 
@@ -930,8 +954,8 @@ function Visits({
 
   const term = q.trim().toLowerCase();
   const fits = (...parts: (string | null | undefined)[]) => !term || parts.filter(Boolean).join(" ").toLowerCase().includes(term);
-  const visitRows = visits.filter((v) => inShow(show, v) && fits(nameOf(v), v.company?.name, v.company?.domain, v.person?.email, v.city, v.referrer, ...v.pages.map((p) => pageName(p.path))));
-  const accountsFound = accounts.filter((a) => fits(a.name, a.domain, a.city, ...a.people.map((p) => p.name)));
+  const visitRows = visits.filter((v) => inShow(show, v) && inPick(picked, v) && fits(nameOf(v), v.company?.name, v.company?.domain, v.person?.email, v.city, v.country && countryName(v.country), v.referrer, ...v.pages.map((p) => pageName(p.path))));
+  const accountsFound = accounts.filter((a) => fits(a.name, a.domain, a.city, a.country && countryName(a.country), ...a.people.map((p) => p.name)));
   const accountRows = accountsFound.filter((a) => stage === "all" || a.stage === stage);
 
   const visitCols: Col<Visit>[] = [
@@ -964,11 +988,11 @@ function Visits({
           </span>
         ) : null,
     },
+    { id: "place", label: "Place", head: head("pin", "Place"), type: "text", value: placeOf, cell: (v) => <Place x={v} /> },
     { id: "pages", label: "Pages", head: head("doc", "Pages"), type: "text", value: (v) => v.pages.map((p) => pageName(p.path)).join(", "), width: 300, cell: (v) => <PagePath paths={v.pages.map((p) => p.path)} max={4} /> },
     { id: "source", label: "Source", head: head("compass", "Source"), type: "list", value: (v) => sourceName(v), cell: (v) => <SourceCell v={v} /> },
     { id: "form", label: "Form", head: head("note", "Form"), type: "list", value: (v) => (v.person ? pageName(v.person.page) : ""), cell: (v) => (v.person ? <Tag tone="pos">{pageName(v.person.page)}</Tag> : null) },
     { id: "active", label: "Active", head: head("clock", "Active"), type: "number", value: (v) => v.active, cell: (v) => <span className="text-body">{duration(v.active)}</span> },
-    { id: "place", label: "Place", head: head("pin", "Place"), type: "text", value: placeOf, cell: (v) => <span className="text-body">{placeOf(v)}</span> },
     { id: "when", label: "When", head: head("calendar", "When"), type: "date", value: (v) => new Date(v.last).toISOString(), cell: (v) => <span className="text-muted">{ago(v.last)}</span> },
   ];
   const accountCols: Col<Account>[] = [
@@ -1003,7 +1027,8 @@ function Visits({
           </span>
         ) : null,
     },
-    { id: "visits", label: "Visits", head: head("eye", "Visits"), type: "number", value: (a) => a.visits, cell: (a) => <span className="aw-num">{a.visits}</span> },
+    { id: "country", label: "Country", head: head("pin", "Country"), type: "text", value: (a) => a.country && countryName(a.country), cell: (a) => <Flag code={a.country} width={24} /> },
+    { id: "visits", label: "Visits", head: head("eye", "Visits"), type: "number", value: (a) => a.visits, width: 160, cell: (a) => <Activity a={a} now={newest} /> },
     {
       id: "first",
       label: "First touch",
@@ -1040,7 +1065,15 @@ function Visits({
         options={(["all", "Ready to buy", "Engaged", "Aware"] as StageShow[]).map((s) => ({ id: s, label: s === "all" ? `All stages · ${accounts.length}` : `${s} · ${countStage(s)}` }))}
       />
     ) : viewKey === "visits" ? (
-      <Dropdown label="Show" value={show} onChange={setShow} className="aw-ctl" options={SHOWS.map(([id, label]) => ({ id, label: `${label} · ${visits.filter((v) => inShow(id, v)).length}` }))} />
+      <>
+      <Dropdown label="Show" value={show} onChange={setShow} className="aw-ctl" options={SHOWS.map(([id, label]) => ({ id, label: `${label} · ${visits.filter((v) => inShow(id, v) && inPick(picked, v)).length}` }))} />
+        {picked ? (
+          <Chip on onClick={() => setPicked(null)} title="Clear">
+            {picked.kind === "country" ? <Flag code={picked.id} width={18} /> : picked.id}
+            <NavIcon name="x" />
+          </Chip>
+        ) : null}
+      </>
     ) : null;
 
   return (
@@ -1048,15 +1081,29 @@ function Visits({
       {header}
       {error ? <ErrorNote error={error} /> : null}
 
-      <p className="max-w-[760px] text-lead leading-relaxed text-body">
-        <B>{count(visits.length, "visit", "visits")}</B> from <B>{count(accounts.length, "company", "companies")}</B> in the last 30 days
-        {fromAi ? (
-          <>
-            , <B>{num(fromAi)}</B> of them sent by AI assistants
-          </>
-        ) : null}
-        . <B>{count(people, "person", "people")}</B> filled in a form, and <B>{count(ready, "account", "accounts")}</B> {ready === 1 ? "looks" : "look"} ready to buy.
-      </p>
+      <div className="flex flex-col gap-3">
+        <StatStrip
+          stats={[
+            { label: "Visits", value: num(visits.length), sub: visits.length >= VISIT_CAP ? "The newest ones" : "Last 30 days" },
+            { label: "Companies", value: num(accounts.length) },
+            { label: "Sent by AI", value: num(fromAi), sub: `${Math.round((fromAi / visits.length) * 100)}% of visits` },
+            { label: "Filled a form", value: num(people) },
+            { label: "Ready to buy", value: num(ready) },
+          ]}
+        />
+        <VisitorsOverview
+          visits={visits}
+          picked={picked}
+          mark={(x) => <SourceMark v={x} size={20} />}
+          onPick={(p) => {
+            setPicked(p);
+            if (!p) return;
+            setViewKey("visits");
+            setShow("all");
+            setQ("");
+          }}
+        />
+      </div>
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3 border-b border-rule">
@@ -1067,6 +1114,7 @@ function Visits({
             onChange={(v) => {
               setViewKey(v);
               setQ("");
+              setPicked(null);
             }}
             options={VIEWS.map((x) => ({ id: x.id, label: head(x.icon, x.label) }))}
           />
@@ -1124,7 +1172,7 @@ function Visits({
               {filter}
               {search}
             </span>
-            <NoRows text={term ? `Nothing matches “${q.trim()}”.` : "None here yet."} onClear={term || show !== "all" ? () => (setQ(""), setShow("all")) : undefined} />
+            <NoRows text={term ? `Nothing matches “${q.trim()}”.` : "None here yet."} onClear={term || picked || show !== "all" ? () => (setQ(""), setShow("all"), setPicked(null)) : undefined} />
           </>
         )}
       </section>
@@ -1199,7 +1247,8 @@ function Board({ accounts, onOpen }: { accounts: Account[]; onOpen: (domain: str
                 <button key={a.domain} type="button" onClick={() => onOpen(a.domain)} className="flex flex-col gap-2 rounded-aw bg-paper p-3 text-left shadow-aw-sm transition-colors hover:bg-surface-2">
                   <span className="flex min-w-0 items-center gap-2">
                     <Logo domain={a.domain} name={a.name} size={20} />
-                    <span className="truncate text-ui font-medium text-ink">{a.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-ui font-medium text-ink">{a.name}</span>
+                    <Flag code={a.country} />
                   </span>
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-note text-muted">
                     <ScoreValue a={a} />
@@ -1295,7 +1344,7 @@ function VisitPanel({ v, visits, account, onOpen, onAccount, onClose }: { v: Vis
           </Prop>
           {placeOf(v) ? (
             <Prop name="Place" icon="pin">
-              {placeOf(v)}
+              <Place x={v} />
             </Prop>
           ) : null}
           <Prop name="Visited" icon="calendar">
@@ -1459,7 +1508,7 @@ function AccountPanel({ a, onVisit, onClose }: { a: Account; onVisit: (id: strin
           </Prop>
           {placeOf(a) ? (
             <Prop name="Place" icon="pin">
-              {placeOf(a)}
+              <Place x={a} />
             </Prop>
           ) : null}
           <Prop name="First touch" icon="compass">

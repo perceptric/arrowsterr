@@ -2,6 +2,7 @@ import { esc, sendEmail, emailReady } from "@/lib/email";
 import { errorResponse } from "@/lib/errorsServer";
 import { safeFetch } from "@/lib/safeFetch";
 import { adminClient, requireRole } from "@/lib/serverAuth";
+import { VISIT_CAP } from "@/lib/visitorAccounts";
 import { cleanDomain, hasTag, Limiter, SHOWN_DAYS, trackerTag } from "@/lib/visits";
 import { forgetSites } from "@/lib/visitsServer";
 
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
           .eq("brand_id", b.id)
           .gte("day", since)
           .order("last_seen", { ascending: false })
-          .limit(2000)
+          .limit(VISIT_CAP)
       : { data: [], error: null };
     if (e) throw e;
     return Response.json({ site: s, domain: b.domain ?? "", websiteId: b.umami_website_id ?? "", visits: visits ?? [] });

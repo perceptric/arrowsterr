@@ -347,3 +347,44 @@ export function buildAccounts(visits: Visit[], now: number): Account[] {
     })
     .sort((a, b) => b.score - a.score || b.lastSeen - a.lastSeen);
 }
+
+// ─────────────── the overview ───────────────
+
+/** The most visits the server sends (src/app/api/visitors/route.ts). At this many, older days may be missing. */
+export const VISIT_CAP = 2000;
+
+export type VisitDay = { day: number; visits: number; ai: number };
+/** Visits on each of the last `days` days (UTC), oldest first. When the list was cut off, it starts at the first whole day. */
+export function visitDays(visits: Pick<Visit, "at" | "source">[], now: number, days = 30): VisitDay[] {
+  const today = Math.floor(now / DAY);
+  let first = today - days + 1;
+  if (visits.length >= VISIT_CAP) first = Math.min(today, Math.max(first, Math.floor(visits.reduce((m, v) => Math.min(m, v.at), now) / DAY) + 1));
+  const out = Array.from({ length: today - first + 1 }, (_, i) => ({ day: (first + i) * DAY, visits: 0, ai: 0 }));
+  for (const v of visits) {
+    const d = out[Math.floor(v.at / DAY) - first];
+    if (!d) continue;
+    d.visits++;
+    if (v.source === "AI") d.ai++;
+  }
+  return out;
+}
+
+/** Visits by country code, most first. Visits with no country are left out. */
+export function visitCountries(visits: Pick<Visit, "country">[]): { code: string; visits: number }[] {
+  const by = new Map<string, number>();
+  for (const v of visits) if (v.country) by.set(v.country.toUpperCase(), (by.get(v.country.toUpperCase()) ?? 0) + 1);
+  return [...by].map(([code, n]) => ({ code, visits: n })).sort((a, b) => b.visits - a.visits || a.code.localeCompare(b.code));
+}
+
+export type SourceShare = { name: string; source: Source; referrer: string; visits: number };
+/** Visits by where they came from, as named on screen, most first. */
+export function visitSources(visits: Pick<Visit, "source" | "referrer">[]): SourceShare[] {
+  const by = new Map<string, SourceShare>();
+  for (const v of visits) {
+    const name = sourceName(v);
+    const s = by.get(name);
+    if (s) s.visits++;
+    else by.set(name, { name, source: v.source, referrer: v.referrer, visits: 1 });
+  }
+  return [...by.values()].sort((a, b) => b.visits - a.visits || a.name.localeCompare(b.name));
+}

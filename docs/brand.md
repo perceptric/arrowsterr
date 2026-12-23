@@ -138,6 +138,7 @@ Use the component, and change it in place when it falls short. A second version 
 | `Seg` | `aw-seg` | Two to five views of the same thing. |
 | `Tabs` | `aw-tabs` | Pages inside a page, with an ink line under the open one. |
 | `Card` | `aw-frame` | A white box with one line. Inside a card, use `aw-well`, a soft gray area. |
+| `Flag`, `Hint` | `aw-flag`, `aw-hint` | A country as its flag with the name on hover. `Hint` is the small dark label, for anything shown as a picture only. |
 | `StatStrip`, `Meter` | `aw-strip`, `aw-card-stat` | Key numbers, each with its name and change. |
 | Tables | `aw-table`, `aw-sheet` | A quiet head, thin lines between rows, gray on hover. |
 | `SidePanel` | `aw-side-panel` | One thing in detail, beside its list. |
