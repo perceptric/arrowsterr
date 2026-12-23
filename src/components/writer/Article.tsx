@@ -27,13 +27,13 @@ import { CommandMenu, modKey, type Command } from "./CommandMenu";
 import { DocHistory } from "./DocHistory";
 import { rangesOf, SourceTag, useBar, type ScoreInput } from "./parts";
 
-/** The bar above a piece: back to Drafts, its title (cut short before the bar wraps), a tag after it, and actions. */
+/** The bar above a piece: back to the plan, its title (cut short before the bar wraps), a tag after it, and actions. */
 export function Back({ onBack, title, tag, children }: { onBack: () => void; title: string; tag?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="flex min-w-0 flex-1 basis-60 items-center gap-2">
         <Button variant="ghost" size="sm" className="shrink-0" onClick={onBack}>
-          <Chevron dir="left" size={12} /> Drafts
+          <Chevron dir="left" size={12} /> Content plan
         </Button>
         {title ? (
           <>
@@ -273,7 +273,7 @@ export function ArticleView({
             run: () => window.dispatchEvent(new CustomEvent(NEW_BLOCK_EVENT, { detail: { kind: k } })),
           }))
         : []),
-      { group: "Go to", label: inPiece ? "Content plan" : "Drafts", run: onBack },
+      { group: "Go to", label: "Content plan", run: onBack },
     ];
   };
 
