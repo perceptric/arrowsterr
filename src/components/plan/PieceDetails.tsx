@@ -354,7 +354,7 @@ function TypedInput({ name, keyName, saved, began, reread, placeholder, type = "
     if (field.state !== "unsaved") return field.leave();
     const ready = check();
     if (!ready || (ask && ready.text && !agreed)) return;
-    asked.current = ready.text;
+    asked.current = agreed ? ready.text : null;
     field.leave();
   };
   const keepMine = () => {

@@ -25,7 +25,10 @@ export type SaverIo<F extends { updated_at: string }> = {
 };
 
 /** A copy the database never took, and the updated_at of the article it was typed over. */
-export type Spare = { copy: DocCopy; since: string | null };
+export type Spare = { copy: DocCopy; since: string | null; by?: string };
+
+/** Whether this person may have the copy back. On a shared browser, someone else's words stay theirs. */
+export const isOwn = (spare: Spare, me: string | undefined) => !spare.by || spare.by === me;
 
 /** The part of localStorage the shelf needs. */
 export type SpareStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;

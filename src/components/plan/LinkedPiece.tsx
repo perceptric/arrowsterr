@@ -6,12 +6,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CONTENT_SLUGS, OPEN_TASK_EVENT, pieceAddress, pieceFromSearch, planViewKey, SCREEN_PARAM, withoutPiece, type PieceLink } from "@/lib/contentRoutes";
-import { getDoc, type Doc, type Site } from "@/lib/db";
+import type { Doc, Site } from "@/lib/db";
+import { openDoc } from "@/lib/openDoc";
 import { pieceIdFor } from "@/lib/pieceLink";
 import type { RunAuth } from "@/lib/runner";
 import { putStash } from "@/lib/stash";
 import { EmptyNote } from "../Figure";
-import { Button, ErrorNote, Thinking } from "../ui";
+import { Button, ErrorNote, Thinking, toast } from "../ui";
 import { ArticleView } from "../writer/Article";
 import { useZippieRecord } from "../zippie/ZippieContext";
 
@@ -135,11 +136,14 @@ function LoneDoc({ sb, auth, site, brandId, id, canEdit, onBack }: Omit<Props, "
   const [doc, setDoc] = useState<Doc | null | "failed">(null);
   const read = useCallback(
     () =>
-      getDoc(sb, id).then(
-        (d) => setDoc(d),
+      openDoc(sb, auth.workspaceId, id).then(
+        (opened) => {
+          setDoc(opened.doc);
+          if (opened.kept) toast("The article changed since you typed here. Your words are in Versions.");
+        },
         () => setDoc("failed"),
       ),
-    [sb, id],
+    [sb, auth.workspaceId, id],
   );
   useEffect(() => {
     void read();

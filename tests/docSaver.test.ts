@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DocSaver, reopen, sameJson, saveSectionInto, SpareShelf, type DocCopy, type Spare } from "../src/lib/docSaver.ts";
+import { DocSaver, isOwn, reopen, sameJson, saveSectionInto, SpareShelf, type DocCopy, type Spare } from "../src/lib/docSaver.ts";
 import { partNodes, type Part } from "../src/lib/articleGrid.ts";
 import type { PmNode } from "../src/lib/docHtml.ts";
 
@@ -316,4 +316,12 @@ test("held words outlive the page, and only the page that held them or an opened
   });
   blocked.hold("a", spare);
   assert.deepEqual(blocked.find("a"), spare);
+});
+
+test("words held for one person never go to the next one on the same browser", () => {
+  const spare: Spare = { copy: { title: "A", content: {}, words: 1 }, since: null, by: "ana" };
+  assert.equal(isOwn(spare, "ana"), true);
+  assert.equal(isOwn(spare, "ben"), false);
+  assert.equal(isOwn(spare, undefined), false);
+  assert.equal(isOwn({ ...spare, by: undefined }, "ben"), true); // held before anyone's name was known
 });

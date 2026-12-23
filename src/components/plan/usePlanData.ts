@@ -83,11 +83,11 @@ function keptWhy(errors: unknown[], kept: number): string {
 const without = (set: Set<string>, ids: string[]) => new Set([...set].filter((id) => !ids.includes(id)));
 
 /** The articles the writer didn't make: written by hand, uploads, Google Docs and your AI's drafts. A piece whose own
- *  draft stopped can have one too. */
+ *  draft stopped can have one too. A blank one doesn't count: a teammate's piece gets it the first time it opens. */
 async function docsFromOutside(sb: SupabaseClient, items: PlanItem[], writer: Writer): Promise<Map<string, string>> {
   const ids = items.filter((i) => i.status !== "published" && writer.get(i.id)?.draft?.status !== "ready").map((i) => i.id);
   const found = await inBatches(ids, (batch) => docsForItems(sb, batch));
-  return new Map(found.flatMap((docs) => [...docs].map(([itemId, doc]) => [itemId, doc.id] as const)));
+  return new Map(found.flatMap((docs) => [...docs].filter(([, doc]) => doc.words > 0).map(([itemId, doc]) => [itemId, doc.id] as const)));
 }
 
 /** Where the writer stands on a piece. */
@@ -155,7 +155,14 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
             slow ? listCovers(sb, site.id).catch(() => null) : null,
           ]);
           const outside = slow ? await docsFromOutside(sb, plan.items, states) : null;
-          if (turn < reads.current.shown) return true; // a newer read is on screen already
+          if (turn < reads.current.shown) {
+            // A newer read is on screen already. It may have skipped the articles, so these are still the latest.
+            if (outside) {
+              known.current = { ...known.current, docs: outside };
+              setDocs(outside);
+            }
+            return true;
+          }
           reads.current.shown = turn;
           if (slow) reads.current.slowAt = at;
           const held = new Set(saving.current.keys());

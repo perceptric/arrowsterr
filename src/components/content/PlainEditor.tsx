@@ -16,7 +16,7 @@ import { visualAgentOn } from "@/lib/aiSettings";
 import { getDoc, saveDoc, saveDocIf, type Doc, type DocMeta } from "@/lib/db";
 import { saveVersion } from "@/lib/docCollab";
 import { DocSaver, KEPT_LABEL, type DocCopy } from "@/lib/docSaver";
-import { closeDoc, spares } from "@/lib/openDoc";
+import { closeDoc, holdWords, spares } from "@/lib/openDoc";
 import type { RunAuth } from "@/lib/runner";
 import { BLOCK_INFO, BLOCK_KINDS, readBlock, type BlockKind, type BlockSpec } from "@/lib/blockTemplates";
 import { BlockDialog, useBlockKit } from "./BlockDialog";
@@ -157,7 +157,7 @@ export function PlainEditor({
           save: (d) => saveDoc(sb, doc.id, d),
           load: () => getDoc(sb, doc.id),
           keep: async (d) => void (await saveVersion(sb, { workspaceId, docId: doc.id, ...d, label: KEPT_LABEL, me: null })),
-          hold: (spare) => spares.hold(doc.id, spare),
+          hold: (spare) => holdWords(doc.id, spare),
         },
         doc.updated_at || null,
       ),
@@ -278,7 +278,7 @@ export function PlainEditor({
       timer.current = null;
       void write(editor);
     };
-    const hold = () => saver.unsaved && spares.hold(doc.id, { copy: copyOf(editor), since: saver.stamp });
+    const hold = () => saver.unsaved && holdWords(doc.id, { copy: copyOf(editor), since: saver.stamp });
     window.addEventListener("beforeunload", ask);
     window.addEventListener("pagehide", hold);
     return () => {

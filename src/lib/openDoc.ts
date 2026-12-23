@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getDoc, saveDocIf, type Doc } from "./db";
 import { saveVersion } from "./docCollab";
-import { KEPT_LABEL, reopen, SpareShelf } from "./docSaver";
+import { isOwn, KEPT_LABEL, reopen, SpareShelf, type Spare } from "./docSaver";
 import { whenCleared } from "./stash";
 
 /** The articles' words the database hasn't taken yet, held on this device until the article opens again. */
@@ -16,6 +16,11 @@ whenCleared(() => {
     // Storage blocked: nothing was kept there.
   }
 });
+
+/** Who opened each article here, so words held on a shared browser go back to them alone. */
+const openedBy = new Map<string, string>();
+/** Hold an open article's words on this device. */
+export const holdWords = (docId: string, spare: Spare) => spares.hold(docId, { ...spare, by: openedBy.get(docId) });
 
 const closing = new Map<string, Promise<void>>();
 type Opened = { doc: Doc; kept: boolean };
@@ -37,14 +42,18 @@ export function openDoc(sb: SupabaseClient, workspaceId: string, docId: string):
 
 async function load(sb: SupabaseClient, workspaceId: string, docId: string): Promise<Opened> {
   await closing.get(docId);
+  const me = (await sb.auth.getSession()).data.session?.user.id;
+  if (me) openedBy.set(docId, me);
+  const spare = spares.find(docId);
+  const own = !spare || isOwn(spare, me);
   const opened = await reopen<Doc>(
     {
       load: () => getDoc(sb, docId),
       saveIf: (d, since) => saveDocIf(sb, docId, d, since),
       keep: async (d) => void (await saveVersion(sb, { workspaceId, docId, ...d, label: KEPT_LABEL, me: null })),
     },
-    spares.find(docId),
+    own ? spare : null,
   );
-  spares.drop(docId);
+  if (own) spares.drop(docId);
   return opened;
 }
