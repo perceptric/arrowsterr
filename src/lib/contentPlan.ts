@@ -118,16 +118,13 @@ export const filterCount = (f: PlanFilter) => [f.cluster, f.assignee, f.status].
 
 // ─────────────── order and groups ───────────────
 
-/** What the orders read, so a piece in any shape can be sorted. */
-type Ordered = Pick<PlanItem, "rank" | "due_date" | "keyword">;
-
 /** Board order: rank, then due date, then name. */
-export function byRank(a: Ordered, b: Ordered) {
+export function byRank(a: PlanItem, b: PlanItem) {
   if (a.rank === b.rank) return byDue(a, b);
   return a.rank < b.rank ? -1 : 1;
 }
 /** Soonest due first; pieces with no date last. */
-export function byDue(a: Omit<Ordered, "rank">, b: Omit<Ordered, "rank">) {
+export function byDue(a: PlanItem, b: PlanItem) {
   if (a.due_date !== b.due_date) {
     if (!a.due_date) return 1;
     if (!b.due_date) return -1;
@@ -159,7 +156,7 @@ export function groupItems(items: PlanItem[], by: GroupBy, names: { clusters: Ma
 }
 
 /** The rank for a card dropped at `index` in a column (the column's cards without the moved one, in board order). */
-export function rankAt(column: Pick<PlanItem, "rank">[], index: number): string {
+export function rankAt(column: PlanItem[], index: number): string {
   const before = column[index - 1]?.rank ?? null;
   const after = column[index]?.rank ?? null;
   try {

@@ -6,9 +6,8 @@ import { attention, nextAction, PIECE_STATUSES, pieceStatus, type PieceAction, t
 import { slots } from "./research.ts";
 import type { WriteState } from "./writeFlow.ts";
 
-/** A piece with everything a card or a row draws: its shown status, why it needs attention and its next step.
- *  `action` is that next step, so the stored one (a new page or an update) is `job` here. */
-export type PlanPiece = Omit<PlanItem, "action"> & { job: PlanItem["action"]; shown: PieceStatus; needs: string | null; action: PieceAction | null; write: WriteState; image: string | null };
+/** A piece with everything a card or a row draws: its shown status, why it needs attention and its next step. */
+export type PlanPiece = PlanItem & { shown: PieceStatus; needs: string | null; next: PieceAction | null; write: WriteState; image: string | null };
 
 export type ListSort = "rank" | "volume" | "due";
 
@@ -33,10 +32,9 @@ const VERY_HARD_KD = 70;
 
 export const asPiece = (i: PlanItem, w: WriteState, image: string | null): PlanPiece => ({
   ...i,
-  job: i.action,
   shown: pieceStatus(i, w),
   needs: attention(i, w),
-  action: nextAction(i, w),
+  next: nextAction(i, w),
   write: w,
   image,
 });

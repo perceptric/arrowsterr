@@ -276,7 +276,7 @@ test("a cluster's tone comes from its id, never its order", () => {
 **Interfaces:**
 - Consumes: Task 1; `PlanItem`, `byRank` from `contentPlan.ts`; `slots` from `research.ts`.
 - Produces:
-  - `type PlanPiece = PlanItem & { shown: PieceStatus; needs: string | null; action: PieceAction | null; write: WriteState; image: string | null }`
+  - `type PlanPiece = PlanItem & { shown: PieceStatus; needs: string | null; next: PieceAction | null; write: WriteState; image: string | null }`
   - `asPiece(i: PlanItem, w: WriteState, image: string | null): PlanPiece`
   - `matches(p: PlanPiece, f: { q: string; cluster: string }, clusterName: (id: string | null) => string): boolean`
   - `boardColumns(pieces: PlanPiece[]): { status: PieceStatus; pieces: PlanPiece[] }[]` (rank order; Published by `published_at`, newest first)

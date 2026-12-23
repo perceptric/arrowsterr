@@ -88,14 +88,14 @@ test("columns are in rank order, and Published is newest first with undated ones
 
 test("a piece's shown status, attention and next step come from the piece rules", () => {
   const busy = piece("a", {}, { kind: "busy", label: "Writing" });
-  assert.deepEqual([busy.shown, busy.needs, busy.action], ["writing", null, null]);
+  assert.deepEqual([busy.shown, busy.needs, busy.next], ["writing", null, null]);
   const failed = piece("b", { status: "writing" }, { kind: "retry", target: "draft", error: "It stopped.", briefId: null });
-  assert.deepEqual([failed.shown, failed.needs, failed.action?.id], ["writing", "It stopped.", "retry"]);
+  assert.deepEqual([failed.shown, failed.needs, failed.next?.id], ["writing", "It stopped.", "retry"]);
 });
 
-test("the next step keeps the name action, and new or update stays as job", () => {
+test("the stored action stays, and the next step is next", () => {
   const p = piece("refresh", { action: "update" });
-  assert.deepEqual([p.job, p.action?.id], ["update", "write"]);
+  assert.deepEqual([p.action, p.next?.id], ["update", "write"]);
 });
 
 test("search looks at the keyword, the cluster name and the other keywords, without case", () => {
