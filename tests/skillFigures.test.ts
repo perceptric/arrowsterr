@@ -5,6 +5,7 @@ import * as stock from "@lucasmarkes/hairline";
 import * as sheet from "../src/lib/hairline/figures/sheet.ts";
 import * as solids from "../src/lib/hairline/figures/solids.ts";
 import * as things from "../src/lib/hairline/figures/things.ts";
+import * as visits from "../src/lib/hairline/figures/visits.ts";
 import { figureOf, OWN, SKILL_FIGURES, STOCK } from "../src/lib/skillFigures.ts";
 import { SYSTEM_SKILLS } from "../src/lib/skills/system.ts";
 
@@ -22,7 +23,7 @@ test("every Hairline figure in the list is one the package has", () => {
 });
 
 test("every figure of ours is drawn", () => {
-  const ours: Record<string, unknown> = { ...sheet, ...solids, ...things };
+  const ours: Record<string, unknown> = { ...sheet, ...solids, ...things, ...visits };
   assert.deepEqual(OWN.filter((n) => typeof ours[n] !== "function"), []);
 });
 

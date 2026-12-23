@@ -716,16 +716,23 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .aw-wiz__body .aw-input, .aw-wiz__body .aw-dropdown--field { min-height: 40px; font-size: 14px; }
 .aw-wiz__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 32px; }
 .aw-wiz__foot > .aw-btn { height: 40px; padding: 0 20px; font-size: 14px; }
+/* A moving figure with the brand beside it, or under it where the stage is tall. */
+.aw-stage__scene { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; margin: auto; padding: 0 16px; }
+.aw-stage__scene > .aw-fig { flex: 0 1 340px; }
+.aw-stage__scene > .aw-stage__card { flex: 0 1 240px; }
 @container (min-width: 720px) {
   .aw-wiz__main { flex-direction: row; gap: 8px; padding: 12px; overflow: hidden; }
   .aw-wiz__side { flex: 1; padding: clamp(24px, 9vh, 96px) 28px 48px; overflow: hidden auto; overscroll-behavior: contain; }
   .aw-wiz__main > .aw-stage { order: 0; flex: 1; height: auto; }
   .aw-wiz__main > .aw-stage > * { zoom: 1; }
+  .aw-stage__scene { flex-direction: column; gap: 8px; }
+  .aw-stage__scene > .aw-fig { flex: none; width: min(100%, 600px, 75vh); }
+  .aw-stage__scene > .aw-stage__card { flex: none; width: min(320px, 90%); }
   .aw-wiz__main--lg .aw-wiz__side { flex: 1.35; }
   .aw-wiz__main--wide .aw-wiz__side { flex: 1.8; }
 }
 /* The picture beside the question (WizardPictures.tsx), on the site's pale blue panel. */
-.aw-stage { display: flex; flex: 1; min-width: 0; overflow: hidden; border-radius: var(--r-xl); background: var(--mist); }
+.aw-stage { --fig-on: var(--mist); display: flex; flex: 1; min-width: 0; overflow: hidden; border-radius: var(--r-xl); background: var(--mist); }
 .aw-stage--live { flex-direction: column; overflow: auto; overscroll-behavior: contain; }
 .aw-stage__window { display: flex; flex: 1; flex-direction: column; align-self: stretch; width: 100%; min-width: 460px; min-height: 0; margin: 13% 0 0 11%; border: 1px solid var(--line); border-right: 0; border-bottom: 0; border-radius: var(--r-xl) 0 0 0; background: var(--panel); }
 .aw-stage__mid { display: flex; flex-direction: column; width: min(340px, 82%); margin: auto; }

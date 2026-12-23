@@ -21,6 +21,8 @@ Visitors opens on its setup until the tag is live. It's a setup page beside the 
 4. **The tag.** The line to copy with the steps for your builder, or a developer's email address to send it to.
 5. **Live check.** We look for the tag on your home page. Once it's found, the page listens for the first visit.
 
+Each step has its own moving picture, drawn with Hairline: the site's blocks rise, its pieces come together, the tag drops into the page (or slides out of an envelope for a developer), and visitors hop onto the site for the live check. Your brand sits on a card under it.
+
 Back on the first step leaves setup for the page underneath, which holds a button to open it again and the AI crawler report. Where you got to is kept in your browser, so you can close the page while a developer works on it and come back to the check. If we find the tag on the site in step 1, setup ends there.
 
 ## The company
@@ -81,6 +83,7 @@ A touch counts in full on its day and half as much every 14 days after, so an ac
 - `src/app/api/visitors/route.ts`: the page's data, the site key, reading the site for setup, the live tag check and the email to a developer.
 - `src/lib/siteLook.ts`: a site's name and builder, from its home page (pure).
 - `src/components/VisitorsSetup.tsx`: the setup, one question a step.
+- `src/lib/hairline/figures/visits.ts`: its five moving pictures.
 - `src/components/VisitorsPage.tsx`: Accounts, Visits and the panels.
 - `src/components/VisitorsOverview.tsx`: the pictures on top.
 - `src/components/Flag.tsx` and `public/flags/`: a country as its flag. The pictures are from country-flag-icons under the MIT license (`public/flags/LICENSE`), and load from our own server, so they look the same on Windows, Mac and phones.

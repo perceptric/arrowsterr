@@ -158,7 +158,7 @@ export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAut
             {error ? <ErrorNote error={error} /> : null}
             <Card>
               <EmptyScreen
-                figure="phone"
+                figure="visits"
                 title="Visitors"
                 fill={false}
                 action={

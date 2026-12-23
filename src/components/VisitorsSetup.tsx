@@ -15,7 +15,7 @@ import { Copy, PLATFORMS, snippetFor } from "./InstallGuide";
 import { NavIcon } from "./NavIcon";
 import { Button, buttonClass, favicon, Field, Input, toast } from "./ui";
 import { Choice, Permissions, Wizard } from "./Wizard";
-import { appMark, BrowserPicture, iconMark, LinkPicture } from "./WizardPictures";
+import { FigurePicture } from "./WizardPictures";
 
 export type Site = { domain: string; key: string; seen_at: string | null };
 export type Call = (body: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -195,7 +195,7 @@ export function VisitorsSetup({
     </p>
   ) : null;
   const page = { icon: "eye", name: "Set up Visitors", about: step === "site" ? undefined : site?.domain, step: STEP[step], of: STEPS, onClose };
-  const browser = <BrowserPicture url={typed || undefined} brand={shown} />;
+  const builderLogo = known ? builderMark(guide.id, 24) : undefined;
 
   if (step === "site")
     return (
@@ -203,7 +203,7 @@ export function VisitorsSetup({
         {...page}
         title="What's your website?"
         sub="See which companies visit, what they read and who fills in your forms."
-        stage={browser}
+        stage={<FigurePicture figure="site" brand={shown} end={look?.builder ? builderMark(look.builder, 24) : undefined} />}
         footer={
           <Button type="submit" form={FORM} variant="primary" disabled={!typed || busy}>
             {busy ? "Saving..." : "Continue"}
@@ -238,7 +238,7 @@ export function VisitorsSetup({
         onBack={() => go("site")}
         title="What is it built with?"
         sub={look?.builder ? `We found ${labelOf(look.builder)} on ${typed}. You can pick another.` : "You'll get the steps for the one you pick."}
-        stage={known ? <LinkPicture brand={shown} to={{ icon: appMark(BUILDER_LOGO[guide.id], guide.label), name: guide.label, line: "Site builder" }} /> : browser}
+        stage={<FigurePicture figure="build" brand={shown} end={builderLogo} />}
         footer={
           <Button variant="primary" disabled={!builder} onClick={() => go("who")}>
             Continue
@@ -260,7 +260,7 @@ export function VisitorsSetup({
         onBack={() => go("builder")}
         title="Who adds the tag?"
         sub="It's one line of code, and it takes about 5 minutes."
-        stage={who === "me" ? <LinkPicture brand={shown} to={{ icon: iconMark("code"), name: "Arrowsterr tag", line: "Added by you" }} /> : <LinkPicture brand={shown} to={{ icon: iconMark("send"), name: "Your developer", line: "Gets the tag by email" }} />}
+        stage={<FigurePicture figure={who === "me" ? "tag" : "mail"} brand={shown} end={builderLogo} />}
         footer={
           <Button variant="primary" onClick={() => go(who === "me" ? "tag" : "developer")}>
             Continue
@@ -283,7 +283,7 @@ export function VisitorsSetup({
         onBack={() => go("who")}
         title={`Add the tag to ${known ? guide.label : "your site"}`}
         sub={websiteId ? "Already have the Arrowsterr tag? Swap it for this one, so analytics and Visitors share one line." : undefined}
-        stage={<LinkPicture brand={shown} to={known ? { icon: appMark(BUILDER_LOGO[guide.id], guide.label), name: guide.label, line: "Arrowsterr tag" } : { icon: iconMark("code"), name: "Arrowsterr tag", line: "In your site's head" }} />}
+        stage={<FigurePicture figure="tag" brand={shown} end={builderLogo} />}
         footer={
           <Button variant="primary" onClick={toCheck}>
             I&apos;ve added it
@@ -309,7 +309,7 @@ export function VisitorsSetup({
         onBack={() => (sentTo ? setSentTo("") : go("who"))}
         title={sentTo ? "Your developer has the tag" : "What's your developer's email?"}
         sub={sentTo ? `We sent it to ${sentTo}. Come back here once they've added it.` : "We'll send them the tag, where it goes and a short note on what it does."}
-        stage={<LinkPicture brand={shown} state={sentTo ? "on" : "open"} to={{ icon: iconMark("send"), name: email.trim() || "Your developer", line: sentTo ? "Sent" : "Gets the tag by email" }} />}
+        stage={<FigurePicture figure="mail" brand={shown} line={sentTo ? `Sent to ${sentTo}` : email.trim() ? `To ${email.trim()}` : undefined} end={sentTo ? <NavIcon name="tick" /> : <NavIcon name="send" />} />}
         footer={
           sentTo ? (
             <Button variant="primary" onClick={toCheck}>
@@ -339,7 +339,7 @@ export function VisitorsSetup({
       onBack={() => go(who === "me" ? "tag" : "developer")}
       title="Is the tag live?"
       sub={`Once it's published, we'll find it on ${site?.domain}. Your first visitor shows up seconds after that.`}
-      stage={browser}
+      stage={<FigurePicture figure="visits" brand={shown} end={builderLogo} />}
       footer={
         <>
           <Button variant="primary" disabled={busy} onClick={() => void check()}>

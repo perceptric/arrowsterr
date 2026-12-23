@@ -10,7 +10,7 @@ import type { Figure as Draw, Mounted } from "@/lib/hairline/mount";
 /** The drawings load once, the first time one is about to be seen. */
 let loading: Promise<Record<string, Draw>> | null = null;
 const load = () =>
-  (loading ??= Promise.all([import("@lucasmarkes/hairline"), import("@/lib/hairline/figures/sheet"), import("@/lib/hairline/figures/solids"), import("@/lib/hairline/figures/things")]).then(
+  (loading ??= Promise.all([import("@lucasmarkes/hairline"), import("@/lib/hairline/figures/sheet"), import("@/lib/hairline/figures/solids"), import("@/lib/hairline/figures/things"), import("@/lib/hairline/figures/visits")]).then(
     ([stock, ...own]) => Object.assign({}, stock, ...own) as unknown as Record<string, Draw>,
   ));
 
