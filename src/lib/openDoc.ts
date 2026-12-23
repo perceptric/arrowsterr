@@ -4,19 +4,23 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getDoc, saveDocIf, type Doc } from "./db";
 import { saveVersion } from "./docCollab";
-import { KEPT_LABEL, reopen, type Spare } from "./docSaver";
-import { peek, putStash } from "./stash";
+import { KEPT_LABEL, reopen, SpareShelf } from "./docSaver";
+import { whenCleared } from "./stash";
 
-const spareKey = (docId: string) => `doc:${docId}:unsaved`;
+/** The articles' words the database hasn't taken yet, held on this device until the article opens again. */
+export const spares = new SpareShelf(() => localStorage);
+whenCleared(() => {
+  try {
+    spares.clear(Object.keys(localStorage));
+  } catch {
+    // Storage blocked: nothing was kept there.
+  }
+});
+
 const closing = new Map<string, Promise<void>>();
 type Opened = { doc: Doc; kept: boolean };
 /** One at a time for each article, so words held here are put back once. */
 const opening = new Map<string, Promise<Opened>>();
-
-/** Hold a copy of the article on this device until it opens again, or forget the one held. */
-export const holdSpare = (docId: string, spare: Spare | null) => {
-  if (spare || peek(spareKey(docId))) putStash(spareKey(docId), spare);
-};
 
 /** The editor closed, and `saving` is its last save. */
 export function closeDoc(docId: string, saving: Promise<void>) {
@@ -39,8 +43,8 @@ async function load(sb: SupabaseClient, workspaceId: string, docId: string): Pro
       saveIf: (d, since) => saveDocIf(sb, docId, d, since),
       keep: async (d) => void (await saveVersion(sb, { workspaceId, docId, ...d, label: KEPT_LABEL, me: null })),
     },
-    peek<Spare | null>(spareKey(docId)) ?? null,
+    spares.find(docId),
   );
-  holdSpare(docId, null);
+  spares.drop(docId);
   return opened;
 }
