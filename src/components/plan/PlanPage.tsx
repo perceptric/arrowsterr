@@ -6,8 +6,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { clusterTone } from "@/lib/covers";
-import type { PlanCluster } from "@/lib/contentPlanDb";
 import type { Site } from "@/lib/db";
+import type { PlanCluster } from "@/lib/planClusters";
 import { clusterShare, listGroups, matches, planCsv, type PlanPiece } from "@/lib/planView";
 import { setUrl, urlParams } from "@/lib/researchUrl";
 import type { RunAuth } from "@/lib/runner";
@@ -20,7 +20,7 @@ import type { Refresh } from "../research/EditorialCalendar";
 import { downloadCsv, type WriterAccess } from "../research/shared";
 import { Button, ErrorNote, IconButton, Seg, Thinking } from "../ui";
 import { useBrandSite } from "../writer/parts";
-import { ClusterPage } from "./ClusterPage";
+import { ClusterPage, UnsavedBrief } from "./ClusterPage";
 import { OPEN_TASK_EVENT, planViewKey, TASK_PARAM } from "./ContentPlanPage";
 import { PlanIcon, Ring, type PlanIconName } from "./parts";
 import { PlanBoard } from "./PlanBoard";
@@ -136,16 +136,19 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
         {clusterPage ? (
           <ClusterPage key={clusterPage.id} cluster={clusterPage} data={data} brandId={brandId} canEdit={editable} onBack={openCluster.close} onOpen={openPiece} />
         ) : (
-          <EmptyNote
-            figure="lockers"
-            action={
-              <Button size="sm" onClick={openCluster.close}>
-                Open Content plan
-              </Button>
-            }
-          >
-            This cluster was deleted.
-          </EmptyNote>
+          <>
+            <EmptyNote
+              figure="lockers"
+              action={
+                <Button size="sm" onClick={openCluster.close}>
+                  Open Content plan
+                </Button>
+              }
+            >
+              This cluster was deleted.
+            </EmptyNote>
+            <UnsavedBrief id={openCluster.id} />
+          </>
         )}
         {data.overlays}
       </div>

@@ -3,6 +3,8 @@
 //   /domain-research?q=momos.com/blog&scope=subfolder&db=us
 // So a search can be shared, bookmarked, opened in a new tab, and Back steps through searches.
 
+import { CONTENT_SLUGS } from "./contentRoutes.ts";
+
 const CODES: Record<string, string> = {
   "United States": "us",
   "United Kingdom": "uk",
@@ -35,6 +37,23 @@ export function withoutResearch(search: string) {
   const p = new URLSearchParams(search);
   for (const k of OURS) p.delete(k);
   return p.size ? `?${p}` : "";
+}
+
+/** What the Content plan can have open, kept in its address: a cluster or a piece. */
+const PLAN_OPEN = ["cluster", "item"];
+/** The address's query with nothing open on the Content plan. The same text when nothing was. */
+export function planClosed(search: string) {
+  const p = new URLSearchParams(search);
+  if (!PLAN_OPEN.some((k) => p.has(k))) return search;
+  for (const k of PLAN_OPEN) p.delete(k);
+  return p.size ? `?${p}` : "";
+}
+
+/** Where the menu's link to a page goes, or null to stay. The plan's own link closes what it has open; other pages stay as they are. */
+export function addressFor(at: { pathname: string; search: string }, path: string): string | null {
+  const search = at.pathname === CONTENT_SLUGS.plan ? planClosed(at.search) : at.search;
+  if (at.pathname === path && search === at.search) return null;
+  return path + withoutResearch(search);
 }
 
 /**

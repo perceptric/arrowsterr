@@ -4,7 +4,7 @@ import { EmptyScreen } from "./Figure";
 import { askConfirm, askText } from "@/components/Dialogs";
 import { identify, inWorkspace, resetAnalytics } from "@/lib/analytics";
 import { Dropdown, Pop, useAnchoredPop } from "./Pickers";
-import { withoutResearch } from "@/lib/researchUrl";
+import { addressFor, planClosed } from "@/lib/researchUrl";
 import { recordUndo } from "@/lib/undo";
 import { UndoKeys } from "./UndoKeys";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
@@ -363,7 +363,12 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
     window.dispatchEvent(new Event(NAVIGATE_EVENT));
     setPage(p);
     // A search belongs to the page it was made on, so it stays behind.
-    if (window.location.pathname !== SLUGS[p]) window.history.pushState(null, "", SLUGS[p] + withoutResearch(window.location.search));
+    const to = addressFor(window.location, SLUGS[p]);
+    if (!to) return;
+    const samePage = window.location.pathname === SLUGS[p];
+    window.history.pushState(null, "", to);
+    // The page is on screen already, so it has to hear that its address changed.
+    if (samePage) window.dispatchEvent(new PopStateEvent("popstate"));
   }, []);
   useEffect(() => {
     if (window.location.pathname !== SLUGS[page] && !onOnboarding()) window.history.replaceState(null, "", SLUGS[page] + window.location.search);
@@ -568,6 +573,18 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   useEffect(() => {
     if (ws && activeId) writeLocal(`arrowsterr.brand.${ws.id}`, activeId);
   }, [ws, activeId]);
+  // What the Content plan has open belongs to one brand, so another brand's plan opens closed. A link's first load keeps it.
+  const shownBrand = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeId || activeId === shownBrand.current) return;
+    const switched = shownBrand.current !== null;
+    shownBrand.current = activeId;
+    const { pathname, search } = window.location;
+    if (!switched || page !== "plan" || planClosed(search) === search) return;
+    window.history.replaceState(null, "", pathname + planClosed(search));
+    // While a brand is added the address is onboarding's, and the plan isn't on screen to hear it.
+    if (pathname === SLUGS.plan) window.dispatchEvent(new PopStateEvent("popstate"));
+  }, [activeId, page]);
 
   // Load a brand's run history: the chosen timeframe and the one before it, for the change numbers.
   // A longer timeframe loads more; a shorter one keeps what is already loaded.

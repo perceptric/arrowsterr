@@ -1229,6 +1229,8 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-plan-sections i.is-stopped { background: var(--neg); }
 .aw-plan-mark { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .aw-plan-mark__line { stroke: var(--panel); }
+/* The saved brief beside words typed over an older one. */
+.aw-plan-theirs { width: 100%; max-height: 160px; overflow-y: auto; padding: 8px 12px; border-radius: var(--r-md); background: var(--soft); color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 /* The List: one table, a group of rows for each cluster. */
 .aw-plan-list { --row: 48px; --row-y: 0px; width: 100%; }
 .aw-plan-list__col { border-bottom: 0; }

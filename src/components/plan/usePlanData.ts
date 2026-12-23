@@ -6,10 +6,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { byRank, memberName, type PlanItem } from "@/lib/contentPlan";
-import { listCovers, listParts, listPlan, listPlanClusters, inBatches, saveCluster as writeCluster, savePiece, StaleError, type PieceChange, type PlanCluster } from "@/lib/contentPlanDb";
+import { listCovers, listParts, listPlan, inBatches, savePiece, StaleError, type PieceChange } from "@/lib/contentPlanDb";
 import { addCalendarItems, deleteCalendarItems, listMembers, restoreCalendarItems, type Member, type Site } from "@/lib/db";
 import { errorText } from "@/lib/errors";
 import { canMove, statusUpdate, type PieceStatus } from "@/lib/piece";
+import { ClusterChanged, listPlanClusters, saveCluster as writeCluster, type PlanCluster } from "@/lib/planClusters";
 import { asPiece, bulkWrite, keywordLines, mergePoll, type DraftParts, type PlanPiece } from "@/lib/planView";
 import { ranksBefore } from "@/lib/rank";
 import type { RunAuth } from "@/lib/runner";
@@ -34,6 +35,8 @@ const DELETE_FREELY = 10;
 const ACT_PAUSE_MS = 600;
 
 type Writer = Map<string, { brief: BriefLite | null; draft: DraftLite | null }>;
+/** What the writer has made: its briefs and drafts by piece id, and the articles from outside it. */
+type Known = { writer: Writer; docs: Map<string, string> };
 /** `deleting` is the request once it's sent, true when the pieces are gone. `back` is the way back once someone asks. */
 type Deletion = { rows: PlanItem[]; timer: ReturnType<typeof setTimeout>; deleting: Promise<boolean> | null; back: Promise<void> | null };
 type ClusterChange = Partial<Pick<PlanCluster, "owner_id" | "launch_on" | "brief">>;
@@ -67,6 +70,12 @@ async function docsFromOutside(sb: SupabaseClient, items: PlanItem[], writer: Wr
   return new Map(found.flatMap((docs) => [...docs].map(([itemId, doc]) => [itemId, doc.id] as const)));
 }
 
+/** Where the writer stands on a piece. */
+function stateOf(i: PlanItem, { writer, docs }: Known): WriteState {
+  const w = writer.get(i.id);
+  return writeState({ item: i, brief: w?.brief ?? null, draft: w?.draft ?? null, docId: docs.get(i.id) });
+}
+
 export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }: { sb: SupabaseClient; auth: RunAuth; site: Site; brandId: string; canEdit: boolean; writer?: WriterAccess }) {
   const { workspaceId, token } = auth;
   const [items, setItems] = useState<PlanItem[] | null>(null);
@@ -98,12 +107,15 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
 
   const saving = useRef(new Map<string, Promise<PlanItem | null>>());
   const reads = useRef({ started: 0, shown: 0, slowAt: 0 });
-  const newestRead = useRef<Promise<void>>(Promise.resolve());
+  const newestRead = useRef<Promise<unknown>>(Promise.resolve());
+  // What the newest read said, there as soon as it ends and not only after the next render.
+  const known = useRef<Known>({ writer: new Map(), docs: new Map() });
 
+  /** Read the plan. A failed read keeps what's on screen and gives false. */
   const load = useCallback(
-    (everything: boolean) => {
+    (everything: boolean): Promise<boolean> => {
       const turn = ++reads.current.started;
-      const read = async () => {
+      const read = async (): Promise<boolean> => {
         const at = Date.now();
         const slow = everything || at - reads.current.slowAt >= SLOW_READS_MS;
         try {
@@ -117,10 +129,12 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
             slow ? listCovers(sb, site.id).catch(() => null) : null,
           ]);
           const outside = slow ? await docsFromOutside(sb, plan.items, states) : null;
-          if (turn < reads.current.shown) return; // a newer read is on screen already
+          if (turn < reads.current.shown) return true; // a newer read is on screen already
           reads.current.shown = turn;
           if (slow) reads.current.slowAt = at;
           const held = new Set(saving.current.keys());
+          rows.current = mergePoll(plan.items, rows.current, held);
+          known.current = { writer: states, docs: outside ?? known.current.docs };
           setItems((mine) => mergePoll(plan.items, mine ?? [], held));
           setMembers(team);
           setClusterRows(groups);
@@ -130,12 +144,15 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
           if (covers) setImages(covers);
           if (outside) setDocs(outside);
           setError(plan.ready ? null : new PlanNotReady());
+          return true;
         } catch (e) {
           setError((now: unknown) => (now instanceof PlanNotReady ? now : e));
+          return false;
         }
       };
-      newestRead.current = read();
-      return newestRead.current;
+      const reading = read();
+      newestRead.current = reading;
+      return reading;
     },
     [sb, site.id, workspaceId],
   );
@@ -156,30 +173,25 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     };
   }, [workspaceId, token, brandId, liveIds]);
 
-  const stateOf = useCallback(
-    (i: PlanItem) => {
-      const w = writer.get(i.id);
-      return writeState({ item: i, brief: w?.brief ?? null, draft: w?.draft ?? null, docId: docs.get(i.id) });
-    },
-    [writer, docs],
-  );
   const pieces = useMemo(() => {
     if (!items) return null;
     return items
       .filter((i) => !removed.has(i.id))
       .map((i): PlanPiece => {
-        const piece = asPiece(i, starting.has(i.id) ? STARTING : stateOf(i), images.get(i.id) ?? null, parts.get(i.id) ?? null);
+        const piece = asPiece(i, starting.has(i.id) ? STARTING : stateOf(i, { writer, docs }), images.get(i.id) ?? null, parts.get(i.id) ?? null);
         if (!editable) return { ...piece, next: null };
         const asksZippie = piece.next?.id === "retry" || (piece.next?.id === "write" && !piece.assignee_id);
         return noWriter && piece.next && asksZippie ? { ...piece, next: { ...piece.next, label: "Upgrade" } } : piece;
       });
-  }, [items, removed, starting, stateOf, images, parts, editable, noWriter]);
+  }, [items, removed, starting, writer, docs, images, parts, editable, noWriter]);
 
   // The pieces as they are now, for work that waits on a question or on other pieces.
-  const latest = useRef<{ pieces: PlanPiece[]; stateOf: (i: PlanItem) => WriteState }>({ pieces: [], stateOf });
+  const latest = useRef<{ pieces: PlanPiece[]; removed: Set<string> }>({ pieces: [], removed });
   useEffect(() => {
-    latest.current = { pieces: pieces ?? [], stateOf };
+    latest.current = { pieces: pieces ?? [], removed };
   });
+  /** These pieces as the newest read has them. One can show as starting here, so this gives what the writer itself says. */
+  const asRead = (ids: string[]) => rows.current.filter((i) => ids.includes(i.id) && !latest.current.removed.has(i.id)).map((i) => asPiece(i, stateOf(i, known.current), null));
 
   /** The clusters with the changes made here, which a read that started before their save doesn't have yet. */
   const clusters = useMemo(
@@ -233,19 +245,21 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   }
 
   const clusterSaves = useRef<{ made: number; last: Promise<unknown> }>({ made: 0, last: Promise.resolve() });
-  /** Save a change to a cluster and show it at once. A refused one says why, goes back and gives false. */
-  async function saveCluster(c: PlanCluster, change: ClusterChange): Promise<boolean> {
+  /** Save a change to a cluster and show it at once. A refused one says why, goes back and gives false. A brief names the
+   *  one it started `from`, so it's refused when someone saved another since. */
+  async function saveCluster(c: PlanCluster, change: ClusterChange, from?: string | null): Promise<boolean> {
     if (!editable) return false;
     const key = ++clusterSaves.current.made;
     setClusterEdits((edits) => [...edits, { key, id: c.id, change, until: Infinity }]);
     // One at a time, so the last change made is the last one saved.
-    const write = clusterSaves.current.last.then(() => writeCluster(sb, c.id, change));
+    const write = clusterSaves.current.last.then(() => writeCluster(sb, c.id, change, from));
     clusterSaves.current.last = write.catch(() => {});
     try {
       await write;
     } catch (e) {
       setClusterEdits((edits) => edits.filter((x) => x.key !== key));
       toast(`Your change to "${c.name}" wasn't saved. ${errorText(e)}`, "error");
+      if (e instanceof ClusterChanged) void load(false);
       return false;
     }
     const until = reads.current.started + 1;
@@ -260,14 +274,29 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     if (actions.error) toast(actions.error, "error");
   }, [actions.error]);
 
+  /** Read the plan before the writer starts, so it never goes by an old screen. False, with the reason said, when that failed. */
+  async function readFirst(everything: boolean): Promise<boolean> {
+    const read = await load(everything);
+    if (!read) toast("The plan couldn't be checked, so nothing started. Try again.", "error");
+    return read;
+  }
+
   /** Hand the piece to Zippie. It moves to Writing at once, and back if the writer refuses. */
   async function startWriting(p: PlanPiece, change: PieceChange) {
     // Never over a teammate, even one who took the piece since this card was drawn.
     if (p.assignee_id || rows.current.find((i) => i.id === p.id)?.assignee_id) return;
     setStarting((s) => new Set([...s, p.id]));
     try {
-      if (Object.keys(change).length && !(await save(p, change))) return;
-      await actions.act(p, p.write);
+      let now = p;
+      // Once the writer has worked on a piece, starting again can write over a draft that this screen hasn't seen finish.
+      if (p.write.kind !== "outline") {
+        if (!(await readFirst(false))) return;
+        const free = bulkWrite(asRead([p.id])).start;
+        if (!free.length) return toast("That piece changed, so its draft didn't start.", "error");
+        now = free[0];
+      }
+      if (Object.keys(change).length && !(await save(now, change))) return;
+      await actions.act(now, now.write);
       await newestRead.current;
     } finally {
       setStarting((s) => without(s, [p.id]));
@@ -302,14 +331,13 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     await run(p);
   }
 
-  /** Check a piece again just before its turn, and put Zippie on it. A save is refused when a teammate has taken it since. */
-  async function claim(id: string): Promise<boolean> {
-    const now = latest.current.pieces.find((p) => p.id === id);
-    // It shows as starting here, so read what the writer itself says.
-    const free = now && bulkWrite([asPiece(now, latest.current.stateOf(now), null)]).start.length > 0;
-    if (free && (await save(now, { assigned_zippie: true }))) return true;
+  /** Check a piece again just before its turn, put Zippie on it and give where the writer stands on it. Null passes it
+   *  over. The save is refused when a teammate has taken it since. */
+  async function claim(id: string): Promise<WriteState | null> {
+    const [now] = bulkWrite(asRead([id])).start;
+    if (now && (await save(now, { assigned_zippie: true }))) return now.write;
     setStarting((s) => without(s, [id]));
-    return false;
+    return null;
   }
 
   async function startMany(start: PlanPiece[]) {
@@ -338,11 +366,17 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     const about = { icon: "board", kind: "Content plan", name: some(start.length) };
     if (!(await askConfirm({ title: "Write drafts", text: left ? `${drafts} ${left} left out: ${why}.` : drafts, action: "Write", danger: false, about }))) return false;
     actedAt.current = Date.now();
-    // A piece can change while the question is open, so only those that can still start do.
-    const agreed = new Set(start.map((p) => p.id));
-    const still = bulkWrite(latest.current.pieces.filter((p) => agreed.has(p.id))).start;
-    if (!still.length) toast("Those pieces changed, so no drafts started", "error");
-    else void startMany(still);
+    const agreed = start.map((p) => p.id);
+    setStarting((s) => new Set([...s, ...agreed]));
+    // A piece can change while the question is open, or before it on an old screen, so only those that can still start do.
+    const read = await readFirst(true);
+    const fresh = bulkWrite(read ? asRead(agreed) : []);
+    const going = fresh.start.map((p) => p.id);
+    setStarting((s) => without(s, agreed.filter((id) => !going.includes(id))));
+    if (!read) return false;
+    if (!going.length) toast("Those pieces changed, so no drafts started.", "error");
+    else if (fresh.left) toast(`${fresh.left} more left out: ${fresh.why}.`);
+    if (going.length) void startMany(fresh.start);
     return true;
   }
 

@@ -20,7 +20,8 @@ import {
   type PlanItem,
   type PlanView,
 } from "@/lib/contentPlan";
-import { addView, listPlan, listPlanClusters, listViews, removeView, saveCluster, savePiece, StaleError, type PieceChange, type PlanCluster, type SavedView } from "@/lib/contentPlanDb";
+import { addView, listPlan, listViews, removeView, savePiece, StaleError, type PieceChange, type SavedView } from "@/lib/contentPlanDb";
+import { listPlanClusters, saveCluster, type PlanCluster } from "@/lib/planClusters";
 import { addCalendarItems, listMembers, type Member, type Site } from "@/lib/db";
 import { errorText } from "@/lib/errors";
 import type { RunAuth } from "@/lib/runner";

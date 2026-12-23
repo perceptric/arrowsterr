@@ -163,9 +163,9 @@ export function useWriteActions({
 
   /**
    * Write draft for several pieces from the bulk bar, one after the other. Pieces already written or being written are
-   * left alone. `ready` runs just before each piece's turn, and a false one is passed over.
+   * left alone. `ready` runs just before each piece's turn and gives its state as it is then, or null to pass it over.
    */
-  async function actMany(list: { piece: Piece; state: WriteState }[], ready?: (p: Piece) => Promise<boolean>) {
+  async function actMany(list: { piece: Piece; state: WriteState }[], ready?: (p: Piece) => Promise<WriteState | null>) {
     if (!canEdit) return;
     if (onUpgrade) return onUpgrade();
     setError("");
@@ -173,9 +173,10 @@ export function useWriteActions({
     const todo = list.filter(({ state: s }) => s.kind === "outline" || s.kind === "draft" || s.kind === "review" || s.kind === "retry");
     const failed = new Map<string, string[]>();
     for (const { piece } of todo) mark(piece.id, true);
-    for (const { piece, state: s } of todo) {
+    for (const { piece, state } of todo) {
       try {
-        if (ready && !(await ready(piece))) continue;
+        const s = ready ? await ready(piece) : state;
+        if (!s) continue;
         if (s.kind === "outline" || (s.kind === "retry" && s.target === "outline")) await writeOutline(piece);
         else if ((s.kind === "draft" || s.kind === "review" || s.kind === "retry") && s.briefId) await post(auth, "/api/agentic-writer", { action: "draft", briefId: s.briefId });
       } catch (e) {
