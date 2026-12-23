@@ -2,6 +2,7 @@
 // read: when someone else saved first, no row matches and the screen asks to reload.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { allRows } from "./allRows";
 import { asPlanItem, type Activity, type PlanItem } from "./contentPlan";
 import { CAL_COLS, type CalendarItem } from "./db";
 import { fail, missing } from "./planClusters";
@@ -13,19 +14,19 @@ const CLUSTER_COLS = "cluster_id, cluster_role, score, level";
 
 /** Every piece on the site, with its task fields. `ready` is false before 109 has run (no task fields yet). */
 export async function listPlan(sb: SupabaseClient, siteId: string): Promise<{ items: PlanItem[]; ready: boolean }> {
-  const full = await sb.from("calendar_items").select(`${CAL_COLS}, ${CLUSTER_COLS}, ${PLAN_COLS}`).eq("site_id", siteId).order("created_at");
-  if (!full.error) return { items: ((full.data ?? []) as unknown as PlanItem[]).map(asPlanItem), ready: true };
+  const full = await allRows((from, to) => sb.from("calendar_items").select(`${CAL_COLS}, ${CLUSTER_COLS}, ${PLAN_COLS}`).eq("site_id", siteId).order("created_at").order("id").range(from, to));
+  if (!full.error) return { items: (full.data as PlanItem[]).map(asPlanItem), ready: true };
   if (!missing(full.error)) fail(full.error);
-  const old = await sb.from("calendar_items").select(CAL_COLS).eq("site_id", siteId).order("created_at");
+  const old = await allRows((from, to) => sb.from("calendar_items").select(CAL_COLS).eq("site_id", siteId).order("created_at").order("id").range(from, to));
   fail(old.error);
-  return { items: ((old.data ?? []) as unknown as CalendarItem[]).map(asPlanItem), ready: false };
+  return { items: (old.data as CalendarItem[]).map(asPlanItem), ready: false };
 }
 
 /** Each piece's featured image, by piece id, without the articles themselves. */
 export async function listCovers(sb: SupabaseClient, siteId: string): Promise<Map<string, string>> {
-  const res = await sb.from("docs").select("calendar_item_id, image:meta->>image").eq("site_id", siteId).not("calendar_item_id", "is", null).not("meta->>image", "is", null);
+  const res = await allRows((from, to) => sb.from("docs").select("calendar_item_id, image:meta->>image").eq("site_id", siteId).not("calendar_item_id", "is", null).not("meta->>image", "is", null).order("id").range(from, to));
   fail(res.error);
-  const rows = (res.data ?? []) as unknown as { calendar_item_id: string; image: string }[];
+  const rows = res.data as { calendar_item_id: string; image: string }[];
   return new Map(rows.filter((r) => r.image).map((r) => [r.calendar_item_id, r.image]));
 }
 

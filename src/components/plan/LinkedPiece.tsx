@@ -123,7 +123,7 @@ export function LinkedPiece({ sb, auth, site, brandId, canEdit, onBrand, childre
   if (state.kind === "gone")
     return (
       <EmptyNote figure="lockers" action={openPlan}>
-        This piece isn&apos;t here any more. It may have been deleted.
+        This piece isn&apos;t here. It may have been deleted, or it may be in another workspace.
       </EmptyNote>
     );
   if (state.kind === "doc") return <LoneDoc key={state.id} sb={sb} auth={auth} site={site} brandId={brandId} id={state.id} canEdit={canEdit} onBack={close} />;

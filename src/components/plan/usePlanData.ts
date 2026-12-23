@@ -82,9 +82,10 @@ function keptWhy(errors: unknown[], kept: number): string {
 
 const without = (set: Set<string>, ids: string[]) => new Set([...set].filter((id) => !ids.includes(id)));
 
-/** The articles of pieces the writer knows nothing about: uploads, Google Docs and your AI's drafts. */
+/** The articles the writer didn't make: written by hand, uploads, Google Docs and your AI's drafts. A piece whose own
+ *  draft stopped can have one too. */
 async function docsFromOutside(sb: SupabaseClient, items: PlanItem[], writer: Writer): Promise<Map<string, string>> {
-  const ids = items.filter((i) => i.status !== "published" && !writer.has(i.id)).map((i) => i.id);
+  const ids = items.filter((i) => i.status !== "published" && writer.get(i.id)?.draft?.status !== "ready").map((i) => i.id);
   const found = await inBatches(ids, (batch) => docsForItems(sb, batch));
   return new Map(found.flatMap((docs) => [...docs].map(([itemId, doc]) => [itemId, doc.id] as const)));
 }
@@ -342,8 +343,8 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   }, [actions.error]);
 
   /** Read the plan before the writer starts, so it never goes by an old screen. False, with the reason said, when that failed. */
-  async function readFirst(everything: boolean): Promise<boolean> {
-    const read = await load(everything);
+  async function readFirst(): Promise<boolean> {
+    const read = await load(true);
     if (!read) toast("The plan couldn't be checked, so nothing started. Try again.", "error");
     return read;
   }
@@ -354,14 +355,11 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     if (p.assignee_id || rows.current.find((i) => i.id === p.id)?.assignee_id) return;
     setStarting((s) => new Set([...s, p.id]));
     try {
-      let now = p;
-      // Once the writer has worked on a piece, starting again can write over a draft that this screen hasn't seen finish.
-      if (p.write.kind !== "outline") {
-        if (!(await readFirst(false))) return;
-        const free = bulkWrite(asRead([p.id])).start;
-        if (!free.length) return toast("That piece changed, so its draft didn't start.", "error");
-        now = free[0];
-      }
+      // Someone may have written the piece's article, or a draft may have finished, since this screen last read the plan.
+      if (!(await readFirst())) return;
+      const free = bulkWrite(asRead([p.id])).start;
+      if (!free.length) return toast("That piece changed, so its draft didn't start.", "error");
+      const now = free[0];
       if (Object.keys(change).length && !(await save(now, change))) return;
       await actions.act(now, now.write);
       await newestRead.current;
@@ -440,7 +438,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     const agreed = start.map((p) => p.id);
     setStarting((s) => new Set([...s, ...agreed]));
     // A piece can change while the question is open, or before it on an old screen, so only those that can still start do.
-    const read = await readFirst(true);
+    const read = await readFirst();
     const fresh = bulkWrite(read ? asRead(agreed) : []);
     const going = fresh.start.map((p) => p.id);
     setStarting((s) => without(s, agreed.filter((id) => !going.includes(id))));

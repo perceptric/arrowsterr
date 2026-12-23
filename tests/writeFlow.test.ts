@@ -105,3 +105,15 @@ test("a piece whose doc came from outside offers Publish, and the writer's own w
   assert.deepEqual(writeState({ item, brief: brief("generating", "research"), draft: null, docId: "doc9" }), { kind: "busy", label: "Researching" });
   assert.equal(writeState({ item: { status: "published", url: "https://x.com/a" }, brief: null, draft: null, docId: "doc9" }).kind, "view");
 });
+
+test("an article someone wrote by hand is published, even after the writer's own draft stopped", () => {
+  const own = { kind: "publish", docId: "doc9", draftId: null, briefId: null };
+  assert.deepEqual(writeState({ item, brief: brief("approved"), draft: draft("failed", "sections", null, "No reply"), docId: "doc9" }), own);
+  assert.deepEqual(writeState({ item, brief: brief("failed", "research", "No pages"), draft: null, docId: "doc9" }), own);
+  assert.deepEqual(writeState({ item, brief: brief("ready"), draft: null, docId: "doc9" }), own);
+  // The writer's own article, from a draft that failed while it was being written again, still offers Try again.
+  assert.equal(writeState({ item, brief: brief("approved"), draft: draft("failed", "sections", "d1", "No reply"), docId: "d1" }).kind, "retry");
+  // A new draft on its way, or one that's done, comes first.
+  assert.equal(writeState({ item, brief: brief("approved"), draft: draft("generating", "sections", null), docId: "doc9" }).kind, "busy");
+  assert.deepEqual(writeState({ item, brief: brief("approved"), draft: draft("ready"), docId: "doc9" }), { kind: "publish", docId: "d1", draftId: "dr1", briefId: "b1" });
+});
