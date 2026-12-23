@@ -5,7 +5,9 @@
 // screen readers, never clickable, and nothing in them is made up (docs/brand.md, Setup pages).
 
 import { useShownBrand, type ShownBrand } from "@/lib/shownBrand";
+import type { FigureName } from "@/lib/skillFigures";
 import { BrandLogo } from "./BrandLogo";
+import { Figure } from "./Figure";
 import { NavIcon } from "./NavIcon";
 import { favicon } from "./ui";
 
@@ -83,6 +85,25 @@ export function LinkPicture({ to, state = "open", brand }: { to: Row; state?: "o
       <Line state={state} />
       <StageCard {...to} tone={state === "off" ? "neg" : undefined} />
     </Middle>
+  );
+}
+
+/** A moving figure of this step with the brand under it, and at the card's end what it's being joined to. */
+export function FigurePicture({ figure, line, end, brand }: { figure: FigureName; line?: string; end?: React.ReactNode; brand?: ShownBrand }) {
+  const shown = useShownBrand();
+  const b = brand ?? shown;
+  return (
+    <div className="aw-stage__scene">
+      <Figure key={figure} name={figure} play />
+      <div className="aw-stage__card">
+        <Mark brand={b} />
+        <span className="aw-stage__words">
+          {b.name ? <b>{b.name}</b> : <Bar w="120px" h={12} dark />}
+          {line || b.domain ? <span>{line || b.domain}</span> : <Bar w="84px" />}
+        </span>
+        {end ? <span className="aw-stage__mark aw-stage__mark--sm">{end}</span> : null}
+      </div>
+    </div>
   );
 }
 

@@ -2,6 +2,7 @@ import { esc, sendEmail, emailReady } from "@/lib/email";
 import { errorResponse } from "@/lib/errorsServer";
 import { safeFetch } from "@/lib/safeFetch";
 import { adminClient, requireRole } from "@/lib/serverAuth";
+import { siteLook } from "@/lib/siteLook";
 import { VISIT_CAP } from "@/lib/visitorAccounts";
 import { cleanDomain, hasTag, Limiter, SHOWN_DAYS, trackerTag } from "@/lib/visits";
 import { forgetSites } from "@/lib/visitsServer";
@@ -9,11 +10,14 @@ import { forgetSites } from "@/lib/visitsServer";
 // Visibility › Visitors for one brand (docs/visitors.md):
 //   feed: the brand's site and its visits from the last 30 days (members, through row security).
 //   site: make the site's key, or move it to a new domain (editors). The key goes in the tag's data-site.
+//   look: read a site's home page for its name, what it's built with and whether the tag is there (editors).
 //   check: read the live home page and look for the tag with this key.
 //   developer: email the tag and where it goes to someone who can add it (editors, 3 a minute each).
 
 type SiteRow = { domain: string; key: string; seen_at: string | null };
 const perPerson = new Limiter(3);
+/** Sites one person may have read in a minute, as each one typed in setup is a page we open. */
+const looks = new Limiter(20);
 const appOrigin = () => process.env.APP_URL?.trim().replace(/\/+$/, "") || "https://app.arrowsterr.com";
 const EMAIL = /^[^@\s"'<>,;]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
 
@@ -47,6 +51,15 @@ export async function POST(request: Request) {
     }
 
     const s = await site();
+
+    if (action === "look") {
+      const domain = cleanDomain(body.domain);
+      if (!domain) return Response.json({ error: "Enter your site's domain, like acme.com." }, { status: 400 });
+      if (!looks.take(auth.userId)) return Response.json({ error: "Too many sites in a minute. Try again shortly." }, { status: 429 });
+      const page = await safeFetch(`https://${domain}/`, { timeout: 10_000, maxBytes: 2_000_000 });
+      if (!page.ok) return Response.json({ error: `We couldn't open ${domain} (${page.error ?? page.status}).` }, { status: 422 });
+      return Response.json({ ...siteLook(page.body, page.url), found: s?.domain === domain && hasTag(page.body, s.key) });
+    }
 
     if (action === "check") {
       if (!s) return Response.json({ found: false });
