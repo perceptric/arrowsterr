@@ -55,7 +55,7 @@ import { CompetitorsPage } from "./CompetitorsPage";
 import { MembersPage } from "./MembersPage";
 import { MorePlans } from "./Locked";
 import { NavIcon } from "./NavIcon";
-import { isBrandTab, SettingsPage, SettingsPages, SETTINGS_GROUPS, SETTINGS_TABS, type SettingsTab } from "./SettingsPage";
+import { isBrandTab, SettingsPage, SettingsPages, SETTINGS_TABS, type SettingsTab } from "./SettingsPage";
 import { BrandSettings } from "./BrandSettings";
 import { CmsSettings } from "./CmsSettings";
 import { NotificationSettings, ProfileSettings, SecuritySettings } from "./AccountSettings";
@@ -1205,7 +1205,7 @@ type Section = (typeof NAV)[number];
 const inSection = (g: Section, page: Page) => g.items.some((i) => i.id === page || Boolean(i.also?.includes(page)));
 
 const ZIPPIE_ITEM: Section["items"][number] = { id: "zippie", label: "Zippie", icon: "voice", also: ["skills", "knowledge", "automations"] };
-const SETTINGS_SECTION: Section = { group: "Settings", icon: "gear", items: SETTINGS_TABS };
+const SETTINGS_ITEM: Section["items"][number] = { id: "settings", label: "Settings", icon: "gear", also: SETTINGS_TABS.map((t) => t.id) };
 
 /** What the sidebar, the rail and the phone bar all read. */
 type ShellProps = {
@@ -1405,7 +1405,7 @@ function Rail(p: ShellProps) {
       ))}
       <span className="flex-1" />
       <Inbox sb={p.sb} workspaceId={p.ws.id} onOpen={() => p.onPage("plan")} rail />
-      <RailSection section={SETTINGS_SECTION} page={p.page} onPage={p.onPage} />
+      {item("gear", "Settings", isSettings(p.page), () => p.onPage("settings"))}
       <MorePlans plan={p.plan} onOpen={() => p.onPage("billing")} />
       <TasksRing plan={p.plan} onOpen={() => p.onPage("billing")} />
       <WorkspaceMenu {...p} />
@@ -1431,12 +1431,11 @@ function SectionTree({ section, on, open, pro = false, onToggle, children }: { s
   );
 }
 
-/** The one sidebar: the workspace, then each section with its pages in a dropdown under its name. */
+/** The sidebar: the workspace, then each section with its pages in a dropdown under its name. Settings' pages have their own list beside it (SettingsPages). */
 function Sidebar(p: ShellProps) {
   const [closed, setClosed] = useState<string[]>([]);
   const toggle = (group: string) => setClosed((c) => (c.includes(group) ? c.filter((g) => g !== group) : [...c, group]));
-  const settings = isSettings(p.page);
-  // The open page stays in sight in a long list, like Settings.
+  // The open page stays in sight in a long list.
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "center" });
@@ -1463,25 +1462,7 @@ function Sidebar(p: ShellProps) {
           );
         })}
         <span className="flex-1" />
-        <SectionTree
-          section={SETTINGS_SECTION}
-          on={settings}
-          open={settings && !closed.includes("Settings")}
-          onToggle={() => {
-            if (settings) return toggle("Settings");
-            setClosed((c) => c.filter((g) => g !== "Settings"));
-            p.onPage("settings");
-          }}
-        >
-          {SETTINGS_GROUPS.map((g) => (
-            <div key={g.label} className="aw-side__group">
-              <span className="aw-side__label">{g.label}</span>
-              {g.tabs.map((t) => (
-                <PageLink key={t.id} item={t} page={p.page} onPage={p.onPage} />
-              ))}
-            </div>
-          ))}
-        </SectionTree>
+        <PageLink item={SETTINGS_ITEM} page={p.page} onPage={p.onPage} />
       </div>
       <MorePlans plan={p.plan} onOpen={() => p.onPage("billing")} wide />
       <TasksRing plan={p.plan} onOpen={() => p.onPage("billing")} wide />
