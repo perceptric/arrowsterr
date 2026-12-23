@@ -83,6 +83,7 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
 
   const waiting = data.error instanceof PlanNotReady;
   const editable = canEdit && !waiting;
+  if (adding && !editable) setAdding(false);
   const screen = SCREENS.some((s) => s.id === lastScreen) ? lastScreen : SCREENS[0].id;
   const used = data.clusters.filter((c) => clusterShare(data.pieces!, c.id).all > 0);
   // A cluster that has gone since the last visit filters nothing.
@@ -102,7 +103,7 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="aw-h2">Content plan</h2>
+        <h1 className="aw-h2">Content plan</h1>
         {empty ? null : (
           <div className="flex items-center gap-2 max-md:w-full">
             <label className="aw-plan-search max-md:flex-1">

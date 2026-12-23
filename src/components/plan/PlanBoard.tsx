@@ -4,7 +4,7 @@
 
 import { Fragment, useState } from "react";
 import { isoDay, rankAt } from "@/lib/contentPlan";
-import { canMove, PIECE_STATUSES, type PieceStatus } from "@/lib/piece";
+import { canMove, PIECE_STATUSES, writerStopped, type PieceStatus } from "@/lib/piece";
 import { BOARD_PAGE, boardColumns, type PlanPiece } from "@/lib/planView";
 import { Button, Spark } from "../ui";
 import { AddPiece } from "./AddPiece";
@@ -167,6 +167,8 @@ function Card({
   onDragOver: (e: React.DragEvent<HTMLElement>) => void;
 }) {
   const small = p.shown === "planned";
+  // A planned piece keeps its next step out of sight until it's pointed at, unless it needs attention.
+  const waits = small && p.needs === null;
   const live = p.shown === "published";
   // A live piece shows the day it went out.
   const date = live && p.published_at ? isoDay(new Date(p.published_at)) : p.due_date;
@@ -198,7 +200,8 @@ function Card({
       <Cover item={{ id: p.id, cover: p.cover, cluster_id: p.cluster_id ?? null }} image={p.image} size={small ? "thumb" : "card"} />
       {p.shown === "writing" ? <Progress piece={p} /> : null}
       <div className="aw-plan-card__body">
-        <button type="button" className="aw-plan-card__title" title={p.keyword} onClick={onOpen}>
+        {/* A double click on the next step can land here once that card has moved away. Its second click opens nothing. */}
+        <button type="button" className="aw-plan-card__title" title={p.keyword} onClick={(e) => e.detail <= 1 && onOpen()}>
           {p.keyword}
         </button>
         {live && clicks ? (
@@ -214,18 +217,18 @@ function Card({
           {numbers}
           <span className="aw-plan-card__end">
             <OwnerMark piece={p} people={people} />
-            {small ? null : action}
+            {waits ? null : action}
           </span>
         </span>
       </div>
-      {small && action ? <span className="aw-plan-card__hover">{action}</span> : null}
+      {waits && action ? <span className="aw-plan-card__hover">{action}</span> : null}
     </article>
   );
 }
 
 /** How far the draft is. Before its outline there are no sections to count, so one bar stands for all of it. */
 function Progress({ piece: p }: { piece: PlanPiece }) {
-  const stopped = p.write.kind === "retry";
+  const stopped = writerStopped(p, p.write);
   if (!stopped && p.write.kind !== "busy") return null;
   const { total, done } = p.parts?.total ? p.parts : { total: 1, done: 0 };
   return <Sections total={total} done={done} stopped={stopped} />;

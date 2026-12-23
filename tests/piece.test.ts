@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { attention, canMove, nextAction, PIECE_STATUSES, pieceStatus, PLAN_WORDS, planQuery, planWord, readStatus, statusChange, statusUpdate, storedStatus, taskWord, type PieceLike } from "../src/lib/piece.ts";
+import { attention, canMove, nextAction, PIECE_STATUSES, pieceStatus, PLAN_WORDS, planQuery, planWord, readStatus, statusChange, statusUpdate, storedStatus, taskWord, writerStopped, type PieceLike } from "../src/lib/piece.ts";
 import type { WriteState } from "../src/lib/writeFlow.ts";
 
 const p = (x: Partial<PieceLike> = {}): PieceLike => ({ status: "planned", url: null, task_status: "todo", assignee_id: null, assigned_zippie: false, blocked_note: null, ...x });
@@ -25,6 +25,18 @@ test("a stopped draft needs attention, with its reason", () => {
   assert.equal(attention(p({ task_status: "blocked", blocked_note: "Waiting on legal" }), none), "Waiting on legal");
   assert.equal(attention(p({ task_status: "blocked" }), none), "This piece is blocked.");
   assert.equal(attention(p({ status: "published", task_status: "done" }), failed), null);
+});
+test("a teammate's piece never offers Zippie's stopped draft again", () => {
+  const theirs = (x: Partial<PieceLike> = {}) => p({ assignee_id: "u", ...x });
+  const seen = (x: PieceLike) => [attention(x, failed), nextAction(x, failed)?.label ?? null];
+  assert.deepEqual(seen(theirs()), [null, "Write"]);
+  assert.deepEqual(seen(theirs({ status: "writing" })), [null, "Mark ready"]);
+  assert.deepEqual(seen(theirs({ status: "review" })), [null, "Add live link"]);
+  // Blocked still counts, with its own reason.
+  assert.deepEqual(seen(theirs({ status: "writing", task_status: "blocked", blocked_note: "Waiting on legal" })), ["Waiting on legal", "Mark fixed"]);
+  assert.equal(writerStopped(theirs(), failed), false);
+  assert.equal(writerStopped(p({ assigned_zippie: true }), failed), true);
+  assert.equal(nextAction(theirs(), { kind: "review", briefId: "b" })?.label, "Review outline");
 });
 test("one next action for each piece", () => {
   const label = (x: PieceLike, w: WriteState) => nextAction(x, w)?.label ?? null;

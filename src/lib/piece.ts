@@ -44,16 +44,19 @@ export function pieceStatus(p: PieceLike, w: WriteState): PieceStatus {
   return stored && stored !== "attention" ? stored : "planned";
 }
 
+/** Whether Zippie's draft stopped and can be tried again. Once a teammate has the piece, that draft no longer counts. */
+export const writerStopped = (p: PieceLike, w: WriteState) => w.kind === "retry" && p.assignee_id === null;
+
 /** Why the piece needs attention, or null when it doesn't. */
 export function attention(p: PieceLike, w: WriteState): string | null {
   if (p.status === "published") return null;
-  if (w.kind === "retry") return w.error;
+  if (w.kind === "retry" && writerStopped(p, w)) return w.error;
   return p.task_status === "blocked" ? p.blocked_note || "This piece is blocked." : null;
 }
 
 /** The piece's one next step, or null when there is nothing to do. */
 export function nextAction(p: PieceLike, w: WriteState): PieceAction | null {
-  if (attention(p, w) !== null) return w.kind === "retry" ? { id: "retry", label: "Try again" } : { id: "resolve", label: "Mark fixed" };
+  if (attention(p, w) !== null) return writerStopped(p, w) ? { id: "retry", label: "Try again" } : { id: "resolve", label: "Mark fixed" };
   if (w.kind === "busy") return null;
   const status = pieceStatus(p, w);
   if (status === "published") return null;

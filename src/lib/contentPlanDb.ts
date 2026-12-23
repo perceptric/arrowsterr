@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { asPlanItem, type Activity, type PlanItem } from "./contentPlan";
 import { CAL_COLS, type CalendarItem } from "./db";
-import type { DraftParts } from "./planView";
+import { OUTLINE_PARTS, type DraftParts } from "./planView";
 
 const PLAN_COLS =
   "task_status, assignee_id, assigned_zippie, reviewer_id, start_date, priority, labels, waits_on, rank, blocked_note, approved_at, approved_by, rev, task_at, cover, published_at, extra";
@@ -45,8 +45,12 @@ export async function listCovers(sb: SupabaseClient, siteId: string): Promise<Ma
   return new Map(rows.filter((r) => r.image).map((r) => [r.calendar_item_id, r.image]));
 }
 
-/** The most H2s an outline can hold (MAX_H2S in writerBrief.ts), so a read can name each one. */
-const OUTLINE_PARTS = 30;
+/** Ids in one read, so its address stays short enough for the database's API. */
+const ID_BATCH = 100;
+/** Read many ids a batch at a time. */
+export const inBatches = <T>(ids: string[], read: (batch: string[]) => Promise<T>): Promise<T[]> =>
+  Promise.all(Array.from({ length: Math.ceil(ids.length / ID_BATCH) }, (_, n) => read(ids.slice(n * ID_BATCH, (n + 1) * ID_BATCH))));
+
 /** Every article opens with an intro, which the outline doesn't list. */
 const INTRO = 1;
 const eachPart = (column: (i: number) => string, count: number) => Array.from({ length: count }, (_, i) => column(i)).join(", ");
@@ -63,12 +67,13 @@ export async function listParts(sb: SupabaseClient, siteId: string): Promise<Map
   fail(drafts.error);
   const rows = (drafts.data ?? []) as unknown as ({ item_id: string; brief_id: string } & Record<string, unknown>)[];
   if (!rows.length) return new Map();
-  const briefs = await sb
-    .from("writer_briefs")
-    .select(`id, faq:brief->faqs->0->>question, ${eachPart((i) => `h${i}:brief->outline->${i}->>h2`, OUTLINE_PARTS)}`)
-    .in("id", rows.map((r) => r.brief_id));
-  fail(briefs.error);
-  const totals = new Map(((briefs.data ?? []) as unknown as ({ id: string; faq: string | null } & Record<string, unknown>)[]).map((b) => [b.id, INTRO + filled(b, "h", OUTLINE_PARTS) + Number(b.faq !== null)]));
+  const headings = `id, faq:brief->faqs->0->>question, ${eachPart((i) => `h${i}:brief->outline->${i}->>h2`, OUTLINE_PARTS)}`;
+  const briefs = await inBatches(rows.map((r) => r.brief_id), async (ids) => {
+    const res = await sb.from("writer_briefs").select(headings).in("id", ids);
+    fail(res.error);
+    return (res.data ?? []) as unknown as ({ id: string; faq: string | null } & Record<string, unknown>)[];
+  });
+  const totals = new Map(briefs.flat().map((b) => [b.id, INTRO + filled(b, "h", OUTLINE_PARTS) + Number(b.faq !== null)]));
   return new Map(rows.map((r) => [r.item_id, { total: totals.get(r.brief_id) ?? 0, done: filled(r, "s", sections) }]));
 }
 

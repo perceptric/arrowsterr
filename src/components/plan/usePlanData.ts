@@ -6,7 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { byRank, memberName, type PlanItem } from "@/lib/contentPlan";
-import { listCovers, listParts, listPlan, listPlanClusters, savePiece, StaleError, type PieceChange, type PlanCluster } from "@/lib/contentPlanDb";
+import { listCovers, listParts, listPlan, listPlanClusters, inBatches, savePiece, StaleError, type PieceChange, type PlanCluster } from "@/lib/contentPlanDb";
 import { addCalendarItems, deleteCalendarItems, listMembers, restoreCalendarItems, type Member, type Site } from "@/lib/db";
 import { errorText } from "@/lib/errors";
 import { canMove, statusUpdate, type PieceStatus } from "@/lib/piece";
@@ -30,11 +30,12 @@ const SLOW_READS_MS = 30_000;
 const UNDO_MS = 10_000;
 /** Deleting more pieces than this asks first. */
 const DELETE_FREELY = 10;
-/** Ids in one read, so its address stays short enough for the database's API. */
-const ID_BATCH = 100;
+/** After a next step starts, others wait this long: cards move, so a double click would hit whatever took the button's place. */
+const ACT_PAUSE_MS = 600;
 
 type Writer = Map<string, { brief: BriefLite | null; draft: DraftLite | null }>;
-type Deletion = { rows: PlanItem[]; state: "waiting" | "deleted" | "back"; timer: ReturnType<typeof setTimeout> };
+/** `deleting` is the request once it's sent, true when the pieces are gone. `back` is the way back once someone asks. */
+type Deletion = { rows: PlanItem[]; timer: ReturnType<typeof setTimeout>; deleting: Promise<boolean> | null; back: Promise<void> | null };
 type DateMove = { id: string; from: string | null; to: string | null };
 
 /** The plan can be read but not changed yet: supabase/117_one_status.sql hasn't run. */
@@ -59,8 +60,7 @@ const without = (set: Set<string>, ids: string[]) => new Set([...set].filter((id
 /** The articles of pieces the writer knows nothing about: uploads, Google Docs and your AI's drafts. */
 async function docsFromOutside(sb: SupabaseClient, items: PlanItem[], writer: Writer): Promise<Map<string, string>> {
   const ids = items.filter((i) => i.status !== "published" && !writer.has(i.id)).map((i) => i.id);
-  const batches = Array.from({ length: Math.ceil(ids.length / ID_BATCH) }, (_, n) => ids.slice(n * ID_BATCH, (n + 1) * ID_BATCH));
-  const found = await Promise.all(batches.map((batch) => docsForItems(sb, batch)));
+  const found = await inBatches(ids, (batch) => docsForItems(sb, batch));
   return new Map(found.flatMap((docs) => [...docs].map(([itemId, doc]) => [itemId, doc.id] as const)));
 }
 
@@ -179,6 +179,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
 
   /** Save a change and show it at once. A refused one says why, puts the piece back and gives null. */
   async function save(p: PlanItem, change: PieceChange): Promise<PlanItem | null> {
+    if (!editable) return null;
     const before = rows.current.find((i) => i.id === p.id) ?? p;
     const earlier = saving.current.get(p.id);
     let stale = false;
@@ -189,7 +190,9 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
       try {
         return await savePiece(sb, base, change);
       } catch (e) {
-        toast(errorText(e), "error");
+        // Changes waiting behind this one are dropped with it.
+        const more = saving.current.get(p.id) !== running;
+        toast(more ? `Your changes to "${before.keyword}" weren't saved. ${errorText(e)}` : errorText(e), "error");
         put(earlier ? base : before);
         stale = e instanceof StaleError;
         return null;
@@ -216,13 +219,16 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
 
   /** Hand the piece to Zippie. It moves to Writing at once, and back if the writer refuses. */
   async function startWriting(p: PlanPiece, change: PieceChange) {
+    // Never over a teammate, even one who took the piece since this card was drawn.
+    if (p.assignee_id || rows.current.find((i) => i.id === p.id)?.assignee_id) return;
     setStarting((s) => new Set([...s, p.id]));
-    const kept = !Object.keys(change).length || (await save(p, change));
-    if (kept) {
+    try {
+      if (Object.keys(change).length && !(await save(p, change))) return;
       await actions.act(p, p.write);
       await newestRead.current;
+    } finally {
+      setStarting((s) => without(s, [p.id]));
     }
-    setStarting((s) => without(s, [p.id]));
   }
 
   /** Run the piece's next step. A drag to Writing saves its place on the board with it. */
@@ -244,6 +250,15 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     await actions.act(p, p.write);
   }
 
+  const actedAt = useRef(0);
+  /** The next step's button. */
+  async function act(p: PlanPiece) {
+    const now = Date.now();
+    if (!editable || !p.next || now - actedAt.current < ACT_PAUSE_MS) return;
+    actedAt.current = now;
+    await run(p);
+  }
+
   /** Drop a piece on a column, at a rank. In its own column only its place changes. */
   async function move(p: PlanPiece, to: PieceStatus, rank: string) {
     if (!editable || !canMove(p, p.write, to)) return;
@@ -263,6 +278,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
 
   /** Change many dates as one step for Undo. */
   async function setDates(list: { id: string; due_date: string | null }[]) {
+    if (!editable) return;
     const moves = list.flatMap(({ id, due_date }): DateMove[] => {
       const row = rows.current.find((i) => i.id === id);
       return row && row.due_date !== due_date ? [{ id, from: row.due_date, to: due_date }] : [];
@@ -285,7 +301,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   /** Add a piece for each line of text, at the top of Planned. True once they're on the plan. */
   async function add(text: string, opts: { cluster_id?: string | null; due_date?: string | null } = {}): Promise<boolean> {
     const keywords = keywordLines(text);
-    if (!keywords.length) return false;
+    if (!editable || !keywords.length) return false;
     const ranks = ranksBefore([...rows.current].sort(byRank)[0]?.rank ?? null, keywords.length);
     const blank = { site_id: site.id, secondary: [], stage: null, theme: null, volume: null, difficulty: null, intent: null, cpc: null, source: "plan", ...opts };
     try {
@@ -308,42 +324,55 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     if (!d) return;
     clearTimeout(d.timer);
     waiting.current = null;
-    d.state = "deleted";
     const ids = d.rows.map((r) => r.id);
-    deleteCalendarItems(sb, ids).catch((e) => {
-      d.state = "back";
-      setRemoved((r) => without(r, ids));
-      toast(errorText(e), "error");
-    });
+    d.deleting = deleteCalendarItems(sb, ids).then(
+      () => true,
+      (e) => {
+        setRemoved((r) => without(r, ids));
+        toast(errorText(e), "error");
+        return false;
+      },
+    );
   }, [sb]);
   // Leaving the page makes it final.
   useEffect(() => finishDelete, [finishDelete]);
 
-  async function bringBack(d: Deletion) {
-    if (d.state === "back") return;
-    const deleted = d.state === "deleted";
+  async function restore(d: Deletion) {
+    const ids = d.rows.map((r) => r.id);
     if (waiting.current === d) {
       clearTimeout(d.timer);
       waiting.current = null;
+      return setRemoved((r) => without(r, ids));
     }
-    if (deleted) await restoreCalendarItems(sb, d.rows.map((r) => ({ ...r, workspace_id: workspaceId })));
-    d.state = "back";
-    setRemoved((r) => without(r, d.rows.map((x) => x.id)));
-    if (deleted) await load(true);
+    // A delete on its way lands first, or it would take the restored pieces too. A refused one left them on the plan.
+    if (!(await d.deleting)) return;
+    await restoreCalendarItems(sb, d.rows.map((r) => ({ ...r, workspace_id: workspaceId })));
+    setRemoved((r) => without(r, ids));
+    await load(true);
+  }
+
+  /** Undo a delete, once however often it's asked. A refused one can be asked for again. */
+  function bringBack(d: Deletion): Promise<void> {
+    d.back ??= restore(d).catch((e) => {
+      d.back = null;
+      throw new Error(errorText(e));
+    });
+    return d.back;
   }
 
   /** Take pieces off the plan, with 10 seconds to undo. Many at once ask first. */
   async function remove(ids: string[]) {
+    if (!editable) return;
     const gone = rows.current.filter((i) => ids.includes(i.id));
     if (!gone.length) return;
     const about = { icon: "board", kind: "Content plan", name: some(gone.length) };
     if (gone.length > DELETE_FREELY && !(await askConfirm({ title: "Delete pieces", text: "They come off the Content plan.", action: "Delete", about }))) return;
     finishDelete();
-    const deletion: Deletion = { rows: gone, state: "waiting", timer: setTimeout(finishDelete, UNDO_MS) };
+    const deletion: Deletion = { rows: gone, timer: setTimeout(finishDelete, UNDO_MS), deleting: null, back: null };
     waiting.current = deletion;
     setRemoved((r) => new Set([...r, ...gone.map((g) => g.id)]));
     recordUndo({ label: gone.length === 1 ? `deleting "${gone[0].keyword}"` : "deleting pieces", undo: () => bringBack(deletion) });
-    offerUndo(`${some(gone.length)} deleted`, () => void bringBack(deletion));
+    offerUndo(`${some(gone.length)} deleted`, () => void bringBack(deletion).catch((e) => toast(`${some(gone.length)} couldn't be brought back. ${errorText(e)}`, "error")));
   }
 
   const undoNote = () => {
@@ -352,7 +381,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   };
   const overlays: ReactNode = createElement(Fragment, null, actions.overlays, note ? createElement(UndoBar, { text: note.text, onUndo: undoNote }) : null);
 
-  return { pieces, clusters, people, clicks, error, reload, save, act: (p: PlanPiece) => run(p), move, remove, add, setDates, overlays };
+  return { pieces, clusters, people, clicks, error, reload, save, act, move, remove, add, setDates, overlays };
 }
 
 export type PlanData = ReturnType<typeof usePlanData>;

@@ -7,6 +7,8 @@ import { slots } from "./research.ts";
 import type { WriteState } from "./writeFlow.ts";
 
 /** How far a draft is: the sections it will have, and how many are written. */
+/** The most H2s an outline can hold: MAX_H2S in writerBrief.ts, which is too big to load in the browser for a number. */
+export const OUTLINE_PARTS = 30;
 export type DraftParts = { total: number; done: number };
 
 /** A piece with everything a card or a row draws: its shown status, why it needs attention, its next step and, while
