@@ -154,8 +154,7 @@ export function AddPanel({ auth, brandId, siteId, onClose, onAdded, onOpen = onA
   async function upload(files: File[]) {
     const ok = files.filter((f) => ACCEPT.split(",").some((x) => f.name.toLowerCase().endsWith(x)));
     if (!ok.length) return setError("Drop a Word file (.docx), Markdown, HTML or plain text.");
-    const big = ok.find((f) => f.size > 8 * 1024 * 1024);
-    if (big) return setError(`${big.name} is over 8 MB. Files can be up to 8 MB.`);
+    if (ok.some((f) => f.size > 8 * 1024 * 1024)) return setError(`${ok.length === 1 ? "That file is" : "One of those files is"} over 8 MB. Files can be up to 8 MB.`);
     if (ok.length === 1) return run({ action: "file", name: ok[0].name, data: await base64(ok[0]) });
     setBusy(true);
     setError("");
