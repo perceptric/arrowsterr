@@ -131,9 +131,9 @@ We obtain Personal Data (a) directly from the individual; (b) automatically, thr
 
 ## 9. Product Analytics and Session Recording
 
-**9.1 Product analytics.** Pages served from app.arrowsterr.com, which include the sign-in page and Shared Reports, use PostHog to record page views, clicks and other interactions, and product events. For signed-in Users, these records are associated with the User's identifier, name and email address, and with the Workspace's name and Plan.
+**9.1 Product analytics.** Pages served from app.arrowsterr.com, which include the sign-in page and Shared Reports, use PostHog to record page views, clicks and other interactions, and product events. For signed-in Users, these records are associated with the User's identifier, name and email address, and with the Workspace's name and Plan. A record of a click identifies the element selected, but does not include its text, description or link address.
 
-**9.2 Session recording. We record and replay sessions in the application in order to diagnose faults and improve usability. A recording reproduces the User's navigation, clicks, scrolling and cursor movements, together with the content displayed on the screen, which may include Customer Content and Personal Data. Text typed into input fields, including passwords and API keys, is masked before it leaves the browser.**
+**9.2 Session recording. We record and replay sessions in the application in order to diagnose faults and improve usability. A recording reproduces the User's navigation, clicks, scrolling and cursor movements, together with the visual layout, which may include images and the shape of charts. Text displayed on the screen, and text typed into input fields, including passwords and API keys, is masked before it leaves the browser. Page addresses are recorded.**
 
 **9.3 Access and transmission.** Recordings are available only to personnel who require them for the purposes stated above. Analytics data and recordings are transmitted through our own domain to PostHog's infrastructure in the United States.
 
