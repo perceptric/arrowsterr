@@ -162,19 +162,23 @@ The trigger's name must sort before `calendar_items_shape`, because Postgres run
 - [ ] **Step 2:** Run `node --test tests/oneStatusSql.test.ts`. Expected: FAIL, no such file.
 - [ ] **Step 3:** Copy the file in.
 - [ ] **Step 4:** Run the test again. Expected: PASS.
-- [ ] **Step 5: Check it on a throwaway Postgres 16** (never a real database). From `PLAN_FILES`, run with `psql -v ON_ERROR_STOP=1` in this order: `117_check_setup.sql`, `supabase/109_content_projects.sql`, `117_check.sql`. Expected: `alerts` is 0, and the first table reads:
+- [ ] **Step 5: Check it on a throwaway Postgres 16** (never a real database). From `PLAN_FILES`, run with `psql -v ON_ERROR_STOP=1` in this order: `117_check_setup.sql`, `supabase/109_content_projects.sql`, `117_check.sql`. The check runs the migration twice, first inside one transaction. Expected: psql exits 0, `alerts` is 0, `rev_up_on_second_run` is 0, and the first table reads:
 
-| keyword | status | task_status | teammate set |
-|---|---|---|---|
-| a (review, todo, owner a@x.com) | review | review | yes |
-| b (planned, review) | review | review | no |
-| c (planned, blocked) | writing | blocked | no |
-| d (writing, done) | review | done | no |
-| e (published) | published | done | no |
-| f (brief) | brief | todo | no |
-| g (owner gone@x.com) | writing | doing | no, email kept |
+| keyword | status | task_status | teammate set | rev up |
+|---|---|---|---|---|
+| a (review, todo, owner a@x.com) | review | review | yes | 2 |
+| b (planned, review) | review | review | no | 1 |
+| c (planned, blocked) | writing | blocked | no | 1 |
+| d (writing, done) | review | done | no | 1 |
+| e (published) | published | done | no | 0 |
+| f (brief) | brief | todo | no | 0 |
+| g (owner gone@x.com) | writing | doing | no, email kept | 0 |
+| h (published, moved to doing) | published | done | no | 1 |
+| i (writing, review; assignee and reviewer left the team) | review | review | yes, reviewer kept too | 1 |
 
-Then piece f reads writing/doing, writing/blocked with "No pages", review/review, published/done, review/review and planned/todo.
+Then piece f reads writing/doing, writing/blocked with "No pages", review/review, published/done, review/review and planned/todo. Piece m reads review/review, owner `A@x.com`, then no owner.
+
+Owner written alone on piece j (teammate set / assigned to Zippie): matched yes/no; unmatched no/no, email kept; unmatched on Zippie's piece no/yes; matched on Zippie's piece yes/no; matched while the same save hands it to Zippie no/yes. On insert, k (owner only) gets its teammate and l (teammate only) gets its owner. Published e moved to doing stays published/done.
 
 - [ ] **Step 6: Commit** `git commit -m "keep a piece's two statuses in step"`
 

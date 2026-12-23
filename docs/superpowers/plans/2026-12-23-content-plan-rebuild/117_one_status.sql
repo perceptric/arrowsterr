@@ -25,24 +25,49 @@ begin
       when 'todo' then 'planned' when 'doing' then 'writing' when 'review' then 'review' when 'done' then 'review'
       else (case when new.status in ('planned', 'brief') then 'writing' else new.status end) end;
   end if;
-  if tg_op = 'UPDATE' and new.assignee_id is distinct from old.assignee_id then
+  if new.status = 'published' then new.task_status := 'done'; end if;
+  -- `owner` is the old email column and today's Calendar writes it alone. When both change, assignee_id wins.
+  if tg_op = 'UPDATE' then
+    if new.assignee_id is distinct from old.assignee_id then
+      new.owner := (select m.email from workspace_members m where m.workspace_id = new.workspace_id and m.user_id = new.assignee_id limit 1);
+    elsif new.owner is distinct from old.owner then
+      -- A piece has one assignee: handing it to Zippie in the same save keeps the teammate off it.
+      if new.assigned_zippie and not old.assigned_zippie then new.assignee_id := null;
+      else
+        new.assignee_id := (select m.user_id from workspace_members m where m.workspace_id = new.workspace_id and lower(m.email) = lower(new.owner) limit 1);
+        if new.assignee_id is not null then new.assigned_zippie := false; end if;
+      end if;
+    end if;
+  elsif new.assignee_id is null and not new.assigned_zippie then
+    new.assignee_id := (select m.user_id from workspace_members m where m.workspace_id = new.workspace_id and lower(m.email) = lower(new.owner) limit 1);
+  elsif new.owner is null then
     new.owner := (select m.email from workspace_members m where m.workspace_id = new.workspace_id and m.user_id = new.assignee_id limit 1);
   end if;
   return new;
 end $$;
 drop trigger if exists calendar_items_one_status on public.calendar_items;
 create trigger calendar_items_one_status before insert or update on public.calendar_items for each row execute function public.calendar_item_one_status();
--- Backfill: the further along of the two wins. The log is off, so nobody gets an alert about it.
+-- Backfill: the further along of the two wins. The log is off, so nobody gets an alert about it. Shape is off too:
+-- it refuses any change to a piece whose assignee or reviewer has left the team, so rev and task_at are set here.
 alter table public.calendar_items disable trigger calendar_items_log;
 alter table public.calendar_items disable trigger calendar_items_one_status;
-update public.calendar_items set
-  status = case when 'review' in (status, task_status) or task_status = 'done' then 'review'
-                when status = 'writing' or task_status in ('doing', 'blocked') then 'writing' else 'planned' end,
-  task_status = case when task_status in ('blocked', 'done') then task_status when 'review' in (status, task_status) then 'review'
-                when status = 'writing' or task_status = 'doing' then 'doing' else 'todo' end
-where status <> 'published' and task_status <> task_of_status(status)
-  and not (task_status = 'blocked' and status in ('writing', 'review')) and not (task_status = 'done' and status = 'review');
-update public.calendar_items c set assignee_id = m.user_id from public.workspace_members m
+alter table public.calendar_items disable trigger calendar_items_shape;
+update public.calendar_items c set status = n.status, task_status = n.task_status, rev = c.rev + 1,
+  task_at = case when n.task_status <> c.task_status then now() else c.task_at end
+from (
+  select id,
+    case when 'review' in (status, task_status) or task_status = 'done' then 'review'
+         when status = 'writing' or task_status in ('doing', 'blocked') then 'writing' else 'planned' end as status,
+    case when task_status in ('blocked', 'done') then task_status when 'review' in (status, task_status) then 'review'
+         when status = 'writing' or task_status = 'doing' then 'doing' else 'todo' end as task_status
+  from public.calendar_items
+  where status <> 'published' and task_status <> task_of_status(status)
+    and not (task_status = 'blocked' and status in ('writing', 'review')) and not (task_status = 'done' and status = 'review')
+) n where n.id = c.id;
+update public.calendar_items set task_status = 'done', blocked_note = null, rev = rev + 1, task_at = now()
+where status = 'published' and task_status <> 'done';
+update public.calendar_items c set assignee_id = m.user_id, rev = c.rev + 1 from public.workspace_members m
 where m.workspace_id = c.workspace_id and lower(m.email) = lower(c.owner) and c.assignee_id is null and not c.assigned_zippie;
+alter table public.calendar_items enable trigger calendar_items_shape;
 alter table public.calendar_items enable trigger calendar_items_one_status;
 alter table public.calendar_items enable trigger calendar_items_log;
