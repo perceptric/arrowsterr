@@ -152,7 +152,7 @@ type RowProps = {
 /** One piece. A click anywhere but the tick and the next step opens it; its title is the button for the keyboard. */
 const Row = memo(function Row({ piece: p, people, today, ticked, onTick, onAct, onOpen }: RowProps) {
   const day = shownDay(p);
-  const due = <Due date={day} late={Boolean(p.shown !== "published" && day && day < today)} />;
+  const due = <Due date={day} today={today} late={Boolean(p.shown !== "published" && day && day < today)} />;
   return (
     // The second click of a double click on a next step can land here once rows have moved. It opens nothing.
     <tr className="aw-plan-list__row" onClick={(e) => e.detail <= 1 && onOpen(p.id)}>

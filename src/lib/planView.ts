@@ -1,7 +1,7 @@
 // What the Content plan's Board, List and Calendar show (docs/content-plan-rebuild.md, section 2): columns, groups,
 // sorting, calendar days and auto dates. Pure.
 
-import { addDays, byRank, daysBetween, isoDay, shortDate, type PlanItem } from "./contentPlan.ts";
+import { addDays, byRank, daysBetween, localIsoDay, shortDate, type PlanItem } from "./contentPlan.ts";
 import { attention, NEEDS_ATTENTION, nextAction, PIECE_STATUSES, pieceStatus, type PieceAction, type PieceStatus } from "./piece.ts";
 import { slots } from "./research.ts";
 import type { WriteState } from "./writeFlow.ts";
@@ -68,6 +68,14 @@ export function keywordLines(text: string): string[] {
   return [...first.values()];
 }
 
+/** What a box of keywords still holds once the `sent` ones are added: the lines typed since. */
+export function leftToAdd(text: string, sent: string): string {
+  const added = new Set(keywordLines(sent).map((word) => word.toLowerCase()));
+  return keywordLines(text)
+    .filter((word) => !added.has(word.toLowerCase()))
+    .join("\n");
+}
+
 /** "Jan 5", with the year only when the day is far enough from today to be read as the wrong one. */
 export function dayLabel(day: string, today: string): string {
   const near = Math.abs(daysBetween(today, day)) <= NEAR_DAYS;
@@ -98,8 +106,8 @@ export function boardColumns(pieces: PlanPiece[]): { status: PieceStatus; pieces
 
 const byVolume = (a: PlanPiece, b: PlanPiece) => (b.volume ?? NO_VOLUME) - (a.volume ?? NO_VOLUME);
 
-/** The day a piece shows: when it went live, or else when it's due. */
-export const shownDay = (p: PlanPiece) => (p.shown === "published" && p.published_at ? isoDay(new Date(p.published_at)) : p.due_date);
+/** The day a piece shows: the person's own day when it went live, or else when it's due. */
+export const shownDay = (p: PlanPiece) => (p.shown === "published" && p.published_at ? localIsoDay(new Date(p.published_at)) : p.due_date);
 
 /** The first way each heading sorts: the most searched first, the soonest first. */
 export const sortsDown = (sort: ListSort) => sort === "volume";

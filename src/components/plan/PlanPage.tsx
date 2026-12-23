@@ -26,6 +26,7 @@ import { PlanIcon, Ring, type PlanIconName } from "./parts";
 import { PlanBoard } from "./PlanBoard";
 import { PlanCalendar } from "./PlanCalendar";
 import { PlanList } from "./PlanList";
+import { useDayDrafts } from "./useDayDrafts";
 import { openPiece, PlanNotReady, usePlanData } from "./usePlanData";
 
 export type PlanScreen = "board" | "list" | "calendar";
@@ -117,6 +118,7 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
   const [lastScreen, setScreen] = useStash<string>(planViewKey(brandId), "board");
   const [filter, setFilter] = useStash(`plan:${brandId}:find`, { q: "", cluster: "" });
   const [adding, setAdding] = useState(false);
+  const drafts = useDayDrafts(brandId);
   const openCluster = useOpenCluster();
   const [seenCluster, setSeenCluster] = useState("");
 
@@ -253,7 +255,7 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
           ) : screen === "list" ? (
             <PlanList data={data} pieces={shown} brandId={brandId} canEdit={editable} onOpen={openPiece} onCluster={openCluster.open} />
           ) : screen === "calendar" ? (
-            <PlanCalendar data={data} pieces={shown} brandId={brandId} canEdit={editable} filtered={Boolean(filter.q.trim() || cluster)} onAdd={addOn} onOpen={openPiece} />
+            <PlanCalendar data={data} pieces={shown} brandId={brandId} canEdit={editable} filtered={Boolean(filter.q.trim() || cluster)} drafts={drafts} onAdd={addOn} onOpen={openPiece} />
           ) : (
             <PlanBoard data={data} pieces={shown} canEdit={editable} adding={adding} onAdding={(open) => (open ? startAdding() : setAdding(false))} onAdd={add} onOpen={openPiece} />
           )}

@@ -3,15 +3,16 @@
 // The Content plan's Calendar (docs/content-plan-rebuild.md, section 2): a month or a week with each piece on its day, and
 // the pieces with no date beside it. Drag a piece to a day to date it, or let Auto-schedule date them all.
 
-import { useCallback, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { addDays, shortDate } from "@/lib/contentPlan";
 import { autoDates, BOARD_PAGE, dayCells, dayLabel, gridDays, turnPage, type CalendarMode, type PlanPiece } from "@/lib/planView";
 import { useStash } from "@/lib/stash";
 import { DateField, Dropdown, Pop, useAnchoredPop } from "../Pickers";
 import { Button, IconButton, Seg } from "../ui";
-import { AddPiece } from "./AddPiece";
+import { AddBox } from "./AddPiece";
 import { Cover } from "./Cover";
 import { NextStep, OwnerMark, PlanIcon, StatusMark, StatusPill, Volume, wordOf } from "./parts";
+import type { DayDrafts } from "./useDayDrafts";
 import type { PlanData } from "./usePlanData";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -38,6 +39,7 @@ export function PlanCalendar({
   brandId,
   canEdit,
   filtered,
+  drafts,
   onAdd,
   onOpen,
 }: {
@@ -48,6 +50,7 @@ export function PlanCalendar({
   canEdit: boolean;
   /** A search or a cluster hides some pieces. */
   filtered: boolean;
+  drafts: DayDrafts;
   onAdd: (text: string, day: string) => Promise<boolean>;
   onOpen: (id: string) => void;
 }) {
@@ -121,6 +124,15 @@ export function PlanCalendar({
     close();
     addAt.current?.focus({ preventScroll: true });
   }, [close]);
+  /** The day whose add box is open now, for an add that ends after another one opened. */
+  const openDay = useRef("");
+  useEffect(() => {
+    openDay.current = anchor ? addDay : "";
+  });
+  const addPieces = async (day: string) => {
+    const done = await drafts.add(day, (text) => onAdd(text, day));
+    if (done && openDay.current === day) closeAdd();
+  };
 
   return (
     <div className="flex flex-wrap items-start gap-4">
@@ -183,7 +195,18 @@ export function PlanCalendar({
       <NoDate data={data} pieces={pieces} canEdit={canEdit} filtered={filtered} pace={place.pace} onPace={(pace) => go({ pace })} over={over === ""} target={target("")} source={source} onOpen={onOpen} />
       {anchor ? (
         <Pop key={addDay} anchor={anchor} onClose={closeAdd} width={ADD_WIDTH} label={`Add a piece on ${monthDay(addDay)}`}>
-          <AddPiece className="border-0" onAdd={(text) => onAdd(text, addDay)} onClose={closeAdd} />
+          <AddBox
+            className="border-0"
+            text={drafts.text(addDay)}
+            onText={(text) => drafts.type(addDay, text)}
+            saving={drafts.sending(addDay)}
+            onSubmit={() => void addPieces(addDay)}
+            onClose={closeAdd}
+            onCancel={() => {
+              drafts.type(addDay, "");
+              closeAdd();
+            }}
+          />
         </Pop>
       ) : null}
     </div>

@@ -11,6 +11,7 @@ import {
   dayCells,
   difficultyWord,
   gridDays,
+  leftToAdd,
   listGroups,
   matches,
   planCsv,
@@ -229,6 +230,28 @@ test("a published piece shows and sorts by the day it went out", () => {
   assert.equal(shownDay(live), "2026-11-24");
   assert.equal(shownDay(piece("undated", { status: "published", due_date: "2026-10-01" })), "2026-10-01");
   assert.deepEqual(words(listGroups([piece("soon", { due_date: "2027-01-01" }), live], [], "due")[0].pieces), ["live", "soon"]);
+});
+
+test("a published piece shows the person's own day, whatever day it is in UTC", () => {
+  const zone = process.env.TZ;
+  const live = piece("live", { status: "published", published_at: "2027-01-02T02:00:00+00:00" });
+  try {
+    process.env.TZ = "America/Los_Angeles";
+    assert.equal(shownDay(live), "2027-01-01");
+    process.env.TZ = "Asia/Tokyo";
+    assert.equal(shownDay(live), "2027-01-02");
+    assert.equal(shownDay(piece("due", { due_date: "2027-01-05" })), "2027-01-05");
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
+});
+
+test("a box of keywords keeps only what was typed since they were sent", () => {
+  assert.equal(leftToAdd("crm tools\nbest crm", "crm tools\nbest crm"), "");
+  assert.equal(leftToAdd("CRM  tools\nbest crm\nnew one", "crm tools\nbest crm"), "new one");
+  assert.equal(leftToAdd("crm tools for shops", "crm tools"), "crm tools for shops");
+  assert.equal(leftToAdd("", "crm tools"), "");
 });
 
 test("bulk Write starts only what the writer can start, and says why it leaves the rest", () => {

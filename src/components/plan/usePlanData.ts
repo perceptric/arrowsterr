@@ -413,6 +413,14 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
 
   // ─────────────── undo, dates, adding and deleting ───────────────
 
+  /** The page has closed, and its Undo bar with it. */
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
   const offerUndo = (text: string, undo: () => void) => setNote({ text, undo });
   useEffect(() => {
     if (!note) return;
@@ -473,7 +481,9 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     }
     const kept = moves.length - held.length;
     const all = only ? (only.to ? `Moved to ${dayLabel(only.to, today)}` : "Date removed") : `${some(held.length)} scheduled`;
-    offerUndo(kept ? `${all}. ${kept} ${kept === 1 ? "wasn't" : "weren't"}. ${why}` : all, () => void undo().catch((e) => toast(errorText(e), "error")));
+    const said = kept ? `${all}. ${kept} ${kept === 1 ? "wasn't" : "weren't"}. ${why}` : all;
+    if (kept && gone.current) return toast(said, "error");
+    offerUndo(said, () => void undo().catch((e) => toast(errorText(e), "error")));
   }
 
   /** Add a piece for each line of text, at the top of Planned. True once they're on the plan. */

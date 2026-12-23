@@ -173,7 +173,7 @@ function Card({
   const numbers = (
     <>
       <Volume value={p.volume} />
-      <Due date={date} late={Boolean(!live && date && date < today)} />
+      <Due date={date} today={today} late={Boolean(!live && date && date < today)} />
     </>
   );
   const action = p.next ? (

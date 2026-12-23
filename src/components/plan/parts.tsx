@@ -2,8 +2,7 @@
 
 // Small pieces the Content plan's views and side panel share: avatars, the status tag, a card's numbers and the pickers.
 
-import { useState } from "react";
-import { STATUSES, PRIORITIES, ZIPPIE, assigneeKey, initials, isoDay, statusInfo, type PlanItem, type Priority, type TaskStatus } from "@/lib/contentPlan";
+import { STATUSES, PRIORITIES, ZIPPIE, assigneeKey, initials, statusInfo, type PlanItem, type Priority, type TaskStatus } from "@/lib/contentPlan";
 import { NEEDS_ATTENTION, PIECE_STATUSES, type PlanWord } from "@/lib/piece";
 import { dayLabel, volumeLevel, type PlanPiece } from "@/lib/planView";
 import { Dropdown } from "../Pickers";
@@ -114,8 +113,7 @@ export function Volume({ value }: { value: number | null }) {
 }
 
 /** A day, in red once it's late. Nothing when there's no date. */
-export function Due({ date, late }: { date: string | null; late: boolean }) {
-  const [today] = useState(() => isoDay(new Date()));
+export function Due({ date, today, late }: { date: string | null; today: string; late: boolean }) {
   if (!date) return null;
   return (
     <span className={`aw-plan-meta ${late ? "is-late" : ""}`} title={late ? "Late" : undefined}>
