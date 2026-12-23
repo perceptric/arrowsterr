@@ -345,7 +345,7 @@ function Plan({
           ) : null}
           {items.length && tab === "board" ? <Board items={shown} {...viewProps} canEdit={canEdit && ready} /> : null}
           {items.length && tab === "table" ? <Table items={shown} {...viewProps} canEdit={canEdit && ready} group={group} /> : null}
-          {items.length && tab === "timeline" ? <Timeline items={shown} {...viewProps} /> : null}
+          {items.length && tab === "timeline" ? <Timeline items={shown} {...viewProps} onCalendar={() => onGo("calendar")} /> : null}
         </>
       )}
 

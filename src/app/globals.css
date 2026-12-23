@@ -188,7 +188,7 @@
 .aw-stack { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .aw-page-body { flex: 1; min-width: 0; padding: 20px 16px 48px; }
 .aw-page-body--flush { display: flex; flex-direction: column; padding: 0; }
-.aw-rail { display: none; }
+.aw-rail, .aw-nav { display: none; }
 @media (min-width: 768px) {
   .aw-shell, .aw-desk { flex-direction: row; }
   .aw-page-body { padding: 24px 28px 56px; }
@@ -197,7 +197,15 @@
     position: sticky; top: 0; z-index: 30; display: flex; flex: none; flex-direction: column; align-items: center; gap: 6px; width: var(--rail); height: 100dvh; padding: 10px 0 12px;
     overflow: visible; border-right: 1px solid var(--line); background: var(--canvas);
   }
+  .aw-nav { position: sticky; top: 0; z-index: 30; display: flex; flex: none; flex-direction: column; width: var(--side); height: 100dvh; padding: 0 10px 10px; border-right: 1px solid var(--line); background: var(--canvas); }
 }
+/* The sidebar: the workspace on top, then each section with its pages in a dropdown. It folds to the rail. */
+.aw-nav__head { display: flex; flex: none; align-items: center; gap: 4px; height: var(--bar); }
+.aw-nav__list { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; padding: 6px 0 10px; overflow-y: auto; overscroll-behavior: contain; }
+.aw-nav__list > * { flex-shrink: 0; }
+.aw-nav__tree { display: flex; flex-direction: column; gap: 1px; margin: 0 0 6px 17px; padding-left: 8px; border-left: 1px solid var(--line); }
+.aw-nav__caret { display: inline-flex; transition: rotate var(--t-fast) var(--ease-ui); rotate: -90deg; }
+.aw-nav__caret.is-open { rotate: none; }
 /* The blue tile at the top of the rail: Arrowsterr's mark, as in the site's window. */
 .aw-rail__mark { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: var(--r-lg); background: var(--signal); color: var(--on-signal); transition: background-color var(--t) var(--ease-ui); }
 .aw-rail__mark:hover { background: var(--signal-strong); }
@@ -232,7 +240,7 @@
 .aw-filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .aw-filterbar__end { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 
-/* The section's pages, beside the work. */
+/* A list beside the work: your chats, or Settings' pages on a phone. */
 .aw-side { display: none; }
 @media (min-width: 768px) {
   .aw-side {
@@ -240,7 +248,6 @@
     border-right: 1px solid var(--line);
   }
 }
-.aw-side__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; padding: 0 4px 6px 10px; font-size: 15px; line-height: 22px; font-weight: 500; letter-spacing: -0.01em; color: var(--ink); }
 .aw-side__group { display: flex; flex-direction: column; gap: 2px; }
 .aw-side__label { padding: 14px 10px 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted); }
 
@@ -257,7 +264,7 @@
 
 /* A phone: one bar on top, and the pages behind its menu button. */
 .aw-phone { position: sticky; top: 0; z-index: 25; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--canvas); }
-.aw-phone .aw-rail__mark { width: 34px; height: 34px; margin: 0; }
+.aw-phone .aw-rail__mark, .aw-nav__head .aw-rail__mark { flex: none; width: 32px; height: 32px; margin: 0; }
 .aw-phone__menu { padding: 8px 12px 16px; border-bottom: 1px solid var(--line); background: var(--canvas); }
 @media (min-width: 768px) { .aw-phone, .aw-phone__menu { display: none; } }
 @media (max-width: 767px) {
@@ -1113,7 +1120,7 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-plan-av--zippie { overflow: visible; background: transparent; }
 .aw-plan-status { gap: 6px; }
 .aw-plan-dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: currentColor; }
-.aw-plan-board { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 12px; padding-bottom: 8px; overflow-x: auto; }
+.aw-plan-board { display: grid; grid-template-columns: repeat(5, minmax(196px, 1fr)); gap: 12px; padding-bottom: 8px; overflow-x: auto; }
 .aw-plan-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; border-radius: var(--r-lg); background: var(--soft); }
 .aw-plan-col.is-over { box-shadow: inset 0 0 0 1px var(--signal); }
 .aw-plan-col__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px; }
@@ -1138,13 +1145,13 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-plan-caret.is-shut { rotate: -45deg; }
 .aw-plan-tl { --tl-name: 240px; position: relative; padding-bottom: 8px; overflow-x: auto; }
 .aw-plan-tl__head, .aw-plan-tl__row { display: flex; align-items: center; width: calc(var(--tl-name) + var(--tl-w)); height: 34px; }
-.aw-plan-tl__head { position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--line); background: var(--panel); }
-.aw-plan-tl__name { flex: 0 0 var(--tl-name); padding: 0 12px 0 0; color: var(--ink); text-align: left; }
+.aw-plan-tl__head { height: 48px; align-items: stretch; border-bottom: 1px solid var(--line); background: var(--panel); }
+.aw-plan-tl__name { position: sticky; left: 0; z-index: 2; flex: 0 0 var(--tl-name); align-self: stretch; padding: 0 12px 0 0; background: var(--panel); color: var(--ink); text-align: left; }
 .aw-plan-tl__name:hover { color: var(--signal); }
 .aw-plan-tl__track { position: relative; flex: 0 0 var(--tl-w); height: 100%; }
 .aw-plan-tl__row .aw-plan-tl__track { background: linear-gradient(to right, var(--line-light) 1px, transparent 1px) 0 0 / calc(26px * 7) 100%; }
-.aw-plan-tl__week { position: absolute; top: 8px; padding-left: 6px; border-left: 1px solid var(--line); font-size: 11px; color: var(--muted); white-space: nowrap; }
-.aw-plan-tl__groupname { padding: 14px 0 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.aw-plan-tl__week { position: absolute; top: 4px; padding-left: 6px; border-left: 1px solid var(--line); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.aw-plan-tl__groupname { position: sticky; left: 0; z-index: 2; width: var(--tl-name); background: var(--panel); padding: 14px 0 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
 .aw-plan-tl__bar { position: absolute; top: 10px; height: 14px; border-radius: var(--r-pill); background: var(--line-strong); }
 .aw-plan-tl__bar:hover { filter: brightness(0.92); }
 .aw-plan-tl__bar--doing { background: var(--signal); }
@@ -1152,9 +1159,9 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-plan-tl__bar--blocked { background: var(--neg); }
 .aw-plan-tl__bar--done { background: var(--pos); }
 .aw-plan-tl__bar.is-late { box-shadow: 0 0 0 2px var(--neg-soft); }
-.aw-plan-tl__label { position: absolute; top: 7px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; }
-.aw-plan-tl__today { position: absolute; top: 0; bottom: 8px; width: 1px; background: var(--signal); pointer-events: none; }
-.aw-plan-tl__today span { position: absolute; top: 34px; left: 4px; font-size: 11px; font-weight: 500; color: var(--signal); }
+.aw-plan-tl__label { position: absolute; top: 7px; z-index: 1; padding-right: 4px; background: var(--panel); display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.aw-plan-tl__today { position: absolute; top: 28px; bottom: 8px; width: 1px; background: var(--signal); pointer-events: none; }
+.aw-plan-tl__today span { position: absolute; top: 0; left: 5px; font-size: 11px; line-height: 16px; font-weight: 500; color: var(--signal); }
 .aw-plan-zippie { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
 .aw-plan-cmt { display: flex; gap: 10px; }
 .aw-plan-cmt__body { color: var(--body); white-space: pre-wrap; overflow-wrap: anywhere; }

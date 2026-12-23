@@ -56,15 +56,15 @@ export const SETTINGS_GROUPS: {
 
 export const SETTINGS_TABS = SETTINGS_GROUPS.flatMap((g) => g.tabs);
 
-/** Settings' pages, beside the work like every section's. */
+/** Settings' pages on a phone, as a row of pills. On a wider screen they open under Settings in the sidebar (App.tsx). */
 export function SettingsPages({ tab, onTab }: { tab: SettingsTab; onTab: (t: SettingsTab) => void }) {
-  // The open page stays in sight in a long list, or in the row it becomes on a phone.
+  // The open page stays in sight in the row.
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
     nav.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [tab]);
   return (
-    <nav ref={nav} className="aw-side aw-side--stay" aria-label="Settings">
+    <nav ref={nav} className="aw-side aw-side--stay md:hidden" aria-label="Settings">
       {SETTINGS_GROUPS.map((g) => (
         <div key={g.label} className="aw-side__group">
           <span className="aw-side__label">{g.label}</span>

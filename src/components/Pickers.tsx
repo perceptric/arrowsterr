@@ -52,18 +52,18 @@ export function useAnchoredPop() {
 }
 
 /** A pop-up under a cell, a field or a column name, kept on screen. Closes on a click outside or Escape. */
-/** `align="end"` lines the pop-up's right edge up with its button's, for a button at the right of the screen. */
-export function Pop({ anchor, onClose, children, width = 260, label, align = "start" }: { anchor: DOMRect; onClose: () => void; children: React.ReactNode; width?: number; label: string; align?: "start" | "end" }) {
+/** `align="end"` lines the pop-up's right edge up with its button's, for a button at the right of the screen. `align="side"` opens it to the right of its button. */
+export function Pop({ anchor, onClose, children, width = 260, label, align = "start" }: { anchor: DOMRect; onClose: () => void; children: React.ReactNode; width?: number; label: string; align?: "start" | "end" | "side" }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState({ left: anchor.left, top: anchor.bottom + 4 });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const h = el.offsetHeight;
-    const want = align === "end" ? anchor.right - width : anchor.left;
+    const want = align === "end" ? anchor.right - width : align === "side" ? anchor.right + 4 : anchor.left;
     const left = Math.max(8, Math.min(want, window.innerWidth - width - 8));
-    const below = anchor.bottom + 4;
-    const top = below + h > window.innerHeight - 8 && anchor.top - h - 4 > 8 ? anchor.top - h - 4 : Math.max(8, Math.min(below, window.innerHeight - h - 8));
+    const below = align === "side" ? anchor.top : anchor.bottom + 4;
+    const top = align !== "side" && below + h > window.innerHeight - 8 && anchor.top - h - 4 > 8 ? anchor.top - h - 4 : Math.max(8, Math.min(below, window.innerHeight - h - 8));
     setPos({ left, top });
   }, [anchor, width, align]);
   useEffect(() => {

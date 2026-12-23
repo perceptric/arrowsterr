@@ -19,6 +19,8 @@ import {
   type TaskStatus,
 } from "@/lib/contentPlan";
 import type { PieceChange } from "@/lib/contentPlanDb";
+import { EmptyNote, EmptyScreen } from "../Figure";
+import { Button } from "../ui";
 import { Avatar, PriorityTag, StatusPicker, StatusTag, type People } from "./parts";
 
 export type ViewProps = {
@@ -266,9 +268,24 @@ const WEEKS = 10;
 const DAY_PX = 26;
 const WEEK_DAYS = 7;
 
-export function Timeline({ items, people, clusters, today, onOpen }: ViewProps) {
+export function Timeline({ items, people, clusters, today, onOpen, onCalendar }: ViewProps & { onCalendar: () => void }) {
   const dated = items.filter((i) => i.due_date);
   const undated = items.length - dated.length;
+  if (!items.length) return <EmptyNote figure="lockers">No pieces match these filters.</EmptyNote>;
+  if (!dated.length)
+    return (
+      <EmptyScreen
+        figure="dish"
+        title="No due dates yet"
+        action={
+          <Button variant="secondary" onClick={onCalendar}>
+            Open Calendar
+          </Button>
+        }
+      >
+        Pieces show here once they have a due date. Auto-schedule on the Calendar can set them for you.
+      </EmptyScreen>
+    );
   const { from, days } = timelineRange(dated, today, WEEKS);
   const groups = groupItems(dated, "cluster", { clusters, people: new Map() });
   const weeks = Array.from({ length: days / WEEK_DAYS }, (_, w) => addDays(from, w * WEEK_DAYS));
