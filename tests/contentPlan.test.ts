@@ -116,7 +116,7 @@ test("people: names from emails, @mentions and history lines", () => {
   ];
   assert.deepEqual(mentionsIn("hi @dana and @zippie, mail sam@x.com", people), { ids: ["u1"], zippie: true });
   const who = (id: string | null) => (id === "u1" ? "Dana Lee" : "Zippie");
-  assert.equal(activityText({ id: 1, item_id: "i", actor_id: "u1", kind: "status", detail: { to: "review" }, at: "" }, who), "Dana Lee moved it to In review");
+  assert.equal(activityText({ id: 1, item_id: "i", actor_id: "u1", kind: "status", detail: { to: "review" }, at: "" }, who), "Dana Lee moved it to Ready");
   assert.equal(activityText({ id: SECOND, item_id: "i", actor_id: null, kind: "assignee", detail: { zippie: true }, at: "" }, who), "Zippie assigned it to Zippie");
 });
 

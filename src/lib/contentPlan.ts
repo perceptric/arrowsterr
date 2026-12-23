@@ -2,6 +2,7 @@
 // teammate or Zippie), dates and a board rank. These helpers are pure, so the page and the tests share them.
 
 import type { CalendarItem } from "./db";
+import { taskWord } from "./piece.ts";
 import { rankBetween } from "./rank.ts";
 
 export type TaskStatus = "todo" | "doing" | "review" | "blocked" | "done";
@@ -217,7 +218,7 @@ export function activityText(a: Activity, who: (id: string | null) => string): s
   const d = a.detail as Record<string, string | null | undefined>;
   const actor = a.actor_id ? who(a.actor_id) : "Zippie";
   if (a.kind === "created") return `${actor} added this piece`;
-  if (a.kind === "status") return `${actor} moved it to ${statusInfo((d.to ?? "todo") as TaskStatus).label}`;
+  if (a.kind === "status") return `${actor} moved it to ${taskWord(d.to ?? "todo")}`;
   if (a.kind === "assignee" && d.zippie) return `${actor} assigned it to Zippie`;
   if (a.kind === "assignee") return d.to ? `${actor} assigned it to ${who(d.to)}` : `${actor} removed the assignee`;
   if (a.kind === "due") return d.to ? `${actor} set the due date to ${d.to}` : `${actor} removed the due date`;

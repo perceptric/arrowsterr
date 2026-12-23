@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { attention, canMove, nextAction, PIECE_STATUSES, pieceStatus, readStatus, storedStatus, type PieceLike } from "../src/lib/piece.ts";
+import { attention, canMove, nextAction, PIECE_STATUSES, pieceStatus, PLAN_WORDS, planQuery, planWord, readStatus, statusChange, statusUpdate, storedStatus, taskWord, type PieceLike } from "../src/lib/piece.ts";
 import type { WriteState } from "../src/lib/writeFlow.ts";
 
 const p = (x: Partial<PieceLike> = {}): PieceLike => ({ status: "planned", url: null, task_status: "todo", assignee_id: null, assigned_zippie: false, blocked_note: null, ...x });
@@ -59,4 +59,46 @@ test("each shown status has its word and its stored value", () => {
 });
 test("old words still read", () => {
   assert.deepEqual(["ready", "review", "done", "doing", "todo", "blocked", "needs_attention", "nope"].map(readStatus), ["ready", "ready", "published", "writing", "planned", "attention", "attention", null]);
+});
+test("a status word becomes one stored change", () => {
+  assert.deepEqual(statusChange("ready"), { status: "review" });
+  assert.deepEqual(statusChange("review"), { status: "review" });
+  assert.deepEqual(statusChange("doing"), { status: "writing" });
+  assert.deepEqual(statusChange("done"), { status: "review" }); // "done" used to mean approved, so it never marks a piece live
+  assert.deepEqual(statusChange("blocked"), { task_status: "blocked" });
+  assert.equal(statusChange("nope"), null);
+});
+test("setting a status clears a block, even when the stored status stays the same", () => {
+  const blocked = { status: "writing", task_status: "blocked" };
+  assert.deepEqual(statusUpdate("writing", blocked), { status: "writing", task_status: "doing" });
+  assert.deepEqual(statusUpdate("ready", { status: "review", task_status: "blocked" }), { status: "review", task_status: "review" });
+  assert.deepEqual(statusUpdate("planned", { status: "planned", task_status: "blocked" }), { status: "planned", task_status: "todo" });
+  assert.deepEqual(statusUpdate("ready", blocked), { status: "review" });
+  assert.deepEqual(statusUpdate("writing", { status: "writing", task_status: "doing" }), { status: "writing" });
+  assert.deepEqual(statusUpdate("needs_attention", blocked), { task_status: "blocked" });
+  assert.equal(statusUpdate("nope", blocked), null);
+});
+test("the word the plan reports for a stored piece, never published from done", () => {
+  const word = (status: string, task_status: string) => planWord({ status, task_status });
+  assert.equal(word("brief", "todo"), "planned");
+  assert.equal(word("writing", "doing"), "writing");
+  assert.equal(word("review", "done"), "ready");
+  assert.equal(word("writing", "blocked"), "needs_attention");
+  assert.equal(word("published", "blocked"), "published");
+});
+test("a status filter finds exactly the pieces that report that word", () => {
+  const stored = ["planned", "brief", "writing", "review", "published"];
+  const tasks = ["todo", "doing", "review", "blocked", "done"];
+  for (const want of PLAN_WORDS) {
+    const q = planQuery(want);
+    for (const status of stored) {
+      for (const task_status of tasks) {
+        const found = q.statuses.includes(status) && (q.blocked === null || q.blocked === (task_status === "blocked"));
+        assert.equal(found, planWord({ status, task_status }) === want, `${want}: ${status}/${task_status}`);
+      }
+    }
+  }
+});
+test("history reads a task status as a plan word", () => {
+  assert.deepEqual(["todo", "doing", "review", "done", "blocked"].map(taskWord), ["Planned", "Writing", "Ready", "Published", "Needs attention"]);
 });
