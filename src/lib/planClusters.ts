@@ -1,5 +1,4 @@
-// The Content plan's clusters (supabase/082 and 109): reading them, saving a change, and what to do with a brief that
-// was typed but isn't saved yet.
+// The Content plan's clusters (supabase/082 and 109): reading them and saving a change.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -30,24 +29,13 @@ export class ClusterChanged extends Error {}
 /** Save a change to a cluster. With `from`, the brief the change started from, it never saves over a newer brief. */
 export async function saveCluster(sb: SupabaseClient, id: string, change: Partial<Pick<PlanCluster, "owner_id" | "launch_on" | "brief" | "name">>, from?: string | null) {
   if (from !== undefined) {
-    const now = await sb.from("content_clusters").select("brief").eq("id", id).maybeSingle();
+    const now = await sb.from("content_clusters").select("brief").eq("id", id).is("archived_at", null).maybeSingle();
     fail(now.error);
     if (now.data && now.data.brief !== from && now.data.brief !== change.brief) throw new ClusterChanged("Someone else changed the brief.");
   }
-  const res = await sb.from("content_clusters").update(change).eq("id", id).select("id");
+  const res = await sb.from("content_clusters").update(change).eq("id", id).is("archived_at", null).select("id");
   fail(res.error);
-  // The database gives no error when the cluster is gone or the person may not edit it. It just changes nothing.
+  // The database gives no error when the cluster is gone or the person may not edit it. It just changes nothing. An
+  // archived cluster is gone from every screen, so it takes no change either.
   if (!res.data?.length) throw new ClusterChanged("This cluster was deleted, or you can't edit it anymore.");
-}
-
-/** A brief someone typed that isn't saved yet, and the saved brief it started from. */
-export type KeptBrief = { text: string; from: string | null };
-
-/** The words as they're stored: no spaces around them, and null when there are none. */
-export const briefText = (text: string) => text.trim() || null;
-
-/** Whether kept words are the saved ones already, can be saved, or would replace a brief that changed since. */
-export function briefState(kept: KeptBrief | null, saved: string | null): "saved" | "unsaved" | "changed" {
-  if (!kept || briefText(kept.text) === saved) return "saved";
-  return kept.from === saved ? "unsaved" : "changed";
 }

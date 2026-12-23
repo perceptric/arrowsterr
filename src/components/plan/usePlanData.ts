@@ -246,11 +246,14 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
 
   const clusterSaves = useRef<{ made: number; last: Promise<unknown> }>({ made: 0, last: Promise.resolve() });
   /** Save a change to a cluster and show it at once. A refused one says why, goes back and gives false. A brief names the
-   *  one it started `from`, so it's refused when someone saved another since. */
+   *  one it started `from`, so it's refused when someone saved another since. It shows here only once it's saved: until
+   *  then its box has the words, and a refused one must not have passed for the saved brief. */
   async function saveCluster(c: PlanCluster, change: ClusterChange, from?: string | null): Promise<boolean> {
     if (!editable) return false;
     const key = ++clusterSaves.current.made;
-    setClusterEdits((edits) => [...edits, { key, id: c.id, change, until: Infinity }]);
+    const edit: ClusterEdit = { key, id: c.id, change, until: Infinity };
+    const early = !("brief" in change);
+    if (early) setClusterEdits((edits) => [...edits, edit]);
     // One at a time, so the last change made is the last one saved.
     const write = clusterSaves.current.last.then(() => writeCluster(sb, c.id, change, from));
     clusterSaves.current.last = write.catch(() => {});
@@ -263,7 +266,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
       return false;
     }
     const until = reads.current.started + 1;
-    setClusterEdits((edits) => edits.map((x) => (x.key === key ? { ...x, until } : x)));
+    setClusterEdits((edits) => (early ? edits.map((x) => (x.key === key ? { ...x, until } : x)) : [...edits, { ...edit, until }]));
     return true;
   }
 

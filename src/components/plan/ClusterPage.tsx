@@ -2,14 +2,16 @@
 
 // One cluster of the Content plan as a page: how much of it is live, its owner, launch date and brief, then its pieces.
 
-import { useCallback, useEffect, useRef } from "react";
-import { briefState, briefText, type KeptBrief, type PlanCluster } from "@/lib/planClusters";
+import { useEffect, useRef } from "react";
+import { storedText, type Kept } from "@/lib/keptText";
+import type { PlanCluster } from "@/lib/planClusters";
 import { clusterShare } from "@/lib/planView";
-import { peek, putStash, useStash } from "@/lib/stash";
+import { useStash } from "@/lib/stash";
 import { DateField, Dropdown } from "../Pickers";
 import { Button, Prop, TextArea } from "../ui";
 import { Avatar, PlanIcon } from "./parts";
 import { PlanList } from "./PlanList";
+import { useKeptText } from "./useKeptText";
 import type { PlanData } from "./usePlanData";
 
 const BRIEF_MAX = 20_000;
@@ -72,47 +74,13 @@ export function ClusterPage({ cluster, data, brandId, canEdit, onBack, onOpen }:
 
 const briefKey = (id: string) => `plan:cluster:${id}:brief`;
 
-/** The brief saves when the person leaves the box or the page. Until a save goes through, what they typed is kept with the
- *  brief it started from. When that one has changed since, nothing saves by itself and the person picks which to keep. */
+/** The brief saves when the person leaves the box or the page. If someone else changed it since these words were started,
+ *  nothing saves by itself and the person picks which to keep. */
 function Brief({ cluster, canEdit, onSave }: { cluster: PlanCluster; canEdit: boolean; onSave: PlanData["saveCluster"] }) {
-  const key = briefKey(cluster.id);
-  const saved = cluster.brief ?? null;
-  const [kept, setKept] = useStash<KeptBrief | null>(key, null);
-  const changed = briefState(kept, saved) === "changed";
+  const brief = useKeptText(briefKey(cluster.id), cluster.brief ?? null, (text, from) => onSave(cluster, { brief: text }, from));
   const box = useRef<HTMLTextAreaElement>(null);
-
-  const send = useCallback(async () => {
-    const mine = peek<KeptBrief | null>(key) ?? null;
-    const state = briefState(mine, saved);
-    if (!mine || state === "changed") return;
-    if (state === "saved") return putStash(key, null);
-    const brief = briefText(mine.text);
-    // While it saves, the page shows this brief as the saved one, so words typed meanwhile start from it.
-    putStash(key, { text: mine.text, from: brief });
-    const done = await onSave(cluster, { brief }, mine.from);
-    const now = peek<KeptBrief | null>(key) ?? null;
-    if (!done) putStash(key, { text: (now ?? mine).text, from: mine.from });
-    else if (now?.text === mine.text) putStash(key, null);
-  }, [key, saved, cluster, onSave]);
-  const latest = useRef(send);
-  useEffect(() => {
-    latest.current = send;
-  });
-  const turn = useRef<Promise<void>>(Promise.resolve());
-  /** One save at a time, each with the words and the saved brief as they are when its turn comes. */
-  const save = useCallback(() => {
-    turn.current = turn.current.then(() => latest.current());
-  }, []);
-  // The browser's Back takes the page away without leaving the box first.
-  useEffect(() => save, [save]);
-
-  const keepMine = () => {
-    putStash(key, { text: kept!.text, from: saved });
-    save();
-    box.current?.focus();
-  };
-  const keepTheirs = () => {
-    putStash(key, null);
+  const pick = (choose: () => void) => () => {
+    choose();
     box.current?.focus();
   };
   return (
@@ -127,21 +95,21 @@ function Brief({ cluster, canEdit, onSave }: { cluster: PlanCluster; canEdit: bo
         maxLength={BRIEF_MAX}
         disabled={!canEdit}
         placeholder="What this cluster is for, who reads it and what each piece should lead to"
-        value={kept?.text ?? saved ?? ""}
-        onChange={(e) => setKept({ text: e.target.value, from: kept ? kept.from : saved })}
-        onBlur={save}
+        value={brief.text}
+        onChange={(e) => brief.type(e.target.value)}
+        onBlur={brief.leave}
       />
-      {changed ? (
+      {brief.state === "changed" ? (
         <div className="flex flex-col items-start gap-2">
-          <p role="status">{saved ? "Your words aren't saved. The brief changed to this since:" : "Your words aren't saved. The brief was emptied since."}</p>
-          {saved ? <p className="aw-plan-theirs">{saved}</p> : null}
+          <p role="status">{brief.saved ? "Your words aren't saved. The brief changed to this since:" : "Your words aren't saved. The brief was emptied since."}</p>
+          {brief.saved ? <p className="aw-plan-theirs">{brief.saved}</p> : null}
           {canEdit ? (
             <div className="flex gap-2">
-              <Button size="sm" onClick={keepMine}>
+              <Button size="sm" onClick={pick(brief.pickMine)}>
                 Save mine
               </Button>
-              <Button size="sm" onClick={keepTheirs}>
-                {saved ? "Keep this one" : "Keep it empty"}
+              <Button size="sm" onClick={pick(brief.drop)}>
+                {brief.saved ? "Keep this one" : "Keep it empty"}
               </Button>
             </div>
           ) : null}
@@ -153,8 +121,8 @@ function Brief({ cluster, canEdit, onSave }: { cluster: PlanCluster; canEdit: bo
 
 /** Words typed in the brief of a cluster that has gone, so they can still be copied. */
 export function UnsavedBrief({ id }: { id: string }) {
-  const [kept] = useStash<KeptBrief | null>(briefKey(id), null);
-  if (!kept || !briefText(kept.text)) return null;
+  const [kept] = useStash<Kept | null>(briefKey(id), null);
+  if (!kept || !storedText(kept.text)) return null;
   return (
     <label className="flex flex-col gap-2">
       <span className="aw-label">Your unsaved brief</span>
