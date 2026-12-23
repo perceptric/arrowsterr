@@ -59,6 +59,7 @@ export function OutlineView({
   domain,
   onBack,
   onDraft,
+  frame = "page",
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -68,6 +69,8 @@ export function OutlineView({
   domain?: string;
   onBack: () => void;
   onDraft: (draftId: string) => void;
+  /** "piece": inside its piece's page, which has the way back and the title. */
+  frame?: "page" | "piece";
 }) {
   const [row, setRow] = useState<FullBrief | null | undefined>(undefined);
   const [error, setError] = useState("");
@@ -143,9 +146,11 @@ export function OutlineView({
   const top = (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="flex min-w-0 flex-wrap items-center gap-3">
-        <button type="button" className="aw-text-link shrink-0 text-ui" onClick={onBack}>
-          <Chevron dir="left" size={12} /> Drafts
-        </button>
+        {frame === "page" ? (
+          <button type="button" className="aw-text-link shrink-0 text-ui" onClick={onBack}>
+            <Chevron dir="left" size={12} /> Drafts
+          </button>
+        ) : null}
         {b ? null : <span className="min-w-0 text-read font-medium text-ink [overflow-wrap:anywhere]">{head}</span>}
         {row ? <StateTag status={row.status} /> : null}
       </span>
@@ -205,7 +210,7 @@ export function OutlineView({
   const commands = (): Command[] => [
     ...cards.map((c, i) => ({ group: "Sections", label: c.key === "intro" ? "Intro" : `${i}. ${sectionName(c)}`, run: () => setSel(c.key) })),
     ...(canWrite ? [{ group: "Actions", label: "Write draft", run: () => setAsking(true) }] : []),
-    { group: "Go to", label: "Drafts", run: onBack },
+    { group: "Go to", label: frame === "page" ? "Drafts" : "Content plan", run: onBack },
   ];
 
   return (
@@ -229,7 +234,7 @@ export function OutlineView({
       {error ? <ErrorNote error={error} /> : null}
 
       <header className="flex flex-col gap-3">
-        <h1 className="text-title text-ink [overflow-wrap:anywhere]">{head}</h1>
+        {frame === "page" ? <h1 className="text-title text-ink [overflow-wrap:anywhere]">{head}</h1> : null}
         {b.job ? <p className="max-w-3xl text-read leading-relaxed text-muted">{b.job}</p> : null}
         <p className="flex flex-wrap gap-x-2 text-ui text-muted">
           {facts.map((f, i) => (

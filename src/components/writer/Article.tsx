@@ -1,10 +1,12 @@
 "use client";
 
-// The finished article as a page: its properties, then the text to read or edit, with Versions, Export and Publish.
+// The article to read or edit, with Versions, Export and Publish: as a page with its properties, or inside its piece's
+// page on the Content plan, which has them already.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Editor } from "@tiptap/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { docToText, docWords } from "@/lib/articleGrid";
 import { docToMarkdown } from "@/lib/articles";
 import { BLOCK_INFO, BLOCK_KINDS } from "@/lib/blockTemplates";
@@ -70,6 +72,8 @@ function Prop({ name, icon, children }: { name: string; icon: keyof typeof I; ch
 /**
  * The finished article as a page: its properties (status, keyword, score, words, page, publish date), then the text
  * to read or edit. The top bar has Versions, Export and Publish. The score follows the text as it's edited.
+ * With frame "piece" it draws only the editor and its tools: the piece's page has the way back, the title's place
+ * (titleAt), the properties, and a place for the article's own facts (factsAt).
  */
 export function ArticleView({
   sb,
@@ -82,6 +86,11 @@ export function ArticleView({
   banner,
   keyword,
   score,
+  frame = "page",
+  titleAt,
+  factsAt,
+  publishing: publishAsked,
+  onPublishing,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -95,6 +104,14 @@ export function ArticleView({
   keyword?: string;
   /** The brief's terms and the top pages' bar, for the Score. A doc with no brief has none. */
   score?: ScoreInput;
+  frame?: "page" | "piece";
+  /** In a piece: the page's heading, which holds the title's box. */
+  titleAt?: HTMLElement | null;
+  /** In a piece: the list that shows the score, words, page and source. */
+  factsAt?: HTMLElement | null;
+  /** In a piece: whether Publish is open. The page's own button opens it. */
+  publishing?: boolean;
+  onPublishing?: (open: boolean) => void;
 }) {
   const [guideline, setGuideline] = useState<BrandGuideline | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -102,7 +119,9 @@ export function ArticleView({
   const [title, setTitle] = useState(doc.title);
   const [words, setWords] = useState(() => docWords(doc.content));
   const [points, setPoints] = useState<number | null>(null);
-  const [publishing, setPublishing] = useState(false);
+  const [publishHere, setPublishHere] = useState(false);
+  const publishing = publishAsked ?? publishHere;
+  const setPublishing = onPublishing ?? setPublishHere;
   const [exportAt, setExportAt] = useState<DOMRect | null>(null);
   const [versions, setVersions] = useState(false);
   const [error, setError] = useState("");
@@ -239,6 +258,7 @@ export function ArticleView({
     { id: "copy-md", label: "Copy Markdown", run: () => editor && void copy(docToMarkdown(editor.getJSON())) },
   ];
 
+  const inPiece = frame === "piece";
   const commands = (): Command[] => {
     const heads = editor ? [...editor.view.dom.querySelectorAll("h2, h3")] : [];
     return [
@@ -253,13 +273,51 @@ export function ArticleView({
             run: () => window.dispatchEvent(new CustomEvent(NEW_BLOCK_EVENT, { detail: { kind: k } })),
           }))
         : []),
-      { group: "Go to", label: "Drafts", run: onBack },
+      { group: "Go to", label: inPiece ? "Content plan" : "Drafts", run: onBack },
     ];
   };
 
   const live = piece?.status === "published";
   const tag = STATUS_TAG[piece?.status ?? ""] ?? { label: "Ready", tone: "brand" as const };
   const page = slug ? `${site.domain}/${slug.replace(/^\/+/, "")}` : site.domain;
+
+  const tools = (
+    <>
+      <span role="status" className="flex items-center gap-1.5 px-1 text-note whitespace-nowrap text-muted">
+        <i className={`inline-block h-1.5 w-1.5 rounded-full ${state.s === "error" ? "bg-neg" : state.s === "saving" ? "bg-warn" : "bg-pos"}`} aria-hidden="true" />
+        {state.note || (state.s === "error" ? "Not saved" : state.s === "saving" ? "Saving" : "Saved")}
+      </span>
+      <Button variant="ghost" size="sm" onClick={() => setVersions(true)}>
+        Versions
+      </Button>
+      <Button variant="ghost" size="sm" aria-haspopup="menu" disabled={!editor} onClick={(e) => setExportAt(e.currentTarget.getBoundingClientRect())}>
+        Export
+      </Button>
+    </>
+  );
+  const facts = (
+    <>
+      {keyword ? <Prop name="Keyword" icon="search">{keyword}</Prop> : null}
+      {points !== null ? (
+        <Prop name="Score" icon="bolt">
+          <span className="aw-num font-semibold">{points}</span>
+          {bar?.average != null ? <span className="aw-micro">Top pages average {Math.round(bar.average)}</span> : null}
+        </Prop>
+      ) : null}
+      <Prop name="Words" icon="doc">
+        <span className="aw-num">{words.toLocaleString("en-US")}</span>
+        <span className="aw-micro">{Math.max(1, Math.round(words / 230))} min read</span>
+      </Prop>
+      <Prop name="Page" icon="link">
+        <span className="truncate">{page}</span>
+      </Prop>
+    </>
+  );
+  const source = origin?.source ? (
+  <Prop name="Source" icon="note">
+    <SourceTag source={origin.source} url={origin.source_url} />
+  </Prop>
+) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -277,23 +335,25 @@ export function ArticleView({
           },
         ]}
       />
-      <Back onBack={onBack} title={title || "Untitled"}>
-        <span className="flex items-center gap-1.5 px-1 text-note whitespace-nowrap text-muted">
-          <i className={`inline-block h-1.5 w-1.5 rounded-full ${state.s === "error" ? "bg-neg" : state.s === "saving" ? "bg-warn" : "bg-pos"}`} aria-hidden="true" />
-          {state.note || (state.s === "error" ? "Not saved" : state.s === "saving" ? "Saving" : "Saved")}
-        </span>
-        <Button variant="ghost" size="sm" onClick={() => setVersions(true)}>
-          Versions
-        </Button>
-        <Button variant="ghost" size="sm" aria-haspopup="menu" disabled={!editor} onClick={(e) => setExportAt(e.currentTarget.getBoundingClientRect())}>
-          Export
-        </Button>
-        {canEdit ? (
-          <Button variant="primary" size="sm" disabled={!editor} onClick={() => setPublishing(true)}>
-            {live ? "Update" : "Publish"}
-          </Button>
-        ) : null}
-      </Back>
+      {inPiece ? (
+        <div className="-mb-2 flex flex-wrap items-center justify-end gap-1.5" role="group" aria-label="Article tools">
+          {tools}
+          {canEdit && live ? (
+            <Button size="sm" disabled={!editor} onClick={() => setPublishing(true)}>
+              Update
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        <Back onBack={onBack} title={title || "Untitled"}>
+          {tools}
+          {canEdit ? (
+            <Button variant="primary" size="sm" disabled={!editor} onClick={() => setPublishing(true)}>
+              {live ? "Update" : "Publish"}
+            </Button>
+          ) : null}
+        </Back>
+      )}
       {error ? <ErrorNote error={error} onClose={() => setError("")} /> : null}
       {banner}
 
@@ -308,41 +368,36 @@ export function ArticleView({
           onEditor={setEditor}
           onState={onState}
           onReloaded={reloaded}
+          titleAt={inPiece ? titleAt : undefined}
           header={
-            <dl className="aw-props-list">
-              <Prop name="Status" icon="status">
-                <Tag tone={tag.tone}>{tag.label}</Tag>
-                {live && piece?.url ? (
-                  <a className="aw-text-link truncate" href={piece.url} target="_blank" rel="noopener noreferrer">
-                    View post ↗
-                  </a>
-                ) : null}
-              </Prop>
-              {keyword ? <Prop name="Keyword" icon="search">{keyword}</Prop> : null}
-              {points !== null ? (
-                <Prop name="Score" icon="bolt">
-                  <span className="aw-num font-semibold">{points}</span>
-                  {bar?.average != null ? <span className="aw-micro">Top pages average {Math.round(bar.average)}</span> : null}
+            inPiece ? undefined : (
+              <dl className="aw-props-list">
+                <Prop name="Status" icon="status">
+                  <Tag tone={tag.tone}>{tag.label}</Tag>
+                  {live && piece?.url ? (
+                    <a className="aw-text-link truncate" href={piece.url} target="_blank" rel="noopener noreferrer">
+                      View post ↗
+                    </a>
+                  ) : null}
                 </Prop>
-              ) : null}
-              <Prop name="Words" icon="doc">
-                <span className="aw-num">{words.toLocaleString("en-US")}</span>
-                <span className="aw-micro">{Math.max(1, Math.round(words / 230))} min read</span>
-              </Prop>
-              <Prop name="Page" icon="link">
-                <span className="truncate">{page}</span>
-              </Prop>
-              {piece?.due_date ? <Prop name={live ? "Published" : "Publish date"} icon="calendar">{day(piece.due_date)}</Prop> : null}
-              {origin?.source ? (
-                <Prop name="Source" icon="note">
-                  <SourceTag source={origin.source} url={origin.source_url} />
-                </Prop>
-              ) : null}
-            </dl>
+                {facts}
+                {piece?.due_date ? <Prop name={live ? "Published" : "Publish date"} icon="calendar">{day(piece.due_date)}</Prop> : null}
+                {source}
+              </dl>
+            )
           }
         />
       </article>
 
+      {inPiece && factsAt
+        ? createPortal(
+            <>
+              {facts}
+              {source}
+            </>,
+            factsAt,
+          )
+        : null}
       {versions ? (
         <SidePanel title="Versions" onClose={() => setVersions(false)}>
           <DocHistory sb={sb} workspaceId={auth.workspaceId} docId={doc.id} editor={editor} title={title} words={words} me={me} canEdit={canEdit} stamp={versionStamp} />

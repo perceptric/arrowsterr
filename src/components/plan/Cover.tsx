@@ -5,10 +5,10 @@
 import { useState } from "react";
 import { clusterTone, coverFor, COVERS } from "@/lib/covers";
 
-type CoverSize = "row" | "thumb" | "day" | "card" | "page" | "pick";
+type CoverSize = "row" | "thumb" | "day" | "card" | "mark" | "page" | "pick";
 
 /** The part of the 240 by 100 drawing each size shows. */
-const VIEW_BOXES: Record<CoverSize, string> = { row: "92 22 56 56", thumb: "92 22 56 56", day: "48 20 144 60", card: "48 20 144 60", page: "48 20 144 60", pick: "24 10 192 80" };
+const VIEW_BOXES: Record<CoverSize, string> = { row: "92 22 56 56", thumb: "92 22 56 56", day: "48 20 144 60", card: "48 20 144 60", mark: "24 10 192 80", page: "0 0 240 100", pick: "24 10 192 80" };
 
 export function Cover({ item, image, size }: { item: { id: string; cover: number | null; cluster_id: string | null }; image: string | null; size: CoverSize }) {
   // The address that failed to load, so a new one gets its own try.

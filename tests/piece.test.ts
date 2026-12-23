@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { attention, canMove, nextAction, PIECE_STATUSES, pieceStatus, PLAN_WORDS, planQuery, planWord, readStatus, statusChange, statusUpdate, storedStatus, taskWord, writerStopped, type PieceLike } from "../src/lib/piece.ts";
+import { attention, canMove, nextAction, PIECE_STATUSES, pieceStatus, PLAN_WORDS, planQuery, planWord, readStatus, statusChange, statusUpdate, storedStatus, taskWord, webAddress, writerStopped, writingLine, type PieceLike } from "../src/lib/piece.ts";
 import type { WriteState } from "../src/lib/writeFlow.ts";
 
 const p = (x: Partial<PieceLike> = {}): PieceLike => ({ status: "planned", url: null, task_status: "todo", assignee_id: null, assigned_zippie: false, blocked_note: null, ...x });
@@ -113,4 +113,30 @@ test("a status filter finds exactly the pieces that report that word", () => {
 });
 test("history reads a task status as a plan word", () => {
   assert.deepEqual(["todo", "doing", "review", "done", "blocked"].map(taskWord), ["Planned", "Writing", "Ready", "Published", "Needs attention"]);
+});
+test("the writing line counts the part being written", () => {
+  const heads = ["Intro", "One", "Two", "Three"];
+  assert.deepEqual(writingLine("Zippie", heads, [{}, {}], "sections"), { line: "Zippie is writing part 3 of 4", at: 2, total: 4 });
+  assert.equal(writingLine("Zippie", heads, [{}, {}, {}, {}], "check").line, "Zippie is checking facts");
+  assert.equal(writingLine("Zippie", [], [], "research").line, "Zippie is researching");
+});
+test("the writing line is true at every step the writer has", () => {
+  const heads = ["Intro", "One"];
+  const line = (step: string, sections: unknown[] = [{}, {}]) => writingLine("Zippie", heads, sections, step);
+  // writerBrief.ts: research, writing. writerDraft.ts: the rest. "visuals" is the visual agent, after the draft is saved.
+  assert.equal(line("outline", []).line, "Zippie is outlining");
+  assert.deepEqual(line("style"), { line: "Zippie is editing", at: 2, total: 2 });
+  assert.equal(line("images").line, "Zippie is adding images");
+  assert.equal(line("modules").line, "Zippie is adding blocks");
+  assert.equal(line("save").line, "Zippie is saving the draft");
+  assert.equal(line("visuals").line, "Zippie is adding visuals");
+  // A part that isn't written yet can be null, and the last part stays the last until the step moves on.
+  assert.deepEqual(line("sections", [{}, null]), { line: "Zippie is writing part 2 of 2", at: 1, total: 2 });
+  assert.equal(line("sections").line, "Zippie is writing part 2 of 2");
+  assert.equal(writingLine("Zippie", [], [], "sections").line, "Zippie is writing");
+  assert.equal(line("a step from next year").line, "Zippie is writing");
+});
+test("only an http or https address opens", () => {
+  assert.equal(webAddress(" https://acme.com/post "), "https://acme.com/post");
+  for (const bad of ["javascript:alert(1)", "data:text/html,x", "acme.com/post", "", null]) assert.equal(webAddress(bad), null);
 });

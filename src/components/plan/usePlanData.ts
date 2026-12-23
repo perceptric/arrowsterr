@@ -6,13 +6,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { byRank, localIsoDay, memberName, type PlanItem } from "@/lib/contentPlan";
-import { listCovers, listParts, listPlan, inBatches, savePiece, StaleError, type PieceChange } from "@/lib/contentPlanDb";
+import { listCovers, listParts, listPlan, inBatches, savePiece, savePieceNotes, StaleError, type PieceChange } from "@/lib/contentPlanDb";
+import { CONTENT_SLUGS } from "@/lib/contentRoutes";
 import { addCalendarItems, deleteCalendarItems, listMembers, restoreCalendarItems, type Member, type Site } from "@/lib/db";
 import { errorText } from "@/lib/errors";
+import { readMark } from "@/lib/keptText";
 import { canMove, statusUpdate, type PieceStatus } from "@/lib/piece";
 import { ClusterChanged, listPlanClusters, saveCluster as writeCluster, type PlanCluster } from "@/lib/planClusters";
 import { asPiece, bulkWrite, dayLabel, keywordLines, mergePoll, type DraftParts, type PlanPiece } from "@/lib/planView";
 import { ranksBefore } from "@/lib/rank";
+import { planClosed } from "@/lib/researchUrl";
 import type { RunAuth } from "@/lib/runner";
 import { recordUndo } from "@/lib/undo";
 import { writeState, type WriteState } from "@/lib/writeFlow";
@@ -51,9 +54,16 @@ export class PlanNotReady extends Error {
   }
 }
 
-/** Open one piece. The Drafts page shows it, until pieces have their own page. */
-export function openPiece(id: string) {
-  window.history.pushState(null, "", `/drafts?item=${encodeURIComponent(id)}`);
+/** The address part, and the mark on its history entry, for an open piece: /content-plan?item=<id>. */
+export const PIECE_PARAM = "item";
+
+/** Open one piece's page. `details` opens it with its Details unfolded. */
+export function openPiece(id: string, details = false) {
+  const params = new URLSearchParams(planClosed(window.location.search));
+  params.set(PIECE_PARAM, id);
+  const to = `${CONTENT_SLUGS.plan}?${params}`;
+  if (to === window.location.pathname + window.location.search) return;
+  window.history.pushState({ aw: PIECE_PARAM, details }, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
@@ -95,6 +105,8 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   const [docs, setDocs] = useState<Map<string, string>>(new Map());
   const [images, setImages] = useState<Map<string, string>>(new Map());
   const [parts, setParts] = useState<Map<string, DraftParts>>(new Map());
+  /** When the reads began that gave the clusters, and each piece's copy on screen (readMark). */
+  const [began, setBegan] = useState<{ clusters: number; pieces: Map<string, number> }>({ clusters: 0, pieces: new Map() });
   const [clicks, setClicks] = useState<Record<string, number[]>>({});
   const [error, setError] = useState<unknown>(null);
   /** Pieces whose next step is on its way to the writer. */
@@ -126,6 +138,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   const load = useCallback(
     (everything: boolean): Promise<boolean> => {
       const turn = ++reads.current.started;
+      const mark = readMark();
       const read = async (): Promise<boolean> => {
         const at = Date.now();
         setToday(localIsoDay(new Date(at)));
@@ -146,6 +159,9 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
           if (slow) reads.current.slowAt = at;
           const held = new Set(saving.current.keys());
           rows.current = mergePoll(plan.items, rows.current, held);
+          const read = new Set(plan.items);
+          const fresh = rows.current.filter((i) => read.has(i)).map((i) => [i.id, mark] as const);
+          setBegan((b) => ({ clusters: mark, pieces: new Map([...b.pieces, ...fresh]) }));
           known.current = { writer: states, docs: outside ?? known.current.docs };
           setItems((mine) => mergePoll(plan.items, mine ?? [], held));
           setMembers(team);
@@ -264,6 +280,34 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     return saved;
   }
 
+  /** Save a piece's notes over the ones they started `from`. They show in the plan only once they're saved, like a brief.
+   *  A refused save says why and gives false. */
+  async function saveNotes(p: Pick<PlanItem, "id" | "keyword">, notes: string | null, from: string | null): Promise<boolean> {
+    if (!editable) return false;
+    const earlier = saving.current.get(p.id);
+    let ok = false;
+    const write = async () => {
+      // One save at a time for a piece, so neither takes the other for someone else's.
+      const before = (await earlier) ?? rows.current.find((i) => i.id === p.id) ?? null;
+      try {
+        const saved = await savePieceNotes(sb, p.id, notes, from);
+        ok = true;
+        return saved;
+      } catch (e) {
+        toast(`Your notes for "${p.keyword}" weren't saved. ${errorText(e)}`, "error");
+        return before; // changes waiting behind the notes still go ahead
+      }
+    };
+    const running = write();
+    saving.current.set(p.id, running);
+    const saved = await running;
+    if (saving.current.get(p.id) === running) {
+      saving.current.delete(p.id);
+      if (ok && saved) put(saved);
+    }
+    return ok;
+  }
+
   const clusterSaves = useRef<{ made: number; last: Promise<unknown> }>({ made: 0, last: Promise.resolve() });
   /** Save a change to a cluster and show it at once. A refused one says why, goes back and gives false. A brief names the
    *  one it started `from`, so it's refused when someone saved another since. It shows here only once it's saved: until
@@ -341,17 +385,21 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     if (step === "ready") return void (await save(p, { ...place, ...statusUpdate("ready", p) } as PieceChange));
     if (step === "resolve") return void (await save(p, { ...place, task_status: "doing" }));
     if (Object.keys(place).length && !(await save(p, place))) return;
-    if (step === "link") return openPiece(p.id);
+    if (step === "link") return openPiece(p.id, true);
+    if (step === "outline") return openPiece(p.id);
     await actions.act(p, p.write);
   }
 
   const actedAt = useRef(0);
-  /** The next step's button. */
-  async function act(p: PlanPiece) {
+  /** The next step's button. `ready` runs first, for words on the page that have to be saved before it: false stops it. */
+  async function act(p: PlanPiece, ready?: () => Promise<boolean>) {
     const now = Date.now();
     if (!editable || !p.next || now - actedAt.current < ACT_PAUSE_MS) return;
     actedAt.current = now;
-    await run(p);
+    if (!ready) return run(p);
+    if (!(await ready())) return;
+    // Those words may just have been saved on this piece, which is our own change and not someone else's.
+    await run({ ...p, rev: rows.current.find((i) => i.id === p.id)?.rev ?? p.rev });
   }
 
   /** Check a piece again just before its turn, put Zippie on it and give where the writer stands on it. Null passes it
@@ -571,7 +619,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   };
   const overlays: ReactNode = createElement(Fragment, null, actions.overlays, note ? createElement(UndoBar, { text: note.text, onUndo: undoNote }) : null);
 
-  return { pieces, today, clusters, people, clicks, error, noWriter, reload, save, saveCluster, act, writeMany, move, remove, add, setDates, overlays };
+  return { pieces, today, clusters, people, clicks, began, error, noWriter, reload, save, saveNotes, saveCluster, act, writeMany, move, remove, add, setDates, overlays };
 }
 
 export type PlanData = ReturnType<typeof usePlanData>;

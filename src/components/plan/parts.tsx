@@ -86,6 +86,9 @@ export const StatusMark = ({ word }: { word: PlanWord }) => (
 
 export const StatusPill = ({ piece }: { piece: Pick<PlanPiece, "shown" | "needs"> }) => <StatusWord word={piece.needs === null ? piece.shown : "needs_attention"} />;
 
+/** What Cover needs of a piece. */
+export const coverItem = (p: Pick<PlanPiece, "id" | "cover" | "cluster_id">) => ({ id: p.id, cover: p.cover, cluster_id: p.cluster_id ?? null });
+
 /** Who has the piece. Nothing when nobody does. */
 export function OwnerMark({ piece, people }: { piece: Pick<PlanPiece, "assignee_id" | "assigned_zippie">; people: People }) {
   const id = assigneeKey(piece);
@@ -147,11 +150,11 @@ export function Ring({ share, tone }: { share: number; tone: number }) {
 }
 
 /** A draft's progress: one bar for each section, the one being written lighter, or red where the draft stopped. */
-export function Sections({ total, done, stopped }: { total: number; done: number; stopped: boolean }) {
+export function Sections({ total, done, stopped, className = "" }: { total: number; done: number; stopped: boolean; className?: string }) {
   const now = stopped ? "is-stopped" : "is-now";
   const at = Math.min(done + 1, total);
   return (
-    <span className="aw-plan-sections" role="img" aria-label={stopped ? `Stopped at part ${at} of ${total}` : `Writing part ${at} of ${total}`}>
+    <span className={`aw-plan-sections ${className}`} role="img" aria-label={stopped ? `Stopped at part ${at} of ${total}` : `Writing part ${at} of ${total}`}>
       {Array.from({ length: total }, (_, i) => (
         <i key={i} className={i < done ? "is-done" : i === done ? now : ""} />
       ))}
@@ -211,6 +214,7 @@ const PATHS = {
   close: "M6 6l12 12M18 6L6 18",
   more: "M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
   comment: "M5 5h14v10H9l-4 4z",
+  layers: "M12 4l8 4.5-8 4.5-8-4.5zM4 12.5l8 4.5 8-4.5M4 16.5l8 4.5 8-4.5",
   bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4",
 } as const;
 export type PlanIconName = keyof typeof PATHS;

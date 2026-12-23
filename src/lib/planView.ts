@@ -262,3 +262,13 @@ export function difficultyWord(kd: number): "Easy" | "Medium" | "Hard" | "Very h
   if (kd < HARD_KD) return "Medium";
   return kd < VERY_HARD_KD ? "Hard" : "Very hard";
 }
+
+/** How many pieces a piece's searches are drawn beside, itself included. */
+const PEERS = 5;
+
+/** The most searched pieces of a piece's cluster, most first, always with the piece itself. Empty when it has no volume. */
+export function volumePeers(p: PlanPiece, pieces: PlanPiece[]): PlanPiece[] {
+  if (p.volume === null) return [];
+  const others = pieces.filter((x) => x.id !== p.id && x.volume !== null && p.cluster_id && x.cluster_id === p.cluster_id).sort(byVolume);
+  return [p, ...others.slice(0, PEERS - 1)].sort(byVolume);
+}

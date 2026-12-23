@@ -121,3 +121,31 @@ export function taskWord(task: string): string {
   if (status === "attention") return NEEDS_ATTENTION;
   return PIECE_STATUSES.find((s) => s.id === status)?.label ?? PIECE_STATUSES[0].label;
 }
+
+/** What the writer does at each step apart from the sections, which are counted. */
+const DOING = new Map([
+  ["starting", "starting"],
+  ["research", "researching"],
+  ["outline", "outlining"],
+  ["style", "editing"],
+  ["check", "checking facts"],
+  ["images", "adding images"],
+  ["modules", "adding blocks"],
+  ["save", "saving the draft"],
+  ["done", "saving the draft"],
+  ["visuals", "adding visuals"],
+]);
+
+/** What `owner` is doing with the draft now, and how many of its parts are written. */
+export function writingLine(owner: string, headings: string[], sections: unknown[], step: string): { line: string; at: number; total: number } {
+  const total = headings.length;
+  const at = Math.min(sections.filter(Boolean).length, total);
+  const doing = DOING.get(step) ?? (total && step === "sections" ? `writing part ${Math.min(at + 1, total)} of ${total}` : "writing");
+  return { line: `${owner} is ${doing}`, at, total };
+}
+
+/** An address a link may open: http or https only, or null. */
+export function webAddress(text: string | null): string | null {
+  const address = text?.trim() ?? "";
+  return URL.canParse(address) && ["http:", "https:"].includes(new URL(address).protocol) ? address : null;
+}

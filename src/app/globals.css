@@ -1274,8 +1274,8 @@ button.aw-plan-list__name:hover { background: color-mix(in srgb, var(--tone) 22%
 .aw-plan-tl__today { position: absolute; top: 28px; bottom: 8px; width: 1px; background: var(--signal); pointer-events: none; }
 .aw-plan-tl__today span { position: absolute; top: 0; left: 5px; font-size: 11px; line-height: 16px; font-weight: var(--w-mid); color: var(--signal); }
 .aw-plan-zippie { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
-.aw-plan-cmt { display: flex; gap: 10px; }
-.aw-plan-cmt__body { color: var(--body); white-space: pre-wrap; overflow-wrap: anywhere; }
+.aw-plan-cmt { display: flex; align-items: flex-start; gap: 9px; }
+.aw-plan-cmt__body { flex: 1; min-width: 0; color: var(--body); white-space: pre-wrap; overflow-wrap: anywhere; }
 .aw-plan-history { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--body); }
 .aw-plan-history li { display: flex; justify-content: space-between; gap: 12px; }
 .aw-plan-cover { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 24px; background: var(--mist); }
@@ -1322,12 +1322,43 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .aw-cover--thumb { width: 56px; height: 52px; border-radius: var(--r-md); }
 .aw-cover--day { width: 100%; height: 46px; }
 .aw-cover--card { width: 100%; height: 108px; }
-.aw-cover--page { width: 100%; height: 190px; border-radius: var(--r-lg); }
-.aw-cover--pick { width: 106px; height: 44px; border-radius: var(--r-md); }
+.aw-cover--mark { width: 150px; height: 74px; }
+.aw-cover--page { width: 100%; height: 190px; }
+.aw-cover--pick { width: 100%; height: 44px; }
 .aw-cover__art { display: block; width: 100%; height: 100%; fill: none; }
 .aw-cover__lines { stroke: color-mix(in srgb, var(--tone) 42%, var(--panel)); stroke-width: 1; }
 .aw-cover__accent { stroke: var(--tone); stroke-width: 1.5; }
 .aw-cover__img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A piece's own page. The cover fills the page's width, over the padding of aw-page-body. */
+.aw-piece-wrap { display: flex; flex-direction: column; margin: -20px -16px 0; }
+@media (min-width: 768px) { .aw-piece-wrap { margin: -24px -28px 0; } }
+.aw-piece { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 816px; margin: 0 auto; padding: 0 28px; }
+@media (max-width: 767px) { .aw-piece { padding: 0 16px; } }
+.aw-piece-back { position: absolute; top: 14px; left: 16px; background: var(--panel); box-shadow: var(--sh-plain); }
+.aw-piece-change { position: absolute; top: 17px; right: 16px; }
+.aw-piece-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; padding: 12px 16px 48px; border-bottom: 1px solid var(--line); }
+.aw-piece-covers__one { overflow: hidden; border-radius: var(--r-md); box-shadow: var(--sh-plain); }
+.aw-piece-covers__one[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--signal); }
+.aw-piece-head { display: flex; align-items: flex-end; justify-content: space-between; margin-top: -32px; }
+.aw-piece-icon { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--r-xl); background: var(--panel); box-shadow: var(--sh-lift), var(--sh-plain); color: var(--tone, var(--muted)); }
+.aw-piece-icon .aw-icon { width: 30px; height: 30px; }
+.aw-piece-next { margin-bottom: -14px; }
+.aw-piece-cluster { min-height: 24px; padding: 2px 10px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--tone, var(--faint)) 12%, var(--panel)); font-size: 12px; line-height: 18px; font-weight: var(--w-mid); color: var(--ink); }
+.aw-piece-tile { display: flex; flex-direction: column; gap: 10px; min-height: 168px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.aw-piece-tile__name { font-size: 13px; line-height: 20px; font-weight: var(--w-mid); color: var(--muted); }
+.aw-piece-bars { display: flex; flex: 1; align-items: flex-end; gap: 10px; }
+.aw-piece-bars__one { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 5px; min-width: 0; font-size: 12px; line-height: 18px; color: var(--muted); }
+.aw-piece-bars__one i { width: 100%; max-width: 34px; border-radius: var(--r-xs) var(--r-xs) 0 0; background: var(--signal-pale); }
+.aw-piece-bars__one.is-own { font-weight: var(--w-strong); color: var(--ink); }
+.aw-piece-bars__one.is-own i { background: var(--data-1); }
+.aw-piece-gauge { width: 176px; height: 96px; fill: none; stroke: var(--signal-soft); stroke-width: 8; stroke-linecap: round; }
+.aw-piece-gauge__on { stroke: var(--data-1); }
+.aw-piece-page { display: flex; align-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.aw-piece-line { display: block; height: 9px; border-radius: var(--r-pill); background: var(--pressed); }
+.aw-piece-line.is-now { background: var(--signal-pale); animation: aw-pulse 1.4s ease-in-out infinite; }
+.aw-plan-say { display: flex; align-items: center; gap: 9px; color: var(--muted); }
+.aw-plan-say .aw-icon { flex: none; width: 18px; height: 18px; }
+.aw-plan-say__input { flex: 1; min-width: 0; max-height: 200px; padding: 4px 0; resize: none; field-sizing: content; color: var(--ink); }
 .aw-composer { display: flex; align-items: flex-end; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); }
 .aw-composer:focus-within { border-color: var(--signal); box-shadow: 0 0 0 3px rgb(var(--signal-rgb) / 0.14); }
 .aw-composer__input { flex: 1; min-width: 0; min-height: 32px; max-height: 200px; padding: 6px 0; resize: none; field-sizing: content; }
@@ -1383,6 +1414,8 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .aw-editor--draft .ProseMirror h2 { margin-top: 1.6em; }
 .aw-editor--page { padding: 64px 0 120px; }
 .aw-editor--page .ProseMirror > h1:first-child { display: none; }
+.aw-editor--piece { padding-top: 0; }
+.aw-piece-title { display: block; width: 100%; overflow: hidden; resize: none; field-sizing: content; font: inherit; letter-spacing: inherit; color: inherit; }
 .aw-doc-title { display: block; width: 100%; margin-bottom: 20px; overflow: hidden; resize: none; field-sizing: content; font-size: 38px; line-height: 46px; font-weight: var(--w-mid); letter-spacing: -0.035em; color: var(--ink); }
 .aw-note { position: relative; display: block; margin: 0.4em 0; padding: 8px 12px 8px 30px; border-radius: var(--r-md); background: var(--warn-soft); font-size: 13px; line-height: 20px; color: var(--warn); }
 .aw-note::before { content: "✎"; position: absolute; top: 8px; left: 11px; }

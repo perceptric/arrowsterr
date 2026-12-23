@@ -82,9 +82,14 @@ export const putStash = (key: string, v: unknown) => write(key, v);
 /** A saved value outside React, for loaders that want to skip a fetch. */
 export const peek = <T,>(key: string) => read<T>(key);
 
+const onClear = new Set<() => void>();
+/** Run this at sign out, for anything outside the stash that holds the person's words. */
+export const whenCleared = (forget: () => void) => void onClear.add(forget);
+
 /** Forget everything, for sign out. */
 export function clearStash() {
   mem.clear();
+  onClear.forEach((forget) => forget());
   try {
     for (const k of Object.keys(sessionStorage)) if (k.startsWith(PREFIX)) sessionStorage.removeItem(k);
   } catch {

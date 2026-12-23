@@ -18,6 +18,7 @@ import {
   shownDay,
   turnPage,
   volumeLevel,
+  volumePeers,
   type PlanPiece,
 } from "../src/lib/planView.ts";
 import type { WriteState } from "../src/lib/writeFlow.ts";
@@ -289,4 +290,14 @@ test("each CSV cell sits under its heading, with the live page before the curren
   assert.deepEqual(cells(full), ["crm", "cluster c1", "update", "bofu", "Sales", 90, 12, "Planned", "2027-01-02", "erin@example.com", "https://a.com/old", 7, "crm tools; crm app"]);
   assert.equal(cells({ ...full, url: "https://a.com/new" })[10], "https://a.com/new");
   assert.equal(cells(piece("stuck", { task_status: "blocked" }))[7], "Needs attention");
+});
+
+test("a piece's searches are drawn beside the most searched of its cluster, and always with its own", () => {
+  const own = piece("own", { cluster_id: "c", volume: 10 });
+  const mates = [90, 70, 50, 30, 20].map((volume) => piece(`v${volume}`, { cluster_id: "c", volume }));
+  const all = [own, ...mates, piece("no volume", { cluster_id: "c" }), piece("elsewhere", { cluster_id: "d", volume: 999 })];
+  assert.deepEqual(volumePeers(own, all).map((p) => p.keyword), ["v90", "v70", "v50", "v30", "own"]);
+  assert.deepEqual(volumePeers(piece("x", { cluster_id: "c" }), all), []);
+  const alone = piece("alone", { volume: 5 });
+  assert.deepEqual(volumePeers(alone, [alone, piece("also alone", { volume: 9 })]), [alone]);
 });

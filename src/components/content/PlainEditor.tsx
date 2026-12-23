@@ -11,10 +11,12 @@ import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { visualAgentOn } from "@/lib/aiSettings";
 import { getDoc, saveDoc, saveDocIf, type Doc, type DocMeta } from "@/lib/db";
 import { saveVersion } from "@/lib/docCollab";
 import { DocSaver, KEPT_LABEL, type DocCopy } from "@/lib/docSaver";
+import { closeDoc, holdSpare } from "@/lib/openDoc";
 import type { RunAuth } from "@/lib/runner";
 import { BLOCK_INFO, BLOCK_KINDS, readBlock, type BlockKind, type BlockSpec } from "@/lib/blockTemplates";
 import { BlockDialog, useBlockKit } from "./BlockDialog";
@@ -106,6 +108,7 @@ export function PlainEditor({
   assist,
   page = false,
   header,
+  titleAt,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -124,6 +127,8 @@ export function PlainEditor({
   page?: boolean;
   /** On a page: what sits under the title and above the text, such as the article's properties. */
   header?: React.ReactNode;
+  /** On a page: the heading elsewhere on it that holds the title's box, in place of one above the text. */
+  titleAt?: HTMLElement | null;
 }) {
   const workspaceId = auth.workspaceId;
   const [title, setTitle] = useState(doc.title);
@@ -152,6 +157,7 @@ export function PlainEditor({
           save: (d) => saveDoc(sb, doc.id, d),
           load: () => getDoc(sb, doc.id),
           keep: async (d) => void (await saveVersion(sb, { workspaceId, docId: doc.id, ...d, label: KEPT_LABEL, me: null })),
+          hold: (spare) => holdSpare(doc.id, spare),
         },
         doc.updated_at || null,
       ),
@@ -169,6 +175,7 @@ export function PlainEditor({
         // A newer copy is on the server (the visual agent's, another tab's): load it rather than write over it.
         if (out.kind === "missed") return void reloadRef.current();
         if (out.kind !== "saved") return;
+        holdSpare(doc.id, null);
         onState("saved");
         onSaved({ id: doc.id, site_id: doc.site_id, calendar_item_id: doc.calendar_item_id, title: out.copy.title, words: out.copy.words, updated_at: out.at });
       } catch {
@@ -258,9 +265,27 @@ export function PlainEditor({
       } catch {
         // The editor is already gone. What was typed before the last pause is saved.
       }
-      void saver.close(d);
+      closeDoc(doc.id, saver.close(d));
     };
-  }, [editor, saver]);
+  }, [editor, saver, doc.id]);
+  // Closing or reloading the tab: save now, let the browser ask first, and hold the words in case the save never lands.
+  useEffect(() => {
+    if (!editor || !canEdit) return;
+    const ask = (e: BeforeUnloadEvent) => {
+      if (!saver.unsaved) return;
+      e.preventDefault();
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      void write(editor);
+    };
+    const hold = () => saver.unsaved && holdSpare(doc.id, { copy: copyOf(editor), since: saver.stamp });
+    window.addEventListener("beforeunload", ask);
+    window.addEventListener("pagehide", hold);
+    return () => {
+      window.removeEventListener("beforeunload", ask);
+      window.removeEventListener("pagehide", hold);
+    };
+  }, [editor, canEdit, saver, doc.id, write]);
 
   // Add visuals (api/visuals), when the workspace has the visual agent (ai_settings.visualAgent): the agent works on
   // the saved article in the background. The editor follows a run it started, one already going when it opened
@@ -489,6 +514,28 @@ export function PlainEditor({
   const picked = canEdit && sel instanceof NodeSelection && sel.node.type.name === "image" ? sel.node : null;
 
   const toolbar = !page || picked;
+  const titleBox = (
+    <textarea
+      value={title}
+      rows={1}
+      disabled={!canEdit}
+      onChange={(e) => {
+        const next = e.target.value.replace(/\n/g, " ");
+        setTitle(next);
+        titleRef.current = next;
+        if (editor && hasH1) setLeadH1(editor, next);
+        else if (editor) save(editor);
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || !editor) return;
+        e.preventDefault();
+        editor.commands.focus(hasH1 ? editor.state.doc.child(0).nodeSize + 1 : "start");
+      }}
+      placeholder="Untitled"
+      aria-label="Article title"
+      className={`aw-bare ${titleAt ? "aw-piece-title" : "aw-doc-title"}`}
+    />
+  );
   return (
     <section className={page ? "flex min-w-0 flex-col" : "aw-frame flex min-w-0 flex-col"}>
       <div className={toolbar ? "sticky top-[57px] z-20 flex flex-wrap items-center gap-2 border-b border-rule bg-paper px-3 py-2" : "hidden"}>
@@ -522,28 +569,13 @@ export function PlainEditor({
           if (files.length) upload(files);
         }}
       />
-      <div ref={canvas} className={`aw-editor aw-editor--draft relative min-h-[75vh] [&_img]:h-auto [&_img]:max-w-full ${page ? "aw-editor--page" : "px-6 py-10 sm:px-14"}`}>
+      <div ref={canvas} className={`aw-editor aw-editor--draft relative min-h-[75vh] [&_img]:h-auto [&_img]:max-w-full ${page ? "aw-editor--page" : "px-6 py-10 sm:px-14"} ${titleAt ? "aw-editor--piece" : ""}`}>
         {page ? (
-          <textarea
-            value={title}
-            rows={1}
-            disabled={!canEdit}
-            onChange={(e) => {
-              const next = e.target.value.replace(/\n/g, " ");
-              setTitle(next);
-              titleRef.current = next;
-              if (editor && hasH1) setLeadH1(editor, next);
-              else if (editor) save(editor);
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || !editor) return;
-              e.preventDefault();
-              editor.commands.focus(hasH1 ? editor.state.doc.child(0).nodeSize + 1 : "start");
-            }}
-            placeholder="Untitled"
-            aria-label="Article title"
-            className="aw-bare aw-doc-title"
-          />
+          titleAt ? (
+            createPortal(titleBox, titleAt)
+          ) : (
+            titleBox
+          )
         ) : hasH1 ? null : (
           <input
             value={title}
