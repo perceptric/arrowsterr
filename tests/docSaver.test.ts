@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DocSaver, reopen, sameJson, saveSectionInto, type DocCopy, type Spare } from "../src/lib/docSaver.ts";
+import { DocSaver, reopen, sameJson, saveSectionInto, SpareShelf, type DocCopy, type Spare } from "../src/lib/docSaver.ts";
 import { partNodes, type Part } from "../src/lib/articleGrid.ts";
 import type { PmNode } from "../src/lib/docHtml.ts";
 
@@ -289,4 +289,31 @@ test("held words never go over a newer article: they go to History, and a failur
   assert.deepEqual(doc.content, copy("someone else's").content);
   assert.deepEqual(s.kept, [copy("mine")]);
   await assert.rejects(reopen<Row>({ ...s.io, keep: () => Promise.reject(new Error("offline")) }, spare));
+});
+
+test("held words outlive the page, and only the page that held them or an opened article lets them go", () => {
+  const disk = new Map<string, string>();
+  const store = { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => void disk.set(k, v), removeItem: (k: string) => void disk.delete(k) };
+  const spare: Spare = { copy: copy("typed"), since: START };
+  const closed = new SpareShelf(() => store);
+  closed.hold("a", spare);
+  const next = new SpareShelf(() => store);
+  assert.deepEqual(next.find("a"), spare);
+  next.forget("a"); // it saved its own words, not these
+  assert.deepEqual(next.find("a"), spare);
+  closed.forget("a");
+  assert.equal(next.find("a"), null);
+  closed.hold("a", spare);
+  next.drop("a");
+  assert.equal(disk.size, 0);
+  closed.hold("b", spare);
+  disk.set("theme", "x");
+  closed.clear([...disk.keys()]);
+  assert.deepEqual([...disk.keys()], ["theme"]);
+  // A browser that refuses storage still holds them for the page's own life.
+  const blocked = new SpareShelf(() => {
+    throw new Error("denied");
+  });
+  blocked.hold("a", spare);
+  assert.deepEqual(blocked.find("a"), spare);
 });

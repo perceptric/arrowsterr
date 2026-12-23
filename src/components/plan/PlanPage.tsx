@@ -137,7 +137,9 @@ function useOpenPiece() {
     const { y, focus } = left.current;
     left.current = null;
     window.scrollTo(0, y);
-    if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true });
+    // A piece whose date or status changed on its page is drawn in another place, as a new button with the same words.
+    const again = focus?.isConnected ? focus : [...document.querySelectorAll("main button")].find((b) => b.textContent === focus?.textContent);
+    if (again instanceof HTMLElement) again.focus({ preventScroll: true });
   }, [open.id]);
   const close = () => {
     if (window.history.state?.aw === PIECE_PARAM) return window.history.back();

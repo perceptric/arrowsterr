@@ -206,6 +206,9 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
     setMonth(new Date(next.getFullYear(), next.getMonth(), 1));
     setAt({ day: iso(next) });
   };
+  // Tab stops at one day only, so Today and Clear date come right after it and not after the rest of the month.
+  const shownDays = days.map(iso);
+  const stop = shownDays.includes(at.day) ? at.day : iso(month);
   return (
     <Pop anchor={anchor} onClose={onClose} label={label} width={264}>
       <div className="flex items-center justify-between px-2 pt-1 pb-2">
@@ -235,6 +238,7 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
               key={k}
               type="button"
               data-day={k}
+              tabIndex={k === stop ? 0 : -1}
               aria-label={d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
               onClick={() => onPick(k)}
               className={`aw-pop__day ${d.getMonth() === month.getMonth() ? "" : "is-out"} ${k === value ? "is-on" : ""} ${k === today ? "is-today" : ""}`}

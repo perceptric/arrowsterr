@@ -27,6 +27,60 @@ export type SaverIo<F extends { updated_at: string }> = {
 /** A copy the database never took, and the updated_at of the article it was typed over. */
 export type Spare = { copy: DocCopy; since: string | null };
 
+/** The part of localStorage the shelf needs. */
+export type SpareStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+const SPARE_PREFIX = "aw-unsaved-doc:";
+
+/**
+ * The copies this device holds, by article. They outlive the tab, as closing it is how most of them come about, so
+ * other tabs see them too. `forget` therefore only drops one this page held: a save here says nothing about the words
+ * another tab couldn't save.
+ */
+export class SpareShelf {
+  private readonly held = new Map<string, Spare>();
+  private readonly store: () => SpareStore;
+  /** `store` is asked for each time, as a browser can refuse it. */
+  constructor(store: () => SpareStore) {
+    this.store = store;
+  }
+  hold(docId: string, spare: Spare) {
+    this.held.set(docId, spare);
+    try {
+      this.store().setItem(SPARE_PREFIX + docId, JSON.stringify(spare));
+    } catch {
+      // Storage blocked or full: held until the page closes.
+    }
+  }
+  find(docId: string): Spare | null {
+    try {
+      const text = this.store().getItem(SPARE_PREFIX + docId);
+      if (text) return JSON.parse(text) as Spare;
+    } catch {
+      // Storage blocked, or a copy that can't be read.
+    }
+    return this.held.get(docId) ?? null;
+  }
+  /** This page saved the article, so what it held itself is in there. */
+  forget(docId: string) {
+    if (this.held.has(docId)) this.drop(docId);
+  }
+  /** The copy was put back, whichever page held it. */
+  drop(docId: string) {
+    this.held.delete(docId);
+    try {
+      this.store().removeItem(SPARE_PREFIX + docId);
+    } catch {
+      // Storage blocked: nothing was kept there.
+    }
+  }
+  /** Sign out. */
+  clear(keys: string[]) {
+    this.held.clear();
+    for (const key of keys) if (key.startsWith(SPARE_PREFIX)) this.drop(key.slice(SPARE_PREFIX.length));
+  }
+}
+
 /** clean: nothing to write, or a reload or close is going. missed: a newer copy is there, so reload. */
 export type WriteResult = { kind: "clean" } | { kind: "missed" } | { kind: "saved"; at: string; copy: DocCopy };
 
