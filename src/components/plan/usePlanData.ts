@@ -522,6 +522,12 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
       },
     );
   }, [sb]);
+  /** Makes a waiting delete final and waits for it, before its pieces are added again. */
+  async function settle() {
+    const d = waiting.current;
+    finishDelete();
+    await d?.deleting;
+  }
   // Leaving the page makes it final.
   useEffect(() => finishDelete, [finishDelete]);
 
@@ -571,7 +577,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   };
   const overlays: ReactNode = createElement(Fragment, null, actions.overlays, note ? createElement(UndoBar, { text: note.text, onUndo: undoNote }) : null);
 
-  return { pieces, today, clusters, people, clicks, error, noWriter, reload, save, saveCluster, act, writeMany, move, remove, add, setDates, overlays };
+  return { pieces, today, clusters, people, clicks, error, noWriter, reload, save, saveCluster, act, writeMany, move, remove, settle, add, setDates, overlays };
 }
 
 export type PlanData = ReturnType<typeof usePlanData>;

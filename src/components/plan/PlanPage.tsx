@@ -5,22 +5,27 @@
 // A cluster's page takes the plan's place, with the cluster in the address.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { planViewKey, type PlanScreen } from "@/lib/contentRoutes";
+import { CONTENT_SLUGS, planViewKey, type PlanScreen } from "@/lib/contentRoutes";
+import { localIsoDay } from "@/lib/contentPlan";
 import { clusterTone } from "@/lib/covers";
 import type { Site } from "@/lib/db";
 import type { PlanCluster } from "@/lib/planClusters";
-import { clusterShare, listGroups, matches, planCsv, type PlanPiece } from "@/lib/planView";
+import { clusterShare, dayLabel, listGroups, matches, planCsv, type PlanPiece } from "@/lib/planView";
 import { setUrl, urlParams } from "@/lib/researchUrl";
 import type { RunAuth } from "@/lib/runner";
 import { useStash } from "@/lib/stash";
+import type { Refresh } from "@/lib/planBuild";
 import { currentSupabase } from "@/lib/supa";
 import type { View } from "@/lib/view";
 import { EmptyNote, EmptyScreen } from "../Figure";
 import { Dropdown, Pop, useAnchoredPop } from "../Pickers";
-import type { Refresh } from "../research/EditorialCalendar";
 import { downloadCsv, type WriterAccess } from "../research/shared";
 import { Button, ErrorNote, IconButton, Seg, Thinking } from "../ui";
+import { AddPanel } from "../writer/AddContent";
 import { useBrandSite } from "../writer/parts";
+import { goTo } from "../zippie/Cards";
+import { AddBox } from "./AddPiece";
+import { usePlanBuild, type PlanBuild } from "./BuildPlan";
 import { ClusterPage, UnsavedBrief } from "./ClusterPage";
 import { LinkedPiece } from "./LinkedPiece";
 import { PlanIcon, Ring, type PlanIconName } from "./parts";
@@ -45,6 +50,9 @@ const screenOf = (saved: string): PlanScreen => SCREENS.find((s) => s.id === (RE
 
 /** The address part, and the mark on its history entry, for an open cluster: /content-plan?cluster=<id>. */
 const CLUSTER_PARAM = "cluster";
+
+/** The Board's add box, among the words typed for the Calendar's days. */
+const BOARD = "board";
 
 /** How many clusters show as rings before the rest go in a menu. */
 const RINGS = 6;
@@ -73,7 +81,7 @@ export function PlanPage({ view, auth, canEdit, refresh, writer, onBrand }: Prop
     );
   return (
     <LinkedPiece sb={sb} auth={auth} site={site} brandId={view.brand.id} canEdit={canEdit} onBrand={onBrand}>
-      <Plan sb={sb} auth={auth} site={site} brandId={view.brand.id} canEdit={canEdit} writer={writer} />
+      <Plan sb={sb} auth={auth} site={site} brandId={view.brand.id} canEdit={canEdit} refresh={refresh} writer={writer} />
     </LinkedPiece>
   );
 }
@@ -99,19 +107,23 @@ function useOpenCluster() {
   return { id, open, close };
 }
 
-function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typeof currentSupabase>; auth: RunAuth; site: Site; brandId: string; canEdit: boolean; writer?: WriterAccess }) {
+type PlanProps = { sb: ReturnType<typeof currentSupabase>; auth: RunAuth; site: Site; brandId: string } & Pick<Props, "canEdit" | "refresh" | "writer">;
+
+function Plan({ sb, auth, site, brandId, canEdit, refresh, writer }: PlanProps) {
   const data = usePlanData({ sb, auth, site, brandId, canEdit, writer });
   const [lastScreen, setScreen] = useStash<string>(planViewKey(brandId), "board");
   const [filter, setFilter] = useStash(`plan:${brandId}:find`, { q: "", cluster: "" });
   const [adding, setAdding] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const drafts = useDayDrafts(brandId);
   const openCluster = useOpenCluster();
+  const waiting = data.error instanceof PlanNotReady;
+  const editable = canEdit && !waiting && Boolean(data.pieces);
+  const plan = usePlanBuild({ sb, auth, site, brandId, canEdit: editable, refresh, reload: data.reload, settle: data.settle });
   const [seenCluster, setSeenCluster] = useState("");
 
   if (!data.pieces) return data.error ? <ErrorNote error={data.error} onRetry={data.reload} /> : <Thinking text="Opening the content plan" />;
 
-  const waiting = data.error instanceof PlanNotReady;
-  const editable = canEdit && !waiting;
   if (adding && !editable) setAdding(false);
   const screen = screenOf(lastScreen);
   const used = data.clusters.filter((c) => clusterShare(data.pieces!, c.id).all > 0);
@@ -164,12 +176,52 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
     const { head, rows } = planCsv(listGroups(shown, data.clusters, "rank").flatMap((g) => g.pieces), { cluster: nameOf, owner });
     downloadCsv(`editorial-calendar-${site.domain}.csv`, head, rows);
   };
-  const add = (text: string) => data.add(text, { cluster_id: cluster || null });
+  const cancelAdding = () => {
+    drafts.type(BOARD, "");
+    setAdding(false);
+  };
+  const addToBoard = async () => {
+    if (await drafts.add(BOARD, (text) => data.add(text, { cluster_id: cluster || null }))) setAdding(false);
+  };
   const addOn = async (text: string, due_date: string) => {
     const added = await data.add(text, { cluster_id: cluster || null, due_date });
     if (added) setFilter({ q: "", cluster }); // a search would hide the new piece
     return added;
   };
+
+  /** An upload shows on the Board, where a search or a cluster would hide it. */
+  const showUploads = () => {
+    setFilter({ q: "", cluster: "" });
+    setScreen("board");
+    data.reload();
+  };
+  const otherWays = (
+    <>
+      <button type="button" className="aw-text-link" onClick={() => goTo("/keywords")}>
+        Find ideas
+      </button>
+      <button type="button" className="aw-text-link" onClick={() => setUploading(true)}>
+        Upload a draft
+      </button>
+    </>
+  );
+
+  const addBox = (
+    <AddBox
+      text={drafts.text(BOARD)}
+      onText={(text) => drafts.type(BOARD, text)}
+      saving={drafts.sending(BOARD)}
+      onSubmit={() => void addToBoard()}
+      onClose={() => setAdding(false)}
+      onCancel={cancelAdding}
+      more={
+        <span className="flex flex-wrap gap-x-3 gap-y-1.5 text-ui">
+          {otherWays}
+          <BuildLink plan={plan} today={data.today} />
+        </span>
+      }
+    />
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -194,15 +246,22 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
 
       {waiting ? <EmptyNote figure="slow">The new Content plan turns on in a few minutes.</EmptyNote> : null}
 
+      {plan.notes}
+
       {empty ? (
         <EmptyScreen
           figure="lockers"
           title="No pieces yet"
           action={
             editable ? (
-              <Button variant="primary" onClick={startAdding}>
-                Add piece
-              </Button>
+              <>
+                <EmptyPrimary plan={plan} />
+                <Button onClick={startAdding}>Add piece</Button>
+                <span className="flex w-full flex-wrap justify-center gap-x-4 gap-y-2 text-ui">
+                  {otherWays}
+                  <EmptyPlanLink plan={plan} today={data.today} paid={Boolean(refresh?.paid)} />
+                </span>
+              </>
             ) : null
           }
         >
@@ -243,13 +302,58 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
           ) : screen === "calendar" ? (
             <PlanCalendar data={data} pieces={shown} brandId={brandId} canEdit={editable} filtered={Boolean(filter.q.trim() || cluster)} drafts={drafts} onAdd={addOn} onOpen={openPiece} />
           ) : (
-            <PlanBoard data={data} pieces={shown} canEdit={editable} adding={adding} onAdding={(open) => (open ? startAdding() : setAdding(false))} onAdd={add} onOpen={openPiece} />
+            <PlanBoard data={data} pieces={shown} canEdit={editable} adding={adding} onAdding={(open) => (open ? startAdding() : setAdding(false))} onOpen={openPiece} addBox={addBox} />
           )}
         </>
       )}
+      {uploading ? <AddPanel auth={auth} brandId={brandId} siteId={site.id} onClose={() => setUploading(false)} onAdded={showUploads} onOpen={(id) => goTo(`${CONTENT_SLUGS.plan}?doc=${encodeURIComponent(id)}`)} /> : null}
       {data.overlays}
     </div>
   );
+}
+
+/** Building or refreshing the plan, in the box for new pieces: a link when it can start, or the day it next can. */
+function BuildLink({ plan: { offer, busy, askToBuild, onUpgrade }, today }: { plan: PlanBuild; today: string }) {
+  if (offer.kind === "wait") return <span className="text-muted">Next refresh {dayLabel(localIsoDay(offer.until), today)}</span>;
+  if (offer.kind === "upgrade")
+    return onUpgrade ? (
+      <button type="button" className="aw-text-link" onClick={onUpgrade}>
+        Get monthly refreshes
+      </button>
+    ) : null;
+  if (offer.kind !== "build" && offer.kind !== "refresh") return null;
+  return (
+    <button type="button" className="aw-text-link" disabled={busy} onClick={askToBuild}>
+      {offer.kind === "build" ? "Build my plan" : "Refresh my plan"}
+    </button>
+  );
+}
+
+/** The empty plan's main button: build the first plan, or put the last one back. */
+function EmptyPrimary({ plan: { offer, busy, build, restore } }: { plan: PlanBuild }) {
+  if (restore)
+    return (
+      <Button variant="primary" disabled={busy} onClick={restore}>
+        {busy ? "Restoring" : "Restore my plan"}
+      </Button>
+    );
+  if (offer.kind !== "build") return null;
+  return (
+    <Button variant="primary" disabled={busy} onClick={build}>
+      {busy ? "Starting" : "Build my plan"}
+    </Button>
+  );
+}
+
+/** What the empty plan offers beside its main button: more pieces for an unpaid plan, or the next refresh. */
+function EmptyPlanLink({ plan, today, paid }: { plan: PlanBuild; today: string; paid: boolean }) {
+  if (plan.offer.kind === "build")
+    return !paid && plan.onUpgrade ? (
+      <button type="button" className="aw-text-link" onClick={plan.onUpgrade}>
+        Get the full 120-item plan
+      </button>
+    ) : null;
+  return <BuildLink plan={plan} today={today} />;
 }
 
 /** The page's less used actions, behind three dots. */

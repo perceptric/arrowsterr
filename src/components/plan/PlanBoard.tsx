@@ -2,12 +2,11 @@
 
 // The Content plan's Board: four columns by status (docs/content-plan-rebuild.md, section 2). Drag a card to move it.
 
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { rankAt } from "@/lib/contentPlan";
 import { canMove, PIECE_STATUSES, writerStopped, type PieceStatus } from "@/lib/piece";
 import { BOARD_PAGE, boardColumns, shownDay, type PlanPiece } from "@/lib/planView";
 import { Button, Spark } from "../ui";
-import { AddPiece } from "./AddPiece";
 import { Cover } from "./Cover";
 import { Due, NextStep, OwnerMark, PlanIcon, Sections, StatusPill, StatusWord, Volume, type People } from "./parts";
 import type { PlanData } from "./usePlanData";
@@ -24,7 +23,7 @@ export function PlanBoard({
   canEdit,
   adding,
   onAdding,
-  onAdd,
+  addBox,
   onOpen,
 }: {
   data: PlanData;
@@ -33,7 +32,8 @@ export function PlanBoard({
   canEdit: boolean;
   adding: boolean;
   onAdding: (open: boolean) => void;
-  onAdd: (text: string) => Promise<boolean>;
+  /** The box for new pieces, on top of Planned while it's open. */
+  addBox: ReactNode;
   onOpen: (id: string) => void;
 }) {
   const [dragId, setDragId] = useState<string | null>(null);
@@ -90,7 +90,7 @@ export function PlanBoard({
               <span className="aw-num text-muted">{column.length}</span>
             </header>
             <div className="aw-plan-col__cards">
-              {status === "planned" && adding ? <AddPiece onAdd={onAdd} onClose={() => onAdding(false)} /> : null}
+              {status === "planned" && adding ? addBox : null}
               {cards.map((p) => {
                 const index = others.indexOf(p);
                 return (

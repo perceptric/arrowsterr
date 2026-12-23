@@ -89,7 +89,17 @@ export function AddContent({
   );
 }
 
-function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; brandId: string; siteId?: string; onClose: () => void; onAdded: (docId: string | null) => void }) {
+type PanelProps = {
+  auth: RunAuth;
+  brandId: string;
+  siteId?: string;
+  onClose: () => void;
+  onAdded: (docId: string | null) => void;
+  /** Open one of the recent imports. Without it, it counts as added. */
+  onOpen?: (docId: string) => void;
+};
+
+export function AddPanel({ auth, brandId, siteId, onClose, onAdded, onOpen = onAdded }: PanelProps) {
   const [mode, setMode] = useState<Mode | null>(null);
   const brand = useShownBrand();
   const [busy, setBusy] = useState(false);
@@ -162,7 +172,10 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
     setBusy(false);
     if (added) toast(`Imported ${added} of ${ok.length} files.`);
     if (failed.length) {
-      if (added) loadRecent();
+      if (added) {
+        loadRecent();
+        onAdded(null);
+      }
       return setError(failed.join(" "));
     }
     onClose();
@@ -217,7 +230,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
                     className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-2"
                     onClick={() => {
                       onClose();
-                      onAdded(d.id);
+                      onOpen(d.id);
                     }}
                   >
                     <span className="min-w-0 flex-1 truncate text-lead text-ink">{d.title || "Untitled"}</span>
