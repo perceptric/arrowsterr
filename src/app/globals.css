@@ -247,7 +247,7 @@
 .aw-filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .aw-filterbar__end { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 
-/* A list beside the work: your chats, or Settings' pages on a phone. */
+/* A list beside the work: your chats, or Settings' pages. */
 .aw-side { display: none; }
 @media (min-width: 768px) {
   .aw-side {
