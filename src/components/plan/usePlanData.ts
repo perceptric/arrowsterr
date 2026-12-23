@@ -5,13 +5,13 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { byRank, memberName, type PlanItem } from "@/lib/contentPlan";
+import { byRank, localIsoDay, memberName, type PlanItem } from "@/lib/contentPlan";
 import { listCovers, listParts, listPlan, inBatches, savePiece, StaleError, type PieceChange } from "@/lib/contentPlanDb";
 import { addCalendarItems, deleteCalendarItems, listMembers, restoreCalendarItems, type Member, type Site } from "@/lib/db";
 import { errorText } from "@/lib/errors";
 import { canMove, statusUpdate, type PieceStatus } from "@/lib/piece";
 import { ClusterChanged, listPlanClusters, saveCluster as writeCluster, type PlanCluster } from "@/lib/planClusters";
-import { asPiece, bulkWrite, keywordLines, mergePoll, type DraftParts, type PlanPiece } from "@/lib/planView";
+import { asPiece, bulkWrite, dayLabel, keywordLines, mergePoll, type DraftParts, type PlanPiece } from "@/lib/planView";
 import { ranksBefore } from "@/lib/rank";
 import type { RunAuth } from "@/lib/runner";
 import { recordUndo } from "@/lib/undo";
@@ -61,6 +61,15 @@ const STARTING: WriteState = { kind: "busy", label: "Starting" };
 
 const some = (n: number) => (n === 1 ? "1 piece" : `${n} pieces`);
 
+/** Why some pieces kept the date they had: what went wrong, or else that someone else got there first. Nothing when an
+ *  earlier change to the piece was refused too, which has said why. */
+function keptWhy(errors: unknown[], kept: number): string {
+  if (!errors.length) return "";
+  const failed = errors.find((e) => !(e instanceof StaleError));
+  if (failed) return errorText(failed);
+  return kept === 1 ? "Someone changed it first." : "Someone changed them first.";
+}
+
 const without = (set: Set<string>, ids: string[]) => new Set([...set].filter((id) => !ids.includes(id)));
 
 /** The articles of pieces the writer knows nothing about: uploads, Google Docs and your AI's drafts. */
@@ -93,6 +102,8 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   /** Deleted pieces, from the click on, so no poll brings them back. */
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [note, setNote] = useState<{ text: string; undo: () => void } | null>(null);
+  /** The person's own day. Each poll checks it, so a page left open past midnight moves on. */
+  const [today, setToday] = useState(() => localIsoDay(new Date()));
 
   const editable = canEdit && !(error instanceof PlanNotReady);
   const noWriter = Boolean(access && !access.open);
@@ -117,6 +128,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
       const turn = ++reads.current.started;
       const read = async (): Promise<boolean> => {
         const at = Date.now();
+        setToday(localIsoDay(new Date(at)));
         const slow = everything || at - reads.current.slowAt >= SLOW_READS_MS;
         try {
           // Images and progress only dress the cards, so the plan never waits on their errors.
@@ -209,10 +221,16 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
 
   // ─────────────── saving ───────────────
 
-  const put = (row: PlanItem) => setItems((list) => (list ?? []).map((i) => (i.id === row.id ? row : i)));
+  /** Change the rows on screen. Work that follows in the same moment, such as a second drop, sees it too. */
+  const edit = (to: (i: PlanItem) => PlanItem) => {
+    rows.current = rows.current.map(to);
+    setItems((list) => (list ?? []).map(to));
+  };
+  const put = (row: PlanItem) => edit((i) => (i.id === row.id ? row : i));
 
-  /** Save a change and show it at once. A refused one says why, puts the piece back and gives null. */
-  async function save(p: PlanItem, change: PieceChange): Promise<PlanItem | null> {
+  /** Save a change and show it at once. A refused one puts the piece back and gives null. It says why itself, unless
+   *  `onRefused` takes the reason, for a caller that saves many pieces and sums them up. */
+  async function save(p: PlanItem, change: PieceChange, onRefused?: (e: unknown) => void): Promise<PlanItem | null> {
     if (!editable) return null;
     const before = rows.current.find((i) => i.id === p.id) ?? p;
     const earlier = saving.current.get(p.id);
@@ -226,13 +244,15 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
       } catch (e) {
         // Changes waiting behind this one are dropped with it.
         const more = saving.current.get(p.id) !== running;
-        toast(more ? `Your changes to "${before.keyword}" weren't saved. ${errorText(e)}` : errorText(e), "error");
+        const toCaller = onRefused && !more;
+        if (toCaller) onRefused(e);
+        else toast(more ? `Your changes to "${before.keyword}" weren't saved. ${errorText(e)}` : errorText(e), "error");
         put(earlier ? base : before);
-        stale = e instanceof StaleError;
+        stale = !toCaller && e instanceof StaleError;
         return null;
       }
     };
-    setItems((list) => (list ?? []).map((i) => (i.id === p.id ? { ...i, ...change } : i)));
+    edit((i) => (i.id === p.id ? { ...i, ...change } : i));
     const running = write();
     saving.current.set(p.id, running);
     const saved = await running;
@@ -400,26 +420,60 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     return () => clearTimeout(t);
   }, [note]);
 
-  /** Change many dates as one step for Undo. */
+  /** Save these dates. A piece whose date changed since, or that went live, keeps what it has, and so does a refused one.
+   *  Gives the moves that hold now, and why any others don't. */
+  async function applyDates(todo: DateMove[]): Promise<{ held: DateMove[]; why: string }> {
+    const errors: unknown[] = [];
+    const results = await Promise.all(
+      todo.map(async ({ id, from, to }) => {
+        const row = rows.current.find((i) => i.id === id);
+        // There already, or on its way there.
+        if (row?.due_date === to) return !saving.current.has(id) || Boolean(await saving.current.get(id));
+        if (!row || row.due_date !== from || row.status === "published") {
+          errors.push(new StaleError());
+          return false;
+        }
+        return Boolean(await save(row, { due_date: to }, (e) => errors.push(e)));
+      }),
+    );
+    if (errors.some((e) => e instanceof StaleError)) void load(false);
+    const held = todo.filter((_, i) => results[i]);
+    return { held, why: keptWhy(errors, todo.length - held.length) };
+  }
+
+  /** Give pieces a date, or take it away with null, as one step for Undo. It says what was saved once it is, and how many
+   *  pieces kept what they had. */
   async function setDates(list: { id: string; due_date: string | null }[]) {
     if (!editable) return;
     const moves = list.flatMap(({ id, due_date }): DateMove[] => {
       const row = rows.current.find((i) => i.id === id);
-      return row && row.due_date !== due_date ? [{ id, from: row.due_date, to: due_date }] : [];
+      return row && row.due_date !== due_date && row.status !== "published" ? [{ id, from: row.due_date, to: due_date }] : [];
     });
     if (!moves.length) return;
-    // A piece whose date changed since keeps the newer one.
-    const apply = (todo: DateMove[]) =>
-      Promise.all(
-        todo.map(({ id, from, to }) => {
-          const row = rows.current.find((i) => i.id === id);
-          return row && row.due_date === from ? save(row, { due_date: to }) : null;
-        }),
-      );
-    const undo = () => apply(moves.map(({ id, from, to }) => ({ id, from: to, to: from })));
-    recordUndo({ label: "scheduling pieces", undo, redo: () => apply(moves) });
-    offerUndo(`${some(moves.length)} scheduled`, undo);
-    await apply(moves);
+    const only = moves.length === 1 ? moves[0] : null;
+    const first = applyDates(moves);
+    /** For Undo and redo. The caller says what the error holds. */
+    const step = async (todo: DateMove[]) => {
+      const { held, why } = await applyDates(todo);
+      const kept = todo.length - held.length;
+      if (kept) throw new Error(`${some(kept)} kept ${kept === 1 ? "its date" : "their dates"}. ${why}`);
+    };
+    const undo = async () => {
+      const { held } = await first;
+      if (!held.length) throw new Error("It wasn't saved.");
+      await step(held.map(({ id, from, to }) => ({ id, from: to, to: from })));
+    };
+    const label = only ? `moving "${rows.current.find((i) => i.id === only.id)!.keyword}"` : "scheduling pieces";
+    recordUndo({ label, undo, redo: async () => step((await first).held) });
+
+    const { held, why } = await first;
+    if (!held.length) {
+      if (why) toast(only ? why : `No pieces were scheduled. ${why}`, "error");
+      return;
+    }
+    const kept = moves.length - held.length;
+    const all = only ? (only.to ? `Moved to ${dayLabel(only.to, today)}` : "Date removed") : `${some(held.length)} scheduled`;
+    offerUndo(kept ? `${all}. ${kept} ${kept === 1 ? "wasn't" : "weren't"}. ${why}` : all, () => void undo().catch((e) => toast(errorText(e), "error")));
   }
 
   /** Add a piece for each line of text, at the top of Planned. True once they're on the plan. */
@@ -507,7 +561,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   };
   const overlays: ReactNode = createElement(Fragment, null, actions.overlays, note ? createElement(UndoBar, { text: note.text, onUndo: undoNote }) : null);
 
-  return { pieces, clusters, people, clicks, error, noWriter, reload, save, saveCluster, act, writeMany, move, remove, add, setDates, overlays };
+  return { pieces, today, clusters, people, clicks, error, noWriter, reload, save, saveCluster, act, writeMany, move, remove, add, setDates, overlays };
 }
 
 export type PlanData = ReturnType<typeof usePlanData>;

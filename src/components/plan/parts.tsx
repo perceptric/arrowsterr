@@ -53,20 +53,37 @@ const WORDS: Record<PlanWord, { tone: TagTone; fill?: string; line?: string }> =
   needs_attention: { tone: "neg", line: "M8 4.7v3.8M8 11.2v.01" },
 };
 
-/** A status as its mark and its word. */
-export function StatusWord({ word }: { word: PlanWord }) {
-  const { tone, fill, line } = WORDS[word];
+/** The word a person reads for a status. */
+export const wordOf = (word: PlanWord) => PIECE_STATUSES.find((s) => s.id === word)?.label ?? NEEDS_ATTENTION;
+
+function Mark({ word, className = "" }: { word: PlanWord; className?: string }) {
+  const { fill, line } = WORDS[word];
   return (
-    <Tag tone={tone}>
-      <svg className="aw-plan-mark" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="6.5" fill={line ? "currentColor" : "none"} strokeDasharray={word === "planned" ? "3 2.6" : undefined} />
-        {fill ? <path d={fill} fill="currentColor" stroke="none" /> : null}
-        {line ? <path className="aw-plan-mark__line" d={line} /> : null}
-      </svg>
-      {PIECE_STATUSES.find((s) => s.id === word)?.label ?? NEEDS_ATTENTION}
-    </Tag>
+    <svg className={`aw-plan-mark ${className}`} viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.5" fill={line ? "currentColor" : "none"} strokeDasharray={word === "planned" ? "3 2.6" : undefined} />
+      {fill ? <path d={fill} fill="currentColor" stroke="none" /> : null}
+      {line ? <path className="aw-plan-mark__line" d={line} /> : null}
+    </svg>
   );
 }
+
+/** A status as its mark and its word. */
+export const StatusWord = ({ word }: { word: PlanWord }) => (
+  <Tag tone={WORDS[word].tone}>
+    <Mark word={word} />
+    {wordOf(word)}
+  </Tag>
+);
+
+const MARK_COLORS: Record<PlanWord, string> = { planned: "text-muted", writing: "text-warn", ready: "text-brand", published: "text-pos", needs_attention: "text-neg" };
+
+/** A status as its mark alone, where there's no room to see the word. It's still read aloud. */
+export const StatusMark = ({ word }: { word: PlanWord }) => (
+  <span className={`flex h-4 flex-none items-center ${MARK_COLORS[word]}`}>
+    <Mark word={word} className="size-3.5" />
+    <span className="sr-only">{wordOf(word)}</span>
+  </span>
+);
 
 export const StatusPill = ({ piece }: { piece: Pick<PlanPiece, "shown" | "needs"> }) => <StatusWord word={piece.needs === null ? piece.shown : "needs_attention"} />;
 
@@ -191,6 +208,8 @@ const PATHS = {
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4",
   plus: "M12 5v14M5 12h14",
   back: "M15 6l-6 6 6 6",
+  next: "M9 6l6 6-6 6",
+  spark: "M12 3c.6 4.6 1.9 5.9 6.5 6.5-4.6.6-5.9 1.9-6.5 6.5-.6-4.6-1.9-5.9-6.5-6.5C10.1 8.9 11.4 7.6 12 3Z",
   close: "M6 6l12 12M18 6L6 18",
   more: "M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
   comment: "M5 5h14v10H9l-4 4z",

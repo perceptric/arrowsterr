@@ -9,6 +9,8 @@ import {
   filterItems,
   groupItems,
   isLate,
+  isoDay,
+  localIsoDay,
   memberName,
   mentionsIn,
   NO_CLUSTER,
@@ -135,4 +137,19 @@ test("109 adds task fields, comments, history, views, alerts and the writer hand
   assert.ok(sql.includes("create or replace function public.writer_moves_item()"));
   assert.ok(sql.includes("create or replace function public.content_late_check() returns int"));
   assert.ok(sql.includes("revoke execute on function public.content_late_check() from public, anon, authenticated"));
+});
+
+test("today is the person's own day, whatever day it is in UTC", () => {
+  const zone = process.env.TZ;
+  try {
+    process.env.TZ = "America/Los_Angeles";
+    const evening = new Date("2027-01-01T02:00:00Z");
+    assert.deepEqual([isoDay(evening), localIsoDay(evening)], ["2027-01-01", "2026-12-31"]);
+    process.env.TZ = "Asia/Tokyo";
+    const morning = new Date("2026-12-31T20:00:00Z");
+    assert.deepEqual([isoDay(morning), localIsoDay(morning)], ["2026-12-31", "2027-01-01"]);
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
 });

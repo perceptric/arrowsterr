@@ -24,17 +24,23 @@ import { ClusterPage, UnsavedBrief } from "./ClusterPage";
 import { OPEN_TASK_EVENT, planViewKey, TASK_PARAM } from "./ContentPlanPage";
 import { PlanIcon, Ring, type PlanIconName } from "./parts";
 import { PlanBoard } from "./PlanBoard";
+import { PlanCalendar } from "./PlanCalendar";
 import { PlanList } from "./PlanList";
 import { openPiece, PlanNotReady, usePlanData } from "./usePlanData";
 
 export type PlanScreen = "board" | "list" | "calendar";
-/** The screens there are so far, in order. */
+/** The screens, in order. */
 const SCREENS: { id: PlanScreen; label: string; icon: PlanIconName }[] = [
   { id: "board", label: "Board", icon: "board" },
   { id: "list", label: "List", icon: "list" },
+  { id: "calendar", label: "Calendar", icon: "calendar" },
 ];
-/** The tabs of the old pages save their own names under the same key. One with no screen here opens the Board. */
-const screenOf = (saved: string): PlanScreen => SCREENS.find((s) => s.id === (saved === "table" ? "list" : saved))?.id ?? "board";
+/** The old pages save their own tabs under the same key. These two have a new name, and one with no screen here opens the Board. */
+const RENAMED = new Map<string, PlanScreen>([
+  ["table", "list"],
+  ["timeline", "calendar"],
+]);
+const screenOf = (saved: string): PlanScreen => SCREENS.find((s) => s.id === (RENAMED.get(saved) ?? saved))?.id ?? "board";
 
 /** The address part, and the mark on its history entry, for an open cluster: /content-plan?cluster=<id>. */
 const CLUSTER_PARAM = "cluster";
@@ -171,6 +177,11 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
     downloadCsv(`editorial-calendar-${site.domain}.csv`, head, rows);
   };
   const add = (text: string) => data.add(text, { cluster_id: cluster || null });
+  const addOn = async (text: string, due_date: string) => {
+    const added = await data.add(text, { cluster_id: cluster || null, due_date });
+    if (added) setFilter({ q: "", cluster }); // a search would hide the new piece
+    return added;
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -241,6 +252,8 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
             </EmptyNote>
           ) : screen === "list" ? (
             <PlanList data={data} pieces={shown} brandId={brandId} canEdit={editable} onOpen={openPiece} onCluster={openCluster.open} />
+          ) : screen === "calendar" ? (
+            <PlanCalendar data={data} pieces={shown} brandId={brandId} canEdit={editable} filtered={Boolean(filter.q.trim() || cluster)} onAdd={addOn} onOpen={openPiece} />
           ) : (
             <PlanBoard data={data} pieces={shown} canEdit={editable} adding={adding} onAdding={(open) => (open ? startAdding() : setAdding(false))} onAdd={add} onOpen={openPiece} />
           )}

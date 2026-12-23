@@ -4,7 +4,6 @@
 // cluster. The volume and due headings sort inside each group. Ticked rows can be written or deleted together.
 
 import { memo, useMemo, useState } from "react";
-import { isoDay } from "@/lib/contentPlan";
 import { clusterTone } from "@/lib/covers";
 import { bulkWrite, clusterShare, listGroups, shownDay, sortsDown, type ListSort, type PlanPiece } from "@/lib/planView";
 import { useStash } from "@/lib/stash";
@@ -35,7 +34,6 @@ export function PlanList({
   /** Open a cluster's page. Left out on that page, which shows one cluster and needs no groups. */
   onCluster?: (id: string) => void;
 }) {
-  const [today] = useState(() => isoDay(new Date()));
   const [sort, setSort] = useStash<Sort>(`plan:${brandId}:sort`, BOARD_ORDER);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(NOTHING);
   const groups = useMemo(() => listGroups(pieces, data.clusters, sort.key as ListSort, sort.desc), [pieces, data.clusters, sort]);
@@ -107,7 +105,7 @@ export function PlanList({
                 </tr>
               ) : null}
               {g.pieces.map((p) => (
-                <Row key={p.id} piece={p} people={data.people} today={today} ticked={ticked.has(p.id)} onTick={canEdit ? tickOne : undefined} onAct={data.act} onOpen={onOpen} />
+                <Row key={p.id} piece={p} people={data.people} today={data.today} ticked={ticked.has(p.id)} onTick={canEdit ? tickOne : undefined} onAct={data.act} onOpen={onOpen} />
               ))}
             </tbody>
           ))}

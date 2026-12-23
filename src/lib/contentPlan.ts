@@ -182,7 +182,11 @@ const PAST_WEEKS = 2;
 /** A piece with only a due date starts this many days before it on the timeline. */
 export const DEFAULT_SPAN_DAYS = 7;
 
+/** The UTC day of a moment. */
 export const isoDay = (d: Date) => d.toISOString().slice(0, ISO_DAY_LENGTH);
+const twoDigits = (n: number) => String(n).padStart(2, "0");
+/** The day it is at a moment for the person looking, in their own time zone. */
+export const localIsoDay = (d: Date) => `${d.getFullYear()}-${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())}`;
 export const addDays = (day: string, n: number) => isoDay(new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS));
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS);
 

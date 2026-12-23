@@ -183,14 +183,34 @@ export function planCsv(pieces: PlanPiece[], name: { cluster(id: string | null):
 
 const mondayOf = (day: string) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + WEEK_DAYS - 1) % WEEK_DAYS));
 
+const monthStart = (day: string) => `${day.slice(0, MONTH_PREFIX)}01`;
+
+export type CalendarMode = "month" | "week";
+
 /** The days a calendar shows around `cursor`, as whole weeks from Monday. */
-export function gridDays(cursor: string, mode: "month" | "week"): string[] {
-  const first = mode === "week" ? cursor : `${cursor.slice(0, MONTH_PREFIX)}01`;
-  const last = mode === "week" ? cursor : addDays(`${addDays(first, PAST_A_MONTH).slice(0, MONTH_PREFIX)}01`, -1);
+export function gridDays(cursor: string, mode: CalendarMode): string[] {
+  const first = mode === "week" ? cursor : monthStart(cursor);
+  const last = mode === "week" ? cursor : addDays(monthStart(addDays(first, PAST_A_MONTH)), -1);
   const days: string[] = [];
   for (let monday = mondayOf(first); monday <= last; monday = addDays(monday, WEEK_DAYS))
     for (let i = 0; i < WEEK_DAYS; i++) days.push(addDays(monday, i));
   return days;
+}
+
+/** The calendar's days with the pieces due on each, in board order. A published piece stays on the day it was due.
+ *  A month's grid has days of the months around it, which are `out`. */
+export function dayCells(days: string[], pieces: PlanPiece[], cursor: string, today: string): { day: string; out: boolean; today: boolean; pieces: PlanPiece[] }[] {
+  const month = days.length > WEEK_DAYS ? cursor.slice(0, MONTH_PREFIX) : "";
+  const byDay = new Map<string, PlanPiece[]>();
+  for (const p of [...pieces].sort(byRank)) if (p.due_date) byDay.set(p.due_date, [...(byDay.get(p.due_date) ?? []), p]);
+  return days.map((day) => ({ day, out: !day.startsWith(month), today: day === today, pieces: byDay.get(day) ?? [] }));
+}
+
+/** Where a calendar opens one month or week later, or earlier: on today when it's in there, or else on the first day. */
+export function turnPage(cursor: string, mode: CalendarMode, by: 1 | -1, today: string): string {
+  const startOf = mode === "week" ? mondayOf : monthStart;
+  const next = startOf(addDays(startOf(cursor), by === -1 ? -1 : mode === "week" ? WEEK_DAYS : PAST_A_MONTH));
+  return startOf(today) === next ? today : next;
 }
 
 /** Local midnight, which is what `slots` reads and writes. */

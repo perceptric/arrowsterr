@@ -3,7 +3,7 @@
 // The Content plan's Board: four columns by status (docs/content-plan-rebuild.md, section 2). Drag a card to move it.
 
 import { Fragment, useState } from "react";
-import { isoDay, rankAt } from "@/lib/contentPlan";
+import { rankAt } from "@/lib/contentPlan";
 import { canMove, PIECE_STATUSES, writerStopped, type PieceStatus } from "@/lib/piece";
 import { BOARD_PAGE, boardColumns, shownDay, type PlanPiece } from "@/lib/planView";
 import { Button, Spark } from "../ui";
@@ -36,7 +36,6 @@ export function PlanBoard({
   onAdd: (text: string) => Promise<boolean>;
   onOpen: (id: string) => void;
 }) {
-  const [today] = useState(() => isoDay(new Date()));
   const [dragId, setDragId] = useState<string | null>(null);
   const [over, setOver] = useState<Drop | null>(null);
   const [limits, setLimits] = useState<Partial<Record<PieceStatus, number>>>({});
@@ -101,7 +100,7 @@ export function PlanBoard({
                       piece={p}
                       people={data.people}
                       clicks={data.clicks[p.id]}
-                      today={today}
+                      today={data.today}
                       draggable={canEdit && status !== "published"}
                       dragging={dragId === p.id}
                       onOpen={() => onOpen(p.id)}

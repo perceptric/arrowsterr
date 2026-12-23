@@ -8,12 +8,14 @@ import {
   boardColumns,
   bulkWrite,
   clusterShare,
+  dayCells,
   difficultyWord,
   gridDays,
   listGroups,
   matches,
   planCsv,
   shownDay,
+  turnPage,
   volumeLevel,
   type PlanPiece,
 } from "../src/lib/planView.ts";
@@ -133,6 +135,36 @@ test("a month that starts on a Monday has no days before it", () => {
   const d = gridDays("2027-02-20", "month");
   assert.deepEqual([d[0], d.at(-1), d.length], ["2027-02-01", "2027-02-28", 28]);
   assert.equal(new Set(gridDays("2027-03-15", "month")).size, 35);
+});
+
+test("days hold their pieces, and days outside the month are marked", () => {
+  const cells = dayCells(gridDays("2027-01-12", "month"), [piece("a", { due_date: "2027-01-05" }), piece("b")], "2027-01-12", "2027-01-05");
+  assert.equal(cells[0].out, true);
+  const five = cells.find((c) => c.day === "2027-01-05")!;
+  assert.deepEqual([five.today, five.pieces.length], [true, 1]);
+  assert.equal(cells.reduce((n, c) => n + c.pieces.length, 0), 1);
+});
+
+test("a week has no days outside it, even across a year end", () => {
+  const cells = dayCells(gridDays("2027-01-01", "week"), [], "2027-01-01", "2026-12-31");
+  assert.deepEqual(cells.map((c) => c.out), Array(7).fill(false));
+  assert.deepEqual(cells.filter((c) => c.today).map((c) => c.day), ["2026-12-31"]);
+});
+
+test("a day's pieces are in board order, and a published piece sits on its due date", () => {
+  const live = { status: "published", published_at: "2027-01-09T10:00:00Z" } as const;
+  const ps = [piece("second", { due_date: "2027-01-05", rank: "b" }), piece("first", { due_date: "2027-01-05", rank: "a", ...live }), piece("no date", live)];
+  const cells = dayCells(gridDays("2027-01-12", "month"), ps, "2027-01-12", "2027-01-05");
+  assert.deepEqual(cells.filter((c) => c.pieces.length).map((c) => [c.day, words(c.pieces)]), [["2027-01-05", ["first", "second"]]]);
+});
+
+test("a calendar turns by a month or a week, and lands on today when it's there", () => {
+  assert.equal(turnPage("2026-12-31", "month", 1, "2026-06-01"), "2027-01-01");
+  assert.equal(turnPage("2027-01-31", "month", 1, "2026-06-01"), "2027-02-01");
+  assert.equal(turnPage("2027-01-31", "month", -1, "2026-12-23"), "2026-12-23");
+  assert.equal(turnPage("2028-03-31", "month", -1, "2026-06-01"), "2028-02-01");
+  assert.equal(turnPage("2026-12-31", "week", 1, "2026-06-01"), "2027-01-04");
+  assert.equal(turnPage("2027-01-10", "week", -1, "2027-01-02"), "2027-01-02");
 });
 
 test("auto dates skip taken days and start with pages closest to a sale, then volume", () => {

@@ -1288,6 +1288,19 @@ button.aw-plan-list__name:hover { background: color-mix(in srgb, var(--tone) 22%
 .aw-plan-inbox__dot { flex: none; width: 6px; height: 6px; margin-top: 7px; border-radius: var(--r-pill); }
 .aw-plan-inbox__item.is-new .aw-plan-inbox__dot { background: var(--signal); }
 .aw-plan-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--signal); font-size: 10px; line-height: 16px; font-weight: var(--w-strong); color: var(--on-signal); text-align: center; }
+/* The Calendar: a day with its number and its pieces. Its number is the button that adds a piece, over the day's free space. */
+.aw-cal-day { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; min-height: 124px; padding: 6px; border-right: 1px solid var(--line-light); border-bottom: 1px solid var(--line-light); }
+.aw-cal-day:nth-child(7n) { border-right: 0; }
+.aw-cal-day:nth-last-child(-n + 7) { border-bottom: 0; }
+.aw-cal-day--week { min-height: 420px; }
+.aw-cal-day.is-out { background: var(--canvas); }
+.aw-cal-day.can-add:hover { background: color-mix(in srgb, var(--signal-soft) 40%, var(--panel)); }
+.aw-cal-day.is-over { background: var(--signal-soft); box-shadow: inset 0 0 0 1px var(--signal); }
+.aw-cal-day__n { align-self: flex-start; margin-left: -4px; padding: 0 6px; border-radius: var(--r-pill); font-size: 12px; line-height: 20px; color: var(--muted); }
+.aw-cal-day__n.is-today { background: var(--signal); font-weight: var(--w-strong); color: var(--on-signal); }
+button.aw-cal-day__n::after { content: ""; position: absolute; inset: 0; }
+button.aw-cal-day__n:focus-visible { outline: none; }
+button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); outline-offset: -2px; }
 .aw-cal-card { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 7px 8px 7px 10px; border: 1px solid var(--line); border-left: 2px solid var(--stage, var(--line-strong)); border-radius: var(--r-sm); background: var(--panel); text-align: left; }
 .aw-cal-card:hover { border-color: #BDBDBD; border-left-color: var(--stage, #BDBDBD); }
 .aw-cal-card:active { cursor: grabbing; }
@@ -1307,6 +1320,7 @@ button.aw-plan-list__name:hover { background: color-mix(in srgb, var(--tone) 22%
 .aw-tone--5 { --tone: var(--data-5); }
 .aw-cover--row { width: 34px; height: 32px; border-radius: var(--r-sm); }
 .aw-cover--thumb { width: 56px; height: 52px; border-radius: var(--r-md); }
+.aw-cover--day { width: 100%; height: 46px; }
 .aw-cover--card { width: 100%; height: 108px; }
 .aw-cover--page { width: 100%; height: 190px; border-radius: var(--r-lg); }
 .aw-cover--pick { width: 106px; height: 44px; border-radius: var(--r-md); }

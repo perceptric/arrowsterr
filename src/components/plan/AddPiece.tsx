@@ -1,6 +1,6 @@
 "use client";
 
-// The box for new pieces, on top of the Board's Planned column: one keyword a line.
+// The box for new pieces, on top of the Board's Planned column or on a day of the Calendar: one keyword a line.
 
 import { useState } from "react";
 import { Button, TextArea } from "../ui";
@@ -8,7 +8,7 @@ import { Button, TextArea } from "../ui";
 /** The box grows with its lines up to this many, then scrolls. */
 const MAX_ROWS = 8;
 
-export function AddPiece({ onAdd, onClose }: { onAdd: (text: string) => Promise<boolean>; onClose: () => void }) {
+export function AddPiece({ onAdd, onClose, className = "" }: { onAdd: (text: string) => Promise<boolean>; onClose: () => void; className?: string }) {
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   const submit = async () => {
@@ -20,7 +20,7 @@ export function AddPiece({ onAdd, onClose }: { onAdd: (text: string) => Promise<
   };
   return (
     <form
-      className="aw-plan-add"
+      className={`aw-plan-add ${className}`}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
