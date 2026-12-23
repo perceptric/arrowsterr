@@ -26,7 +26,6 @@ import {
   type Visit,
 } from "@/lib/visitorAccounts";
 import type { Source } from "@/lib/visits";
-import { AiCrawlers } from "./AiCrawlers";
 import { EmptyScreen } from "./Figure";
 import { countryName, Flag } from "./Flag";
 import { snippetFor } from "./InstallGuide";
@@ -91,7 +90,7 @@ const initials = (name: string) =>
     .join("") || "?";
 
 export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAuth; canEdit: boolean }) {
-  const { brand, days } = view;
+  const { brand } = view;
   const [feed, setFeed] = useStash<Feed | null>(`visitors:${brand.id}`, null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -174,7 +173,6 @@ export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAut
             </Card>
           </>
         )}
-        <AiCrawlers auth={auth} brand={brand} days={days} />
       </div>
       {/* In one place for both, so moving a live site to a new domain keeps its step. */}
       {canEdit && (changing || (!live && setup)) ? (

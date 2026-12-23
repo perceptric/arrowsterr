@@ -23,7 +23,7 @@ Visitors opens on its setup until the tag is live. It's a setup page beside the 
 
 Each step has its own moving picture, drawn with Hairline: the site's blocks rise, its pieces come together, the tag drops into the page (or slides out of an envelope for a developer), and visitors hop onto the site for the live check. Your brand sits on a card under it.
 
-Back on the first step leaves setup for the page underneath, which holds a button to open it again and the AI crawler report. Where you got to is kept in your browser, so you can close the page while a developer works on it and come back to the check. If we find the tag on the site in step 1, setup ends there.
+Back on the first step leaves setup for the page underneath, which holds a button to open it again. Where you got to is kept in your browser, so you can close the page while a developer works on it and come back to the check. If we find the tag on the site in step 1, setup ends there.
 
 ## The company
 
