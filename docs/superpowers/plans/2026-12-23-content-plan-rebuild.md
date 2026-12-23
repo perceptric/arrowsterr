@@ -141,7 +141,7 @@ test("old words still read", () => {
 If `117_` is taken by then, use the next free number in the file name and here.
 
 **Interfaces:**
-- Produces: column `calendar_items.cover smallint null`; trigger `calendar_items_one_status`, which keeps `status`, `task_status` and `owner` in step; one backfill.
+- Produces: column `calendar_items.cover smallint null`; trigger `calendar_items_one_status`, which keeps `status`, `task_status` and `owner` in step; one backfill; and a rank of its own for every piece, old and new.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -162,19 +162,21 @@ The trigger's name must sort before `calendar_items_shape`, because Postgres run
 - [ ] **Step 2:** Run `node --test tests/oneStatusSql.test.ts`. Expected: FAIL, no such file.
 - [ ] **Step 3:** Copy the file in.
 - [ ] **Step 4:** Run the test again. Expected: PASS.
-- [ ] **Step 5: Check it on a throwaway Postgres 16** (never a real database). From `PLAN_FILES`, run with `psql -v ON_ERROR_STOP=1` in this order: `117_check_setup.sql`, `supabase/109_content_projects.sql`, `117_check.sql`. The check runs the migration twice, first inside one transaction. Expected: psql exits 0, `alerts` is 0, `rev_up_on_second_run` is 0, and the first table reads:
+- [ ] **Step 5: Check it on a throwaway Postgres 16** (never a real database). From `PLAN_FILES`, run with `psql -v ON_ERROR_STOP=1` in this order: `117_check_setup.sql`, `supabase/109_content_projects.sql`, `117_check.sql`. The check runs the migration twice, first inside one transaction. Expected: psql exits 0, `alerts` is 0, `rev_up_on_second_run` and `ranks_changed_on_second_run` are 0, and the first table reads (each piece also goes up 1 for its new rank):
 
 | keyword | status | task_status | teammate set | rev up |
 |---|---|---|---|---|
-| a (review, todo, owner a@x.com) | review | review | yes | 2 |
-| b (planned, review) | review | review | no | 1 |
-| c (planned, blocked) | writing | blocked | no | 1 |
-| d (writing, done) | review | done | no | 1 |
-| e (published) | published | done | no | 0 |
-| f (brief) | brief | todo | no | 0 |
-| g (owner gone@x.com) | writing | doing | no, email kept | 0 |
-| h (published, moved to doing) | published | done | no | 1 |
-| i (writing, review; assignee and reviewer left the team) | review | review | yes, reviewer kept too | 1 |
+| a (review, todo, owner a@x.com) | review | review | yes | 3 |
+| b (planned, review) | review | review | no | 2 |
+| c (planned, blocked) | writing | blocked | no | 2 |
+| d (writing, done) | review | done | no | 2 |
+| e (published) | published | done | no | 1 |
+| f (brief) | brief | todo | no | 1 |
+| g (owner gone@x.com) | writing | doing | no, email kept | 1 |
+| h (published, moved to doing) | published | done | no | 2 |
+| i (writing, review; assignee and reviewer left the team) | review | review | yes, reviewer kept too | 2 |
+
+The nine pieces start on one shared rank and end on nine: d, c (by due date), then a, b, e, f, g, h, i as they were added. The 500 pieces added in one statement get 500 ranks, all after those, in the order they were added.
 
 Then piece f reads writing/doing, writing/blocked with "No pages", review/review, published/done, review/review and planned/todo. Piece m reads review/review, owner `A@x.com`, then no owner.
 

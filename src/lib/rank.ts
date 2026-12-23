@@ -1,7 +1,8 @@
 // Fractional ranks for drag-to-order on the Content plan board: plain text keys that sort as plain ASCII, so a move
-// writes one row. Keys use only 0-9 and a-z (digits sort before letters in every collation Postgres uses), like the
-// database default 'a0' and the backfilled 'a00001', 'a00002'. A key made here never ends in "0", so there is
-// always room after it.
+// writes one row. Keys use only 0-9 and a-z (digits sort before letters in every collation Postgres uses). The database
+// makes some too (supabase/117_one_status.sql): "b", 16 digits and "1". The digits are the time a new piece was
+// written, in microseconds, so it goes last, or its place in the site's plan for a piece older than that. No key ends
+// in "0", so there is always room before and after it. Before 117, a piece got 'a0' (shared) or 'a00001', 'a00002'.
 
 const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
 const BASE = DIGITS.length;

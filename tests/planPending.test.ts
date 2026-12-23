@@ -45,3 +45,17 @@ test("pieces added together go on top, in the order they were typed, with room b
     assert.ok(ranks[3] < between && between < ranks[4]);
   }
 });
+
+test("the database's own ranks leave room between any two of them", () => {
+  // As supabase/117 makes them: the backfill numbers each site's pieces, and a new piece gets its time in microseconds.
+  const key = (n: number) => `b${String(n).padStart(16, "0")}1`;
+  const keys = [key(1), key(2), key(9), key(10), key(1_798_000_000_000_000), key(1_798_000_000_000_001)];
+  assert.deepEqual([...keys].sort(), keys);
+  for (const [i, k] of keys.entries()) {
+    const next = keys[i + 1] ?? null;
+    const between = rankBetween(k, next);
+    assert.ok(k < between && (next === null || between < next), `${k} < ${between} < ${next}`);
+    assert.notEqual(between.at(-1), "0");
+    assert.ok(rankBetween(null, k) < k);
+  }
+});

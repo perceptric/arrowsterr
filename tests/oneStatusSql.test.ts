@@ -17,3 +17,14 @@ test("117 keeps the two statuses in step and sends no alerts for the backfill", 
   }
   assert.doesNotMatch(sql, /\b(begin|commit);|concurrently/i);
 });
+
+test("117 gives every piece a rank of its own, now and for new pieces", () => {
+  const sql = readFileSync("supabase/117_one_status.sql", "utf8");
+  // The time a row is written, not the statement's, so rows added together differ. A sequence would need its own rights.
+  assert.match(sql, /alter column rank set default \('b' \|\| lpad\(.*clock_timestamp\(\).*, 16, '0'\) \|\| '1'\);/);
+  assert.doesNotMatch(sql, /nextval|create sequence/i);
+  const backfill = sql.slice(sql.indexOf("set rank = r.k"));
+  assert.match(backfill, /^set rank = r\.k, rev = c\.rev \+ 1/);
+  assert.match(backfill, /partition by site_id order by due_date nulls last, created_at, id/);
+  assert.match(backfill, /where rank = 'a0'/);
+});

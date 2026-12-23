@@ -13,16 +13,28 @@ insert into auth.users values ('00000000-0000-0000-0000-000000000004','left@x.co
 insert into workspace_members select '00000000-0000-0000-0000-000000000001', id, email, 'editor' from auth.users where email in ('left@x.com','gone-reviewer@x.com');
 insert into calendar_items(workspace_id,site_id,keyword,status,task_status,assignee_id,reviewer_id) values('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','i','writing','review','00000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000005');
 delete from workspace_members where email in ('left@x.com','gone-reviewer@x.com');
+-- Every piece here is at rank 'a0'. c is due after d, and the rest have no date.
+update calendar_items set due_date='2027-02-01' where keyword='c'; update calendar_items set due_date='2027-01-01' where keyword='d';
+select count(*) as pieces, count(distinct rank) as ranks_before from calendar_items;
 create table before_run as select keyword, rev from calendar_items;
 begin;
 \i 117_one_status.sql
 commit;
 select c.keyword,status,task_status,owner,assignee_id is not null as has,reviewer_id is not null as has_reviewer,c.rev - b.rev as rev_up,task_at is not null as task_at
 from calendar_items c join before_run b using (keyword) order by c.keyword;
+\echo --- ranks: d, c, then the rest as they were added
+select keyword,due_date,rank from calendar_items order by rank;
+create table ranks_run as select keyword, rank from calendar_items;
 update before_run b set rev = c.rev from calendar_items c where c.keyword = b.keyword;
 \i 117_one_status.sql
 select sum(c.rev - b.rev) as rev_up_on_second_run from calendar_items c join before_run b using (keyword);
+select count(*) as ranks_changed_on_second_run from calendar_items c join ranks_run r using (keyword) where c.rank <> r.rank;
 select count(*) as alerts from content_alerts;
+\echo --- new pieces in one statement
+insert into calendar_items(workspace_id,site_id,keyword) select '00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','new ' || lpad(n::text,3,'0') from generate_series(1,500) n;
+select count(*) as added, count(distinct rank) as ranks, min(rank) > (select max(rank) from ranks_run) as after_the_others, bool_and(rank ~ '^b[0-9]{16}1$') as shape_ok,
+  array_agg(keyword order by rank) = array_agg(keyword order by keyword) as in_order from calendar_items where keyword like 'new %';
+delete from calendar_items where keyword like 'new %';
 \echo --- after
 insert into writer_drafts(item_id,status) select id,'generating' from calendar_items where keyword='f';
 select keyword,status,task_status from calendar_items where keyword='f';

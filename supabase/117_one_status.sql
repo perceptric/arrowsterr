@@ -1,4 +1,4 @@
--- One status and one owner for a Content plan piece (docs/content-plan-rebuild.md), and its placeholder cover.
+-- One status and one owner for a Content plan piece (docs/content-plan-rebuild.md), its placeholder cover and its own rank.
 -- Runs on its own from the app (README, Migrations run on their own). Safe to run twice, and safe with the old code.
 -- `status` is the one the app reads. `task_status` follows it, and still carries 'blocked' (shown as Needs attention).
 
@@ -6,6 +6,9 @@ alter table public.calendar_items add column if not exists cover smallint;
 do $$ begin
   alter table public.calendar_items add constraint calendar_items_cover_check check (cover is null or cover between 0 and 99);
 exception when duplicate_object then null; end $$;
+-- A new piece goes after the ones before it: its rank is the time it was written, in microseconds. clock_timestamp()
+-- moves on inside one statement, so pieces added together differ. The keys follow src/lib/rank.ts.
+alter table public.calendar_items alter column rank set default ('b' || lpad((extract(epoch from clock_timestamp()) * 1000000)::bigint::text, 16, '0') || '1');
 create or replace function public.task_of_status(s text) returns text language sql immutable as
 $$ select case s when 'published' then 'done' when 'review' then 'review' when 'writing' then 'doing' else 'todo' end $$;
 -- Whichever of the two a writer changes, the other follows. Runs before calendar_items_shape (triggers go by name).
@@ -68,6 +71,12 @@ update public.calendar_items set task_status = 'done', blocked_note = null, rev 
 where status = 'published' and task_status <> 'done';
 update public.calendar_items c set assignee_id = m.user_id, rev = c.rev + 1 from public.workspace_members m
 where m.workspace_id = c.workspace_id and lower(m.email) = lower(c.owner) and c.assignee_id is null and not c.assigned_zippie;
+-- Pieces still at the old default share one rank, so nothing could go between them. They get one each, by due date.
+update public.calendar_items c set rank = r.k, rev = c.rev + 1
+from (
+  select id, 'b' || lpad(row_number() over (partition by site_id order by due_date nulls last, created_at, id)::text, 16, '0') || '1' as k
+  from public.calendar_items where rank = 'a0'
+) r where r.id = c.id;
 alter table public.calendar_items enable trigger calendar_items_shape;
 alter table public.calendar_items enable trigger calendar_items_one_status;
 alter table public.calendar_items enable trigger calendar_items_log;
