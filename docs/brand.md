@@ -100,10 +100,10 @@ Corners grow with the thing: 4px marks (`rounded-aw-xs`), 6px tags (`rounded-aw-
 | Sidebar | 240px | Your workspace, then each section with its pages in a dropdown under its name, Settings and your tasks |
 | Rail | 76px | The sidebar, folded: a section with several pages opens them as a menu |
 | Bar | 53px | The brand, where you are, and the page's actions |
-| Side list | 240px | Your chats, on Zippie's pages only |
+| Side list | 240px | Your chats on Zippie's pages, and Settings' pages in Settings |
 | Page | The rest | One title, its filters under it, then the work |
 
-There's one sidebar, so the pages of a section never get a second column of their own. A button in the bar (or ⌘B) folds it to the rail when you'd like more room. On a phone it becomes one bar with a menu, and a side list becomes a row of pills that scrolls sideways. Tables keep their columns on a phone and scroll inside their card, so a number never loses its name.
+Settings has many pages, so they get a second list beside the sidebar and are always in view. Every other section keeps its pages in the one sidebar. A button in the bar (or ⌘B) folds it to the rail when you'd like more room. On a phone it becomes one bar with a menu, and a side list becomes a row of pills that scrolls sideways. Tables keep their columns on a phone and scroll inside their card, so a number never loses its name.
 
 A page's title comes first, then its tabs or filters. That order stays the same on every page, so people learn it once.
 
