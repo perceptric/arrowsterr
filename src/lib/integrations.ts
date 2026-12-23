@@ -111,6 +111,8 @@ export async function slackSend(url: string, text: string, lines: string[] = [])
 
 /** Send an event to every webhook that listens for it. A webhook that is gone (410) is removed, the way Zapier asks. */
 export async function dispatch(db: SupabaseClient, ws: string, event: EventName, payload: Record<string, unknown>) {
+  // Automations listening for this event start first, on every plan (zippieTasksServer.ts). Webhooks are Pro and up.
+  await import("./zippieTasksServer").then((m) => m.fireAutomations(db, ws, event, payload)).catch(() => {});
   const e = await entitlement(ws);
   if (!e.limits.alerts) return;
   const { data: hooks } = await db.from("webhooks").select("id, url, event").eq("workspace_id", ws);

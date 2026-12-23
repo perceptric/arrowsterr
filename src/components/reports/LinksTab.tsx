@@ -3,9 +3,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import type { RunAuth } from "@/lib/runner";
-import { EmptyScreen } from "../Drawing";
-import { ErrorNote, Thinking } from "../ui";
-import { Confirm, Modal } from "./Dialog";
+import { EmptyScreen } from "../Figure";
+import { Button, ErrorNote, Field, Input, Thinking } from "../ui";
+import { shown } from "../ShareDialog";
+import { Wizard } from "../Wizard";
+import { BrowserPicture } from "../WizardPictures";
+import type { ReportBrand } from "./ReportsPage";
+import { Confirm } from "../Dialogs";
 import { LinkSettings, type LinkLock } from "./LinkSettings";
 import { ago, post } from "./reportApi";
 import { errorText } from "@/lib/errors";
@@ -20,7 +24,7 @@ const COLS = "id, token, mode, brand_id, kind:snapshot->>kind, locked, expires_a
 const TITLES: Record<string, string> = { prompts: "Prompts", competitors: "Competitors", intel: "Content Performance", pdf: "PDF report" };
 const day = (t: string) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseClient; auth: RunAuth; brands: { id: string; name: string }[]; canEdit: boolean; secure: boolean }) {
+export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseClient; auth: RunAuth; brands: ReportBrand[]; canEdit: boolean; secure: boolean }) {
   const [links, setLinks] = useState<LinkRow[] | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
@@ -73,18 +77,18 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
   const brandName = (id: string | null) => brands.find((b) => b.id === id)?.name ?? "–";
   const state = (l: LinkRow) =>
     l.revoked_at ? (
-      <span className="aw-status aw-status--missed">Revoked</span>
+      <span className="aw-tag aw-tag--neg">Revoked</span>
     ) : expired(l, now) ? (
-      <span className="aw-status aw-status--warn">Expired</span>
+      <span className="aw-tag aw-tag--warn">Expired</span>
     ) : (
-      <span className="aw-status aw-status--ranked">Open</span>
+      <span className="aw-tag aw-tag--pos">Open</span>
     );
 
   return (
     <>
       {error ? <ErrorNote error={error} /> : null}
       {!links.length ? (
-        <EmptyScreen drawing="link" title="Shared links" fill={false}>
+        <EmptyScreen figure="chain" title="Shared links" fill={false}>
           Click Share on Prompts or Competitors to make one.
         </EmptyScreen>
       ) : (
@@ -108,30 +112,30 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
                   <tr key={l.id}>
                     <td className="font-medium text-ink">
                       {TITLES[l.kind ?? ""] ?? "Client report"}
-                      {l.locked ? <span className="aw-status aw-status--pending ml-2 align-middle">Password</span> : null}
+                      {l.locked ? <span className="aw-tag aw-tag--muted ml-2 align-middle">Password</span> : null}
                     </td>
                     <td>{brandName(l.brand_id)}</td>
-                    <td className="text-[13px] text-muted">{day(l.created_at)}</td>
-                    <td className="aw-num text-right text-[13px]" title={l.last_viewed_at ? `Last viewed ${ago(l.last_viewed_at)}` : undefined}>
+                    <td className="text-ui text-muted">{day(l.created_at)}</td>
+                    <td className="aw-num text-right text-ui" title={l.last_viewed_at ? `Last viewed ${ago(l.last_viewed_at)}` : undefined}>
                       {l.views.toLocaleString("en-US")}
                     </td>
-                    <td className="text-[13px] text-muted">{l.expires_at ? day(l.expires_at) : "Never"}</td>
+                    <td className="text-ui text-muted">{l.expires_at ? day(l.expires_at) : "Never"}</td>
                     <td>{state(l)}</td>
                     <td className="text-right">
                       <span className="inline-flex items-center gap-2">
                         {open ? (
-                          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => copy(l)}>
+                          <Button variant="secondary" size="sm" onClick={() => copy(l)}>
                             {copied === l.id ? "Copied" : "Copy link"}
-                          </button>
+                          </Button>
                         ) : null}
                         {open && canEdit ? (
                           <>
-                            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => setEditing(l)}>
+                            <Button variant="ghost" size="sm" onClick={() => setEditing(l)}>
                               Settings
-                            </button>
-                            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => setRevoking(l)}>
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => setRevoking(l)}>
                               Revoke
-                            </button>
+                            </Button>
                           </>
                         ) : null}
                       </span>
@@ -144,8 +148,23 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
         </section>
       )}
       {editing ? (
-        <Modal title="Link settings" onClose={() => setEditing(null)} width="max-w-lg">
-          <input readOnly value={url(editing)} aria-label="Share link" onFocus={(e) => e.target.select()} className="aw-input w-full" />
+        <Wizard
+          icon="chain"
+          name="Link settings"
+          about={brandName(editing.brand_id)}
+          title={TITLES[editing.kind ?? ""] ?? "Client report"}
+          sub="Choose when the link stops working, or add a password."
+          stage={<BrowserPicture brand={brands.find((b) => b.id === editing.brand_id)} url={shown(url(editing))} title={TITLES[editing.kind ?? ""] ?? "Client report"} shows="report" live={!expired(editing, now)} />}
+          onClose={() => setEditing(null)}
+          footer={
+            <Button variant="primary" onClick={() => copy(editing)}>
+              {copied === editing.id ? "Copied" : "Copy link"}
+            </Button>
+          }
+        >
+          <Field label="Link" htmlFor="aw-link">
+            <Input id="aw-link" readOnly value={url(editing)} onFocus={(e) => e.target.select()} />
+          </Field>
           <LinkSettings
             auth={auth}
             link={editing}
@@ -155,10 +174,10 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
               setEditing((x) => (x ? { ...x, ...l } : x));
             }}
           />
-        </Modal>
+        </Wizard>
       ) : null}
       {revoking ? (
-        <Confirm title="Revoke this link?" text="It stops opening for everyone at once. Share the page again for a new link." action="Revoke" busy={busy} onConfirm={() => revoke(revoking)} onClose={() => setRevoking(null)} />
+        <Confirm title="Revoke this link?" text="It stops opening for everyone at once. Share the page again for a new link." action="Revoke" about={{ icon: "chain", kind: "Link", name: TITLES[revoking.kind ?? ""] ?? "Shared report" }} busy={busy} onConfirm={() => revoke(revoking)} onClose={() => setRevoking(null)} />
       ) : null}
     </>
   );

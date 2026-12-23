@@ -10,6 +10,7 @@ import { isListicle, listicleRules, listicleSlug, listSize, MAX_OPTIONS, optionC
 import { kindLabel, kindsForPrompt, MODULE_IDS } from "./moduleCatalog.ts";
 import { TEMPLATE_KINDS } from "./interactiveTemplates.ts";
 import { rulesText, sampleText } from "./houseRules.ts";
+import { activeRules, type WriterSettings } from "./writerSettings.ts";
 import { IMAGE_KINDS } from "./writerImageTypes.ts";
 import type { BriefImage, ImageKind } from "./writerImageTypes.ts";
 import { domainOf } from "./sources.ts";
@@ -160,6 +161,10 @@ export type WriterContext = {
   profile?: string;
   /** What AI answers say today for the brand's tracked prompts on this topic, and the pages they cite most. */
   ai?: AiView | null;
+  /** The brand's Writer settings (writerSettings.ts): its rules and writing skills. Null keeps the defaults. */
+  settings?: WriterSettings | null;
+  /** The workspace Knowledge pages the writer reads, as one block (knowledgeBlock in writerSettings.ts). */
+  knowledge?: string;
 };
 
 /** The brand's tracked AI answers that touch a topic (Perception), for the writer to read. Never a source. */
@@ -249,8 +254,9 @@ export function brandText(c: WriterContext): string {
     c.guidelines?.body ? `Brand guidelines:\n${clip(c.guidelines.body, 6000)}` : "",
     c.profile ? `Brand facts (from ${c.brand.name}'s profile; true, and the only facts about ${c.brand.name} itself you may state):\n${clip(c.profile, 6000)}` : "",
     aiText(c.brand.name, c.ai),
+    c.knowledge ?? "",
     sampleText(c.sample ?? ""),
-    rulesText(),
+    rulesText(activeRules(c.settings)),
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -703,21 +709,34 @@ export async function readExamples(b: WriterBrief, read: NonNullable<BriefDeps["
 // ─────────────── the queue ───────────────
 export type Queue = {
   finish(id: number): Promise<void>;
-  retry(id: number, why: string, seconds: number, opts: { count: boolean }): Promise<void>;
+  retry(id: number, why: string, seconds: number, opts: { count: boolean; payload?: Record<string, unknown> }): Promise<void>;
 };
+
+/** The writer's rounds after a job's own tries: wait 30 minutes and try once more, then 2 hours and once more. */
+export const WRITER_ROUNDS = [1800, 7200] as const;
 
 /**
  * Run one step of a writer job and put the job back or finish it. Waiting (research running, the next section)
  * goes back on the queue without using up an attempt. An error is thrown back to the worker, which retries it
- * with a growing wait, until the last attempt: then onLast marks the brief or draft failed.
+ * with a growing wait, until the last attempt. Then each of rounds (seconds) waits and tries once more, so a
+ * provider that is down for an hour doesn't leave the piece stuck. After the last round, onLast marks it failed.
  */
-export async function drive(job: { id: number; attempts: number; max_attempts: number }, q: Queue, step: () => Promise<Outcome>, onLast: (error: string) => Promise<void>) {
+export async function drive(
+  job: { id: number; attempts: number; max_attempts: number; payload?: Record<string, unknown> },
+  q: Queue,
+  step: () => Promise<Outcome>,
+  onLast: (error: string) => Promise<void>,
+  rounds: readonly number[] = [],
+) {
   let out: Outcome;
   try {
     out = await step();
   } catch (e) {
     if (job.attempts < job.max_attempts) throw e;
-    await onLast(e instanceof Error ? e.message : String(e));
+    const why = e instanceof Error ? e.message : String(e);
+    const round = Number(job.payload?.round ?? 0) || 0;
+    if (round < rounds.length) return q.retry(job.id, why, rounds[round], { count: false, payload: { ...job.payload, round: round + 1 } });
+    await onLast(why);
     return q.finish(job.id);
   }
   if (out.state === "wait") return q.retry(job.id, out.why, out.seconds, { count: false });

@@ -7,7 +7,7 @@ import { enqueue, finish, retry, type Job } from "./jobs";
 import { NOTES_SCHEMA } from "./articleNotes";
 import { allSuggestions } from "./kwReport";
 import { publishAfterDraft } from "./writerPublish";
-import { drive, profileText, promptsFor, runBrief, toPack, type AiView, type ResearchRows, type BriefDeps, type BriefRow, type BriefStore, type Outcome, type ResearchPack, type WriterContext } from "./writerBrief";
+import { drive, profileText, WRITER_ROUNDS, promptsFor, runBrief, toPack, type AiView, type ResearchRows, type BriefDeps, type BriefRow, type BriefStore, type Outcome, type ResearchPack, type WriterContext } from "./writerBrief";
 import { latestAnswersFor, listRuns, type Profile } from "./db";
 import { FLOW_SCHEMA, GAIN_SCHEMA } from "./writerFlow";
 import { chainDraft, CHECK_SCHEMA, requestDraft, runDraft, SECTION_SCHEMA, type DraftAsk, type DraftDeps, type DraftRow, type DraftStore, type QuotaStore, type ChainStore } from "./writerDraft";
@@ -22,6 +22,7 @@ import { POLISH_SCHEMA, POLISH_SYSTEM } from "./writerPolish";
 import { REVIEW_SCHEMA, STYLE_SYSTEM } from "./writerStyle";
 import { draftImages } from "./writerImagesServer";
 import { visualAgentOn } from "./aiSettings";
+import { cleanSettings, knowledgeBlock, type WriterSettings } from "./writerSettings";
 
 // The database and paid calls behind the Agentic Writer (writerBrief.ts, writerDraft.ts) and its two jobs:
 // writer_brief (waits for the article research, then writes the brief) and writer_draft (sections, check, modules, doc).
@@ -164,13 +165,33 @@ export async function loadWriterContext(db: SupabaseClient, siteId: string, bran
   const ctx = id ? await loadBrandContext(db, id) : { voice: null, kit: null, guidelines: null, sample: DEFAULT_SAMPLE };
   const name = brand?.name || site.name;
   const ai = id && keyword ? await loadAiView(db, id, name, brand?.prompts ?? [], keyword).catch(() => null) : null;
+  const { settings, knowledge } = id ? await loadWriterSettings(db, id) : { settings: null, knowledge: "" };
   return {
     brand: { name, domain: (brand?.domain || site.domain).replace(/^https?:\/\//, "").replace(/\/.*$/, "") },
     ...ctx,
     sitemap: (Array.isArray(site.pages) ? site.pages : []).map((p) => p?.url).filter((u): u is string => typeof u === "string").slice(0, 400),
     profile: profileText({ ...(brand?.profile ?? {}), ...(site.profile ?? {}) }) || undefined,
     ai,
+    settings,
+    knowledge: knowledge || undefined,
   };
+}
+
+/**
+ * The brand's Writer settings (115_writer_settings.sql) and the workspace Knowledge pages it reads. Before 115 runs,
+ * or with no row, the settings are null and the defaults apply. Personal pages are never read: they belong to one
+ * person, and the writer works for the whole team.
+ */
+export async function loadWriterSettings(db: SupabaseClient, brandId: string): Promise<{ settings: WriterSettings | null; knowledge: string }> {
+  const brand = (await db.from("brands").select("workspace_id").eq("id", brandId).maybeSingle()).data as { workspace_id: string } | null;
+  if (!brand) return { settings: null, knowledge: "" };
+  const [row, pages] = await Promise.all([
+    db.from("writer_settings").select("settings").eq("brand_id", brandId).maybeSingle(),
+    db.from("ask_knowledge").select("id, name, content, scope, project_id").eq("workspace_id", brand.workspace_id).order("created_at").limit(60),
+  ]);
+  const settings = row.error || !row.data ? null : cleanSettings((row.data as { settings: unknown }).settings);
+  const shared = ((pages.error ? [] : pages.data) as { id: string; name: string; content: string; scope?: string; project_id: string | null }[]).filter((p) => (p.scope ?? "workspace") === "workspace" && !p.project_id);
+  return { settings, knowledge: knowledgeBlock(shared, settings) };
 }
 
 /** What AI answers said in the last 60 days for the brand's prompts on this topic, and the pages they cited most. */
@@ -231,10 +252,11 @@ const draftDeps = (db: SupabaseClient): DraftDeps => ({
   check: (prefix, prompt) => askJson(prompt, CHECK_SCHEMA, { prefix, ...judge(), maxTokens: 16000 }),
   gain: (prefix, prompt) => askJson(prompt, GAIN_SCHEMA, { prefix, ...judge(), maxTokens: 12000 }),
   // The writing skills are the cached system prompt, shared by every article's review and fixes.
-  styleReview: (prefix, prompt) => askJson(prompt, REVIEW_SCHEMA, { system: STYLE_SYSTEM, prefix, ...judge(), maxTokens: 16000 }),
-  styleFix: (prefix, prompt) => askJson(prompt, SECTION_SCHEMA, { system: STYLE_SYSTEM, prefix, model: writerModel(), maxTokens: 5000 }),
+  // A brand with its own Writer settings sends its own system prompt (writerSettings.ts); it's cached the same way.
+  styleReview: (prefix, prompt, system) => askJson(prompt, REVIEW_SCHEMA, { system: system ?? STYLE_SYSTEM, prefix, ...judge(), maxTokens: 16000 }),
+  styleFix: (prefix, prompt, system) => askJson(prompt, SECTION_SCHEMA, { system: system ?? STYLE_SYSTEM, prefix, model: writerModel(), maxTokens: 5000 }),
   // The polish pass: five more writing skills as their own cached system prompt (writerPolish.ts).
-  polish: (prefix, prompt) => askJson(prompt, POLISH_SCHEMA, { system: POLISH_SYSTEM, prefix, model: writerModel(), maxTokens: 8000 }),
+  polish: (prefix, prompt, system) => askJson(prompt, POLISH_SCHEMA, { system: system ?? POLISH_SYSTEM, prefix, model: writerModel(), maxTokens: 8000 }),
   buildModule: (prefix, prompt) => askJson(prompt, MODULE_SCHEMA, { prefix, model: writerModel(), maxTokens: 12000 }),
   // The picker and the calculator: a small spec, built into the block by code (interactiveTemplates.ts).
   spec: (prefix, prompt, schema) => askJson(prompt, schema, { prefix, model: writerModel(), maxTokens: 3000 }),
@@ -313,7 +335,7 @@ export async function startDraft(db: SupabaseClient, ask: DraftAsk) {
 }
 
 // ─────────────── the jobs ───────────────
-const Q = { finish, retry: (id: number, why: string, seconds: number, opts: { count: boolean }) => retry(id, why, seconds, opts) };
+const Q = { finish, retry: (id: number, why: string, seconds: number, opts: { count: boolean; payload?: Record<string, unknown> }) => retry(id, why, seconds, opts) };
 const payloadOf = (job: Job) => job.payload as { id?: string; version?: number };
 
 /** The outline-to-draft step's database side (chainDraft in writerDraft.ts). */
@@ -340,45 +362,41 @@ export async function draftFromOutline(db: SupabaseClient, briefId: string) {
   return chainDraft(chainStore(db), quotaStore(db), briefId, draftQuota(e.limits, periodOf("tasks", new Date(), e.anchor)));
 }
 
-/** True when the brief's workspace skips the outline review (ai_settings.writeWithoutReview). */
-async function writesWithoutReview(db: SupabaseClient, briefId: string): Promise<boolean> {
-  const row = must(await db.from("writer_briefs").select("workspace_id").eq("id", briefId).maybeSingle()) as { workspace_id: string } | null;
-  if (!row) return false;
-  const { data } = await db.from("workspaces").select("ai_settings").eq("id", row.workspace_id).maybeSingle();
-  return Boolean((data?.ai_settings as { writeWithoutReview?: boolean } | null)?.writeWithoutReview);
-}
-
 /**
- * True once for a piece Zippie's write_article marked (calendar_items.extra.draft_after_outline): the outline goes
- * straight on to the draft. The mark is cleared here, so a later outline waits for review again.
+ * True once for a piece Zippie was asked to outline only (calendar_items.extra.outline_only, zippieWriter.ts): its
+ * outline waits there. The mark is cleared here, so the next outline goes on to the draft as usual.
  */
-async function draftAfterOutline(db: SupabaseClient, briefId: string): Promise<boolean> {
+async function outlineOnly(db: SupabaseClient, briefId: string): Promise<boolean> {
   const row = must(await db.from("writer_briefs").select("item_id").eq("id", briefId).maybeSingle()) as { item_id: string } | null;
   if (!row) return false;
   const item = must(await db.from("calendar_items").select("extra").eq("id", row.item_id).maybeSingle()) as { extra: Record<string, unknown> | null } | null;
-  if (!item?.extra?.draft_after_outline) return false;
+  if (!item?.extra?.outline_only) return false;
   const extra = { ...item.extra };
-  delete extra.draft_after_outline;
+  delete extra.outline_only;
   must(await db.from("calendar_items").update({ extra }).eq("id", row.item_id));
   return true;
 }
 
 /**
- * writer_brief: wait for the article research without using up attempts, then write the outline. There's no brief to
- * review (docs/drafts-plan.md): once the outline is written, the draft starts in the same turn.
+ * writer_brief: wait for the article research without using up attempts, then write the outline. There's no outline
+ * to review (docs/drafts-plan.md): once the outline is written, the draft starts in the same turn.
  */
 export async function writerBriefJob(db: SupabaseClient, job: Job) {
   const { id = "", version } = payloadOf(job);
   const step = async (): Promise<Outcome> => {
     const out = await runBrief(briefStore(db), briefDeps(db), id, version);
-    // Draft and Write, Phase 1: the outline waits for a person's review (the outline screen's Write button), unless
-    // the workspace turned on Write without review (Settings > AI) for bulk runs.
-    if (out.state === "done" && ((await writesWithoutReview(db, id)) || (await draftAfterOutline(db, id)))) await draftFromOutline(db, id);
+    if (out.state === "done" && !(await outlineOnly(db, id))) await draftFromOutline(db, id);
     return out;
   };
-  await drive(job, Q, step, async (error) => {
-    await db.from("writer_briefs").update({ status: "failed", error: error.slice(0, 1000), updated_at: stamp() }).eq("id", id).eq("status", "generating");
-  });
+  await drive(
+    job,
+    Q,
+    step,
+    async (error) => {
+      await db.from("writer_briefs").update({ status: "failed", error: error.slice(0, 1000), updated_at: stamp() }).eq("id", id).eq("status", "generating");
+    },
+    WRITER_ROUNDS,
+  );
 }
 
 /** True while a visual agent run Write draft started for this draft is going (108_visual_agent.sql). Before 108, none is. */
@@ -404,7 +422,13 @@ export async function writerDraftJob(db: SupabaseClient, job: Job) {
     if (out.state === "done") await autopilotAfterDraft(db, id).catch((e) => console.error("Autopilot publish failed:", e instanceof Error ? e.message : e));
     return out;
   };
-  await drive(job, Q, step, async (error) => {
-    await db.from("writer_drafts").update({ status: "failed", error: error.slice(0, 1000), updated_at: stamp() }).eq("id", id).eq("status", "generating");
-  });
+  await drive(
+    job,
+    Q,
+    step,
+    async (error) => {
+      await db.from("writer_drafts").update({ status: "failed", error: error.slice(0, 1000), updated_at: stamp() }).eq("id", id).eq("status", "generating");
+    },
+    WRITER_ROUNDS,
+  );
 }

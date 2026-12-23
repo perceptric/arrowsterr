@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { BotKind, BotLine, PageLine } from "@/lib/aiCrawlers";
 import type { RunAuth } from "@/lib/runner";
 import { post } from "./research/shared";
-import { Card, ErrorNote, StatStrip, Thinking } from "./ui";
+import { Button, Card, ErrorNote, StatStrip, Thinking } from "./ui";
 import { errorText } from "@/lib/errors";
 
 // The AI crawler report on the Visitors page: which AI bots read the brand's site, how often, and which key
@@ -46,23 +46,23 @@ function Setup({ data }: { data: Data | null }) {
   const wp = data?.wordpress;
   return (
     <div className="flex flex-col gap-4 p-5">
-      <p className="text-[14px] text-body">See which AI bots read your site and which key pages they never open. Pick the way that fits your site.</p>
+      <p className="text-lead text-muted">See which AI bots read your site and which key pages they never open. Pick the way that fits your site.</p>
       <div className="grid gap-3 md:grid-cols-2">
         <div className="flex flex-col gap-2 rounded-aw border border-rule-faint bg-surface-2 p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[14px] font-medium text-ink">Cloudflare</span>
-            {cf && cf.state !== "off" ? <span className={`aw-status ${cf.state === "ok" ? "aw-status--ranked" : "aw-status--warn"}`}>{cf.state === "ok" ? "Connected" : "Needs a look"}</span> : null}
+            <span className="text-lead font-medium text-ink">Cloudflare</span>
+            {cf && cf.state !== "off" ? <span className={`aw-tag ${cf.state === "ok" ? "aw-tag--pos" : "aw-tag--warn"}`}>{cf.state === "ok" ? "Connected" : "Needs a look"}</span> : null}
           </div>
           <p className="aw-small">Works on every Cloudflare plan, Free included. Lower plans can look back fewer days. Connect Cloudflare under Apps for Zippie.</p>
           {cf?.note ? <p className="aw-small text-warn">{cf.note}</p> : null}
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm self-start" onClick={() => open("/settings/integrations")}>
+          <Button variant="secondary" size="sm" className="self-start" onClick={() => open("/settings/integrations")}>
             Open Integrations
-          </button>
+          </Button>
         </div>
         <div className="flex flex-col gap-2 rounded-aw border border-rule-faint bg-surface-2 p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[14px] font-medium text-ink">WordPress</span>
-            {wp && wp.state !== "off" ? <span className={`aw-status ${wp.state === "ok" ? "aw-status--ranked" : "aw-status--warn"}`}>{wp.state === "ok" ? "Connected" : "Needs a look"}</span> : null}
+            <span className="text-lead font-medium text-ink">WordPress</span>
+            {wp && wp.state !== "off" ? <span className={`aw-tag ${wp.state === "ok" ? "aw-tag--pos" : "aw-tag--warn"}`}>{wp.state === "ok" ? "Connected" : "Needs a look"}</span> : null}
           </div>
           <p className="aw-small">Install the Arrowsterr Connector plugin (1.3.0 or newer) on a site you publish to. It starts counting AI bot visits right away.</p>
           {wp?.note ? <p className="aw-small text-warn">{wp.note}</p> : null}
@@ -70,7 +70,7 @@ function Setup({ data }: { data: Data | null }) {
             <a href="/downloads/arrowsterr-connector.zip" download className="aw-btn aw-btn--secondary aw-btn--sm">
               Download plugin
             </a>
-            <button type="button" className="aw-text-link text-[13px]" onClick={() => open("/publish/integrations")}>
+            <button type="button" className="aw-text-link text-ui" onClick={() => open("/publish/integrations")}>
               Publishing sites
             </button>
           </div>
@@ -119,9 +119,9 @@ export function AiCrawlers({ auth, brand, days }: { auth: RunAuth; brand: { id: 
   }, [load]);
 
   const refresh = (
-    <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy} onClick={() => load(true)}>
+    <Button variant="secondary" size="sm" disabled={busy} onClick={() => load(true)}>
       {busy ? "Reading..." : "Refresh"}
-    </button>
+    </Button>
   );
 
   if (!data) {
@@ -150,7 +150,7 @@ export function AiCrawlers({ auth, brand, days }: { auth: RunAuth; brand: { id: 
   return (
     <Card title="AI crawlers" action={refresh}>
       <div className="flex flex-col gap-5 p-5">
-        <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+        <div className="flex flex-wrap items-center gap-2 text-ui text-muted">
           <span className="aw-chip">{from}</span>
           <span>
             {day(data.from)} to {day(data.to)}
@@ -161,7 +161,7 @@ export function AiCrawlers({ auth, brand, days }: { auth: RunAuth; brand: { id: 
 
         {!data.total ? (
           <div className="rounded-aw border border-rule-faint bg-surface-2 p-4">
-            <p className="text-[14px] font-medium text-ink">No AI bot visits yet</p>
+            <p className="text-lead font-medium text-ink">No AI bot visits yet</p>
             <p className="aw-small mt-1">
               {data.source === "wordpress"
                 ? `The plugin counts from the moment it's installed${data.wordpress.since ? ` (first count ${day(data.wordpress.since)})` : ""}. Check back in a day or two.`
@@ -223,7 +223,7 @@ export function AiCrawlers({ auth, brand, days }: { auth: RunAuth; brand: { id: 
                   {data.pages.slice(0, 15).map((p) => (
                     <li key={p.path} className="flex items-start justify-between gap-3 border-b border-rule-faint py-2 last:border-b-0">
                       <span className="min-w-0">
-                        <a href={`https://${brand.domain}${p.path}`} target="_blank" rel="noopener noreferrer" className="block truncate text-[14px]">
+                        <a href={`https://${brand.domain}${p.path}`} target="_blank" rel="noopener noreferrer" className="block truncate text-lead">
                           {p.path}
                         </a>
                         <span className="mt-1 flex flex-wrap gap-1">
@@ -234,7 +234,7 @@ export function AiCrawlers({ auth, brand, days }: { auth: RunAuth; brand: { id: 
                           ))}
                         </span>
                       </span>
-                      <span className="aw-num shrink-0 text-[14px] text-ink">{p.hits.toLocaleString("en-US")}</span>
+                      <span className="aw-num shrink-0 text-lead text-ink">{p.hits.toLocaleString("en-US")}</span>
                     </li>
                   ))}
                 </ol>
@@ -252,14 +252,14 @@ export function AiCrawlers({ auth, brand, days }: { auth: RunAuth; brand: { id: 
                     <ul className="flex flex-col">
                       {shownSkipped.map((p) => (
                         <li key={p} className="border-b border-rule-faint py-2 last:border-b-0">
-                          <a href={`https://${brand.domain}${p}`} target="_blank" rel="noopener noreferrer" className="block truncate text-[14px]">
+                          <a href={`https://${brand.domain}${p}`} target="_blank" rel="noopener noreferrer" className="block truncate text-lead">
                             {p}
                           </a>
                         </li>
                       ))}
                     </ul>
                     {data.skipped.length > 8 ? (
-                      <button type="button" className="aw-text-link self-start text-[13px]" onClick={() => setAll(!all)}>
+                      <button type="button" className="aw-text-link self-start text-ui" onClick={() => setAll(!all)}>
                         {all ? "Show fewer" : `Show ${data.skipped.length - 8} more`}
                       </button>
                     ) : null}

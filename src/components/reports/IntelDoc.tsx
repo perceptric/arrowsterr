@@ -12,13 +12,13 @@ export function IntelDoc({ r }: { r: IntelSnapshot }) {
   const next = r.rows.filter((x) => x.tag === "Striking distance" && x.keyword).slice(0, 5);
   const k = r.keywords;
   return (
-    <article className="mx-auto flex max-w-6xl flex-col gap-6 bg-white p-8 print:max-w-none print:p-0">
+    <article className="mx-auto flex max-w-6xl flex-col gap-6 bg-paper p-8 print:max-w-none print:p-0">
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-rule pb-4">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- a remote logo on a static report */}
           {r.brand.logo ? <img src={r.brand.logo} alt="" width={36} height={36} className="h-9 w-9 object-contain" /> : null}
           <div className="flex flex-col">
-            <h1 className="text-[24px] font-medium text-ink">{r.brand.name}: content intelligence</h1>
+            <h1 className="text-title text-ink">{r.brand.name}: content intelligence</h1>
             <span className="aw-small">
               {r.brand.domain} · {r.linked ? `last ${r.days} days` : "estimated monthly visits"} · as of{" "}
               {new Date(r.at).toLocaleDateString("en-US", {
@@ -29,10 +29,10 @@ export function IntelDoc({ r }: { r: IntelSnapshot }) {
             </span>
           </div>
         </div>
-        {r.sample ? <span className="aw-status aw-status--warn">Sample report</span> : null}
+        {r.sample ? <span className="aw-tag aw-tag--warn">Sample report</span> : null}
       </header>
 
-      {r.sample ? <p className="aw-callout text-[14px]">This is a sample with example numbers. Open Content Intelligence once to load {r.brand.domain}, and this report fills with real pages.</p> : null}
+      {r.sample ? <p className="aw-callout text-lead">This is a sample with example numbers. Open Content Intelligence once to load {r.brand.domain}, and this report fills with real pages.</p> : null}
 
       <div className="grid gap-px overflow-hidden rounded-aw-lg border border-rule bg-rule sm:grid-cols-4">
         {[
@@ -57,9 +57,9 @@ export function IntelDoc({ r }: { r: IntelSnapshot }) {
             help: "Pages AI answers link to",
           },
         ].map((m) => (
-          <div key={m.lab} className="flex flex-col gap-2 bg-white p-5">
+          <div key={m.lab} className="flex flex-col gap-2 bg-paper p-5">
             <span className="aw-label">{m.lab}</span>
-            <span className="aw-num text-[32px] leading-none text-ink">{m.v}</span>
+            <span className="aw-num text-title font-semibold leading-none text-ink">{m.v}</span>
             <span className="aw-small">{m.help}</span>
           </div>
         ))}
@@ -70,7 +70,7 @@ export function IntelDoc({ r }: { r: IntelSnapshot }) {
           <span className="aw-label">Pages by performance</span>
           <ul className="mt-4 flex flex-col gap-2.5">
             {r.byTag.map((t) => (
-              <li key={t.tag} className="grid grid-cols-[150px_1fr] items-center gap-3 text-[13px]" title={TAG_HELP[t.tag as Tag]}>
+              <li key={t.tag} className="grid grid-cols-[150px_1fr] items-center gap-3 text-ui" title={TAG_HELP[t.tag as Tag]}>
                 <span className="text-ink">{t.tag}</span>
                 <span className="flex items-center gap-2">
                   <span
@@ -80,7 +80,7 @@ export function IntelDoc({ r }: { r: IntelSnapshot }) {
                       background: TAG_COLOR[t.tag as Tag],
                     }}
                   />
-                  <span className="aw-num text-[12px] text-ink">{t.pages}</span>
+                  <span className="aw-num text-note text-ink">{t.pages}</span>
                 </span>
               </li>
             ))}
@@ -97,7 +97,7 @@ export function IntelDoc({ r }: { r: IntelSnapshot }) {
                   [k.all - k.top10, "#DDE4F5"],
                 ].map(([v, c]) => (Number(v) > 0 ? <span key={String(c)} style={{ flex: Number(v), background: String(c) }} /> : null))}
               </div>
-              <ul className="mt-3 flex flex-col gap-1.5 text-[13px] text-ink">
+              <ul className="mt-3 flex flex-col gap-1.5 text-ui text-ink">
                 {[
                   ["Top 3", k.top3, "#0943B0"],
                   ["#4 to #10", k.top10 - k.top3, "#7E9BDD"],
@@ -122,11 +122,11 @@ export function IntelDoc({ r }: { r: IntelSnapshot }) {
           <span className="aw-label">Update these next</span>
           <ol className="mt-3 flex flex-col divide-y divide-rule-faint">
             {next.map((x) => (
-              <li key={x.path} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2.5 text-[14px]">
+              <li key={x.path} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2.5 text-lead">
                 <a href={x.url} target="_blank" rel="noopener noreferrer" className="font-medium">
                   {x.path}
                 </a>
-                <span className="text-body">
+                <span className="text-muted">
                   ranks #{x.rank} for &quot;{x.keyword}&quot; ({num(x.volume)} searches a month). A content update can lift it into the top 3.
                 </span>
               </li>
@@ -154,7 +154,7 @@ export function IntelDoc({ r }: { r: IntelSnapshot }) {
                 {x.path}
               </td>
               <td>
-                <span className="inline-flex items-center gap-1.5 text-[13px]">
+                <span className="inline-flex items-center gap-1.5 text-ui">
                   <i className="inline-block h-2.5 w-2.5 rounded-[2px]" style={{ background: TAG_COLOR[x.tag as Tag] }} />
                   {x.tag}
                 </span>

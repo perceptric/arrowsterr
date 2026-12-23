@@ -1,4 +1,5 @@
-import { getSubscription, syncSubscription } from "@/lib/billing";
+import { getSubscription, syncSubscription, workspaceOf } from "@/lib/billing";
+import { billingEmails, type Before } from "@/lib/billingEmails";
 import { forgetEntitlement } from "@/lib/entitlements";
 import { adminClient } from "@/lib/serverAuth";
 import { readEvent, type Subscription } from "@/lib/stripe";
@@ -56,7 +57,11 @@ export async function POST(request: Request) {
     // Always read the subscription fresh, so events that arrive out of order still leave the latest state.
     if (subId) {
       const sub: Subscription = event.type === "customer.subscription.deleted" ? (o as unknown as Subscription) : await getSubscription(subId);
+      // The plan before this change, so "welcome back" knows the workspace was read-only.
+      const ws = await workspaceOf(sub);
+      const { data: was } = ws ? await db.from("workspaces").select("plan, plan_status, trial_ends_at").eq("id", ws).maybeSingle() : { data: null };
       await syncSubscription(sub);
+      await billingEmails(db, event.type, o as Record<string, unknown>, sub, ws, was as Before);
     }
     return Response.json({ ok: true });
   } catch (e) {

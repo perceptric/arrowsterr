@@ -20,7 +20,7 @@ export type Option = {
 /** The small logo before an option's label, like a site's favicon. */
 const OptIcon = ({ src }: { src: string }) => <BrandLogo src={src} name="" size={16} />;
 
-const portalRoot = () => (typeof document === "undefined" ? null : ((document.querySelector(".aw") as HTMLElement | null) ?? document.body));
+export const portalRoot = () => (typeof document === "undefined" ? null : ((document.querySelector(".aw") as HTMLElement | null) ?? document.body));
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 // Open pop-ups, newest last. Escape closes only the newest, so a list opened from a menu closes first.
@@ -52,18 +52,20 @@ export function useAnchoredPop() {
 }
 
 /** A pop-up under a cell, a field or a column name, kept on screen. Closes on a click outside or Escape. */
-export function Pop({ anchor, onClose, children, width = 260, label }: { anchor: DOMRect; onClose: () => void; children: React.ReactNode; width?: number; label: string }) {
+/** `align="end"` lines the pop-up's right edge up with its button's, for a button at the right of the screen. `align="side"` opens it to the right of its button. */
+export function Pop({ anchor, onClose, children, width = 260, label, align = "start" }: { anchor: DOMRect; onClose: () => void; children: React.ReactNode; width?: number; label: string; align?: "start" | "end" | "side" }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState({ left: anchor.left, top: anchor.bottom + 4 });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const h = el.offsetHeight;
-    const left = Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8));
-    const below = anchor.bottom + 4;
-    const top = below + h > window.innerHeight - 8 && anchor.top - h - 4 > 8 ? anchor.top - h - 4 : Math.max(8, Math.min(below, window.innerHeight - h - 8));
+    const want = align === "end" ? anchor.right - width : align === "side" ? anchor.right + 4 : anchor.left;
+    const left = Math.max(8, Math.min(want, window.innerWidth - width - 8));
+    const below = align === "side" ? anchor.top : anchor.bottom + 4;
+    const top = align !== "side" && below + h > window.innerHeight - 8 && anchor.top - h - 4 > 8 ? anchor.top - h - 4 : Math.max(8, Math.min(below, window.innerHeight - h - 8));
     setPos({ left, top });
-  }, [anchor, width]);
+  }, [anchor, width, align]);
   useEffect(() => {
     const me = {};
     open.push(me);
@@ -136,7 +138,7 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
           onKeyDown={move}
           placeholder="Search"
           aria-label="Search options"
-          className="aw-pop__search"
+          className="aw-pop__search aw-bare"
         />
       ) : null}
       <ul
@@ -153,13 +155,13 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
           <li key={o.id || "none"} role="option" aria-selected={o.id === value}>
             <button type="button" className={`aw-pop__opt ${k === i ? "is-hot" : ""}`} onMouseEnter={() => setI(k)} onClick={() => onPick(o.id)}>
               {o.tone ? (
-                <span className={`aw-status ${o.tone}`}>{o.label}</span>
+                <span className={`aw-tag ${o.tone}`}>{o.label}</span>
               ) : (
                 <span className="flex min-w-0 items-center gap-2 py-1.5">
                   {o.icon ? <OptIcon src={o.icon} /> : null}
                   <span className="flex min-w-0 flex-col">
                     <span className="break-words">{o.label}</span>
-                    {o.sub ? <span className="break-words text-[12px] leading-4 text-muted">{o.sub}</span> : null}
+                    {o.sub ? <span className="break-words text-note leading-4 text-muted">{o.sub}</span> : null}
                   </span>
                 </span>
               )}
@@ -167,7 +169,7 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
             </button>
           </li>
         ))}
-        {!list.length ? <li className="px-3 py-2 text-[12px] text-muted">No match</li> : null}
+        {!list.length ? <li className="px-3 py-2 text-note text-muted">No match</li> : null}
       </ul>
     </Pop>
   );
@@ -191,7 +193,7 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
         <button type="button" className="aw-pop__nav" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
           ‹
         </button>
-        <span className="text-[13px] font-medium text-ink">
+        <span className="text-ui font-medium text-ink">
           {month.toLocaleDateString("en-US", {
             month: "long",
             year: "numeric",
@@ -203,7 +205,7 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
       </div>
       <div className="grid grid-cols-7 gap-0.5 px-2 text-center">
         {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
-          <span key={i} className="py-1 text-[11px] text-muted">
+          <span key={i} className="py-1 text-tiny text-muted">
             {d}
           </span>
         ))}
@@ -222,11 +224,11 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
         })}
       </div>
       <div className="mt-2 flex justify-between border-t border-rule-faint px-2 pt-2">
-        <button type="button" className="aw-text-link text-[12px]" onClick={() => onPick(today)}>
+        <button type="button" className="aw-text-link text-note" onClick={() => onPick(today)}>
           Today
         </button>
         {clear ? (
-          <button type="button" className="aw-text-link text-[12px] text-neg!" onClick={() => onPick(null)}>
+          <button type="button" className="aw-text-link text-note text-neg" onClick={() => onPick(null)}>
             {clear}
           </button>
         ) : null}

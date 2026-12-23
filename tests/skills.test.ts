@@ -90,7 +90,7 @@ test("visual-planning gives every tool in a list a screenshot, and the skip list
 test("the writing skills carry the real methods as files", () => {
   const files = (slug: string) => Object.keys(SYSTEM_SKILLS.find((s) => s.slug === slug)!.files);
   assert.ok(files("anti-ai-review").includes("anti-ai-writing.md"));
-  assert.ok(files("humanize").includes("humanizer.md") && files("humanize").includes("humanizer-2.md"));
+  assert.ok(files("humanize").includes("humanizer.md"));
   assert.ok(files("pattern-check").includes("writing-enforcer.md"));
   assert.ok(files("claim-check").includes("claim-boundary-checker.md"));
   assert.ok(files("proofread").includes("proofread.md"));

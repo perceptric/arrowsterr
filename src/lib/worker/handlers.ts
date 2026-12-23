@@ -16,7 +16,7 @@ import { queueShopWork } from "../shopServer";
 import { queueMatching, saveCards } from "../shopMatchServer";
 import { queueShopRuns } from "../shopRunsServer";
 import { afterDaily, dispatch } from "../integrations";
-import { emailJob } from "../notify";
+import { emailContentAlerts, emailJob } from "../notify";
 import { briefEmail, planEmail } from "../emails";
 import type { Brief } from "../briefTypes";
 import type { AgentResult } from "../research";
@@ -26,6 +26,7 @@ import { agentRunJob } from "../visuals/server";
 import { wpPublishJob } from "../wpSyncServer";
 import { queueReportSends } from "../scheduleServer";
 import { runAutopilots } from "../zippieWriter";
+import { queueZippieTasks } from "../zippieTasksServer";
 import { queueAnalyticsSyncs } from "../seoAnalyticsServer";
 import { queueDraftSyncs } from "../draftImport";
 import { runMigrations } from "../migrationsServer";
@@ -51,6 +52,17 @@ const today = () => new Date().toISOString().slice(0, 10);
 export const slotOf = (brandId: string) => seed(brandId) % WINDOW_MIN;
 
 // ─────────────── schedule: start today's runs that are due ───────────────
+/** The day the late check last ran in this process. It's safe to run again: one late alert per piece and day. */
+let lateDay = "";
+async function lateCheck(db: SupabaseClient) {
+  const day = today();
+  if (lateDay === day) return;
+  const { error } = await db.rpc("content_late_check");
+  // Before 109 the function is missing: try again next tick.
+  if (error) throw new Error(error.message);
+  lateDay = day;
+}
+
 export async function schedule(db: SupabaseClient, job: Job) {
   // New database files first (migrationsServer.ts), so the work below sees the newest tables.
   await runMigrations().catch((e) => console.error("Migration failed:", e instanceof Error ? e.message : e));
@@ -65,6 +77,12 @@ export async function schedule(db: SupabaseClient, job: Job) {
   await queueDraftSyncs(db).catch((e) => console.error("Drafts folder sync failed:", e instanceof Error ? e.message : e));
   // The Writer's Autopilot (zippieWriter.ts): brands whose daily writing is due start their best Calendar pieces.
   await runAutopilots(db).catch((e) => console.error("Writer Autopilot failed:", e instanceof Error ? e.message : e));
+  // Zippie's scheduled tasks (zippieTasksServer.ts): one job for each task due this tick.
+  await queueZippieTasks(db).catch((e) => console.error("Zippie scheduled tasks failed:", e instanceof Error ? e.message : e));
+  // The Content plan (109_content_projects.sql): a late alert for each piece past its due date, once a day, then
+  // emails for alerts nobody read in the app.
+  await lateCheck(db).catch((e) => console.error("Content plan late check failed:", e instanceof Error ? e.message : e));
+  await emailContentAlerts(db).catch((e) => console.error("Content plan emails failed:", e instanceof Error ? e.message : e));
   const engines = availableEngines();
   if (!engines.length) return finish(job.id);
   const now = new Date();

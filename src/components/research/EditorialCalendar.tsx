@@ -13,14 +13,14 @@ import { writerStates, type BriefLite, type DraftLite } from "@/lib/writerLibrar
 import { usePoll } from "../writer/parts";
 import { useWriteActions, WriteButton } from "../writer/WriteButton";
 import { Sheet, type Col, type Edit } from "../Sheet";
-import { Confirm } from "../reports/Dialog";
-import { BusyButton, Chevron, ErrorNote, SidePanel, Thinking } from "../ui";
+import { Confirm } from "../Dialogs";
+import { BusyButton, Button, Chevron, ErrorNote, SidePanel, Thinking } from "../ui";
 import { CalendarGrid, TopicSidebar } from "./CalendarGrid";
 import { KeywordDeepDive } from "./KeywordDeepDive";
 import { DayPanel } from "./DayPanel";
-import { byStage, CalendarViewIcon, Difficulty, downloadCsv, FIELD, ListViewIcon, pageError, post, slugify, slugOf, STAGE_LABEL, StageTag, STATUS_PICK, STATUSES, statusLabel, ViewSwitch, type WriterAccess } from "./shared";
+import { byStage, CalendarViewIcon, Difficulty, downloadCsv, ListViewIcon, pageError, post, slugify, slugOf, STAGE_LABEL, StageTag, STATUS_PICK, STATUSES, statusLabel, ViewSwitch, type WriterAccess } from "./shared";
 import { isRunning, PlanProgress, planRows } from "./AgenticResearch";
-import { EmptyScreen } from "../Drawing";
+import { EmptyScreen } from "../Figure";
 import { EngineName } from "../Engines";
 import { LEVELS } from "@/lib/oppData";
 import { usePlan } from "./usePlan";
@@ -103,6 +103,7 @@ export function EditorialCalendar({
   onSite,
   refresh,
   mode = "calendar",
+  tabs,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -114,6 +115,7 @@ export function EditorialCalendar({
   refresh?: Refresh;
   /** "plan" is Opportunities: the list only. "calendar" adds the month and week. */
   mode?: "plan" | "calendar";
+  tabs?: React.ReactNode;
 }) {
   const { items, runs, error, setError, load, patch, addOn, remove: removeItems, importToWriter, toast } = usePlan({ sb, auth, site });
   const [stored, setViewState] = useState<CalView>(readView);
@@ -297,7 +299,7 @@ export function EditorialCalendar({
     cell: writeCell,
   };
   const owners = [{ id: "", label: "Unassigned" }, ...members.map((m) => ({ id: m, label: m }))];
-  const statusTag = (i: CalendarItem) => <span className={`aw-status ${STATUS_PICK.find((s) => s.label === statusLabel(i))?.tone ?? "aw-status--pending"}`}>{statusLabel(i)}</span>;
+  const statusTag = (i: CalendarItem) => <span className={`aw-tag ${STATUS_PICK.find((s) => s.label === statusLabel(i))?.tone ?? "aw-tag--muted"}`}>{statusLabel(i)}</span>;
   const dueText = (i: CalendarItem) => (i.due_date ? parse(i.due_date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : <span className="text-muted">No date</span>);
   const allCols: Col<CalendarItem>[] = [
     { id: "keyword", label: "Keyword", type: "text", value: (i) => i.keyword, width: 240, edit: ed(text("keyword")) },
@@ -314,7 +316,7 @@ export function EditorialCalendar({
         return (
           <span className="inline-flex items-center gap-2">
             {name}
-            {i.cluster_role === "pillar" ? <span className="aw-badge">Pillar</span> : null}
+            {i.cluster_role === "pillar" ? <span className="aw-tag aw-tag--brand">Pillar</span> : null}
           </span>
         );
       },
@@ -343,7 +345,7 @@ export function EditorialCalendar({
       options: ["High", "Medium", "Low"],
       value: (i) => (i.level ? LEVELS[i.level].label : null),
       width: 110,
-      cell: (i) => (i.level ? <span className={`aw-status ${LEVELS[i.level].tone}`}>{LEVELS[i.level].label}</span> : <span className="text-muted">–</span>),
+      cell: (i) => (i.level ? <span className={`aw-tag ${LEVELS[i.level].tone}`}>{LEVELS[i.level].label}</span> : <span className="text-muted">–</span>),
     },
     { id: "score", label: "Score", type: "number", value: (i) => (i.score === null || i.score === undefined ? null : Math.round(i.score)), width: 90 },
     {
@@ -352,7 +354,7 @@ export function EditorialCalendar({
       type: "text",
       value: (i) => slugOf(i),
       width: 220,
-      cell: (i) => <span className="font-mono text-[12px] text-body">{slugOf(i)}</span>,
+      cell: (i) => <span className="text-note text-muted">{slugOf(i)}</span>,
       edit: ed<Edit<CalendarItem>>({ kind: "text", value: (i) => slugOf(i), save: (i, v) => patch(i.id, { extra: { ...(i.extra ?? {}), slug: v ? `/${slugify(v)}` : null } }) }),
     },
     {
@@ -495,50 +497,53 @@ export function EditorialCalendar({
   const head = (
     <header className="flex flex-wrap items-center justify-between gap-3">
       <span className="flex flex-wrap items-center gap-3">
-        <h1 className="aw-h2 mb-0!">{mode === "plan" ? "Opportunities" : "Calendar"}</h1>
-        {built && mode !== "plan" ? <ViewSwitch value={view} onChange={setView} options={VIEWS} /> : null}
+        <h1 className="aw-h2 mb-0">{mode === "plan" ? "Opportunities" : "Content plan"}</h1>
       </span>
       {built ? (
         <span className="flex flex-wrap items-center gap-2">
           {lastDone && canEdit && !running ? (
             refresh?.paid ? (
               canRefresh ? (
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={build} disabled={building}>
+                <Button variant="secondary" size="sm" onClick={build} disabled={building}>
                   <AiIconSmall />
                   {building ? "Starting..." : "Refresh plan"}
-                </button>
+                </Button>
               ) : nextRefresh ? (
-                <span className="text-[13px] text-muted">Next refresh {short(nextRefresh)}</span>
+                <span className="text-ui text-muted">Next refresh {short(nextRefresh)}</span>
               ) : null
             ) : (
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={refresh?.onUpgrade}>
+              <Button variant="secondary" size="sm" onClick={refresh?.onUpgrade}>
                 <AiIconSmall />
                 Monthly refresh
-              </button>
+              </Button>
             )
           ) : null}
           {canEdit ? (
             <>
-              <Dropdown label="Posts per week" value={perWeek} onChange={setPerWeek} className={FIELD} options={[1, 2, 3, 4, 5].map((n) => ({ id: n, label: `${n} per week` }))} />
-              <DateField label="Start on" value={start} onChange={(v) => v && setStart(v)} className={FIELD} clearable={false} />
-              <button
-                type="button"
-                className="aw-btn aw-btn--primary aw-btn--sm"
+              <Dropdown label="Posts per week" value={perWeek} onChange={setPerWeek} className="" options={[1, 2, 3, 4, 5].map((n) => ({ id: n, label: `${n} per week` }))} />
+              <DateField label="Start on" value={start} onChange={(v) => v && setStart(v)} className="" clearable={false} />
+              <Button
+                variant="primary" size="sm"
                 onClick={undated.length ? autoSchedule : undefined}
                 aria-disabled={!undated.length}
                 title={undated.length ? undefined : "Every item has a date."}
               >
                 Auto-schedule
-              </button>
+              </Button>
             </>
           ) : null}
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={exportCsv} disabled={!items.length}>
+          <Button variant="secondary" size="sm" onClick={exportCsv} disabled={!items.length}>
             Export CSV
-          </button>
+          </Button>
         </span>
       ) : null}
     </header>
   );
+  const views = built && mode !== "plan" ? (
+    <div>
+      <ViewSwitch value={view} onChange={setView} options={VIEWS} />
+    </div>
+  ) : null;
   const progress = <PlanProgress sb={sb} site={site} refresh={tick} onRows={onPlan} onStop={canEdit ? (runId) => post(auth, "/api/research/agentic", { action: "stop", runId }).then(() => {}) : undefined} />;
 
   // Before the first plan: the picture and one button. While the first plan builds, the progress shows and the button goes.
@@ -547,18 +552,19 @@ export function EditorialCalendar({
       <div className="flex flex-col gap-5">
         {error ? <ErrorNote error={error} /> : null}
         {head}
+        {tabs}
         {progress}
         <EmptyScreen
-          drawing="calendar"
+          figure="lockers"
           title="Editorial calendar"
           action={
             canEdit && !running ? (
               <>
-                <button type="button" className="aw-btn aw-btn--primary" onClick={build} disabled={building}>
+                <Button variant="primary" onClick={build} disabled={building}>
                   {building ? "Starting..." : "Build my plan"}
-                </button>
+                </Button>
                 {refresh && !refresh.paid ? (
-                  <button type="button" className="aw-text-link text-[13px]" onClick={refresh.onUpgrade}>
+                  <button type="button" className="aw-text-link text-ui" onClick={refresh.onUpgrade}>
                     Get the full 120-item plan
                   </button>
                 ) : null}
@@ -612,12 +618,14 @@ export function EditorialCalendar({
       {error ? <ErrorNote error={error} /> : null}
       {actions.error ? <ErrorNote error={actions.error} /> : null}
       {head}
+      {tabs}
+      {views}
       {progress}
       {!items.length && lastDone && !running ? (
         <section className="aw-frame flex flex-col items-center gap-3 px-6 py-12 text-center">
           <span className="aw-h4">Empty Content Plan</span>
           {canEdit ? (
-            <BusyButton className="aw-btn aw-btn--accent" onClick={restore} done={null}>
+            <BusyButton className="aw-btn aw-btn--primary" onClick={restore} done={null}>
               Restore the AI&apos;s plan
             </BusyButton>
           ) : null}
@@ -631,13 +639,13 @@ export function EditorialCalendar({
             {ordered.map((i) => (
               <li key={i.id} className="aw-frame flex min-w-0 flex-col">
                 <button type="button" onClick={() => setPanel({ day: null, piece: i.id })} className="flex min-w-0 items-center gap-3 px-4 pt-3 pb-2 text-left">
-                  <span className="min-w-0 flex-1 text-[15px] font-medium text-ink">{i.keyword}</span>
+                  <span className="min-w-0 flex-1 text-read font-medium text-ink">{i.keyword}</span>
                   <span className="text-muted" aria-hidden="true">
                     ›
                   </span>
                 </button>
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3">
-                  <span className="flex flex-wrap items-center gap-2 text-[13px] text-body">
+                  <span className="flex flex-wrap items-center gap-2 text-ui text-muted">
                     {statusTag(i)}
                     <span>{dueText(i)}</span>
                   </span>
@@ -649,14 +657,14 @@ export function EditorialCalendar({
           <section className="aw-frame hidden min-w-0 flex-col md:flex">
             {picked.size && canEdit ? (
               <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint bg-brand-pale px-5 py-2.5">
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => void actions.actMany(pickedPieces())}>
+                <Button variant="primary" size="sm" onClick={() => void actions.actMany(pickedPieces())}>
                   Write drafts
-                </button>
-                <Dropdown<CalendarStatus | ""> label="Set status" value="" placeholder="Set status" onChange={(st) => st && [...picked].forEach((id) => patch(id, { status: st }))} className={FIELD} options={STATUSES.map((s) => ({ id: s.id, label: s.label }))} />
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => remove([...picked])}>
+                </Button>
+                <Dropdown<CalendarStatus | ""> label="Set status" value="" placeholder="Set status" onChange={(st) => st && [...picked].forEach((id) => patch(id, { status: st }))} className="" options={STATUSES.map((s) => ({ id: s.id, label: s.label }))} />
+                <Button variant="secondary" size="sm" onClick={() => remove([...picked])}>
                   Delete
-                </button>
-                <button type="button" className="aw-text-link ml-auto text-[13px]" onClick={() => setPicked(new Set())}>
+                </Button>
+                <button type="button" className="aw-text-link ml-auto text-ui" onClick={() => setPicked(new Set())}>
                   Clear
                 </button>
               </div>
@@ -702,6 +710,7 @@ export function EditorialCalendar({
           title="Delete column"
           text={`"${dropCol.name}" leaves the sheet. Its values stay saved but hidden.`}
           action="Delete"
+          about={{ icon: "board", kind: "Column", name: dropCol.name }}
           onConfirm={() => {
             saveColumns(custom.filter((x) => x.id !== dropCol.id));
             setDropCol(null);

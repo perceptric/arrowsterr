@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { CalendarItem } from "@/lib/db";
 import { Pop } from "../Sheet";
 import { byStage, STAGE_COLORS, STAGE_LABEL, statusLabel } from "./shared";
+import { Button } from "@/components/ui";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -27,13 +28,13 @@ export function Chip({ item, onOpen, canDrag = true, showDate = false }: { item:
       }}
       title={item.keyword}
       className="aw-cal-card"
-      style={{ ["--stage" as string]: item.stage ? STAGE_COLORS[item.stage] : "var(--aw-faint)" }}
+      style={{ ["--stage" as string]: item.stage ? STAGE_COLORS[item.stage] : "var(--faint)" }}
     >
       <span className={`aw-cal-card__kw ${item.status === "published" ? "is-done" : ""}`}>{item.keyword}</span>
       <span className="aw-cal-card__foot">
         <span className="aw-cal-card__vol">{item.volume === null || item.volume === undefined ? "–" : `${item.volume.toLocaleString("en-US")}/mo`}</span>
         <span className="flex items-center gap-1.5">
-          {showDate && item.due_date ? <span className="aw-num text-[11px] text-muted">{new Date(`${item.due_date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span> : null}
+          {showDate && item.due_date ? <span className="aw-num text-tiny text-muted">{new Date(`${item.due_date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span> : null}
           <span className={`aw-cal-card__st aw-cal-card__st--${item.status === "planned" && !item.due_date ? "idea" : item.status}`}>{statusLabel(item)}</span>
         </span>
       </span>
@@ -109,15 +110,15 @@ export function CalendarGrid({
           <h3 className="aw-h4">{title}</h3>
         </span>
         <span className="flex items-center gap-1">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => shift(-1)} aria-label={mode === "week" ? "Previous week" : "Previous month"}>
+          <Button variant="secondary" size="sm" onClick={() => shift(-1)} aria-label={mode === "week" ? "Previous week" : "Previous month"}>
             ‹
-          </button>
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setCursor(new Date())}>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setCursor(new Date())}>
             Today
-          </button>
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => shift(1)} aria-label={mode === "week" ? "Next week" : "Next month"}>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => shift(1)} aria-label={mode === "week" ? "Next week" : "Next month"}>
             ›
-          </button>
+          </Button>
         </span>
       </div>
       <div className="grid grid-cols-7 border-b border-rule-faint bg-surface-2">
@@ -146,10 +147,10 @@ export function CalendarGrid({
                 e.preventDefault();
                 onDay(key);
               }}
-              className={`group flex ${mode === "week" ? "min-h-[60vh]" : "min-h-28"} min-w-0 flex-col gap-1 border-r border-b border-rule-faint p-1.5 [&:nth-child(7n)]:border-r-0 ${inMonth ? "bg-white" : "bg-paper"} ${over === key ? "bg-brand-pale! outline-2 -outline-offset-2 outline-brand" : ""} cursor-pointer hover:bg-brand-pale/60 relative focus-visible:z-10`}
+              className={`group flex ${mode === "week" ? "min-h-[60vh]" : "min-h-28"} min-w-0 flex-col gap-1 border-r border-b border-rule-faint p-1.5 [&:nth-child(7n)]:border-r-0 ${inMonth ? "bg-paper" : "bg-paper"} ${over === key ? "bg-brand-pale! outline-2 -outline-offset-2 outline-brand" : ""} cursor-pointer hover:bg-brand-pale/60 relative focus-visible:z-10`}
             >
               <span className="flex items-center justify-between">
-                <span className={`aw-num text-[12px] ${key === today ? "bg-brand px-1.5 text-white" : inMonth ? "text-ink" : "text-faint"}`}>{d.getDate()}</span>
+                <span className={`aw-num text-note ${key === today ? "bg-brand px-1.5 text-white" : inMonth ? "text-ink" : "text-faint"}`}>{d.getDate()}</span>
               </span>
               {list.map((i) => (
                 <Chip key={i.id} item={i} onOpen={() => onOpen(i.id)} canDrag={canEdit} />
@@ -215,7 +216,7 @@ export function TopicSidebar({ items, canEdit, onOpen, onMove }: { items: Calend
         {list.map((i) => (
           <Chip key={i.id} item={i} onOpen={() => onOpen(i.id)} canDrag={canEdit} />
         ))}
-        {!list.length ? <p className="py-6 text-center text-[13px] text-muted">{active || q ? "No topics match" : "Every topic has a date"}</p> : null}
+        {!list.length ? <p className="py-6 text-center text-ui text-muted">{active || q ? "No topics match" : "Every topic has a date"}</p> : null}
       </div>
       {menu ? <SideMenu anchor={menu} themes={themes} value={f} onApply={setF} onClose={() => setMenu(null)} /> : null}
     </aside>
@@ -231,7 +232,7 @@ function SideMenu({ anchor, themes, value, onApply, onClose }: { anchor: DOMRect
       <span className="aw-label">{label}</span>
       <span className="flex items-center gap-1.5">
         <input inputMode="numeric" value={d[k].min} onChange={(e) => setD((x) => ({ ...x, [k]: { ...x[k], min: e.target.value } }))} placeholder="Min" aria-label={`${label} from`} className="aw-pop__field min-w-0 flex-1" />
-        <span className="text-[12px] text-muted">–</span>
+        <span className="text-note text-muted">–</span>
         <input inputMode="numeric" value={d[k].max} onChange={(e) => setD((x) => ({ ...x, [k]: { ...x[k], max: e.target.value } }))} placeholder="Max" aria-label={`${label} to`} className="aw-pop__field min-w-0 flex-1" />
       </span>
     </div>
@@ -264,16 +265,15 @@ function SideMenu({ anchor, themes, value, onApply, onClose }: { anchor: DOMRect
           <Dropdown label="Theme" value={d.theme} onChange={(theme) => setD((x) => ({ ...x, theme }))} className="aw-pop__field" options={[{ id: "", label: "Any theme" }, ...themes.map((t) => ({ id: t, label: t }))]} />
         </div>
         <div className="mt-1 flex items-center justify-between gap-2 border-t border-rule-faint px-3 pt-3 pb-1">
-          <button type="button" className="aw-text-link text-[12px]" onClick={() => setD(START)}>
+          <button type="button" className="aw-text-link text-note" onClick={() => setD(START)}>
             Reset
           </button>
           <span className="flex gap-2">
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
+            <Button variant="secondary" size="sm" onClick={onClose}>
               Cancel
-            </button>
-            <button
-              type="button"
-              className="aw-btn aw-btn--primary aw-btn--sm"
+            </Button>
+            <Button
+              variant="primary" size="sm"
               disabled={!d.stage.length}
               onClick={() => {
                 onApply(d);
@@ -281,7 +281,7 @@ function SideMenu({ anchor, themes, value, onApply, onClose }: { anchor: DOMRect
               }}
             >
               OK
-            </button>
+            </Button>
           </span>
         </div>
       </div>

@@ -1,22 +1,18 @@
 import type { ReactNode } from "react";
-import { Drawing } from "./Drawing";
+import { Figure } from "./Figure";
 import { Logo } from "./Logo";
 
 /** The full-page message behind the 404 and error pages. */
 export function ErrorScreen({ code, title, children, actions }: { code: string; title: string; children: ReactNode; actions: ReactNode }) {
   return (
-    <main className="aw-dotgrid flex min-h-screen items-center justify-center px-4 py-10">
+    <main className="flex min-h-screen bg-paper items-center justify-center px-4 py-10">
       <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
         <Logo size="md" />
-        <div className="aw-frame aw-frame--shadow w-full">
-          <div className="aw-frame__body flex flex-col items-center gap-3">
-            <Drawing kind="zippie" size={180} />
-            <span className="sr-only">{code}</span>
-            <h1 className="aw-h3 mb-0!">{title}</h1>
-            <div className="text-[14px] text-body">{children}</div>
-            <div className="mt-2 flex flex-wrap justify-center gap-2">{actions}</div>
-          </div>
-        </div>
+        <Figure name="zippie" play className="w-80" />
+        <span className="sr-only">{code}</span>
+        <h1 className="text-title text-ink">{title}</h1>
+        <div className="text-lead text-muted">{children}</div>
+        <div className="flex flex-wrap justify-center gap-2">{actions}</div>
       </div>
     </main>
   );

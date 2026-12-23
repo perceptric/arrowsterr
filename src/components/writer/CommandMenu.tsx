@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Modal } from "../reports/Dialog";
+import { Button } from "../ui";
+import { Wizard } from "../Wizard";
+import { DocPicture } from "../WizardPictures";
 
 // The command menu on the Drafts screens: ⌘K (Ctrl K) opens a search over the screen's sections and actions, and ?
 // opens the keyboard shortcuts. Each screen hands in its own commands, worked out when the menu opens.
@@ -77,7 +79,7 @@ export function CommandMenu({ commands, shortcuts }: { commands: () => Command[]
     <>
       {open ? (
         <div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/30 px-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-          <div role="dialog" aria-modal="true" aria-label="Search and commands" className="flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-aw-lg border border-rule bg-white shadow-aw-lg">
+          <div role="dialog" aria-modal="true" aria-label="Search and commands" className="flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-aw-lg border border-rule bg-paper shadow-aw-lg">
             <input
               ref={input}
               value={q}
@@ -85,7 +87,7 @@ export function CommandMenu({ commands, shortcuts }: { commands: () => Command[]
               aria-expanded="true"
               aria-controls="aw-cmd-list"
               aria-activedescendant={shown.length ? `aw-cmd-${hot}` : undefined}
-              placeholder="Search sections and actions…"
+              placeholder="Search sections and actions"
               aria-label="Search sections and actions"
               onChange={(e) => {
                 setQ(e.target.value);
@@ -104,7 +106,7 @@ export function CommandMenu({ commands, shortcuts }: { commands: () => Command[]
                   close();
                 } else if (e.key === "Tab") e.preventDefault();
               }}
-              className="h-12 w-full border-b border-rule px-4 text-[15px] text-ink outline-none"
+              className="h-12 w-full border-b border-rule px-4 text-read text-ink outline-none"
             />
             <div id="aw-cmd-list" role="listbox" aria-label="Results" className="min-h-0 flex-1 overflow-y-auto p-1.5">
               {shown.length ? (
@@ -120,18 +122,18 @@ export function CommandMenu({ commands, shortcuts }: { commands: () => Command[]
                       onMouseDown={(e) => e.preventDefault()}
                       onMouseEnter={() => setAt(i)}
                       onClick={() => run(c)}
-                      className={`flex w-full items-center gap-3 px-2.5 py-2 text-left text-[13px] ${i === hot ? "bg-brand-bg text-ink" : "text-body"}`}
+                      className={`flex w-full items-center gap-3 px-2.5 py-2 text-left text-ui ${i === hot ? "bg-brand-pale text-ink" : "text-muted"}`}
                     >
                       <span className="min-w-0 flex-1 truncate">{c.label}</span>
-                      {c.hint ? <span className="font-mono text-[11px] text-muted">{c.hint}</span> : null}
+                      {c.hint ? <span className="text-tiny text-muted">{c.hint}</span> : null}
                     </button>
                   </div>
                 ))
               ) : (
-                <p className="px-3 py-6 text-center text-[13px] text-muted">Nothing matches &ldquo;{q}&rdquo;.</p>
+                <p className="px-3 py-6 text-center text-ui text-muted">Nothing matches &ldquo;{q}&rdquo;.</p>
               )}
             </div>
-            <div className="flex flex-wrap gap-4 border-t border-rule-faint px-3 py-2 text-[11px] text-muted">
+            <div className="flex flex-wrap gap-4 border-t border-rule-faint px-3 py-2 text-tiny text-muted">
               <span>↑ ↓ to move</span>
               <span>Enter to run</span>
               <span>Esc to close</span>
@@ -140,27 +142,36 @@ export function CommandMenu({ commands, shortcuts }: { commands: () => Command[]
         </div>
       ) : null}
       {keys ? (
-        <Modal title="Keyboard shortcuts" onClose={() => setKeys(false)} width="max-w-md">
-          <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
-            {[{ title: "General", keys: [["Search sections and actions", [modKey(), "K"]], ["Show this list", ["?"]]] } as ShortcutGroup, ...shortcuts].map((g) => (
-              <div key={g.title} className="flex flex-col gap-1.5">
-                <span className="aw-micro">{g.title}</span>
-                {g.keys.map(([label, k]) => (
-                  <div key={label} className="flex items-center justify-between gap-4 text-[13px]">
-                    <span className="text-body">{label}</span>
-                    <span className="flex shrink-0 gap-1">
-                      {k.map((x) => (
-                        <kbd key={x} className="rounded-aw-xs border border-rule px-1.5 font-mono text-[11px] text-ink">
-                          {x}
-                        </kbd>
-                      ))}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        </Modal>
+        <Wizard
+          icon="hash"
+          name="Help"
+          title="Keyboard shortcuts"
+          stage={<DocPicture title="" />}
+          onClose={() => setKeys(false)}
+          footer={
+            <Button variant="primary" onClick={() => setKeys(false)}>
+              Done
+            </Button>
+          }
+        >
+          {[{ title: "General", keys: [["Search sections and actions", [modKey(), "K"]], ["Show this list", ["?"]]] } as ShortcutGroup, ...shortcuts].map((g) => (
+            <div key={g.title} className="flex flex-col gap-2">
+              <h3 className="aw-label">{g.title}</h3>
+              {g.keys.map(([label, k]) => (
+                <div key={label} className="flex items-center justify-between gap-4 text-lead">
+                  <span className="text-muted">{label}</span>
+                  <span className="flex shrink-0 gap-1">
+                    {k.map((x) => (
+                      <kbd key={x} className="rounded-aw-xs border border-rule px-1.5 text-note text-ink">
+                        {x}
+                      </kbd>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </Wizard>
       ) : null}
     </>
   );

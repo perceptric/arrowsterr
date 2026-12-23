@@ -4,6 +4,8 @@ Every empty screen in Arrowsterr becomes one picture, a short title, one line an
 
 Written November 2026.
 
+**Updated (December 2026).** The solid blocks made way for line drawings that move, built with Hairline. `src/lib/isoArt.ts` is gone, `Drawing.tsx` is now `Figure.tsx`, and the rules for figures are in `docs/brand.md`. The words, buttons and layout planned below still stand.
+
 **Shipped (November 2026).** All four phases are in: the 21 pictures (`src/lib/isoArt.ts`), `EmptyScreen` and `EmptyNote` (`src/components/Drawing.tsx`) on every screen below, the 404 and error pages with Zippie, the rule in `docs/brand.md`, and `tests/emptyScreens.test.ts`. `ToolIntro`, `PlanIntro` and the unused Content page went away. Domain Research's title became "See how any site wins search" to stay at six words. Visitors opens Traffic, since the tracking code is set up there.
 
 ---

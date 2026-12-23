@@ -6,7 +6,7 @@ import { Dropdown } from "./Pickers";
 import { recordUndo } from "@/lib/undo";
 import { atLeast, getWorkspaceSettings, saveWorkspaceSettings, type AiSettings, type PlanUsage, type Workspace, type WorkspaceSettings } from "@/lib/db";
 import { errorText } from "@/lib/errors";
-import { ErrorNote } from "./ui";
+import { Button, ErrorNote } from "./ui";
 
 const NOT_RUN = "These settings turn on once supabase/034_settings.sql has been run in Supabase → SQL Editor.";
 /** Shared email services. A workspace can't let everyone at one of these in. */
@@ -52,7 +52,7 @@ function useSettings(sb: SupabaseClient, ws: Workspace) {
 
 function Status({ error, saved }: { error: string; saved: string }) {
   if (error) return <ErrorNote error={error} />;
-  if (saved) return <p className="aw-callout text-[15px]!">{saved}</p>;
+  if (saved) return <p className="aw-callout text-read">{saved}</p>;
   return null;
 }
 
@@ -85,7 +85,7 @@ export function TimezoneSetting({ sb, ws }: { sb: SupabaseClient; ws: Workspace 
 
   return (
     <section className="flex max-w-3xl flex-col gap-3">
-      <span className="aw-label mb-0!">Time zone</span>
+      <span className="aw-label mb-0">Time zone</span>
       {s === null ? (
         <p className="aw-small">{NOT_RUN}</p>
       ) : (
@@ -179,7 +179,7 @@ export function AiSettingsPage({ sb, ws }: { sb: SupabaseClient; ws: Workspace }
     }
   }
 
-  if (s === null) return <p className="aw-callout max-w-xl text-[15px]!">{NOT_RUN}</p>;
+  if (s === null) return <p className="aw-callout max-w-xl text-read">{NOT_RUN}</p>;
   return (
     <form
       className="flex max-w-2xl flex-col gap-6"
@@ -188,7 +188,7 @@ export function AiSettingsPage({ sb, ws }: { sb: SupabaseClient; ws: Workspace }
         if (draft && s) save(draft, s.ai_settings, "AI notes saved. The writer uses them from now on.");
       }}
     >
-      <p className="text-[15px] text-body">
+      <p className="text-read text-muted">
         The AI reads these notes before it writes a draft or helps you in the writer. They add to each website&apos;s brand guideline, and win when the two disagree.
       </p>
       <Status error={error} saved={saved} />
@@ -199,7 +199,7 @@ export function AiSettingsPage({ sb, ws }: { sb: SupabaseClient; ws: Workspace }
           </label>
           <textarea
             id={`ai-${f.id}`}
-            className="aw-input min-h-0!"
+            className="aw-input min-h-0"
             rows={f.rows}
             maxLength={2000}
             disabled={!isAdmin || s === undefined}
@@ -209,28 +209,15 @@ export function AiSettingsPage({ sb, ws }: { sb: SupabaseClient; ws: Workspace }
           />
         </div>
       ))}
-      <section className="flex flex-col gap-1.5">
-        <span className="aw-label">Drafts</span>
-        <label className="flex items-center gap-2 text-[14px] text-ink">
-          <input
-            type="checkbox"
-            disabled={!isAdmin || s === undefined || busy}
-            checked={Boolean(s?.ai_settings.writeWithoutReview)}
-            onChange={(e) => s && save({ ...s.ai_settings, writeWithoutReview: e.target.checked }, s.ai_settings, e.target.checked ? "Drafts now start as soon as the outline is written." : "Outlines now wait for your review.")}
-          />
-          Write without review
-        </label>
-        <p className="aw-small">The draft starts as soon as its outline is written, with no review step.</p>
-      </section>
       {isAdmin ? (
         <div className="flex gap-3">
-          <button type="submit" className="aw-btn aw-btn--primary" disabled={busy || !changed}>
+          <Button type="submit" variant="primary" disabled={busy || !changed}>
             Save
-          </button>
+          </Button>
           {changed ? (
-            <button type="button" className="aw-btn aw-btn--secondary" onClick={() => setDraft(null)}>
+            <Button variant="secondary" onClick={() => setDraft(null)}>
               Discard changes
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : (
@@ -272,7 +259,7 @@ export function AccessSettings({ sb, ws, email }: { sb: SupabaseClient; ws: Work
     }
   }
 
-  if (s === null) return <p className="aw-callout max-w-xl text-[15px]!">{NOT_RUN}</p>;
+  if (s === null) return <p className="aw-callout max-w-xl text-read">{NOT_RUN}</p>;
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <Status error={error} saved={saved} />
@@ -287,7 +274,7 @@ export function AccessSettings({ sb, ws, email }: { sb: SupabaseClient; ws: Work
             </p>
           </div>
           {isAdmin && !shared ? (
-            <label className="flex shrink-0 cursor-pointer items-center gap-2 text-[14px] text-ink">
+            <label className="flex shrink-0 cursor-pointer items-center gap-2 text-lead text-ink">
               <input
                 type="checkbox"
                 checked={on}
@@ -308,7 +295,7 @@ export function AccessSettings({ sb, ws, email }: { sb: SupabaseClient; ws: Work
         </div>
         {on && s ? (
           <div className="flex flex-wrap items-center gap-3 border-t border-rule-faint pt-4">
-            <span className="text-[14px] text-body">
+            <span className="text-lead text-muted">
               People from <strong className="text-ink">@{s.allowed_domain}</strong> join as
             </span>
             <Dropdown<"viewer" | "editor">
@@ -365,7 +352,7 @@ export function RetentionSettings({ plan }: { plan: PlanUsage | null }) {
           <tbody>
             {rows.map(([what, how]) => (
               <tr key={what}>
-                <td className="font-medium whitespace-nowrap text-ink">{what}</td>
+                <td>{what}</td>
                 <td>{how}</td>
               </tr>
             ))}
@@ -375,8 +362,8 @@ export function RetentionSettings({ plan }: { plan: PlanUsage | null }) {
       <section className="flex flex-col gap-2">
         <h3 className="aw-h4">Data removal</h3>
         <ul className="aw-list aw-list--tight">
-          <li className="text-[15px]!">Removing a brand deletes all of its answers and history.</li>
-          <li className="text-[15px]!">
+          <li className="text-read">Removing a brand deletes all of its answers and history.</li>
+          <li className="text-read">
             <span>
               To delete the whole workspace or your account, write to <a href="mailto:support@arrowsterr.com">support@arrowsterr.com</a> from your account email.
             </span>

@@ -5,7 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BLOCK_INFO, blockProblems, cleanSpec, DEFAULT_SPEC, LIMITS, themedBlock, type BlockKind, type BlockSpec } from "@/lib/blockTemplates";
 import { cleanKit, type BrandKit } from "@/lib/brandKit";
 import type { CalculatorSpec } from "@/lib/interactiveTemplates";
-import { Modal } from "../reports/Dialog";
+import { Button } from "@/components/ui";
+import { useShownBrand } from "@/lib/shownBrand";
+import { Wizard } from "../Wizard";
+import { Mark } from "../WizardPictures";
 
 // Add or change an interactive block (blockTemplates.ts): the block's settings on one side and a live preview on
 // the other, running in the same sandbox as the article. Done puts the block in the article in the brand's colors.
@@ -38,42 +41,50 @@ export function BlockDialog({ kind, initial, kit, onDone, onClose }: { kind: Blo
   const html = useMemo(() => themedBlock(kind, spec, kit), [kind, spec, kit]);
   const set = (patch: Partial<AnySpec>) => setSpec((s) => ({ ...s, ...patch }) as AnySpec);
   const info = BLOCK_INFO[kind];
+  const brand = useShownBrand();
   return (
-    <Modal title={initial ? `Edit ${info.label.toLowerCase()}` : `Add ${info.label.toLowerCase()}`} onClose={onClose} width="max-w-4xl">
+    <Wizard
+      icon="code"
+      name="Interactive block"
+      about={info.label}
+      title={`${initial ? "Edit" : "Add"} ${/^[A-Z]{2}/.test(info.label) ? info.label : info.label.toLowerCase()}`}
+      sub="The picture is the real block. Try it the way a reader would."
+      size="lg"
+      live
+      stage={
+        <div className="m-3 flex flex-col gap-5 rounded-aw-lg bg-paper p-6 shadow-aw sm:m-8">
+          <span className="flex min-w-0 items-center gap-2.5 text-ui">
+            <Mark brand={brand} size={28} />
+            <b className="font-semibold wrap-anywhere text-ink">{brand.name}</b>
+          </span>
+          <Preview html={html} />
+        </div>
+      }
+      onClose={onClose}
+      footer={
+        <Button type="submit" form="aw-block" variant="primary" disabled={problems.length > 0}>
+          {initial ? "Save block" : "Add block"}
+        </Button>
+      }
+    >
       <form
-        className="flex flex-col gap-5"
+        id="aw-block"
+        className="flex min-w-0 flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           if (!problems.length) onDone(html);
         }}
       >
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="flex max-h-[60vh] min-w-0 flex-col gap-4 overflow-y-auto pr-1">
-            <Fields kind={kind} spec={spec} set={set} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-2">
-            <span className="aw-micro">Preview</span>
-            <Preview html={html} />
-            <span className="text-[12px] text-muted">This is how readers see it. Try it here.</span>
-          </div>
-        </div>
-        {problems.length ? (
-          <ul className="flex flex-col gap-1 text-[13px] text-warn" aria-live="polite">
-            {problems.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        ) : null}
-        <div className="flex justify-end gap-2">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={problems.length > 0}>
-            {initial ? "Save block" : "Add block"}
-          </button>
-        </div>
+        <Fields kind={kind} spec={spec} set={set} />
       </form>
-    </Modal>
+      {problems.length ? (
+        <ul className="flex flex-col gap-1 text-ui text-warn" aria-live="polite">
+          {problems.map((p) => (
+            <li key={p}>{p}</li>
+          ))}
+        </ul>
+      ) : null}
+    </Wizard>
   );
 }
 
@@ -89,13 +100,13 @@ function Preview({ html }: { html: string }) {
     return () => window.removeEventListener("message", fit);
   }, []);
   const doc = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;font-family:system-ui,sans-serif">${html}<script>new ResizeObserver(()=>parent.postMessage({awh:document.documentElement.scrollHeight},"*")).observe(document.body)</script></body>`;
-  return <iframe ref={ref} title="Block preview" sandbox="allow-scripts" srcDoc={doc} className="w-full rounded-aw border border-rule-faint bg-white" style={{ height: h }} />;
+  return <iframe ref={ref} title="Block preview" sandbox="allow-scripts" srcDoc={doc} className="w-full rounded-aw border border-rule-faint bg-paper" style={{ height: h }} />;
 }
 
 const inputCls = "aw-input";
 function Text({ label, value, onChange, multi, placeholder }: { label: string; value: string; onChange: (v: string) => void; multi?: boolean; placeholder?: string }) {
   return (
-    <label className="flex flex-col gap-1.5 text-[13px] text-body">
+    <label className="flex flex-col gap-1.5 text-ui text-muted">
       {label}
       {multi ? (
         <textarea value={value} rows={2} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={`${inputCls} min-h-16 py-2`} />
@@ -108,7 +119,7 @@ function Text({ label, value, onChange, multi, placeholder }: { label: string; v
 function Num({ label, value, onChange, step }: { label: string; value: number; onChange: (v: number) => void; step?: number }) {
   const [v, setV] = useState(String(value));
   return (
-    <label className="flex min-w-0 flex-col gap-1.5 text-[13px] text-body">
+    <label className="flex min-w-0 flex-col gap-1.5 text-ui text-muted">
       {label}
       <input
         type="number"
@@ -133,21 +144,21 @@ const X = () => (
 function Rows<T>({ label, rows, max, make, onChange, render }: { label: string; rows: T[]; max: number; make: () => T; onChange: (rows: T[]) => void; render: (row: T, set: (r: T) => void, i: number) => React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-[13px] text-body">{label}</span>
+      <span className="text-ui text-muted">{label}</span>
       {rows.map((r, i) => (
         <div key={i} className="flex items-start gap-2 rounded-aw border border-rule-faint p-2">
           <div className="flex min-w-0 flex-1 flex-col gap-2">{render(r, (n) => onChange(rows.map((x, j) => (j === i ? n : x))), i)}</div>
-          <button type="button" className="aw-icon-btn flex h-8 w-8 shrink-0 items-center justify-center" aria-label={`Remove ${i + 1}`} title="Remove" disabled={rows.length <= 1} onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+          <button type="button" className="aw-iconbtn aw-iconbtn--xs flex h-8 w-8 shrink-0 items-center justify-center" aria-label={`Remove ${i + 1}`} title="Remove" disabled={rows.length <= 1} onClick={() => onChange(rows.filter((_, j) => j !== i))}>
             <X />
           </button>
         </div>
       ))}
       {rows.length < max ? (
-        <button type="button" className="aw-text-link self-start text-[13px]" onClick={() => onChange([...rows, make()])}>
+        <button type="button" className="aw-text-link self-start text-ui" onClick={() => onChange([...rows, make()])}>
           + Add
         </button>
       ) : (
-        <span className="text-[12px] text-muted">Up to {max}.</span>
+        <span className="text-note text-muted">Up to {max}.</span>
       )}
     </div>
   );
@@ -169,7 +180,7 @@ function Fields({ kind, spec, set }: { kind: BlockKind; spec: AnySpec; set: (p: 
           <Num label="Highest" value={s.input.max} onChange={(max) => input({ max })} />
           <Num label="Step" value={s.input.step} onChange={(step) => input({ step })} />
         </div>
-        <label className="flex flex-col gap-1.5 text-[13px] text-body">
+        <label className="flex flex-col gap-1.5 text-ui text-muted">
           Formula
           <select value={s.formula} onChange={(e) => set({ formula: e.target.value } as Partial<AnySpec>)} className={inputCls}>
             <option value="multiply">Their number × your number</option>
@@ -198,7 +209,7 @@ function Fields({ kind, spec, set }: { kind: BlockKind; spec: AnySpec; set: (p: 
         <Text label="Group label" value={s.populationLabel} onChange={(populationLabel) => set({ populationLabel } as Partial<AnySpec>)} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Num label="Group size" value={s.population} onChange={(population) => set({ population } as Partial<AnySpec>)} step={1} />
-          <label className="flex flex-col gap-1.5 text-[13px] text-body">
+          <label className="flex flex-col gap-1.5 text-ui text-muted">
             Margin of error
             <select value={s.margin} onChange={(e) => set({ margin: Number(e.target.value) } as Partial<AnySpec>)} className={inputCls}>
               {[3, 5, 10].map((m) => (
@@ -210,7 +221,7 @@ function Fields({ kind, spec, set }: { kind: BlockKind; spec: AnySpec; set: (p: 
           </label>
           <Num label="Response rate (%)" value={s.rate} onChange={(rate) => set({ rate } as Partial<AnySpec>)} />
         </div>
-        <p className="text-[12px] text-muted">Readers can change all three. These are the starting values.</p>
+        <p className="text-note text-muted">Readers can change all three. These are the starting values.</p>
       </>
     );
   }
@@ -284,7 +295,7 @@ function Fields({ kind, spec, set }: { kind: BlockKind; spec: AnySpec; set: (p: 
             </>
           )}
         />
-        <p className="text-[12px] text-muted">List the lowest range first. Each range covers scores up to and including its number.</p>
+        <p className="text-note text-muted">List the lowest range first. Each range covers scores up to and including its number.</p>
       </>
     );
   }

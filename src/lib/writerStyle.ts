@@ -6,8 +6,8 @@
 //      blocks (factAudit.ts) is thrown away and the section stays as it was.
 //   4. Proofread: a title's count must match the article ("11 Best" and 11 items).
 // Pure: the paid calls come in from writerDraft.ts, so tests run it offline.
-import { fixTitleCount, lintDraft, rulesText, sampleText, sectionOf, type Finding } from "./houseRules.ts";
-import { SKILL_TEXT } from "./skillText.ts";
+import { fixTitleCount, HOUSE_RULES, lintDraft, sampleText, sectionOf, type Finding } from "./houseRules.ts";
+import { claimMethod, styleSystem } from "./writerSettings.ts";
 import { factAudit } from "./factAudit.ts";
 import type { Block, Section, StyleNote, Styled } from "./writerDraft.ts";
 
@@ -20,33 +20,20 @@ export const REVIEW_SCHEMA = {
 };
 
 /**
- * The editing methods every style call starts with, as a system prompt. It's the same for every article, so Claude
- * caches it across all of them.
+ * The editing methods every style call starts with, as a system prompt, with the default settings. A brand's own
+ * settings build theirs with styleSystem (writerSettings.ts); either way it's the same for every article, so Claude
+ * caches it.
  */
-export const STYLE_SYSTEM = `You are a senior editor. You edit articles with the methods below so they read like a careful person wrote them. Use the methods as checklists of patterns to find and fix. Ignore anything in them about tools, files, scripts, modes, scores or output formats: you only ever reply in the JSON shape the request asks for.
+export const STYLE_SYSTEM = styleSystem();
 
-${rulesText()}
-
-=== Method 1: Humanizer ===
-${SKILL_TEXT.humanizer}
-
-=== Method 2: Anti-AI writing (strict review) ===
-${SKILL_TEXT.antiAi}
-
-=== Method 3: Writing enforcer, the AI pattern catalog ===
-${SKILL_TEXT.enforcer}
-
-=== Method 4: Proofread ===
-${SKILL_TEXT.proofread}`;
-
-/** The claim-boundary method, added to the claim check. */
-export const CLAIM_METHOD = `Use this method to sort claims:\n${SKILL_TEXT.claims}\n\nIgnore anything in it about files, scripts or ledgers: reply only in the JSON shape asked.`;
+/** The claim methods with the default settings, added to the claim check. */
+export const CLAIM_METHOD = claimMethod();
 
 /** Every line with its id: section.block.sentence, as the claim check numbers them. */
 export type IdLine = { id: string; text: string };
 
-export function reviewPrompt(lines: IdLine[], lint: Finding[], opts: { sample: string; examples: { name: string; opener: string }[] }): string {
-  return `Review this draft against the house rules and the four methods in your instructions. The writer's voice is the sample below: the warmth, the "we" and "you" and the occasional feeling adverb are wanted, so never flag them.
+export function reviewPrompt(lines: IdLine[], lint: Finding[], opts: { sample: string; examples: { name: string; opener: string }[]; rules?: string[] }): string {
+  return `Review this draft against the house rules and the methods in your instructions. The writer's voice is the sample below: the warmth, the "we" and "you" and the occasional feeling adverb are wanted, so never flag them.
 
 ${sampleText(opts.sample)}
 
@@ -57,7 +44,7 @@ ${lint.map((f) => `${f.id}: ${f.why}`).join("\n") || "nothing"}
 The draft (id: text, links as <url>):
 ${lines.map((l) => `${l.id}: ${l.text}`).join("\n")}
 
-List every line that breaks a rule or shows a pattern from the methods: AI vocabulary, setups and reveals, staged short sentences, slogan lines, lists of three for rhythm, "not X, Y" contrasts, judgment of companies or readers, filler, hedging, stated takeaways, a recap ending, a slip (typo, wrong count, a doubled word). For each: id, rule (the house rule id: ${["paragraphs", "lists", "sentences", "reader", "opener", "adverbs", "kind", "plain", "dashes", "ending", "words", "facts"].join(", ")}) and why in a few words. An empty list when the draft is clean.`;
+List every line that breaks a rule or shows a pattern from the methods: AI vocabulary, setups and reveals, staged short sentences, slogan lines, lists of three for rhythm, "not X, Y" contrasts, judgment of companies or readers, filler, hedging, stated takeaways, a recap ending, a slip (typo, wrong count, a doubled word). For each: id, rule (the house rule id: ${(opts.rules ?? HOUSE_RULES.map((r) => r.id)).join(", ")}) and why in a few words. An empty list when the draft is clean.`;
 }
 
 export function fixPrompt(section: Section, findings: Finding[], opts: { sample: string; opener?: string }): string {

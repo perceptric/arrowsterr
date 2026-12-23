@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import * as cheerio from "cheerio";
 import { skillsOf } from "@/lib/ask";
+import { readPdf } from "@/lib/pdfText";
 import { filesProblems, MAIN } from "@/lib/skills/format";
 import { SYSTEM_SKILLS } from "@/lib/skills/system";
 import { adminClient, requireRole } from "@/lib/serverAuth";
@@ -46,13 +47,6 @@ async function readUrl(raw: string): Promise<{ name: string; text: string }> {
   const name = $("title").first().text().trim() || url.hostname + url.pathname;
   const text = ($("main").text() || $("body").text()).replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n\n").trim();
   return { name, text };
-}
-
-async function readPdf(base64: string): Promise<string> {
-  const { extractText, getDocumentProxy } = await import("unpdf");
-  const pdf = await getDocumentProxy(new Uint8Array(Buffer.from(base64, "base64")));
-  const { text } = await extractText(pdf, { mergePages: true });
-  return String(text).replace(/[ \t]+/g, " ").trim();
 }
 
 // Zippie's library: Knowledge that teaches him and skills that tell him how to do a job (docs/zippie-skills-plan.md).

@@ -3,11 +3,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chatSkill, matchSkills, type Skill } from "@/lib/skills/format";
 import { GROUPS } from "@/lib/skills/defs/shared";
-import { I, Icon } from "./Cards";
+import { figureOf } from "@/lib/skillFigures";
+import { Figure } from "../Figure";
+import { Chip } from "../ui";
+import { FILE_TYPES, goTo, I, Icon, readFile } from "./Cards";
+import { ConnectionsButton } from "./Connections";
+import { CHAT_FILES } from "@/lib/chatFiles";
+import { useZippieMaybe, type PickedFile } from "./ZippieContext";
 
-// The box people type to Zippie in, on every page and in the panel. Typing / opens the skills menu: the team's own
-// skills first, then the system groups, with the highlighted skill's description beside the list. A skill picked
-// shows as a chip and goes with the message. The page chip says what's on screen; ✕ asks without it.
+// The box people type to Zippie in, on every page and in the panel. Typing / or the Skills button opens the skills
+// menu: the team's own skills first, then the system groups, with the highlighted skill's description beside the list.
+// A skill picked shows as a chip and goes with the message. The Knowledge button opens the Knowledge panel. Skills and
+// Knowledge have no place in the sidebar: the chat box is the way in. The page chip says what's on screen; ✕ asks without it.
 
 const SPEED = { quick: "Quick", deep: "Deep" } as const;
 
@@ -23,10 +30,11 @@ export function Composer({
   big = false,
   slim = false,
   autoFocus = false,
+  initial = "",
 }: {
   skills: Skill[];
   busy: boolean;
-  onSend: (text: string, skillKey: string | null, withHere: boolean) => void;
+  onSend: (text: string, skillKey: string | null, withHere: boolean, files: PickedFile[]) => void;
   onStop: () => void;
   here?: string | null;
   pending?: Pick<Skill, "key" | "title"> | null;
@@ -36,13 +44,19 @@ export function Composer({
   /** One row: the chips, the text and the buttons side by side. The chat bar floating on every page uses it. */
   slim?: boolean;
   autoFocus?: boolean;
+  /** Words already typed in when the box first shows, such as a question an email link carried. */
+  initial?: string;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial);
   const [skill, setSkill] = useState<Pick<Skill, "key" | "title"> | null>(null);
   const [withHere, setWithHere] = useState(true);
   const [menu, setMenu] = useState<{ q: string; i: number } | null>(null);
+  const [files, setFiles] = useState<PickedFile[]>([]);
+  const [fileError, setFileError] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const ready = useMemo(() => skills.filter(chatSkill), [skills]);
+  const z = useZippieMaybe();
 
   // A skill picked on the Skills page lands here.
   const [seenPending, setSeenPending] = useState(pending);
@@ -88,22 +102,35 @@ export function Composer({
     box.current?.focus();
   };
   const go = () => {
-    const msg = text.trim() || (skill ? `Run ${skill.title}` : "");
+    const msg = text.trim() || (skill ? `Run ${skill.title}` : files.length ? "Read the attached file" : "");
     if (!msg || busy) return;
-    onSend(msg, skill?.key ?? null, Boolean(here) && withHere);
+    onSend(msg, skill?.key ?? null, Boolean(here) && withHere, files);
     setText("");
     setSkill(null);
     setMenu(null);
+    setFiles([]);
+    setFileError("");
+  };
+  const attach = async (list: FileList | null) => {
+    if (!list?.length) return;
+    setFileError("");
+    const room = CHAT_FILES - files.length;
+    if (list.length > room) setFileError(`Attach up to ${CHAT_FILES} files to one message.`);
+    const read = await Promise.allSettled([...list].slice(0, Math.max(0, room)).map(readFile));
+    const failed = read.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failed) setFileError(failed.reason instanceof Error ? failed.reason.message : "Couldn't read that file.");
+    setFiles((f) => [...f, ...read.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))]);
+    box.current?.focus();
   };
 
   return (
     <div className="relative">
       {menu ? (
         // Pressing inside the menu (its scroll bar too) keeps the text box focused, so the menu stays open.
-        <div className="zp-slash" role="listbox" aria-label="Skills" onMouseDown={(e) => e.preventDefault()}>
+        <div className="zp-slash" onMouseDown={(e) => e.preventDefault()}>
           {ordered.length ? (
             <>
-              <div className="zp-slash__list" ref={list}>
+              <div className="zp-slash__list" ref={list} role="listbox" aria-label="Skills">
                 {sections.map((sec) => (
                   <div key={sec.key}>
                     <div className="zp-slash__group">{sec.label}</div>
@@ -127,23 +154,42 @@ export function Composer({
               </div>
               {sel ? (
                 <div className="zp-slash__prev">
+                  <div className="aw-fig-panel">
+                    <Figure name={figureOf(sel)} play />
+                  </div>
                   <b>{sel.title}</b>
                   <span className="flex flex-wrap gap-1">
-                    <span className="zp-badge">{SPEED[sel.speed]}</span>
-                    <span className="zp-badge">{sel.scope === "system" ? (GROUPS.find((g) => g.key === sel.group)?.label ?? "System") : sel.scope === "workspace" ? "Workspace" : "Personal"}</span>
+                    <span className="aw-tag">{SPEED[sel.speed]}</span>
+                    <span className="aw-tag">{sel.scope === "system" ? (GROUPS.find((g) => g.key === sel.group)?.label ?? "System") : sel.scope === "workspace" ? "Workspace" : "Personal"}</span>
                   </span>
                   <span className="wrap-break-word">{sel.description}</span>
                 </div>
               ) : null}
             </>
           ) : (
-            <div className="zp-slash__prev">No matches</div>
+            <div className="zp-slash__prev col-span-full">No matches</div>
           )}
+          <div className="zp-slash__foot">
+            <span className="flex-1">Type / in any chat to open this list</span>
+            <button type="button" className="aw-text-link" onClick={() => (setMenu(null), goTo("/skills"))}>
+              All skills
+            </button>
+          </div>
         </div>
       ) : null}
       <div className={`zp-cbox ${big ? "zp-cbox--big" : ""} ${slim ? "zp-cbox--slim" : ""}`}>
-        {skill || (here && withHere) ? (
+        {skill || (here && withHere) || files.length || fileError ? (
           <div className="zp-cbox__chips">
+            {files.map((f, i) => (
+              <span key={`${f.name}${i}`} className="zp-chip">
+                <Icon d={f.pdf ? I.file : I.doc} size={12} />
+                <span className="wrap-anywhere">{f.name}</span>
+                <button type="button" onClick={() => setFiles((all) => all.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}>
+                  <Icon d={I.x} size={11} />
+                </button>
+              </span>
+            ))}
+            {fileError ? <span className="self-center text-note text-neg">{fileError}</span> : null}
             {skill ? (
               <span className="zp-chip zp-chip--skill">
                 <Icon d={I.box} size={12} />
@@ -190,19 +236,36 @@ export function Composer({
             }
           }}
           onBlur={() => setTimeout(() => setMenu(null), 150)}
-          className="zp-cbox__input tw-bare"
+          className="zp-cbox__input aw-bare"
         />
         <div className="zp-cbox__bar">
-          <button type="button" className="zp-icon-btn" aria-label="Skills" title="Skills (/)" onMouseDown={(e) => e.preventDefault()} onClick={() => setMenu(menu ? null : { q: "", i: 0 })}>
-            <Icon d={I.box} size={16} />
+          <button type="button" className="aw-iconbtn" aria-label="Attach a file" title="Attach a file" onClick={() => picker.current?.click()} disabled={files.length >= CHAT_FILES}>
+            <Icon d={I.clip} size={16} />
           </button>
+          <input ref={picker} type="file" multiple accept={FILE_TYPES} className="hidden" onChange={(e) => (void attach(e.target.files), (e.target.value = ""))} />
+          {z ? <ConnectionsButton /> : null}
+          {/* Pressing a button keeps the text box focused, so the skills menu stays open. */}
+          <span className="contents" onMouseDown={(e) => e.preventDefault()}>
+            <Chip on={Boolean(menu)} onClick={() => setMenu(menu ? null : { q: "", i: 0 })} title="Skills (/)">
+              <Icon d={I.box} size={14} />
+              Skills
+              {!slim && ready.length ? <span className="font-normal text-faint tabular-nums">{ready.length}</span> : null}
+            </Chip>
+          </span>
+          {z ? (
+            <Chip on={z.knowledgeOpen} onClick={() => (setMenu(null), z.setKnowledgeOpen(!z.knowledgeOpen))}>
+              <Icon d={I.book} size={14} />
+              Knowledge
+              {!slim && z.lib.knowledge.length ? <span className="font-normal text-faint tabular-nums">{z.lib.knowledge.length}</span> : null}
+            </Chip>
+          ) : null}
           <span className="flex-1" />
           {busy ? (
             <button type="button" className="zp-send" onClick={onStop} aria-label="Stop" title="Stop">
               <Icon d={I.stop} size={14} />
             </button>
           ) : (
-            <button type="button" className="zp-send" onClick={go} disabled={!text.trim() && !skill} aria-label="Send" title="Send">
+            <button type="button" className="zp-send" onClick={go} disabled={!text.trim() && !skill && !files.length} aria-label="Send" title="Send">
               <Icon d={I.up} size={16} />
             </button>
           )}

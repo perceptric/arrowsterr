@@ -94,11 +94,9 @@ export const SKILL_GROUPS = [
 /** Overlapping AI logos. */
 export function LogoStack({ size = 20 }: { size?: number }) {
   return (
-    <span className="inline-flex items-center" aria-label={AIS.map((a) => a.name).join(", ")}>
-      {AIS.filter((a, i) => AIS.findIndex((b) => b.logo === a.logo) === i).map((a, i) => (
-        <span key={a.name} className="rounded-aw bg-white ring-2 ring-white" style={{ marginLeft: i ? -size * 0.3 : 0 }}>
-          <BrandLogo src={a.logo} name={a.name} size={size} />
-        </span>
+    <span className="inline-flex items-center gap-1.5" aria-label={AIS.map((a) => a.name).join(", ")}>
+      {AIS.filter((a, i) => AIS.findIndex((b) => b.logo === a.logo) === i).map((a) => (
+        <BrandLogo key={a.name} src={a.logo} name={a.name} size={size} />
       ))}
     </span>
   );
@@ -111,7 +109,7 @@ export function LogoRow({ logos, more = 0 }: { logos: { name: string; logo: stri
       {logos.map((l) => (
         <BrandLogo key={l.name} src={l.logo} name={l.name} size={18} />
       ))}
-      {more ? <span className="text-[12px] text-muted">+{more}</span> : null}
+      {more ? <span className="text-note text-muted">+{more}</span> : null}
     </span>
   );
 }
@@ -124,7 +122,7 @@ export function IntervalSwitch({ value, onChange }: { value: Interval; onChange:
       onChange={onChange}
       options={[
         { id: "month", label: "Monthly" },
-        { id: "year", label: <>Yearly <span className="rounded-full bg-pos-bg px-2 py-0.5 text-[11px] text-pos">Save 15%</span></> },
+        { id: "year", label: <>Yearly <span className="rounded-full bg-pos-bg px-2 py-0.5 text-tiny text-pos">Save 15%</span></> },
       ]}
     />
   );
@@ -139,7 +137,7 @@ const pickOf = (c?: Choice | null): Pick => ({ visibility: !c || c.mix !== "seo"
 /** A plan's monthly tasks for a mix, before extra steps. */
 export const tasksFor = (id: PlanId, mix: Mix) => (mix === "visibility" ? (VIS_TASKS[id] ?? PLANS[id].tasksPerMonth) : PLANS[id].tasksPerMonth);
 
-const tipBox = "absolute top-full z-40 rounded-aw border border-rule bg-white p-3.5 text-left text-[13px] leading-relaxed font-normal text-body shadow-aw-lg";
+const tipBox = "absolute top-full z-40 rounded-aw border border-rule bg-paper p-3.5 text-left text-ui leading-relaxed font-normal text-muted shadow-aw-lg";
 
 /** Which (i) tooltip is open on the grid. Only one at a time; a click outside or Escape closes it. */
 const OpenTip = createContext<{ open: string | null; setOpen: (id: string | null) => void }>({ open: null, setOpen: () => {} });
@@ -158,7 +156,7 @@ function InfoTip({ label, title, place, children }: { label: string; title: stri
         aria-expanded={shown}
         aria-controls={id}
         onClick={() => setOpen(shown ? null : id)}
-        className={`inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-current text-[10px] leading-none font-medium hover:text-brand ${shown ? "text-brand" : "text-muted"}`}
+        className={`inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-current text-tiny leading-none font-medium hover:text-brand ${shown ? "text-brand" : "text-muted"}`}
       >
         i
       </button>
@@ -182,7 +180,7 @@ function Check() {
 /** One feature: icon, a label with an (i) that explains it on click, and a check, a value or a dash. */
 function Row({ on = true, icon, text, end, logos, tip }: { on?: boolean; icon: React.ReactNode; text: React.ReactNode; end?: React.ReactNode; logos?: React.ReactNode; tip?: TipKey }) {
   return (
-    <li className={`relative flex items-start gap-3 py-2 text-[15px] leading-snug ${on ? "text-ink" : "text-faint"}`}>
+    <li className={`relative flex items-start gap-3 py-2 text-read leading-snug ${on ? "text-ink" : "text-faint"}`}>
       <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center ${on ? "text-brand" : "opacity-50 grayscale"}`}>
         {icon}
       </span>
@@ -191,26 +189,26 @@ function Row({ on = true, icon, text, end, logos, tip }: { on?: boolean; icon: R
           {text}
           {tip ? (
             <InfoTip label={`About ${FEATURE_TIPS[tip][0]}`} title={FEATURE_TIPS[tip][0]} place="-right-2 -left-2 mt-1">
-              <span className="mb-1 block text-[14px] font-semibold text-ink">{FEATURE_TIPS[tip][0]}</span>
+              <span className="mb-1 block text-lead font-semibold text-ink">{FEATURE_TIPS[tip][0]}</span>
               {FEATURE_TIPS[tip][1]}
             </InfoTip>
           ) : null}
         </span>
         {logos ? <span className={on ? "" : "opacity-50 grayscale"}>{logos}</span> : null}
       </span>
-      <span className={`ml-2 shrink-0 text-right text-[14px] ${on ? "aw-num font-semibold text-ink" : "text-faint"}`}>{!on ? <span aria-label="Not included">–</span> : (end ?? <Check />)}</span>
+      <span className={`ml-2 shrink-0 text-right text-lead ${on ? "aw-num font-semibold text-ink" : "text-faint"}`}>{!on ? <span aria-label="Not included">–</span> : (end ?? <Check />)}</span>
     </li>
   );
 }
 
 const Icon = ({ name }: { name: string }) => <NavIcon name={name} />;
 const Logo = ({ l }: { l: { name: string; logo: string } }) => <BrandLogo src={l.logo} name={l.name} size={18} />;
-const Section = ({ children }: { children: React.ReactNode }) => <li className="mt-3 mb-0.5 text-[12px] font-semibold tracking-wide text-muted uppercase">{children}</li>;
+const Section = ({ children }: { children: React.ReactNode }) => <li className="mt-3 mb-0.5 text-note font-semibold text-muted">{children}</li>;
 
 /** "60+ Zippie skills", with an (i) that lists what they cover. */
 function SkillsRow() {
   return (
-    <li className="relative flex items-start gap-3 py-2 text-[15px] leading-snug text-ink">
+    <li className="relative flex items-start gap-3 py-2 text-read leading-snug text-ink">
       <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center text-brand">
         <Icon name="bot" />
       </span>
@@ -239,9 +237,9 @@ function Price({ id, pick, interval }: { id: PlanId; pick: Pick; interval: Inter
   return (
     <div>
       <div className="flex items-end gap-1.5">
-        {interval === "year" ? <span className="aw-num mb-1.5 text-[18px] text-faint line-through">${n(monthly)}</span> : null}
-        <span className="aw-num text-[38px] leading-none font-semibold text-ink">${n(interval === "year" ? Math.round(yearly) : monthly)}</span>
-        <span className="mb-1 text-[14px] text-muted">/mo</span>
+        {interval === "year" ? <span className="aw-num mb-1.5 text-head text-faint line-through">${n(monthly)}</span> : null}
+        <span className="aw-num text-display leading-none font-semibold text-ink">${n(interval === "year" ? Math.round(yearly) : monthly)}</span>
+        <span className="mb-1 text-lead text-muted">/mo</span>
       </div>
       <p className="aw-small mt-2">{interval === "year" ? `$${n(Math.round(yearly * 12))} billed yearly after your trial` : "Billed monthly after your trial"}</p>
     </div>
@@ -250,19 +248,19 @@ function Price({ id, pick, interval }: { id: PlanId; pick: Pick; interval: Inter
 
 function Toolset({ label, checked, onChange }: { label: string; checked: boolean; onChange: () => void }) {
   return (
-    <label className={`flex cursor-pointer items-center gap-2.5 rounded-aw border px-3 py-2.5 text-[14px] font-semibold whitespace-nowrap text-ink select-none ${checked ? "border-brand bg-brand-pale/40" : "border-rule bg-white"}`}>
+    <label className={`flex cursor-pointer items-center gap-2 rounded-aw border px-2.5 py-2 text-ui font-medium text-ink select-none ${checked ? "border-brand bg-brand-pale/40" : "border-rule bg-paper"}`}>
       <input type="checkbox" checked={checked} onChange={onChange} />
       {label}
     </label>
   );
 }
 
-const stepBtn = "flex h-8 w-8 items-center justify-center rounded-aw-sm border border-rule bg-white text-[18px] leading-none text-brand hover:border-brand disabled:cursor-default disabled:text-faint disabled:hover:border-rule";
+const stepBtn = "flex h-7 w-7 items-center justify-center rounded-full bg-paper text-lead text-ink shadow-aw-sm hover:bg-surface-2 disabled:cursor-default disabled:text-faint disabled:opacity-60";
 
 /** "N prompts/day" or "N tasks/month", with – and + steps. Only the card's price changes. */
 function Stepper({ label, info, value, max, onChange, less, more }: { label: string; info?: React.ReactNode; value: number; max: number; onChange: (v: number) => void; less: string; more: string }) {
   return (
-    <div className="relative flex items-center gap-2 text-[15px] font-semibold text-ink">
+    <div className="relative flex items-center gap-2 text-read font-semibold text-ink">
       <span className="aw-num">{label}</span>
       {info}
       <span className="ml-auto flex gap-2">
@@ -282,12 +280,12 @@ function TasksInfo({ tasks, seo }: { tasks: number; seo: boolean }) {
   const [first, ...rest] = tasksGet(tasks, seo);
   return (
     <InfoTip label="What tasks pay for" title="What tasks pay for" place="right-0 left-0 mt-2">
-      <span className="block text-[14px] font-semibold text-ink">{n(tasks)} tasks gets you about</span>
+      <span className="block text-lead font-semibold text-ink">{n(tasks)} tasks gets you about</span>
       <span className="mt-1 mb-3 block">
         ≈ <b className="font-semibold text-ink">{first}</b>
         {rest.length > 1 ? `, ${rest.slice(0, -1).join(", ")} or ${rest[rest.length - 1]}` : `, or ${rest[0]}`}
       </span>
-      <span className="mb-1.5 block text-[14px] font-semibold text-ink">What each action uses</span>
+      <span className="mb-1.5 block text-lead font-semibold text-ink">What each action uses</span>
       {TASK_USES.filter((u) => seo || !u.seo).map((u, i) => (
         <span key={u.text} className={`flex justify-between gap-3 py-1 ${i ? "border-t border-rule-faint" : ""}`}>
           <span>{u.text}</span>
@@ -312,13 +310,13 @@ function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; in
   // SEO Research only tracks no prompts, so it buys no prompt steps.
   const promptSteps = pick.visibility ? pick.prompts : 0;
   return (
-    <div className={`relative flex flex-col rounded-aw-lg border bg-white p-6 ${hot || current ? "border-2 border-brand" : "border-rule"}`}>
-      {hot ? <span className="aw-badge absolute -top-3 left-6">Most popular</span> : null}
+    <div className={`relative flex flex-col rounded-aw-lg border bg-paper p-6 ${hot || current ? "border-2 border-brand" : "border-rule"}`}>
+      {hot ? <span className="aw-tag aw-tag--brand absolute -top-3 left-6">Most popular</span> : null}
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[22px] font-semibold text-ink">{p.name}</h3>
+        <h3 className="text-title text-ink">{p.name}</h3>
         {current ? <span className="aw-chip aw-chip--brand">Current</span> : null}
       </div>
-      <p className="mt-1 min-h-10 text-[14px] text-muted">{p.tagline}</p>
+      <p className="mt-1 min-h-10 text-lead text-muted">{p.tagline}</p>
       <div className="mt-4">
         <Price id={id} pick={{ ...pick, prompts: promptSteps }} interval={interval} />
       </div>
@@ -348,7 +346,7 @@ function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; in
           more={`${n(TASK_STEP.tasks)} more tasks a month`}
         />
       </div>
-      <div className="mt-5 flex items-center justify-center gap-4 border-y border-dashed border-rule py-3.5 text-[15px] text-body">
+      <div className="mt-5 flex items-center justify-center gap-4 border-y border-dashed border-rule py-3.5 text-read text-muted">
         <span className="flex items-center gap-2">
           <span className="text-brand">
             <Icon name="user" />
@@ -398,18 +396,23 @@ function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; in
 /**
  * Starter, Pro and Agency side by side, then Enterprise. Each card has its own toolset ticks and prompt and task
  * steppers. `action` draws each plan's button for what's picked on its card. `current` starts the current plan's card
- * on what it has.
+ * on what it has. `start` does the same for someone with no plan yet, who picked one before signing up.
  */
 export function PlanGrid({
   interval,
   current,
+  start,
   action,
 }: {
   interval: Interval;
   current?: ({ plan: PlanId } & Choice) | null;
+  start?: ({ plan: PlanId } & Choice) | null;
   action: (plan: PlanId, choice: Choice | null) => React.ReactNode;
 }) {
-  const [picks, setPicks] = useState<Partial<Record<PlanId, Pick>>>(() => (current ? { [current.plan]: pickOf(current) } : {}));
+  const [picks, setPicks] = useState<Partial<Record<PlanId, Pick>>>(() => {
+    const first = current ?? start;
+    return first ? { [first.plan]: pickOf(first) } : {};
+  });
   const [open, setOpen] = useState<string | null>(null);
   // A click outside the open tooltip and its (i), or Escape, closes it.
   useEffect(() => {
@@ -440,11 +443,11 @@ export function PlanGrid({
             return <Card key={id} id={id} interval={interval} current={Boolean(same)} pick={pick} setPick={(p) => setPicks((all) => ({ ...all, [id]: p }))} action={action} />;
           })}
         </div>
-        <div className="flex flex-col gap-5 rounded-aw-lg bg-ink p-6 text-white sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-5 rounded-aw-lg bg-mist p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-medium tracking-wide text-white/60 uppercase">Enterprise</span>
-            <h3 className="text-[24px] font-medium text-white">{PLANS.enterprise.tagline}</h3>
-            <p className="text-[15px] text-white/70">
+            <span className="text-ui font-medium text-muted">Enterprise</span>
+            <h3 className="text-title text-ink">{PLANS.enterprise.tagline}</h3>
+            <p className="text-read text-body">
               {n(PLANS.enterprise.prompts)}+ prompts a day and {n(PLANS.enterprise.tasksPerMonth)}+ tasks a month, unlimited seats and brands, SSO, a security review and a named success manager. From ${n(PLANS.enterprise.price)}/mo.
             </p>
           </div>

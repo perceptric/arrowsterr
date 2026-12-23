@@ -6,10 +6,12 @@ test("content: each page opens at its own address", () => {
   assert.equal(contentPageFromPath("/writer"), "writer");
   assert.equal(contentPageFromPath("/calendar"), "calendar");
   assert.equal(contentPageFromPath("/drafts/"), "library");
+  assert.equal(contentPageFromPath("/content-plan"), "plan");
+  assert.equal(contentPageFromPath("/plan"), "plan");
 });
 
-test("content: Opportunities and the old Content Plan names open Calendar, as does the Editorial Calendar", () => {
-  for (const p of ["/opportunities", "/content-plan", "/topic-bank", "/agentic-research", "/planner"]) assert.equal(contentPageFromPath(p), "calendar", p);
+test("content: Opportunities and the old planner names open Calendar, as does the Editorial Calendar", () => {
+  for (const p of ["/opportunities", "/topic-bank", "/agentic-research", "/planner"]) assert.equal(contentPageFromPath(p), "calendar", p);
   for (const p of ["/editorial-calendar", "/content-calendar", "/content-intelligence"]) assert.equal(contentPageFromPath(p), "calendar", p);
 });
 

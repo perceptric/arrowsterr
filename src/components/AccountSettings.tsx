@@ -9,14 +9,15 @@ import { avatarFromFile } from "./WorkspaceAvatar";
 import { getProfile, saveProfile, type UserProfile } from "@/lib/db";
 import { recordUndo } from "@/lib/undo";
 import { passwordProblem } from "@/lib/passwordCheck";
-import { BusyButton, ErrorNote } from "./ui";
+import { BusyButton, Button, ErrorNote } from "./ui";
 import { errorText } from "@/lib/errors";
+import { PLAYBOOK_ON } from "@/lib/playbookPlan";
 
 
 /** A saved note or an error, shown at the top of a settings page. */
 function Status({ error, saved }: { error: string; saved: string }) {
   if (error) return <ErrorNote error={error} />;
-  if (saved) return <p className="aw-callout text-[15px]!">{saved}</p>;
+  if (saved) return <p className="aw-callout text-read">{saved}</p>;
   return null;
 }
 
@@ -91,11 +92,11 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
       <Status error={error} saved={saved} />
 
       <section className="flex flex-col gap-3">
-        <span className="aw-label mb-0!">Photo</span>
+        <span className="aw-label mb-0">Photo</span>
         <div className="flex items-center gap-4">
           <PersonAvatar src={profile?.avatar} name={fullName || email} size={56} />
           {profile === null ? (
-            <span className="text-[13px] text-muted">Photos turn on once supabase/034_settings.sql has been run.</span>
+            <span className="text-ui text-muted">Photos turn on once supabase/034_settings.sql has been run.</span>
           ) : (
             <>
               <label className="aw-btn aw-btn--secondary aw-btn--sm cursor-pointer">
@@ -118,7 +119,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
                 />
               </label>
               {profile?.avatar ? (
-                <button type="button" className="aw-text-link text-[13px]" disabled={busy} onClick={() => photo(null)}>
+                <button type="button" className="aw-text-link text-ui" disabled={busy} onClick={() => photo(null)}>
                   Remove
                 </button>
               ) : null}
@@ -164,9 +165,9 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
           <Dropdown label="Your role" value={role} onChange={setRole} placeholder="Pick one" className="aw-dropdown--field w-full" options={ROLES.map((r) => ({ id: r, label: r }))} />
         </div>
         <div>
-          <button type="submit" className="aw-btn aw-btn--primary" disabled={busy || !changed}>
+          <Button type="submit" variant="primary" disabled={busy || !changed}>
             Save profile
-          </button>
+          </Button>
         </div>
       </form>
 
@@ -180,14 +181,14 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
           }, `We sent a link to ${email.trim()}. Open it to finish the change. Until then you still sign in with ${user.email}.`);
         }}
       >
-        <label className="aw-label mb-0!" htmlFor="pf-email">
+        <label className="aw-label mb-0" htmlFor="pf-email">
           Email
         </label>
         <div className="flex gap-3">
           <input id="pf-email" type="email" className="aw-input" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-          <button type="submit" className="aw-btn aw-btn--secondary" disabled={busy || email.trim().toLowerCase() === (user.email ?? "").toLowerCase()}>
+          <Button type="submit" variant="secondary" disabled={busy || email.trim().toLowerCase() === (user.email ?? "").toLowerCase()}>
             Change
-          </button>
+          </Button>
         </div>
       </form>
     </div>
@@ -223,7 +224,7 @@ function PasskeySection({ sb }: { sb: SupabaseClient }) {
     await load();
   }
   async function remove(id: string) {
-    if (!(await askConfirm({ title: "Remove this passkey?", text: "You won't be able to sign in with it anymore.", action: "Remove" }))) return;
+    if (!(await askConfirm({ title: "Remove this passkey?", text: "You won't be able to sign in with it anymore.", action: "Remove", about: { icon: "key", kind: "Passkey", name: keys?.find((k) => k.id === id)?.friendly_name } }))) return;
     const { error: err } = await sb.auth.passkey.delete({ passkeyId: id });
     if (err) setError(errorText(err));
     await load();
@@ -241,14 +242,14 @@ function PasskeySection({ sb }: { sb: SupabaseClient }) {
       {keys?.length ? (
         <ul className="flex flex-col divide-y divide-rule-faint rounded-aw border border-rule-faint">
           {keys.map((k) => (
-            <li key={k.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-[13px]">
+            <li key={k.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-ui">
               <span className="flex min-w-0 flex-col">
                 <span className="text-ink">{k.friendly_name || "Passkey"}</span>
                 <span className="text-muted">
                   Added {when(k.created_at)} · last used {when(k.last_used_at)}
                 </span>
               </span>
-              <BusyButton className="aw-text-link text-[13px] text-neg!" onClick={() => remove(k.id)} done={null}>
+              <BusyButton className="aw-text-link text-ui text-neg" onClick={() => remove(k.id)} done={null}>
                 Remove
               </BusyButton>
             </li>
@@ -256,9 +257,9 @@ function PasskeySection({ sb }: { sb: SupabaseClient }) {
         </ul>
       ) : null}
       <div>
-        <button type="button" className="aw-btn aw-btn--secondary" disabled={busy} onClick={add}>
+        <Button variant="secondary" disabled={busy} onClick={add}>
           {busy ? "Waiting for your device..." : "Add a passkey"}
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -290,7 +291,7 @@ function DeviceList({ sb, userId }: { sb: SupabaseClient; userId: string }) {
       </div>
       <ul className="flex flex-col divide-y divide-rule-faint rounded-aw border border-rule-faint">
         {rows.map((r) => (
-          <li key={r.device} className="flex items-center justify-between gap-3 px-3 py-2.5 text-[13px]">
+          <li key={r.device} className="flex items-center justify-between gap-3 px-3 py-2.5 text-ui">
             <span className="flex min-w-0 flex-col">
               <span className="text-ink">{r.label || "A browser"}</span>
               <span className="text-muted">
@@ -405,9 +406,9 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
           </div>
         </div>
         <div>
-          <button type="submit" className="aw-btn aw-btn--primary" disabled={busy || !password}>
+          <Button type="submit" variant="primary" disabled={busy || !password}>
             Change password
-          </button>
+          </Button>
         </div>
       </form>
 
@@ -434,13 +435,13 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
               }, "2-step sign-in is on. You will need a code each time you sign in.");
             }}
           >
-            <p className="text-[14px] text-body">1. Scan this with your authenticator app.</p>
+            <p className="text-lead text-muted">1. Scan this with your authenticator app.</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={setup.qr} alt="QR code for your authenticator app" width={176} height={176} className="rounded-aw border border-rule bg-white p-2" />
-            <p className="text-[13px] text-muted">
+            <p className="text-ui text-muted">
               Can&apos;t scan? Type this key: <code className="aw-mono break-all text-ink">{setup.secret}</code>
             </p>
-            <label className="text-[14px] text-body" htmlFor="sec-code">
+            <label className="text-lead text-muted" htmlFor="sec-code">
               2. Enter the 6-digit code it shows.
             </label>
             <div className="flex gap-3">
@@ -456,29 +457,27 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               />
-              <button type="submit" className="aw-btn aw-btn--primary" disabled={busy || code.length !== 6}>
+              <Button type="submit" variant="primary" disabled={busy || code.length !== 6}>
                 Turn on
-              </button>
-              <button
-                type="button"
-                className="aw-btn aw-btn--secondary"
+              </Button>
+              <Button
+                variant="secondary"
                 onClick={() => {
                   sb.auth.mfa.unenroll({ factorId: setup.id });
                   setSetup(null);
                 }}
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </form>
         ) : on ? (
           <div>
-            <button
-              type="button"
-              className="aw-btn aw-btn--secondary"
+            <Button
+              variant="secondary"
               disabled={busy}
               onClick={async () => {
-                if (!(await askConfirm({ title: "Turn off 2-step sign-in?", text: "You will only need your password or Google to sign in.", action: "Turn off" }))) return;
+                if (!(await askConfirm({ title: "Turn off 2-step sign-in?", text: "You will only need your password or Google to sign in.", action: "Turn off", about: { icon: "shield", kind: "Sign-in", name: "2-step sign-in" } }))) return;
                 run(async () => {
                   for (const f of factors ?? []) {
                     const { error: err } = await sb.auth.mfa.unenroll({
@@ -491,13 +490,13 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
               }}
             >
               Turn off
-            </button>
+            </Button>
           </div>
         ) : (
           <div>
-            <button type="button" className="aw-btn aw-btn--primary" disabled={busy || factors === null} onClick={start}>
+            <Button variant="primary" disabled={busy || factors === null} onClick={start}>
               Turn on 2-step sign-in
-            </button>
+            </Button>
           </div>
         )}
       </section>
@@ -511,9 +510,8 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
           <p className="aw-small mt-1">Sign out on every other computer and phone. You stay signed in here.</p>
         </div>
         <div>
-          <button
-            type="button"
-            className="aw-btn aw-btn--secondary"
+          <Button
+            variant="secondary"
             disabled={busy}
             onClick={() =>
               run(async () => {
@@ -525,23 +523,26 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
             }
           >
             Sign out other devices
-          </button>
+          </Button>
         </div>
       </section>
     </div>
   );
 }
 
-type Prefs = { weekly: boolean; alerts: boolean; jobs: boolean; tips?: boolean; playbook?: boolean };
+type Prefs = { weekly: boolean; alerts: boolean; jobs: boolean; tips?: boolean; milestones?: boolean; monthly?: boolean; updates?: boolean; playbook?: boolean };
+/** Columns that newer migrations add (099_nurture.sql, 112_email_journey.sql, 117_playbook.sql). A row shows only once its column exists. */
+const LATER: (keyof Prefs)[] = ["tips", "milestones", "monthly", "updates", "playbook"];
 const NOTIFY: { id: keyof Prefs; label: string; hint: string }[] = [
   { id: "weekly", label: "Weekly summary", hint: "Monday morning: each brand's AI visibility for the week, against the week before, and the brands AI named most." },
   { id: "alerts", label: "Visibility alerts", hint: "When a brand's AI visibility moves by your alert size, or a competitor overtakes it. Checked after each daily run." },
   { id: "jobs", label: "Content Plan and drafts", hint: "When a Content Plan or a draft you started is ready, or didn't finish." },
-  { id: "tips", label: "Getting-started tips", hint: "A few emails in your first weeks, if you made this workspace: your first answers, prompts to add and what your plan includes." },
-  { id: "playbook", label: "Playbook lessons", hint: "Two short lessons a week, each with a Zippie prompt you can run in one click." },
+  { id: "tips", label: "Tips and features", hint: "If you made this workspace: getting started, then one feature a week for your first couple of months, picked from what you haven't tried yet." },
+  { id: "milestones", label: "Milestones", hint: "Good news worth a moment: an AI names you for the first time, you pass a competitor, or you have your best week yet." },
+  { id: "monthly", label: "Monthly recap", hint: "The first weekday of each month: your month in AI answers, and what Arrowsterr did for you." },
+  { id: "updates", label: "What's new", hint: "At most once a month, and only when we ship something worth knowing about." },
+  ...(PLAYBOOK_ON ? [{ id: "playbook" as const, label: "Playbook lessons", hint: "Two short lessons a week, each with a question ready to ask Zippie." }] : []),
 ];
-/** Columns added after 035_notifications.sql (099_nurture.sql, 109_playbook.sql). Until a column exists, its toggle hides. */
-const LATER = new Set<keyof Prefs>(["tips", "playbook"]);
 
 /** Which emails you get from this workspace. */
 export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }: { sb: SupabaseClient; wsId: string; wsName: string; userId: string; alertsOnPlan: boolean }) {
@@ -550,16 +551,15 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
 
   useEffect(() => {
     const read = (cols: string) => sb.from("notification_prefs").select(cols).eq("workspace_id", wsId).eq("user_id", userId).maybeSingle();
-    // Before 099_nurture.sql there's no tips column and before 109_playbook.sql no playbook column, so read without them.
-    const tries = [["weekly", "alerts", "jobs", "tips", "playbook"], ["weekly", "alerts", "jobs", "tips"], ["weekly", "alerts", "jobs"]];
-    const attempt = async (i: number): Promise<void> => {
-      const cols = tries[i];
-      if (!cols) return setPrefs(null);
-      const { data, error: err } = await read(cols.join(", "));
-      if (err) return attempt(i + 1);
-      setPrefs((data as Prefs | null) ?? (Object.fromEntries(cols.map((c) => [c, true])) as Prefs));
-    };
-    attempt(0);
+    // Older databases lack the later columns, so try the newest set first and fall back one migration at a time.
+    const tries = [...(PLAYBOOK_ON ? ["weekly, alerts, jobs, tips, milestones, monthly, updates, playbook"] : []), "weekly, alerts, jobs, tips, milestones, monthly, updates", "weekly, alerts, jobs, tips", "weekly, alerts, jobs"];
+    (async () => {
+      for (const cols of tries) {
+        const { data, error: err } = await read(cols);
+        if (!err) return setPrefs((data as Prefs | null) ?? (Object.fromEntries(cols.split(", ").map((c) => [c, true])) as Prefs));
+      }
+      setPrefs(null);
+    })();
   }, [sb, wsId, userId]);
 
   async function set(next: Prefs, was: Prefs) {
@@ -572,17 +572,17 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
     } else recordUndo({ label: "the email change", undo: () => set(was, next), redo: () => set(next, was) });
   }
 
-  if (prefs === null) return <p className="aw-callout max-w-xl text-[15px]!">Email choices turn on once supabase/035_notifications.sql has been run in Supabase → SQL Editor. Until then, every email is on.</p>;
+  if (prefs === null) return <p className="aw-callout max-w-xl text-read">Email choices turn on once supabase/035_notifications.sql has been run in Supabase → SQL Editor. Until then, every email is on.</p>;
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <p className="text-[15px] text-body">
+      <p className="text-read text-muted">
         Emails from <strong className="text-ink">{wsName}</strong>, sent to you only. Each person in the workspace picks their own.
       </p>
       {error ? <ErrorNote error={error} /> : null}
       <div className="aw-table-wrap">
         <table className="aw-table">
           <tbody>
-            {NOTIFY.filter((n) => !LATER.has(n.id) || !prefs || n.id in prefs).map((n) => (
+            {NOTIFY.filter((n) => !LATER.includes(n.id) || !prefs || n.id in prefs).map((n) => (
               <tr key={n.id}>
                 <td>
                   <div className="font-medium text-ink">
@@ -592,7 +592,7 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
                   <div className="aw-small">{n.hint}</div>
                 </td>
                 <td className="w-24 text-right">
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-[14px] text-ink">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-lead text-ink">
                     <input type="checkbox" checked={prefs?.[n.id] ?? true} disabled={!prefs} onChange={(e) => prefs && set({ ...prefs, [n.id]: e.target.checked }, prefs)} />
                     {(prefs?.[n.id] ?? true) ? "On" : "Off"}
                   </label>

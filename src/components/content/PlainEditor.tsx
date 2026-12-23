@@ -24,7 +24,7 @@ import { docWords } from "@/lib/articleGrid";
 import { Embed, Note } from "../research/writerNodes";
 import { post } from "../research/shared";
 import { usePoll } from "../writer/parts";
-import { toast } from "../ui";
+import { Button, toast } from "../ui";
 import { VisualImage } from "./VisualImage";
 import { AssistButtons, AssistCard, type Assist } from "./AiAssist";
 import { NOT_READY, errorText, httpError } from "@/lib/errors";
@@ -46,6 +46,18 @@ export const countWords = (ed: Editor) => docWords(ed.getJSON());
 const leadH1 = (content: unknown): string | null => {
   const first = (content as { content?: { type?: string; attrs?: { level?: number }; content?: { text?: string }[] }[] } | null)?.content?.[0];
   return first?.type === "heading" && first.attrs?.level === 1 ? (first.content ?? []).map((t) => t.text ?? "").join("").trim() : null;
+};
+
+/** Puts new text in the article's opening H1. On a page the H1 is hidden and edited from the title above the properties. */
+const setLeadH1 = (ed: Editor, text: string) => {
+  ed.chain()
+    .command(({ tr }) => {
+      const size = tr.doc.child(0).content.size;
+      if (text) tr.insertText(text, 1, 1 + size);
+      else tr.delete(1, 1 + size);
+      return true;
+    })
+    .run();
 };
 
 export type SaveState = "saved" | "saving" | "error";
@@ -92,6 +104,8 @@ export function PlainEditor({
   onComment,
   onReloaded,
   assist,
+  page = false,
+  header,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -106,6 +120,10 @@ export function PlainEditor({
   onReloaded?: () => void;
   /** The AI paragraph actions (useAiAssist). Leave out for an editor with none. */
   assist?: Assist;
+  /** The article as a page (Drafts): no frame and no toolbar. Formatting is by keys and the / menu. */
+  page?: boolean;
+  /** On a page: what sits under the title and above the text, such as the article's properties. */
+  header?: React.ReactNode;
 }) {
   const workspaceId = auth.workspaceId;
   const [title, setTitle] = useState(doc.title);
@@ -470,24 +488,24 @@ export function PlainEditor({
   const sel = editor?.state.selection;
   const picked = canEdit && sel instanceof NodeSelection && sel.node.type.name === "image" ? sel.node : null;
 
+  const toolbar = !page || picked;
   return (
-    <section className="aw-frame flex min-w-0 flex-col">
-      <div className="sticky top-[57px] z-20 flex flex-wrap items-center gap-2 border-b border-rule bg-white px-3 py-2">
-        {editor && canEdit ? <PlainToolbar editor={editor} onImage={() => fileInput.current?.click()} onComment={onComment} /> : <span className="flex-1" />}
+    <section className={page ? "flex min-w-0 flex-col" : "aw-frame flex min-w-0 flex-col"}>
+      <div className={toolbar ? "sticky top-[57px] z-20 flex flex-wrap items-center gap-2 border-b border-rule bg-paper px-3 py-2" : "hidden"}>
+        {editor && canEdit && !page ? <PlainToolbar editor={editor} onImage={() => fileInput.current?.click()} onComment={onComment} /> : <span className="flex-1" />}
         {editor && !canEdit && onComment ? <CommentButton editor={editor} onComment={onComment} /> : null}
         {editor && canEdit && assist ? <AssistButtons editor={editor} assist={assist} /> : null}
-        {editor && canEdit && agentOn ? (
-          <button
-            type="button"
-            className="aw-btn aw-btn--secondary aw-btn--sm ml-auto"
+        {editor && canEdit && agentOn && !page ? (
+          <Button
+            variant="secondary" size="sm" className="ml-auto"
             title="Screenshots, charts and diagrams where they help the reader"
             disabled={visuals !== "idle"}
             aria-busy={visuals !== "idle" || undefined}
             onClick={() => void addVisuals()}
           >
             {visuals === "idle" ? null : <span className="aw-spin" aria-hidden="true" />}
-            {visuals === "idle" ? "Add visuals" : "Adding visuals..."}
-          </button>
+            {visuals === "idle" ? "Add visuals" : "Adding visuals"}
+          </Button>
         ) : null}
         {editor && picked ? <ImagePanel editor={editor} alt={String(picked.attrs.alt ?? "")} caption={String(picked.attrs.caption ?? "")} /> : null}
       </div>
@@ -504,21 +522,43 @@ export function PlainEditor({
           if (files.length) upload(files);
         }}
       />
-      <div ref={canvas} className="aw-editor aw-editor--draft relative min-h-[75vh] px-6 py-10 sm:px-14 [&_img]:h-auto [&_img]:max-w-full">
-        {hasH1 ? null : (
-        <input
-          value={title}
-          disabled={!canEdit}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            titleRef.current = e.target.value;
-            if (editor) save(editor);
-          }}
-          placeholder="Untitled"
-          aria-label="Article title"
-          className="mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 font-mono text-[12px] tracking-[0.08em] text-muted uppercase outline-none placeholder:text-faint"
-        />
+      <div ref={canvas} className={`aw-editor aw-editor--draft relative min-h-[75vh] [&_img]:h-auto [&_img]:max-w-full ${page ? "aw-editor--page" : "px-6 py-10 sm:px-14"}`}>
+        {page ? (
+          <textarea
+            value={title}
+            rows={1}
+            disabled={!canEdit}
+            onChange={(e) => {
+              const next = e.target.value.replace(/\n/g, " ");
+              setTitle(next);
+              titleRef.current = next;
+              if (editor && hasH1) setLeadH1(editor, next);
+              else if (editor) save(editor);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || !editor) return;
+              e.preventDefault();
+              editor.commands.focus(hasH1 ? editor.state.doc.child(0).nodeSize + 1 : "start");
+            }}
+            placeholder="Untitled"
+            aria-label="Article title"
+            className="aw-bare aw-doc-title"
+          />
+        ) : hasH1 ? null : (
+          <input
+            value={title}
+            disabled={!canEdit}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              titleRef.current = e.target.value;
+              if (editor) save(editor);
+            }}
+            placeholder="Untitled"
+            aria-label="Article title"
+            className="mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 text-note text-muted outline-none placeholder:text-faint"
+          />
         )}
+        {page ? header : null}
         <EditorContent editor={editor} />
         {editor && canEdit ? <SlashMenu editor={editor} canvas={canvas} keysRef={slashKeys} onPick={slash} items={PLAIN_SLASH} /> : null}
         {block ? <BlockDialog kind={block.kind} initial={block.initial} kit={kit} onDone={placeBlock} onClose={() => setBlock(null)} /> : null}
@@ -553,7 +593,7 @@ const ICON = {
 function ImagePanel({ editor, alt, caption }: { editor: Editor; alt: string; caption: string }) {
   const id = useId();
   const set = (attrs: { alt: string } | { caption: string }) => editor.chain().updateAttributes("image", attrs).run();
-  const input = "aw-input h-8! min-w-0 flex-1 py-0! text-[13px]!";
+  const input = "aw-input h-8 min-w-0 flex-1 py-0 text-ui";
   return (
     <div className="aw-props w-full border-t border-rule-faint" role="group" aria-label="Image">
       <div className="aw-props__row">
@@ -567,9 +607,9 @@ function ImagePanel({ editor, alt, caption }: { editor: Editor; alt: string; cap
           Caption
         </label>
         <input id={`${id}-caption`} className={input} value={caption} placeholder="Shown under the image" onChange={(e) => set({ caption: e.target.value })} />
-        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" aria-label="Remove image" onClick={() => editor.chain().focus().deleteSelection().run()}>
+        <Button variant="secondary" size="sm" aria-label="Remove image" onClick={() => editor.chain().focus().deleteSelection().run()}>
           Remove
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -661,11 +701,11 @@ function PlainToolbar({ editor, onImage, onComment }: { editor: Editor; onImage:
             onKeyDown={(e) => e.key === "Escape" && setLink(null)}
             placeholder="https://"
             aria-label="Link to"
-            className="aw-input h-8! w-56 py-0! text-[13px]!"
+            className="aw-input h-8 w-56 py-0 text-ui"
           />
-          <button type="submit" className="aw-btn aw-btn--secondary aw-btn--sm">
+          <Button type="submit" variant="secondary" size="sm">
             Add link
-          </button>
+          </Button>
         </form>
       ) : null}
     </div>

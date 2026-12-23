@@ -82,6 +82,16 @@ export async function listTopics(sb: SupabaseClient, siteId: string): Promise<To
     .sort((x, y) => y.added.localeCompare(x.added));
 }
 
+/** What the Drafts list shows of each piece's article: its title, length and last change. */
+export type DocLite = { id: string; calendar_item_id: string; title: string; words: number; updated_at: string };
+
+/** The articles of these pieces, by calendar item id, without their text. */
+export async function docsForItems(sb: SupabaseClient, itemIds: string[]): Promise<Map<string, DocLite>> {
+  if (!itemIds.length) return new Map();
+  const rows = check(await sb.from("docs").select("id, calendar_item_id, title, words, updated_at").in("calendar_item_id", itemIds)) as DocLite[] | null;
+  return new Map((rows ?? []).map((d) => [d.calendar_item_id, d]));
+}
+
 /** Every piece's brief and draft on a site, by calendar item id, for the Editorial Calendar's Write column. */
 export async function writerStates(sb: SupabaseClient, siteId: string): Promise<Map<string, { brief: BriefLite | null; draft: DraftLite | null }>> {
   const [briefs, drafts] = await Promise.all([sb.from("writer_briefs").select(BRIEF_COLS).eq("site_id", siteId), sb.from("writer_drafts").select(DRAFT_COLS).eq("site_id", siteId)]);

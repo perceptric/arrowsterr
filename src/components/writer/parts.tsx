@@ -9,17 +9,15 @@ import { putStash } from "@/lib/stash";
 import type { FullBrief, FullDraft } from "@/lib/writerLibrary";
 import { statusLabel } from "@/lib/writerLibrary";
 import { useStash } from "@/lib/stash";
-import { Confirm, Modal } from "../reports/Dialog";
 import { post } from "../research/shared";
 import { errorText } from "@/lib/errors";
+import { termRanges, type DraftBar, type TermRange } from "@/lib/draftTerms";
 import { sourceTag } from "@/lib/draftSource";
-import { ErrorNote } from "../ui";
 
 // Pieces the Library shares.
 
-const TAG: Record<string, string> = { generating: "aw-status--warn", ready: "aw-status--pending", approved: "aw-status--ranked", failed: "aw-status--missed" };
+const TAG: Record<string, string> = { generating: "aw-tag--warn", ready: "aw-tag--muted", approved: "aw-tag--pos", failed: "aw-tag--neg" };
 
-/** A brief's or draft's state as a square tag. */
 /** Where an imported draft came from, linked to the original when there is one. Drafts made here show nothing. */
 export function SourceTag({ source, url }: { source: string | null | undefined; url?: string | null }) {
   const label = sourceTag(source);
@@ -33,9 +31,10 @@ export function SourceTag({ source, url }: { source: string | null | undefined; 
   );
 }
 
+/** A brief's or draft's state as a tag. */
 export function StateTag({ status }: { status: string | null | undefined }) {
   if (!status) return <span className="text-muted">–</span>;
-  return <span className={`aw-status ${TAG[status] ?? "aw-status--pending"}`}>{statusLabel(status)}</span>;
+  return <span className={`aw-tag ${TAG[status] ?? "aw-tag--muted"}`}>{statusLabel(status)}</span>;
 }
 
 /** The website behind a brand, as Content finds it. undefined while loading, null when there is none. */
@@ -112,7 +111,7 @@ export function BriefProgress({ step }: { step: string }) {
   );
 }
 
-/** Where a draft stands: sections written, the check, the modules, the doc. */
+/** Where a draft stands: sections written, the facts checked, the blocks, the doc. */
 export function DraftProgress({ draft, brief }: { draft: Pick<FullDraft, "step" | "sections" | "modules">; brief: FullBrief | null }) {
   const b = brief?.brief;
   const total = b ? b.outline.length + 1 + (b.faqs.length ? 1 : 0) : 0;
@@ -123,8 +122,8 @@ export function DraftProgress({ draft, brief }: { draft: Pick<FullDraft, "step" 
   const at = order.indexOf(draft.step);
   const steps = [
     { label: "Sections", note: total ? `${written} of ${total}` : "", done: at > 0, on: at === 0 },
-    { label: "Claim check", note: "", done: at > 1, on: at === 1 },
-    ...(mods ? [{ label: "Interactive modules", note: `${built} of ${mods}`, done: at > 2, on: at === 2 }] : []),
+    { label: "Facts", note: "", done: at > 1, on: at === 1 },
+    ...(mods ? [{ label: "Blocks", note: `${built} of ${mods}`, done: at > 2, on: at === 2 }] : []),
     { label: "Save", note: "", done: at > 3, on: at === 3 },
   ];
   return <Steps steps={steps} />;
@@ -132,73 +131,42 @@ export function DraftProgress({ draft, brief }: { draft: Pick<FullDraft, "step" 
 
 function Steps({ steps }: { steps: { label: string; note: string; done: boolean; on: boolean }[] }) {
   return (
-    <ol className="flex flex-col gap-2.5 rounded-aw-lg border border-rule bg-white p-4" aria-live="polite">
+    <ol className="flex flex-col gap-2.5 rounded-aw-lg border border-rule bg-paper p-4" aria-live="polite">
       {steps.map((s) => (
-        <li key={s.label} className={`flex items-center gap-3 text-[14px] ${s.on ? "text-ink" : s.done ? "text-body" : "text-muted"}`}>
+        <li key={s.label} className={`flex items-center gap-3 text-lead ${s.on ? "text-ink" : s.done ? "text-muted" : "text-muted"}`}>
           <i className={`inline-block h-2 w-2 shrink-0 rounded-full ${s.done ? "bg-pos" : s.on ? "animate-pulse bg-warn" : "bg-rule"}`} aria-hidden="true" />
           <span className="flex-1">{s.label}</span>
-          {s.note ? <span className="aw-num text-[12px] text-muted">{s.note}</span> : null}
+          {s.note ? <span className="aw-num text-note text-muted">{s.note}</span> : null}
         </li>
       ))}
     </ol>
   );
 }
 
-/** Regenerate with a one-line note. A draft edited by hand asks before its edits are replaced. */
-export function RegenerateDialog({
-  auth,
-  briefId,
-  onStarted,
-  onClose,
-}: {
-  auth: RunAuth;
-  briefId: string;
-  onStarted: () => void;
-  onClose: () => void;
-}) {
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [edited, setEdited] = useState(false);
-  async function go(confirm = false) {
-    setBusy(true);
-    setError("");
-    try {
-      await post(auth, "/api/agentic-writer", { action: "draft", briefId, note, confirm });
-      onStarted();
-    } catch (e) {
-      const message = errorText(e);
-      if (/edited by hand/i.test(message)) setEdited(true);
-      else setError(message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (edited)
-    return <Confirm title="Replace your edits?" text="This draft was edited by hand. Regenerating writes a new draft over those edits." action="Regenerate" busy={busy} error={error} onConfirm={() => go(true)} onClose={onClose} />;
-  return (
-    <Modal title="Regenerate draft" onClose={onClose} width="max-w-md">
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          go();
-        }}
-      >
-        <label className="flex flex-col gap-1.5 text-[13px] text-body">
-          Note
-          <input autoFocus value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} className="aw-input" placeholder="Shorter intro" />
-        </label>
-        {error ? <ErrorNote error={error} /> : null}
-        <div className="flex justify-end gap-2">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={busy}>
-            {busy ? "Starting..." : "Regenerate"}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
+/** What the article's Score reads: the brief's terms and the bar the top pages set (draftTerms.ts). */
+export type ScoreInput = { briefId: string; bar: DraftBar | null; entities: string[] };
+
+/**
+ * The bar for the draft's brief: the one saved with it, or, for a brief written before bars were saved, read once from
+ * its research (api/agentic-writer, action bar). undefined while it's read.
+ */
+export function useBar(auth: RunAuth, input: ScoreInput | undefined): DraftBar | null | undefined {
+  const [fetched, setFetched] = useState<DraftBar | null | undefined>(undefined);
+  const briefId = input?.briefId;
+  const saved = input?.bar ?? null;
+  useEffect(() => {
+    if (!briefId || saved) return;
+    let live = true;
+    post<{ bar: DraftBar | null }>(auth, "/api/agentic-writer", { action: "bar", briefId })
+      .then((out) => live && setFetched(out.bar))
+      .catch(() => live && setFetched(null));
+    return () => {
+      live = false;
+    };
+  }, [auth, briefId, saved]);
+  if (!input) return null;
+  return saved ?? fetched;
 }
+
+/** The terms to score against: the bar's, or the brief's terms once each when there is no bar. */
+export const rangesOf = (bar: DraftBar | null, entities: string[]): TermRange[] => (bar?.terms.length ? bar.terms : termRanges(entities, []));

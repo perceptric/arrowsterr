@@ -17,7 +17,7 @@ import { useStash } from "@/lib/stash";
 import { briefGuides, briefToDoc, type Guide } from "@/lib/writer";
 import { docWords } from "@/lib/articleGrid";
 import type { BrandGuideline } from "@/lib/writerTypes";
-import { BusyButton, Chevron, ErrorNote, Thinking } from "../ui";
+import { BusyButton, Button, Chevron, ErrorNote, Thinking } from "../ui";
 import { Pop, useAnchoredPop } from "../Pickers";
 import { GuideRail, railSections, type RailSection } from "./CommentRail";
 import { Embed, exportClean, Note } from "./writerNodes";
@@ -97,7 +97,7 @@ export function Writer({ sb, auth, site, canEdit }: { sb: SupabaseClient; auth: 
   }, [sb, openId, setOpenId]);
 
   async function remove(id: string) {
-    if (!(await askConfirm({ title: "Delete this draft?", action: "Delete" }))) return;
+    if (!(await askConfirm({ title: "Delete this draft?", action: "Delete", about: { icon: "doc", kind: "Draft", name: docs?.find((d) => d.id === id)?.title } }))) return;
     try {
       await deleteDoc(sb, id);
       setDocs((docs ?? []).filter((d) => d.id !== id));
@@ -154,8 +154,8 @@ export function Writer({ sb, auth, site, canEdit }: { sb: SupabaseClient; auth: 
           {docs.map((d) => (
             <li key={d.id}>
               <button type="button" onClick={() => setOpenId(d.id)} className="aw-frame flex h-full w-full flex-col gap-2 p-5 text-left transition-shadow hover:shadow-aw">
-                <span className="line-clamp-2 text-[16px] font-medium text-ink">{d.title || "Untitled"}</span>
-                <span className="aw-num mt-auto text-[12px] text-muted">
+                <span className="line-clamp-2 text-read font-medium text-ink">{d.title || "Untitled"}</span>
+                <span className="aw-num mt-auto text-note text-muted">
                   {d.words} words · {ago(d.updated_at)}
                   {d.calendar_item_id ? " · from brief" : ""}
                 </span>
@@ -212,10 +212,10 @@ function FromCalendar({ sb, auth, site, canEdit, onBlank, onOpen }: { sb: Supaba
       <button type="button" disabled={!canEdit} onClick={() => start(i)} className="aw-frame flex h-full w-full flex-col gap-2 p-5 text-left transition-shadow hover:shadow-aw">
         <span className="flex items-center gap-2">
           <span className="aw-chip">{tag}</span>
-          {i.due_date ? <span className="aw-num text-[12px] text-muted">{new Date(`${i.due_date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span> : null}
+          {i.due_date ? <span className="aw-num text-note text-muted">{new Date(`${i.due_date}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span> : null}
         </span>
-        <span className="text-[16px] font-medium text-ink">{i.keyword}</span>
-        <span className="mt-auto text-[13px] font-medium text-brand">Start writing →</span>
+        <span className="text-read font-medium text-ink">{i.keyword}</span>
+        <span className="mt-auto text-ui font-medium text-brand">Start writing</span>
       </button>
     </li>
   );
@@ -228,9 +228,9 @@ function FromCalendar({ sb, auth, site, canEdit, onBlank, onOpen }: { sb: Supaba
           <h2 className="aw-h3">New draft</h2>
         </span>
         {canEdit ? (
-          <button type="button" className="aw-btn aw-btn--secondary" onClick={onBlank}>
+          <Button variant="secondary" onClick={onBlank}>
             Blank page
-          </button>
+          </Button>
         ) : null}
       </section>
       {items === null ? <Thinking text="Loading your calendar..." /> : null}
@@ -258,13 +258,12 @@ function DraftMenu({ docs, openId, canEdit, onOpen, onRemove, onClose }: { docs:
     <div className="relative">
       <span className="flex items-center gap-1">
         {cur ? (
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose} aria-label="All drafts">
-            ←
-          </button>
+          <Button variant="secondary" size="sm" onClick={onClose} aria-label="All drafts">
+            <Chevron dir="left" size={12} />
+          </Button>
         ) : null}
-        <button
-          type="button"
-          className="aw-btn aw-btn--secondary aw-btn--sm max-w-96"
+        <Button
+          variant="secondary" size="sm" className="max-w-96"
           onClick={(e) => {
             e.stopPropagation();
             menu.toggle(e.currentTarget);
@@ -273,7 +272,7 @@ function DraftMenu({ docs, openId, canEdit, onOpen, onRemove, onClose }: { docs:
           aria-expanded={Boolean(menu.anchor)}
         >
           <span className="truncate">{cur ? cur.title || "Untitled" : `All drafts · ${docs.length}`}</span> <Chevron size={12} />
-        </button>
+        </Button>
       </span>
       {menu.anchor ? (
         <Pop anchor={menu.anchor} onClose={menu.close} width={320} label="Drafts">
@@ -288,13 +287,13 @@ function DraftMenu({ docs, openId, canEdit, onOpen, onRemove, onClose }: { docs:
                   menu.close();
                 }}
               >
-                <span className="block truncate text-[14px] text-ink">{d.title || "Untitled"}</span>
-                <span className="text-[11px] text-muted">
+                <span className="block truncate text-lead text-ink">{d.title || "Untitled"}</span>
+                <span className="text-tiny text-muted">
                   {d.words} words · {ago(d.updated_at)}
                 </span>
               </button>
               {canEdit ? (
-                <button type="button" aria-label={`Delete ${d.title}`} className="text-[12px] text-muted opacity-0 group-hover:opacity-100" onClick={() => onRemove(d.id)}>
+                <button type="button" aria-label={`Delete ${d.title}`} className="text-note text-muted opacity-0 group-hover:opacity-100" onClick={() => onRemove(d.id)}>
                   ✕
                 </button>
               ) : null}
@@ -330,7 +329,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
       {b("</>", editor.isActive("codeBlock"), () => c().toggleCodeBlock().run(), "Code block")}
       {b("🔗", editor.isActive("link"), () => {
         if (editor.isActive("link")) return c().unsetLink().run();
-        void askText({ title: "Link to", placeholder: "https://", action: "Add link" }).then((url) => url && c().setLink({ href: url }).run());
+        void askText({ title: "Link to", placeholder: "https://", action: "Add link", about: { icon: "sources", kind: "Link" } }).then((url) => url && c().setLink({ href: url }).run());
       }, "Link")}
       <span className="mx-1 h-5 w-px bg-rule" />
       {b("↶", false, () => c().undo().run(), "Undo")}
@@ -445,13 +444,13 @@ export function DocEditor({
   );
 
   return (
-    <div className={full ? "fixed inset-0 z-[70] overflow-y-auto bg-surface-2 p-3 md:p-6" : ""}>
+    <div data-full={full || undefined} className={full ? "fixed inset-0 z-[70] overflow-y-auto bg-surface-2 p-3 md:p-6" : ""}>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section className="aw-frame flex min-w-0 flex-col">
-          <div className={`sticky z-20 flex flex-wrap items-center gap-2 rounded-t-[inherit] border-b border-rule bg-white px-3 py-2 ${full ? "top-0" : "top-[57px]"}`}>
+          <div className={`sticky z-20 flex flex-wrap items-center gap-2 rounded-t-[inherit] border-b border-rule bg-paper px-3 py-2 ${full ? "top-0" : "top-[57px]"}`}>
             {editor && canEdit ? <Toolbar editor={editor} /> : <span className="flex-1" />}
             <span className="aw-wbar ml-auto">
-              <span className="mr-1 flex items-center gap-1.5 text-[12px] text-muted" title={state === "error" ? "Not saved" : state === "saving" ? "Saving" : "Saved"}>
+              <span className="mr-1 flex items-center gap-1.5 text-note text-muted" title={state === "error" ? "Not saved" : state === "saving" ? "Saving" : "Saved"}>
                 <i className={`inline-block h-1.5 w-1.5 rounded-full ${state === "error" ? "bg-neg" : state === "saving" ? "bg-warn" : "bg-pos"}`} aria-hidden="true" />
                 {state === "error" ? "Not saved" : state === "saving" ? "Saving" : "Saved"}
               </span>
@@ -465,10 +464,10 @@ export function DocEditor({
               })}
               {icon(full ? "Exit full screen (Esc)" : "Full screen", full ? WI.shrink : WI.expand, () => setFull(!full), full)}
               {canEdit ? (
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm ml-1" onClick={() => setPublishing(true)}>
+                <Button variant="primary" size="sm" className="ml-1" onClick={() => setPublishing(true)}>
                   {WI.send}
                   Publish
-                </button>
+                </Button>
               ) : null}
             </span>
           </div>
@@ -483,7 +482,7 @@ export function DocEditor({
               }}
               placeholder="Untitled"
               aria-label="Draft title"
-              className="mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 font-mono text-[12px] tracking-[0.08em] text-muted uppercase outline-none placeholder:text-faint"
+              className="mx-auto mb-6 block w-full max-w-[760px] border-0 bg-transparent px-0 text-note text-muted outline-none placeholder:text-faint"
             />
             <EditorContent editor={editor} />
           </div>

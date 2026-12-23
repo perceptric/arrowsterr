@@ -97,3 +97,30 @@ export function chatLine(pieces: WritingPiece[] | undefined): { state: PieceStat
   const more = pieces.length - 1;
   return { state: pieces[0].state, text: `${STATE_LABEL[pieces[0].state]}${more ? ` · ${more} more` : ""}` };
 }
+
+/** A writing chat's name in the folder, without the words the folder and the Autopilot tag already say. */
+export function shortTitle(title: string): string {
+  // `Write "ai customer support pricing"` → `ai customer support pricing`
+  const write = /^Write "(.+)"$/.exec(title.trim());
+  // `Autopilot · Dec 15` → `Dec 15`
+  const auto = /^Autopilot · (.+)$/.exec(title.trim());
+  return write?.[1] ?? auto?.[1] ?? title;
+}
+
+export type ChatDay = "Today" | "Yesterday" | "Previous 7 days" | "Older";
+const DAY_MS = 86_400_000;
+const WEEK_DAYS = 7;
+
+/** Chats grouped by the day they last changed, in the person's own time zone. Empty groups are left out. */
+export function chatDays<T extends { updated_at: string }>(threads: T[], now: Date): { label: ChatDay; chats: T[] }[] {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const dayOf = (t: T): ChatDay => {
+    const at = new Date(t.updated_at).getTime();
+    if (at >= today) return "Today";
+    if (at >= today - DAY_MS) return "Yesterday";
+    if (at >= today - WEEK_DAYS * DAY_MS) return "Previous 7 days";
+    return "Older";
+  };
+  const order: ChatDay[] = ["Today", "Yesterday", "Previous 7 days", "Older"];
+  return order.map((label) => ({ label, chats: threads.filter((t) => dayOf(t) === label) })).filter((g) => g.chats.length);
+}

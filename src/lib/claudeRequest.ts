@@ -90,3 +90,79 @@ export function withoutThinking<T extends { role: string; content: unknown }>(tu
     return { ...t, content: kept.length ? kept : [{ type: "text", text: "(no reply)" }] };
   });
 }
+
+type SavedBlock = { type: string; text?: string; id?: string; tool_use_id?: string; [k: string]: unknown };
+type Turn = { role: "user" | "assistant"; content: string | SavedBlock[] };
+const STOPPED = "This step stopped before it finished.";
+
+/**
+ * A saved chat made safe to send again. A turn that stopped halfway (a timeout, a crash, a closed tab) can leave a
+ * tool call with no result, an empty reply or two turns from the same side in a row, and Claude refuses the whole
+ * chat for any of those. This drops thinking and empty blocks, gives every tool call a result, drops results with no
+ * call, joins turns from the same side, and starts the chat on the person's turn.
+ */
+export function cleanHistory<T extends { role: string; content: unknown }>(turns: T[]): Turn[] {
+  const blocksOf = (c: unknown): SavedBlock[] => (typeof c === "string" ? (c.trim() ? [{ type: "text", text: c }] : []) : Array.isArray(c) ? (c as SavedBlock[]) : []);
+  const keep = (b: SavedBlock) => b && typeof b.type === "string" && b.type !== "thinking" && b.type !== "redacted_thinking" && !(b.type === "text" && !String(b.text ?? "").trim());
+  // Join turns from the same side, without empty blocks.
+  const joined: { role: "user" | "assistant"; blocks: SavedBlock[] }[] = [];
+  for (const t of turns) {
+    if (t.role !== "user" && t.role !== "assistant") continue;
+    const blocks = blocksOf(t.content).filter(keep);
+    if (!blocks.length) continue;
+    const last = joined[joined.length - 1];
+    if (last && last.role === t.role) last.blocks.push(...blocks);
+    else joined.push({ role: t.role, blocks });
+  }
+  while (joined.length && joined[0].role !== "user") joined.shift();
+  // Every tool call gets its result in the next turn, results first; results with no call go.
+  const out: { role: "user" | "assistant"; blocks: SavedBlock[] }[] = [];
+  for (let i = 0; i < joined.length; i++) {
+    const t = joined[i];
+    if (t.role === "assistant") {
+      out.push(t);
+      const ids = t.blocks.filter((b) => b.type === "tool_use").map((b) => String(b.id));
+      if (!ids.length) continue;
+      const next = joined[i + 1]?.role === "user" ? joined[++i] : { role: "user" as const, blocks: [] };
+      const results = next.blocks.filter((b) => b.type === "tool_result" && ids.includes(String(b.tool_use_id)));
+      const have = new Set(results.map((b) => String(b.tool_use_id)));
+      const missing = ids.filter((id) => !have.has(id)).map((id): SavedBlock => ({ type: "tool_result", tool_use_id: id, content: STOPPED, is_error: true }));
+      out.push({ role: "user", blocks: [...results, ...missing, ...next.blocks.filter((b) => b.type !== "tool_result")] });
+      continue;
+    }
+    const blocks = t.blocks.filter((b) => b.type !== "tool_result");
+    if (!blocks.length) continue;
+    const last = out[out.length - 1];
+    if (last?.role === "user") last.blocks.push(...blocks);
+    else out.push({ role: "user", blocks });
+  }
+  return out.map((t) => ({ role: t.role, content: t.role === "user" && t.blocks.length === 1 && t.blocks[0].type === "text" ? String(t.blocks[0].text) : t.blocks }));
+}
+
+/**
+ * What a chat agent does after one of Claude's turns:
+ *   tools     run the tools it called
+ *   continue  its reply hit max_tokens: ask it to go on from where it stopped
+ *   nudge     it ended with no words for the person yet (thinking used the turn): ask it to answer now, once
+ *   done      the reply is finished
+ */
+export function afterTurn(stop: string | null, wroteText: boolean, nudged: boolean, continued: number): "tools" | "continue" | "nudge" | "done" {
+  if (stop === "tool_use") return "tools";
+  if (stop === "max_tokens" && continued < 2) return "continue";
+  if (!wroteText && !nudged) return "nudge";
+  return "done";
+}
+
+/** A reply cut at max_tokens can end in a tool call with half its input; send back only the finished blocks. */
+export function cutReply<T extends { type: string }>(content: T[]): T[] {
+  return content.filter((b) => b.type !== "tool_use" && b.type !== "server_tool_use");
+}
+
+/** Resolve with `late()` when `work` takes longer than `ms`. The work itself keeps running. */
+export function withDeadline<T>(work: Promise<T>, ms: number, late: () => T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(late()), Math.max(0, ms));
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}

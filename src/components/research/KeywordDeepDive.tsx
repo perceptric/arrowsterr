@@ -14,9 +14,9 @@ import { writeState } from "@/lib/writeFlow";
 import { openInLibrary } from "../writer/parts";
 import { useWriteActions, WriteButton } from "../writer/WriteButton";
 import type { WriterAccess } from "./shared";
-import { FIELD, fmtCpc, slugify, slugOf, STAGE_LABEL, STATUS_PICK, Tick } from "./shared";
+import { fmtCpc, slugify, slugOf, STAGE_LABEL, STATUS_PICK, Tick } from "./shared";
 import { errorText } from "@/lib/errors";
-import { ErrorNote } from "../ui";
+import { Button, Chevron, ErrorNote } from "../ui";
 
 const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -134,15 +134,15 @@ export function KeywordDeepDive({
 
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-8 pb-10">
-      <button type="button" className="aw-text-link self-start text-[13px]" onClick={onBack}>
-        ← Editorial Calendar
-      </button>
+      <Button variant="ghost" size="sm" className="-ml-2 self-start" onClick={onBack}>
+        <Chevron dir="left" size={12} /> Calendar
+      </Button>
 
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div className="flex min-w-0 flex-col gap-3">
-          <h1 className="text-[32px] leading-tight font-bold tracking-tight text-ink [overflow-wrap:anywhere]">{item.keyword}</h1>
+          <h1 className="text-display text-ink [overflow-wrap:anywhere]">{item.keyword}</h1>
           {facts.length ? (
-            <p className="flex flex-wrap gap-x-2 text-[15px] text-muted">
+            <p className="flex flex-wrap gap-x-2 text-read text-muted">
               {facts.map((f, i) => (
                 <span key={i} className="flex gap-2">
                   {i ? <span aria-hidden="true">·</span> : null}
@@ -154,9 +154,9 @@ export function KeywordDeepDive({
         </div>
         <span className="flex flex-wrap items-center gap-2">
           {inWriterAt(item) ? (
-            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" disabled={!brandId} onClick={() => brandId && openInLibrary(brandId, null)}>
+            <Button variant="ghost" size="sm" disabled={!brandId} onClick={() => brandId && openInLibrary(brandId, null)}>
               <Tick /> In Drafts
-            </button>
+            </Button>
           ) : null}
           <WriteButton state={state} busy={actions.busy.has(item.id)} canEdit={canEdit} onAct={() => void actions.act(item, state)} onOpen={() => actions.open(item, state)} />
         </span>
@@ -169,9 +169,9 @@ export function KeywordDeepDive({
       <Details item={item} site={site} members={members} features={features} canEdit={canEdit} onPatch={onPatch} />
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule-faint pt-5">
-        <span className="text-[13px] text-muted">Added {item.created_at ? new Date(item.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "–"}</span>
+        <span className="text-ui text-muted">Added {item.created_at ? new Date(item.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "–"}</span>
         {canEdit ? (
-          <button type="button" className="aw-text-link text-[13px] text-neg!" onClick={onRemove}>
+          <button type="button" className="aw-text-link text-ui text-neg" onClick={onRemove}>
             Remove from Editorial Calendar
           </button>
         ) : null}
@@ -197,18 +197,18 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
   // One row: the name on the left, the control on the right, the same width in every row so they line up.
   const row = (label: string, input: React.ReactNode, first = false) => (
     <label key={label} className={`aw-props__row min-h-13 gap-4 ${first ? "" : "border-t border-rule-faint"}`}>
-      <span className="aw-props__label text-[14px]!">{label}</span>
+      <span className="aw-props__label text-lead">{label}</span>
       <span className="ml-auto w-full max-w-[320px] min-w-0">{input}</span>
     </label>
   );
-  const text = (value: React.ReactNode, muted = false) => <span className={`flex h-9 items-center text-[14px] ${muted ? "text-muted" : "text-ink"}`}>{value}</span>;
-  const box = `${FIELD} h-9 w-full rounded-aw text-[14px]!`;
+  const text = (value: React.ReactNode, muted = false) => <span className={`flex h-9 items-center text-lead ${muted ? "text-muted" : "text-ink"}`}>{value}</span>;
+  const box = "h-9 w-full rounded-aw text-lead";
   const status = statusChoice(item);
   const owners = [...new Set([...(item.owner ? [item.owner] : []), ...members])];
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="aw-frame aw-props bg-white px-3! py-1.5!" aria-label="Plan">
+      <section className="aw-frame aw-props bg-paper px-3 py-1.5" aria-label="Plan">
         {row(
           "Status",
           <Dropdown
@@ -239,7 +239,7 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
         {item.action === "update" && item.current_url
           ? row(
               "Page to update",
-              <a href={item.current_url} target="_blank" rel="noopener noreferrer" className="block truncate text-[14px] leading-9">
+              <a href={item.current_url} target="_blank" rel="noopener noreferrer" className="block truncate text-lead leading-9">
                 {item.current_url.replace(/^https?:\/\/(www\.)?/, "")} ↗
               </a>,
             )
@@ -248,7 +248,7 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
 
       {noting ? (
         <label className="flex flex-col gap-2">
-          <span className="text-[14px] font-medium text-ink">Writer note</span>
+          <span className="text-lead font-medium text-ink">Writer note</span>
           <textarea
             value={notes}
             disabled={!canEdit}
@@ -257,26 +257,26 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
             onBlur={() => notes !== (item.notes ?? "") && onPatch({ notes: notes || null })}
             rows={4}
             placeholder="The angle, sections it must have, stories or proof to use"
-            className="aw-textarea text-[14px]!"
+            className="aw-textarea text-lead"
           />
         </label>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {!noting && canEdit ? (
-          <button type="button" className="aw-text-link text-[14px]" onClick={() => setNoting(true)}>
+          <button type="button" className="aw-text-link text-lead" onClick={() => setNoting(true)}>
             + Add a note for the writer
           </button>
         ) : (
           <span />
         )}
-        <button type="button" className="aw-text-link text-[14px] text-muted!" aria-expanded={more} onClick={() => setMore((m) => !m)}>
+        <button type="button" className="aw-text-link text-lead text-muted" aria-expanded={more} onClick={() => setMore((m) => !m)}>
           {more ? "Fewer details" : "More details"}
         </button>
       </div>
 
       {more ? (
-        <section className="aw-frame aw-props bg-white px-3! py-1.5!" aria-label="More details">
+        <section className="aw-frame aw-props bg-paper px-3 py-1.5" aria-label="More details">
           {row("Theme", <input aria-label="Theme" value={theme} disabled={!canEdit} onChange={(e) => setTheme(e.target.value)} onBlur={() => theme !== (item.theme ?? "") && onPatch({ theme: theme.trim() || null })} className={box} />, true)}
           {row(
             "Related keywords",
@@ -328,7 +328,7 @@ function Details({ item, site, members, features, canEdit, onPatch }: { item: Ca
                 if (next !== slugOf(item)) onPatch({ extra: { ...(item.extra ?? {}), slug: next } });
                 setSlug(next ?? slugOf({ ...item, extra: { ...(item.extra ?? {}), slug: null } }));
               }}
-              className={`${box} font-mono text-[13px]!`}
+              className={`${box} text-ui`}
             />,
           )}
           {row(

@@ -8,7 +8,7 @@ import type { RunAuth } from "@/lib/runner";
 import { expectedCtr } from "@/lib/seoAnalytics";
 import { KdDot } from "../research/KeywordOverview";
 import { post } from "../research/shared";
-import { BusyButton, ErrorNote, SidePanel, SkeletonRows } from "../ui";
+import { BusyButton, Button, ErrorNote, SidePanel, SkeletonRows } from "../ui";
 import { errorText } from "@/lib/errors";
 
 // Keyword research for one search from the Search Console report's Queries table: where the brand ranks, the
@@ -78,9 +78,9 @@ export function ResearchPanel({ panel, days, auth, canEdit, siteOf, url, onClose
         </BusyButton>
         {panel.page ? (
           <>
-            <button type="button" className="aw-btn aw-btn--primary" title={`Refresh ${panel.page}`} onClick={() => onRefresh(panel.page!, panel.query)}>
+            <Button variant="primary" title={`Refresh ${panel.page}`} onClick={() => onRefresh(panel.page!, panel.query)}>
               Refresh page
-            </button>
+            </Button>
             <a className="aw-btn aw-btn--ghost" href={url(panel.page)} target="_blank" rel="noopener noreferrer">
               Open page ↗
             </a>
@@ -130,11 +130,11 @@ export function ResearchPanel({ panel, days, auth, canEdit, siteOf, url, onClose
             <h3 className="aw-h4">Close variations</h3>
             {variations.length ? (
               <div className="overflow-x-auto">
-                <table className="aw-table aw-table--compact aw-table--keep" style={{ "--aw-table-min": "100%" } as React.CSSProperties}>
+                <table className="aw-table aw-table--compact">
                   <thead>
                     <tr>
                       <th>Keyword</th>
-                      <th className="w-24 text-right!">Searches</th>
+                      <th className="w-24 text-right">Searches</th>
                       <th className="w-24">Difficulty</th>
                       <th className="w-24" aria-label="Add to your Calendar" />
                     </tr>

@@ -7,9 +7,11 @@ import { CMS_GUIDE } from "@/lib/cmsGuide";
 import { CMS, type CmsConnection, type CmsKind } from "@/lib/cmsTypes";
 import { authorizeUrl, siteAddress, WP_ANSWER_KEY, type WpAnswer } from "@/lib/wpAuthorize";
 import type { RunAuth } from "@/lib/runner";
-import { Modal } from "./reports/Dialog";
 import { errorText, httpError } from "@/lib/errors";
-import { ErrorNote } from "./ui";
+import { useShownBrand } from "@/lib/shownBrand";
+import { Button, buttonClass, ErrorNote, Field, Input } from "./ui";
+import { Choice, Wizard } from "./Wizard";
+import { iconMark, LinkPicture } from "./WizardPictures";
 
 async function call<T>(auth: RunAuth, body: Record<string, unknown>): Promise<T> {
   const res = await fetch("/api/cms", {
@@ -30,6 +32,9 @@ const SIGN_IN: Record<SignIn, { name: string; blurb: string; action: string; man
   hubspot: { name: "HubSpot", blurb: "Sign in with HubSpot and pick your account. Articles go to its blog.", action: "Sign in with HubSpot", manual: "Use a private app token" },
 };
 const isSignIn = (k: string): k is SignIn => k in SIGN_IN;
+const FORM = "aw-connect-site";
+/** A field's example, with the brand's own site in place of a stand-in. */
+const own = (example: string, domain: string) => (domain ? example.replace(/example\.com|yoursite\.com/, domain).replace(/your-store(?=\.)|example(?=\.ghost)/, domain.split(".")[0]) : example);
 
 /**
  * Connect a CMS step by step, from Zippie's chat or the Library: pick the platform, follow the numbered steps with a
@@ -50,9 +55,11 @@ export function ConnectWizard({
   onClose: () => void;
   onConnected: (c: CmsConnection) => void;
 }) {
-  const [kind, setKind] = useState<CmsKind | null>(platform ?? null);
+  const [kind, pick] = useState<CmsKind | null>(platform ?? null);
   const [list, setList] = useState<CmsConnection[] | null>(null);
-  const [form, setForm] = useState<Record<string, string>>({});
+  const { domain } = useShownBrand();
+  // The brand's own site is nearly always the one to connect, so it starts filled in.
+  const [form, setForm] = useState<Record<string, string>>(domain ? { siteUrl: domain } : {});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ c: CmsConnection; check: string } | null>(null);
@@ -132,7 +139,7 @@ export function ConnectWizard({
   function approveInWordPress(e: React.FormEvent) {
     e.preventDefault();
     const site = siteAddress(form.siteUrl ?? "");
-    if (!site) return setError("Type your site address, like example.com.");
+    if (!site) return setError(`Type your site address, like ${domain || "example.com"}.`);
     setError("");
     const w = window.open(authorizeUrl(site, window.location.origin), "arrowsterr-wordpress", "width=760,height=780");
     if (!w) return setError("Your browser blocked the WordPress window. Allow pop-ups for this site, or use an application password.");
@@ -165,7 +172,7 @@ export function ConnectWizard({
 
   async function signIn(kind: SignIn) {
     setError("");
-    if (kind === "shopify" && !(form.shop ?? "").trim()) return setError("Type your store address, like acme.myshopify.com.");
+    if (kind === "shopify" && !(form.shop ?? "").trim()) return setError(`Type your store address, like ${own("your-store.myshopify.com", domain)}.`);
     // Open the window first, inside the click, so the browser doesn't block it; then send it to the sign-in.
     const w = window.open("about:blank", `arrowsterr-${kind}`, "width=760,height=820");
     if (!w) return setError(`Your browser blocked the ${SIGN_IN[kind].name} window. Allow pop-ups for this site, or paste the keys.`);
@@ -189,153 +196,174 @@ export function ConnectWizard({
     }
   }
 
-  return (
-    <Modal title={spec?.label ?? "CMS"} onClose={onClose} width="max-w-xl">
-      {done ? (
-        <div className="flex flex-col gap-4">
-          <p className="text-[14px] text-body">
-            Arrowsterr can now publish to {done.c.name}. {done.check}.
-          </p>
-          {done.c.kind === "wordpress" ? (
-            <ol className="zp-wiz-steps">
-              <li>
-                <span className="text-ink">Download the Arrowsterr Connector plugin.</span>
-                <a href="/downloads/arrowsterr-connector.zip" download className="aw-btn aw-btn--secondary aw-btn--sm mt-2 self-start">
-                  Download the plugin
-                </a>
-              </li>
-              <li>
-                <span>In WordPress, open Plugins, then Add New, then Upload Plugin. Pick the file and click Activate.</span>
-                <a href={`${siteAddress(form.siteUrl ?? "") || done.c.name}/wp-admin/plugin-install.php?tab=upload`} target="_blank" rel="noopener noreferrer" className="aw-btn aw-btn--secondary aw-btn--sm mt-2 self-start">
-                  Open WordPress plugins ↗
-                </a>
-              </li>
-              <li>
-                <span>It carries interactive modules, SEO titles, meta descriptions and schema to your posts. It works with Yoast SEO and Rank Math.</span>
-                <span className="mt-2 flex items-center gap-2">
-                  <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={plugin.checking} onClick={() => void checkPlugin(done.c.id)}>
-                    {plugin.checking ? "Checking..." : "Check plugin"}
-                  </button>
-                  {plugin.looked ? (
-                    plugin.found ? (
-                      <span className={`tw-tag ${plugin.found.current ? "tw-tag--green" : "tw-tag--orange"}`}>{plugin.found.current ? `Plugin on, version ${plugin.found.version}` : `Version ${plugin.found.version}: update it`}</span>
-                    ) : (
-                      <span className="tw-tag tw-tag--red">Not found yet</span>
-                    )
-                  ) : null}
-                </span>
-              </li>
-            </ol>
-          ) : null}
-          <button type="button" className="aw-btn aw-btn--primary aw-btn--sm self-end" onClick={onClose}>
+  function setKind(k: CmsKind | null) {
+    pick(k);
+    setManual(false);
+    setError("");
+    // A Ghost site sits on its own address, so only WordPress keeps the brand's site filled in.
+    setForm(k === "wordpress" && domain ? { siteUrl: domain } : {});
+  }
+
+  const name = spec?.label ?? "";
+  const typed = (form.siteUrl ?? form.shop ?? form.baseUrl ?? form.url ?? "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const picture = done ? (
+    <LinkPicture to={{ icon: <CmsLogo kind={done.c.kind} size={32} />, name: done.c.name, line: "Connected" }} state="on" />
+  ) : spec ? (
+    <LinkPicture to={{ icon: <CmsLogo kind={spec.id} size={32} />, name, line: typed || "Your website" }} />
+  ) : (
+    <LinkPicture to={{ icon: iconMark("globe"), name: "Your website", line: "" }} />
+  );
+  // Picking the platform is a step only when it wasn't picked before this opened.
+  const steps = platform ? { step: done ? 2 : 1, of: 2 } : { step: done ? 3 : spec ? 2 : 1, of: 3 };
+  const page = { icon: "globe", name: "Connect your website", about: spec ? name : undefined, stage: picture, onClose, ...steps };
+  const back = platform ? undefined : () => setKind(null);
+
+  if (done) {
+    return (
+      <Wizard
+        {...page}
+        title={`${done.c.name} is connected`}
+        sub={`Arrowsterr can now publish to it. ${done.check}.`}
+        footer={
+          <Button variant="primary" onClick={onClose}>
             Done
-          </button>
-        </div>
-      ) : !spec || !guide ? (
-        <div className="flex flex-col gap-3">
-          {list?.length ? <p className="text-[13px] text-muted">Connected: {list.map((c) => c.name).join(", ")}</p> : null}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {CMS.map((c) => (
-              <button key={c.id} type="button" className="zp-wiz-tile" onClick={() => setKind(c.id)}>
-                <CmsLogo kind={c.id} size={40} />
-                <span className="text-[15px] font-medium text-ink">{c.label}</span>
-                <span className="text-[12px] text-muted">{list?.some((x) => x.kind === c.id) ? "Connected" : "Connect"}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : spec.id === "wordpress" && !manual ? (
-        <form onSubmit={approveInWordPress} className="flex flex-col gap-4">
-          <p className="text-[14px] text-body">Approve Arrowsterr in WordPress. It takes one click, and you can remove it any time under Users → Profile in WordPress.</p>
+          </Button>
+        }
+      >
+        {done.c.kind === "wordpress" ? (
           <ol className="zp-wiz-steps">
-            <li>Type your site address.</li>
-            <li>Click Connect with WordPress. In the WordPress window, sign in if asked, then click Yes, I approve of this connection.</li>
-            <li>Install the Arrowsterr Connector plugin on the next screen, so interactive modules, SEO titles and schema come through.</li>
-          </ol>
-          <label className="flex flex-col gap-1.5">
-            <span className="aw-label">Site address</span>
-            <input autoFocus value={form.siteUrl ?? ""} onChange={(e) => setForm({ ...form, siteUrl: e.target.value })} placeholder="example.com" className="aw-input py-2! text-[14px]!" />
-          </label>
-          {error ? <ErrorNote error={error} /> : null}
-          <div className="flex items-center justify-between gap-2">
-            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => (platform ? onClose() : setKind(null))}>
-              {platform ? "Cancel" : "Back"}
-            </button>
-            <span className="flex items-center gap-2">
-              <button type="button" className="aw-text-link text-[12px]" onClick={() => setManual(true)}>
-                Use an application password
-              </button>
-              <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={busy || waiting || !(form.siteUrl ?? "").trim()}>
-                {busy ? "Connecting..." : waiting ? "Waiting for WordPress..." : "Connect with WordPress"}
-              </button>
-            </span>
-          </div>
-        </form>
-      ) : isSignIn(spec.id) && oauth[spec.id] && !manual ? (
-        <div className="flex flex-col gap-4">
-          <p className="text-[14px] text-body">{SIGN_IN[spec.id].blurb}</p>
-          {spec.id === "shopify" ? (
-            <label className="flex flex-col gap-1.5">
-              <span className="aw-label">Store address</span>
-              <input autoFocus value={form.shop ?? ""} onChange={(e) => setForm({ ...form, shop: e.target.value })} placeholder="acme.myshopify.com" className="aw-input py-2! text-[14px]!" />
-            </label>
-          ) : null}
-          {error ? <ErrorNote error={error} /> : null}
-          <div className="flex items-center justify-between gap-2">
-            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => (platform ? onClose() : setKind(null))}>
-              {platform ? "Cancel" : "Back"}
-            </button>
-            <span className="flex items-center gap-2">
-              <button type="button" className="aw-text-link text-[12px]" onClick={() => setManual(true)}>
-                {SIGN_IN[spec.id].manual}
-              </button>
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={signing === spec.id} onClick={() => void signIn(spec.id as SignIn)}>
-                {signing === spec.id ? `Waiting for ${SIGN_IN[spec.id].name}...` : SIGN_IN[spec.id].action}
-              </button>
-            </span>
-          </div>
-        </div>
-      ) : (
-        <form onSubmit={connect} className="flex flex-col gap-4">
-          <p className="text-[14px] text-body">{guide.blurb}</p>
-          <ol className="zp-wiz-steps">
-            {guide.steps.map((s) => (
-              <li key={s}>{s}</li>
-            ))}
-          </ol>
-          {spec.fields.map((f, i) => (
-            <label key={f.id} className="flex flex-col gap-1.5">
-              <span className="aw-label">
-                {f.label}
-                {f.optional ? " (optional)" : ""}
+            <li>
+              <span className="text-ink">Download the Arrowsterr Connector plugin.</span>
+              <a href="/downloads/arrowsterr-connector.zip" download className={`${buttonClass("secondary", "sm")} mt-2 self-start`}>
+                Download the plugin
+              </a>
+            </li>
+            <li>
+              <span>In WordPress, open Plugins, then Add New, then Upload Plugin. Pick the file and click Activate.</span>
+              <a href={`${siteAddress(form.siteUrl ?? "") || done.c.name}/wp-admin/plugin-install.php?tab=upload`} target="_blank" rel="noopener noreferrer" className={`${buttonClass("secondary", "sm")} mt-2 self-start`}>
+                Open WordPress plugins ↗
+              </a>
+            </li>
+            <li>
+              <span>It carries interactive modules, SEO titles, meta descriptions and schema to your posts. It works with Yoast SEO and Rank Math.</span>
+              <span className="mt-2 flex flex-wrap items-center gap-2">
+                <Button variant="secondary" size="sm" disabled={plugin.checking} onClick={() => void checkPlugin(done.c.id)}>
+                  {plugin.checking ? "Checking..." : "Check plugin"}
+                </Button>
+                {plugin.looked ? (
+                  plugin.found ? (
+                    <span className={`aw-tag ${plugin.found.current ? "aw-tag--pos" : "aw-tag--warn"}`}>{plugin.found.current ? `Plugin on, version ${plugin.found.version}` : `Version ${plugin.found.version}: update it`}</span>
+                  ) : (
+                    <span className="aw-tag aw-tag--neg">Not found yet</span>
+                  )
+                ) : null}
               </span>
-              <input
-                type={f.secret ? "password" : "text"}
-                autoComplete="off"
-                autoFocus={i === 0}
-                value={form[f.id] ?? ""}
-                onChange={(e) => setForm({ ...form, [f.id]: e.target.value })}
-                placeholder={f.placeholder}
-                className="aw-input py-2! text-[14px]!"
-              />
-              {i === 0 && link ? (
-                <a href={link.href} target="_blank" rel="noopener noreferrer" className="aw-btn aw-btn--secondary aw-btn--sm mt-1 self-start">
-                  {link.label} ↗
-                </a>
-              ) : null}
-            </label>
+            </li>
+          </ol>
+        ) : null}
+      </Wizard>
+    );
+  }
+  if (!spec || !guide) {
+    return (
+      <Wizard {...page} title="Where is your website built?" sub="Articles go straight to it once it's connected." size="lg">
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          {CMS.map((c) => (
+            <Choice key={c.id} icon={<CmsLogo kind={c.id} size={40} />} title={c.label} sub={list?.some((x) => x.kind === c.id) ? "Connected" : undefined} onPick={() => setKind(c.id)} />
           ))}
-          {error ? <ErrorNote error={error} /> : null}
-          <div className="flex justify-between gap-2">
-            <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => (platform ? onClose() : setKind(null))}>
-              {platform ? "Cancel" : "Back"}
-            </button>
-            <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={busy || missing.length > 0}>
-              {busy ? "Testing..." : "Test and connect"}
-            </button>
-          </div>
+        </div>
+      </Wizard>
+    );
+  }
+  if (spec.id === "wordpress" && !manual) {
+    return (
+      <Wizard
+        {...page}
+        onBack={back}
+        title="Connect WordPress"
+        sub="Approve Arrowsterr in WordPress. It takes one click, and you can remove it any time under Users, then Profile in WordPress."
+        footer={
+          <>
+            <Button type="submit" form={FORM} variant="primary" disabled={busy || waiting || !(form.siteUrl ?? "").trim()}>
+              {busy ? "Connecting..." : waiting ? "Waiting for WordPress..." : "Connect with WordPress"}
+            </Button>
+            <Button variant="ghost" onClick={() => setManual(true)}>
+              Use an application password
+            </Button>
+          </>
+        }
+      >
+        <form id={FORM} onSubmit={approveInWordPress} className="contents">
+          <Field label="Site address" htmlFor="aw-site">
+            <Input id="aw-site" autoFocus value={form.siteUrl ?? ""} onChange={(e) => setForm({ ...form, siteUrl: e.target.value })} placeholder={domain || "example.com"} />
+          </Field>
         </form>
-      )}
-    </Modal>
+        <ol className="zp-wiz-steps">
+          <li>Click Connect with WordPress. In the WordPress window, sign in if asked, then click Yes, I approve of this connection.</li>
+          <li>Install the Arrowsterr Connector plugin on the next page, so interactive modules, SEO titles and schema come through.</li>
+        </ol>
+        {error ? <ErrorNote error={error} /> : null}
+      </Wizard>
+    );
+  }
+  if (isSignIn(spec.id) && oauth[spec.id] && !manual) {
+    const at = SIGN_IN[spec.id];
+    return (
+      <Wizard
+        {...page}
+        onBack={back}
+        title={`Connect ${at.name}`}
+        sub={at.blurb}
+        footer={
+          <>
+            <Button variant="primary" disabled={signing === spec.id} onClick={() => void signIn(spec.id as SignIn)}>
+              {signing === spec.id ? `Waiting for ${at.name}...` : at.action}
+            </Button>
+            <Button variant="ghost" onClick={() => setManual(true)}>
+              {at.manual}
+            </Button>
+          </>
+        }
+      >
+        {spec.id === "shopify" ? (
+          <Field label="Store address" htmlFor="aw-shop">
+            <Input id="aw-shop" autoFocus value={form.shop ?? ""} onChange={(e) => setForm({ ...form, shop: e.target.value })} placeholder={own("your-store.myshopify.com", domain)} />
+          </Field>
+        ) : null}
+        {error ? <ErrorNote error={error} /> : null}
+      </Wizard>
+    );
+  }
+  return (
+    <Wizard
+      {...page}
+      onBack={manual ? () => setManual(false) : back}
+      title={`Connect ${name}`}
+      sub={guide.blurb}
+      footer={
+        <Button type="submit" form={FORM} variant="primary" disabled={busy || missing.length > 0}>
+          {busy ? "Testing..." : "Test and connect"}
+        </Button>
+      }
+    >
+      <ol className="zp-wiz-steps">
+        {guide.steps.map((s) => (
+          <li key={s}>{s}</li>
+        ))}
+      </ol>
+      <form id={FORM} onSubmit={connect} className="flex flex-col gap-4">
+        {spec.fields.map((f, i) => (
+          <Field key={f.id} label={`${f.label}${f.optional ? " (optional)" : ""}`} htmlFor={`aw-cms-${f.id}`}>
+            <Input id={`aw-cms-${f.id}`} type={f.secret ? "password" : "text"} autoComplete="off" autoFocus={i === 0} value={form[f.id] ?? ""} onChange={(e) => setForm({ ...form, [f.id]: e.target.value })} placeholder={own(f.placeholder, domain)} />
+            {i === 0 && link ? (
+              <a href={link.href} target="_blank" rel="noopener noreferrer" className={`${buttonClass("secondary", "sm")} mt-1 self-start`}>
+                {link.label} ↗
+              </a>
+            ) : null}
+          </Field>
+        ))}
+      </form>
+      {error ? <ErrorNote error={error} /> : null}
+    </Wizard>
   );
 }

@@ -7,7 +7,7 @@ import { IntegrationsSettings } from "./IntegrationsSettings";
 import type { RunAuth } from "@/lib/runner";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
-import { ErrorNote, Meter, SkeletonRows } from "./ui";
+import { Button, ErrorNote, Meter, SkeletonRows } from "./ui";
 import { WorkspaceAvatar, avatarFromFile } from "./WorkspaceAvatar";
 import {
   atLeast,
@@ -42,9 +42,8 @@ const inviteLink = (token: string) => `${window.location.origin}/?invite=${token
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button
-      type="button"
-      className="aw-btn aw-btn--secondary aw-btn--sm"
+    <Button
+      variant="secondary" size="sm"
       onClick={() =>
         navigator.clipboard.writeText(text).then(() => {
           setCopied(true);
@@ -53,7 +52,7 @@ function CopyButton({ text }: { text: string }) {
       }
     >
       {copied ? "Copied" : "Copy link"}
-    </button>
+    </Button>
   );
 }
 
@@ -128,12 +127,12 @@ export function MembersPage({
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       {error ? <ErrorNote error={error} /> : null}
-      {saved ? <p className="aw-callout text-[15px]!">{saved}</p> : null}
+      {saved ? <p className="aw-callout text-read">{saved}</p> : null}
 
       {section === "workspace" ? (
         <>
       <section className="flex flex-col gap-3">
-        <label className="aw-label mb-0!" htmlFor="ws-name">
+        <label className="aw-label mb-0" htmlFor="ws-name">
           Workspace name
         </label>
         {isAdmin ? (
@@ -149,19 +148,19 @@ export function MembersPage({
             }}
           >
             <input id="ws-name" value={name} onChange={(e) => setName(e.target.value)} className="aw-input" required />
-            <button type="submit" className="aw-btn aw-btn--secondary" disabled={name.trim() === ws.name}>
+            <Button type="submit" variant="secondary" disabled={name.trim() === ws.name}>
               Save
-            </button>
+            </Button>
           </form>
         ) : (
-          <p id="ws-name" className="text-[16px] text-ink">
+          <p id="ws-name" className="text-read text-ink">
             {ws.name}
           </p>
         )}
       </section>
 
       <section className="flex flex-col gap-3">
-        <span className="aw-label mb-0!">Workspace picture</span>
+        <span className="aw-label mb-0">Workspace picture</span>
         <div className="flex items-center gap-4">
           <WorkspaceAvatar ws={ws} brandLogo={brandLogo} size={56} />
           {isAdmin ? (
@@ -186,7 +185,7 @@ export function MembersPage({
               {ws.avatar ? (
                 <button
                   type="button"
-                  className="aw-text-link text-[13px]"
+                  className="aw-text-link text-ui"
                   onClick={() =>
                     act(async () => {
                       await setWorkspaceAvatar(sb, ws.id, null);
@@ -221,7 +220,7 @@ export function MembersPage({
         <h2 className="aw-h4">
           Members
           {plan && members ? (
-            <span className="aw-num ml-2 text-[14px] font-normal text-muted">
+            <span className="aw-num ml-2 text-lead font-normal text-muted">
               {members.length + invites.length} of {plan.limits.seats} seats
             </span>
           ) : null}
@@ -267,30 +266,28 @@ export function MembersPage({
                         <span className="aw-tag">{label(m.role)}</span>
                       )}
                     </td>
-                    <td className="text-right whitespace-nowrap">
+                    <td className="text-right">
                       {m.role === "owner" ? null : self ? (
-                        <button
-                          type="button"
-                          className="aw-btn aw-btn--secondary aw-btn--sm"
+                        <Button
+                          variant="secondary" size="sm"
                           onClick={async () => {
-                            if (await askConfirm({ title: `Leave ${ws.name}?`, action: "Leave" })) act(async () => {
+                            if (await askConfirm({ title: `Leave ${ws.name}?`, action: "Leave", about: { icon: "user", kind: "Member", name: "You" } })) act(async () => {
                               await removeMember(sb, ws.id, userId);
                               await onChanged();
                             });
                           }}
                         >
                           Leave workspace
-                        </button>
+                        </Button>
                       ) : isAdmin ? (
-                        <button
-                          type="button"
-                          className="aw-btn aw-btn--secondary aw-btn--sm"
+                        <Button
+                          variant="secondary" size="sm"
                           onClick={async () => {
-                            if (await askConfirm({ title: `Remove ${m.email ?? "this member"}?`, action: "Remove" })) act(() => removeMember(sb, ws.id, m.user_id), "Member removed.");
+                            if (await askConfirm({ title: `Remove ${m.email ?? "this member"}?`, action: "Remove", about: { icon: "user", kind: "Member", name: m.email ?? undefined } })) act(() => removeMember(sb, ws.id, m.user_id), "Member removed.");
                           }}
                         >
                           Remove
-                        </button>
+                        </Button>
                       ) : null}
                     </td>
                   </tr>
@@ -322,16 +319,16 @@ export function MembersPage({
               className="aw-input"
             />
             <Dropdown<Role> label="Role" className="aw-dropdown--field sm:w-40" value={role} onChange={setRole} options={ROLES.filter((r) => r.id !== "owner").map((r) => ({ id: r.id, label: r.label }))} />
-            <button type="submit" className="aw-btn aw-btn--primary">
+            <Button type="submit" variant="primary">
               Create invite
-            </button>
+            </Button>
           </form>
           {made ? (
-            <div className="aw-callout flex flex-col gap-3 text-[15px]!">
+            <div className="aw-callout flex flex-col gap-3 text-read">
               <span>
                 Send this link to {made.email}. They sign in or create an account with that email to join as {label(made.role)}.
               </span>
-              <code className="break-all text-[13px]">{inviteLink(made.token)}</code>
+              <code className="break-all text-ui">{inviteLink(made.token)}</code>
               <div>
                 <CopyButton text={inviteLink(made.token)} />
               </div>
@@ -355,12 +352,11 @@ export function MembersPage({
                       <td>
                         <span className="aw-tag">{label(i.role)}</span>
                       </td>
-                      <td className="text-right whitespace-nowrap">
+                      <td className="text-right">
                         <span className="inline-flex gap-2">
                           <CopyButton text={inviteLink(i.token)} />
-                          <button
-                            type="button"
-                            className="aw-btn aw-btn--secondary aw-btn--sm"
+                          <Button
+                            variant="secondary" size="sm"
                             onClick={() =>
                               act(async () => {
                                 await revokeInvite(sb, i.id);
@@ -369,7 +365,7 @@ export function MembersPage({
                             }
                           >
                             Revoke
-                          </button>
+                          </Button>
                         </span>
                       </td>
                     </tr>
@@ -385,7 +381,7 @@ export function MembersPage({
         <h2 className="aw-h4">Roles</h2>
         <ul className="aw-list aw-list--tight">
           {ROLES.map((r) => (
-            <li key={r.id} className="text-[15px]!">
+            <li key={r.id} className="text-read">
               <strong>{r.label}:</strong> {r.can}
             </li>
           ))}

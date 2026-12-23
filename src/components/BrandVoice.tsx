@@ -1,152 +1,247 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { cleanVoice, MAX_URLS, type BrandVoice, type VoiceRow } from "@/lib/brandVoice";
+import { useEffect, useRef, useState } from "react";
+import { cleanVoice, MAX_URLS, sampleUrls, type BrandVoice, type VoiceRow } from "@/lib/brandVoice";
 import type { RunAuth } from "@/lib/runner";
 import { post } from "./research/shared";
-import { ErrorNote, Thinking } from "./ui";
+import { NavIcon } from "./NavIcon";
+import { Button, ChipsInput, ErrorNote, IconButton, Prop, Thinking } from "./ui";
 import { errorText } from "@/lib/errors";
 
-type Form = { tone: string; sentences: string; use: string; avoid: string; naming: string; reader: string };
-const toForm = (v: BrandVoice): Form => ({ tone: v.tone.join(", "), sentences: v.sentences, use: v.use.join(", "), avoid: v.avoid.join(", "), naming: v.naming, reader: v.reader });
-const FIELDS: { id: keyof Form; label: string; area?: boolean }[] = [
-  { id: "tone", label: "Tone" },
-  { id: "sentences", label: "Sentence length" },
-  { id: "use", label: "Words to use", area: true },
-  { id: "avoid", label: "Words to avoid", area: true },
-  { id: "naming", label: "Brand and product names" },
-  { id: "reader", label: "Target reader" },
-];
+type Status = "" | "saving" | "saved";
+const SAVE_AFTER_MS = 700;
+const empty = (): BrandVoice => cleanVoice({});
+// Drops the scheme and a leading "www.": matches "https://www.momos.com/blog", leaves "momos.com/blog" alone.
+// https://regex101.com/?regex=%5Ehttps%3F%3A%5C%2F%5C%2F(www%5C.)%3F&testString=https%3A%2F%2Fwww.momos.com%2Fblog
+const SCHEME = /^https?:\/\/(www\.)?/;
+// One slash at the very end: matches "momos.com/blog/", not "momos.com/blog".
+// https://regex101.com/?regex=%5C%2F%24&testString=momos.com%2Fblog%2F
+const TRAILING_SLASH = /\/$/;
+const shortUrl = (u: string) => u.replace(SCHEME, "").replace(TRAILING_SLASH, "");
+const STATUS_TEXT: Record<Exclude<Status, "">, string> = { saving: "Saving...", saved: "Saved" };
+/** What the save note says: the save in flight, the last one, or the date it was last saved. */
+const savedNote = (status: Status, updatedAt: string | undefined) => {
+  if (status) return STATUS_TEXT[status];
+  return updatedAt ? `Saved ${new Date(updatedAt).toLocaleDateString()}` : "";
+};
+/** The Distill button's words: busy, first run, or again. */
+const distillLabel = (busy: boolean, hasVoice: boolean) => {
+  if (busy) return "Distilling...";
+  return hasVoice ? "Distill again" : "Distill from samples";
+};
 
-/** Brand › Tone of voice: paste links or text, distill, check the fields, save. */
+/** Brand › Tone of voice, laid out like a Notion page: the voice as properties, the writing samples as the page body. Every change saves itself. */
 export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; brand: { id: string; name: string }; canEdit: boolean }) {
   const [row, setRow] = useState<VoiceRow | null | undefined>(undefined);
   const [setup, setSetup] = useState("");
-  const [urls, setUrls] = useState("");
+  const [voice, setVoice] = useState<BrandVoice>(empty);
+  const [urls, setUrls] = useState<string[]>([]);
   const [text, setText] = useState("");
-  const [form, setForm] = useState<Form | null>(null);
-  const [fresh, setFresh] = useState(false); // the fields came from a distill that isn't saved yet
-  const [busy, setBusy] = useState<"" | "distill" | "save">("");
+  const [link, setLink] = useState("");
+  const [linkError, setLinkError] = useState("");
+  const [distilling, setDistilling] = useState(false);
+  const [status, setStatus] = useState<Status>("");
   const [error, setError] = useState("");
   const [skipped, setSkipped] = useState<{ url: string; error: string }[]>([]);
-  const [saved, setSaved] = useState(false);
+  // Bumped by every edit; the save below waits for a pause in typing, then sends what is there.
+  const [rev, setRev] = useState(0);
+  const distilled = useRef(false);
 
   useEffect(() => {
     let live = true;
-    post<{ row: VoiceRow | null; setup?: string }>(auth, "/api/brand-voice", { action: "get", brandId: brand.id })
-      .then((r) => {
+    const load = async () => {
+      try {
+        const r = await post<{ row: VoiceRow | null; setup?: string }>(auth, "/api/brand-voice", { action: "get", brandId: brand.id });
         if (!live) return;
         setRow(r.row);
         setSetup(r.setup ?? "");
-        setUrls(r.row?.sample_urls.join("\n") ?? "");
+        setUrls(r.row?.sample_urls ?? []);
         setText(r.row?.sample_text ?? "");
-        setForm(r.row?.voice ? toForm(cleanVoice(r.row.voice)) : null);
-      })
-      .catch((e) => {
+        setVoice(r.row?.voice ? cleanVoice(r.row.voice) : empty());
+      } catch (e) {
         if (!live) return;
         setRow(null);
         setError(errorText(e));
-      });
+      }
+    };
+    void load();
     return () => {
       live = false;
     };
   }, [auth, brand.id]);
 
+  useEffect(() => {
+    if (!rev || !canEdit) return;
+    const timer = setTimeout(async () => {
+      setStatus("saving");
+      setError("");
+      try {
+        const r = await post<{ row: VoiceRow }>(auth, "/api/brand-voice", { action: "save", brandId: brand.id, urls: urls.join("\n"), text, voice, distilled: distilled.current });
+        distilled.current = false;
+        setRow(r.row);
+        setStatus("saved");
+      } catch (e) {
+        setStatus("");
+        setError(errorText(e));
+      }
+    }, SAVE_AFTER_MS);
+    return () => clearTimeout(timer);
+    // Only an edit (rev) starts a save; the values are read as they are when it runs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rev]);
+
+  const edit = <K extends keyof BrandVoice>(key: K, value: BrandVoice[K]) => {
+    setVoice((v) => ({ ...v, [key]: value }));
+    setRev((n) => n + 1);
+  };
+  const editSamples = (next: { urls?: string[]; text?: string }) => {
+    if (next.urls) setUrls(next.urls);
+    if (next.text !== undefined) setText(next.text);
+    setRev((n) => n + 1);
+  };
+  const addLink = () => {
+    if (!link.trim()) return;
+    const { urls: found, bad } = sampleUrls(`${urls.join("\n")}\n${link}`);
+    setLinkError(bad.length ? "That isn't a web address. Try one like acme.com/blog/post." : "");
+    if (!bad.length) setLink("");
+    if (found.length !== urls.length) editSamples({ urls: found });
+  };
+
   async function distill() {
-    setBusy("distill");
+    setDistilling(true);
     setError("");
     setSkipped([]);
-    setSaved(false);
     try {
-      const r = await post<{ voice: BrandVoice; skipped: { url: string; error: string }[] }>(auth, "/api/brand-voice", { action: "distill", brandId: brand.id, urls, text });
-      setForm(toForm(r.voice));
+      const r = await post<{ voice: BrandVoice; skipped: { url: string; error: string }[] }>(auth, "/api/brand-voice", { action: "distill", brandId: brand.id, urls: urls.join("\n"), text });
+      setVoice(cleanVoice(r.voice));
       setSkipped(r.skipped);
-      setFresh(true);
+      distilled.current = true;
+      setRev((n) => n + 1);
     } catch (e) {
       setError(errorText(e));
     } finally {
-      setBusy("");
-    }
-  }
-  async function save() {
-    if (!form) return;
-    setBusy("save");
-    setError("");
-    try {
-      const r = await post<{ row: VoiceRow }>(auth, "/api/brand-voice", { action: "save", brandId: brand.id, urls, text, voice: form, distilled: fresh });
-      setRow(r.row);
-      setForm(toForm(cleanVoice(r.row.voice)));
-      setFresh(false);
-      setSaved(true);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy("");
+      setDistilling(false);
     }
   }
 
   if (row === undefined) return <Thinking text="Getting the brand voice..." />;
-  const lines = urls.split(/[\s,]+/).filter(Boolean).length;
+  const hasVoice = Boolean(voice.tone.length || voice.reader || voice.sentences || voice.use.length);
+  const noSamples = !urls.length && !text.trim();
+  const off = !canEdit || distilling;
+  const saved = savedNote(status, row?.updated_at);
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+
   return (
-    <section className="flex max-w-2xl flex-col gap-5">
-      <p className="text-[13px] text-muted">How {brand.name} writes. Every article is written from it.</p>
+    <section className="flex max-w-2xl flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <p className="flex-1 text-ui text-muted">How {brand.name} writes. Every article is written from it.</p>
+        {saved ? <span className="text-note text-muted">{saved}</span> : null}
+        {canEdit ? (
+          <Button
+            variant={hasVoice ? "ghost" : "primary"}
+            size="sm"
+            disabled={distilling || Boolean(setup) || noSamples}
+            title={noSamples ? "Add a link or paste some writing first" : undefined}
+            onClick={distill}
+          >
+            {distillLabel(distilling, hasVoice)}
+          </Button>
+        ) : null}
+      </div>
       {setup ? <div className="aw-callout">{setup}</div> : null}
       {error ? <ErrorNote error={error} /> : null}
+      {distilling ? <Thinking text="Reading your pages..." /> : null}
 
-      <div className="aw-frame flex flex-col gap-4 p-5">
-        <label className="flex flex-col gap-1.5">
-          <span className="flex items-center justify-between">
-            <span className="aw-label">Writing samples (links)</span>
-            <span className="aw-num text-[11px] text-muted">
-              {lines} / {MAX_URLS}
+      <div className="aw-props-list">
+        <Prop name="Tone" icon="voice" top>
+          <ChipsInput label="Add a tone word" values={voice.tone} max={5} maxLength={24} disabled={off} onChange={(v) => edit("tone", v)} />
+        </Prop>
+        <Prop name="Sentence length" icon="lines" top>
+          <textarea className="aw-prop__text aw-bare" rows={1} placeholder="Empty" maxLength={200} disabled={off} aria-label="Sentence length" value={voice.sentences} onChange={(e) => edit("sentences", e.target.value)} />
+        </Prop>
+        <Prop name="Words to use" icon="tick" top>
+          <ChipsInput label="Add a word to use" values={voice.use} max={20} disabled={off} onChange={(v) => edit("use", v)} />
+        </Prop>
+        <Prop name="Words to avoid" icon="x" top>
+          <ChipsInput label="Add a word to avoid" values={voice.avoid} max={20} disabled={off} onChange={(v) => edit("avoid", v)} />
+        </Prop>
+        <Prop name="Brand names" icon="tag" top>
+          <textarea className="aw-prop__text aw-bare" rows={1} placeholder="Empty" maxLength={300} disabled={off} aria-label="Brand and product names" value={voice.naming} onChange={(e) => edit("naming", e.target.value)} />
+        </Prop>
+        <Prop name="Target reader" icon="user" top>
+          <textarea className="aw-prop__text aw-bare" rows={1} placeholder="Empty" maxLength={300} disabled={off} aria-label="Target reader" value={voice.reader} onChange={(e) => edit("reader", e.target.value)} />
+        </Prop>
+      </div>
+
+      <div className="flex items-baseline justify-between">
+        <h3 className="flex items-center gap-2 aw-h4">
+          <NavIcon name="doc" />
+          Writing samples
+        </h3>
+        <span className="aw-num text-note text-muted">
+          {urls.length} / {MAX_URLS} links
+        </span>
+      </div>
+      <div className="flex flex-col">
+        {urls.map((u) => (
+          <div key={u} className="aw-prop">
+            <span className="aw-prop__value flex-1">
+              <span className="text-muted">
+                <NavIcon name="sources" />
+              </span>
+              <a className="aw-text-link truncate" href={u} target="_blank" rel="noopener noreferrer">
+                {shortUrl(u)}
+              </a>
             </span>
-          </span>
-          <textarea value={urls} disabled={!canEdit} onChange={(e) => setUrls(e.target.value)} rows={4} placeholder={`https://${brand.name.toLowerCase().replace(/[^a-z0-9]+/g, "")}.com/blog/...`} className="aw-textarea text-[13px]!" />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="aw-label">Writing samples (text)</span>
-          <textarea value={text} disabled={!canEdit} onChange={(e) => setText(e.target.value)} rows={5} className="aw-textarea text-[13px]!" />
-        </label>
+            {canEdit ? (
+              <IconButton size="xs" label={`Remove ${shortUrl(u)}`} disabled={off} onClick={() => editSamples({ urls: urls.filter((x) => x !== u) })}>
+                ×
+              </IconButton>
+            ) : null}
+          </div>
+        ))}
+        {canEdit && urls.length < MAX_URLS ? (
+          <div className="aw-prop">
+            <input
+              className="aw-prop__text aw-bare"
+              placeholder={`Add a link to a page ${brand.name} wrote, then press Enter`}
+              aria-label="Add a link"
+              value={link}
+              disabled={off}
+              onChange={(e) => setLink(e.target.value)}
+              onBlur={addLink}
+              onKeyDown={(e) => e.key === "Enter" && addLink()}
+            />
+          </div>
+        ) : null}
+        {linkError ? <p className="text-note text-neg">{linkError}</p> : null}
         {skipped.length ? (
-          <ul className="flex flex-col gap-1 text-[12px] text-muted">
+          <ul className="flex flex-col gap-1 pt-1 text-note text-muted">
             {skipped.map((s) => (
               <li key={s.url}>
-                Skipped {s.url}: {errorText(s.error)}
+                Skipped {shortUrl(s.url)}: {errorText(s.error)}
               </li>
             ))}
           </ul>
         ) : null}
-        {canEdit ? (
-          <button type="button" className={`aw-btn ${form ? "aw-btn--secondary" : "aw-btn--primary"} aw-btn--sm self-start`} disabled={Boolean(busy) || Boolean(setup) || (!urls.trim() && !text.trim())} onClick={distill}>
-            {busy === "distill" ? "Distilling..." : form ? "Distill again" : "Distill"}
-          </button>
-        ) : null}
       </div>
-
-      {busy === "distill" ? <Thinking text="Reading your pages..." /> : null}
-
-      {form ? (
-        <div className="aw-frame flex flex-col gap-4 p-5">
-          {FIELDS.map((f) => (
-            <label key={f.id} className="flex flex-col gap-1.5">
-              <span className="aw-label">{f.label}</span>
-              {f.area ? (
-                <textarea value={form[f.id]} disabled={!canEdit} onChange={(e) => setForm({ ...form, [f.id]: e.target.value })} rows={2} className="aw-textarea text-[13px]!" />
-              ) : (
-                <input value={form[f.id]} disabled={!canEdit} onChange={(e) => setForm({ ...form, [f.id]: e.target.value })} className="aw-input py-2! text-[14px]!" />
-              )}
-            </label>
-          ))}
-          {canEdit ? (
-            <span className="flex items-center gap-3">
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={Boolean(busy)} onClick={save}>
-                {busy === "save" ? "Saving..." : "Save"}
-              </button>
-              {saved ? <span className="text-[12px] text-muted">Saved</span> : fresh ? <span className="text-[12px] text-muted">Not saved</span> : row?.updated_at ? <span className="text-[12px] text-muted">Saved {new Date(row.updated_at).toLocaleDateString()}</span> : null}
-            </span>
-          ) : null}
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <label htmlFor="voice-sample-text" className="aw-label">
+            Pasted text
+          </label>
+          {words ? <span className="aw-num text-note text-muted">{words === 1 ? "1 word" : `${words.toLocaleString()} words`}</span> : null}
         </div>
-      ) : null}
+        <p className="text-note text-muted">A few paragraphs {brand.name} wrote, for writing that isn&apos;t on a public page. Zippie reads it with the links above to learn the voice.</p>
+        <textarea
+          id="voice-sample-text"
+          className="aw-prop__text aw-prop__text--body aw-bare max-h-72 overflow-y-auto rounded-aw-lg bg-surface-2 px-4 py-3"
+          placeholder={canEdit ? "Paste a few paragraphs here" : "No pasted text yet."}
+          value={text}
+          disabled={off}
+          onChange={(e) => editSamples({ text: e.target.value })}
+        />
+      </div>
     </section>
   );
 }

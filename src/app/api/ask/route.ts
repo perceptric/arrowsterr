@@ -1,8 +1,12 @@
 import { answer, skillsOf, type AskEvent } from "@/lib/ask";
+import { chatFiles, fileProblem, type ChatFile } from "@/lib/chatFiles";
+import { readPdf } from "@/lib/pdfText";
 import type { Proposal } from "@/lib/zippieTools";
 import type { WriterCard } from "@/lib/contentPicks";
 import { pieceStatus } from "@/lib/zippieWriter";
 import { kindOf } from "@/lib/writingChats";
+import { askClaude } from "@/lib/claude";
+import { cleanTitle, firstLine, titlePrompt } from "@/lib/chatTitle";
 import { before103, chatsOfItem, insertThread, writingPieces, writingProject, writingProjectId } from "@/lib/writingChatsServer";
 import { take } from "@/lib/entitlements";
 import { meteredRoute, streamed } from "@/lib/meter";
@@ -46,7 +50,13 @@ async function handle(request: Request) {
 
   if (body.action === "threads") {
     const list = (cols: string) => db.from("ask_threads").select(cols).eq("workspace_id", ws).order("updated_at", { ascending: false }).limit(100);
-    let { data, error } = await list("id, title, created_by, updated_at, project_id, kind");
+    let { data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at, task_id");
+    // Before 113_zippie_tasks.sql there are no scheduled tasks.
+    if (error && /task_id/.test(error.message)) ({ data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at"));
+    // Before 110_chat_pins.sql there is no pin or archive yet.
+    // Before migration 110 has run. Matches "column ask_threads.pinned_at does not exist"; rejects "permission denied".
+    // https://regex101.com/?regex=pinned_at%7Carchived_at
+    if (error && /pinned_at|archived_at/.test(error.message)) ({ data, error } = await list("id, title, created_by, updated_at, project_id, kind"));
     if (before103(error)) ({ data, error } = await list("id, title, created_by, updated_at, project_id"));
     if (missing(error)) return Response.json({ threads: [], setup: NOT_READY });
     if (error) return errorResponse(error, "api/ask");
@@ -106,6 +116,8 @@ async function handle(request: Request) {
         }
         continue;
       }
+      // Zippie's own notes to itself (a cut reply, an empty one) are saved with no words: they stay out of sight.
+      if (m.role === "user" && !m.text) continue;
       const used = blocks.find((b) => b.type === "tool_use" && b.name === "use_skill") as (Block & { input?: { key?: string } }) | undefined;
       messages.push({ id: m.id, role: m.role, text: m.text, tools: blocks.filter((b) => b.type === "tool_use" && b.name !== "use_skill").map((b) => b.name ?? ""), cards: [], skill: used ? titleOf(used.input?.key) : undefined, created_at: m.created_at });
     }
@@ -113,6 +125,8 @@ async function handle(request: Request) {
     const shown: Out[] = [];
     for (const m of messages) {
       const prev = shown[shown.length - 1];
+      // A message sent again after a failed try (saved before Try again stopped saving it twice) shows once.
+      if (prev && prev.role === "user" && m.role === "user" && prev.text === m.text && !m.tools.length && !m.cards.length) continue;
       if (prev && prev.role === "assistant" && m.role === "assistant") {
         prev.text = [prev.text, m.text].filter(Boolean).join("\n\n");
         prev.tools.push(...m.tools);
@@ -123,7 +137,7 @@ async function handle(request: Request) {
     return Response.json({ thread: t, messages: shown.filter((m) => m.text || m.tools.length || m.cards.length) });
   }
 
-  if (body.action === "rename" || body.action === "delete" || body.action === "move") {
+  if (body.action === "rename" || body.action === "delete" || body.action === "move" || body.action === "pin" || body.action === "archive") {
     const t = await threadOf(body.threadId);
     if (!t) return err("Chat not found.", 404);
     if (t.created_by !== userId && !(await isEditor(auth.sb, ws))) return err("Only the person who started this chat can change it.", 403);
@@ -133,12 +147,15 @@ async function handle(request: Request) {
       if (!p) return err("Project not found.", 404);
       projectId = p.id;
     }
-    const q =
-      body.action === "delete"
-        ? db.from("ask_threads").delete()
-        : body.action === "move"
-          ? db.from("ask_threads").update({ project_id: projectId })
-          : db.from("ask_threads").update({ title: str(body.title, 80) || "New chat" });
+    const at = body.on ? new Date().toISOString() : null;
+    const change: Record<string, Record<string, unknown>> = {
+      move: { project_id: projectId },
+      rename: { title: str(body.title, 80) || "New chat" },
+      // A pin and an archive leave updated_at alone, so the chat keeps its place by day.
+      pin: { pinned_at: at },
+      archive: { archived_at: at, ...(at ? { pinned_at: null } : {}) },
+    };
+    const q = body.action === "delete" ? db.from("ask_threads").delete() : db.from("ask_threads").update(change[body.action]);
     const { error } = await q.eq("id", t.id);
     if (error) return errorResponse(error, "api/ask");
     return Response.json({ ok: true });
@@ -147,13 +164,21 @@ async function handle(request: Request) {
   if (body.action === "send") {
     const message = str(body.message, 4000);
     if (!message) return err("Type a message.");
+    let files: ChatFile[] = [];
+    try {
+      files = await chatFiles(body.files, readPdf);
+    } catch (e) {
+      return fileProblem(e) ?? errorResponse(e, "api/ask files");
+    }
     if (!process.env.ANTHROPIC_API_KEY) return err("Add ANTHROPIC_API_KEY to the server's settings to use Zippie.", 500);
     let thread = body.threadId ? await threadOf(body.threadId) : null;
     if (body.threadId && !thread) return err("Chat not found.", 404);
     const took = await take(ws, "tasks", TASK_COST.ai, { refundIfFree: false });
     if (!took.ok) return took.response;
+    // A new chat starts with its first line as its name; Haiku names it while the reply streams (chatTitle.ts).
+    let named: string | null = null;
     if (!thread) {
-      const title = message.replace(/\s+/g, " ").slice(0, 60) + (message.length > 60 ? "…" : "");
+      const title = firstLine(message);
       let projectId: string | null = null;
       if (body.projectId) {
         const { data: p } = await db.from("ask_projects").select("id").eq("id", str(body.projectId, 60)).eq("workspace_id", ws).maybeSingle();
@@ -166,11 +191,13 @@ async function handle(request: Request) {
       if (missing(error)) return err(NOT_READY, 500);
       if (error || !data) return errorResponse(error ?? new Error("Could not start a chat."), "api/ask");
       thread = data;
+      // Writing chats keep the names the Writer and Autopilot give them (writingChats.ts).
+      if (!kind) named = title;
     }
     const canEdit = await isEditor(auth.sb, ws);
     const out = new TransformStream<string, string>();
     const writer = out.writable.getWriter();
-    const line = (x: AskEvent | { type: "thread"; id: string; title: string; projectId: string | null }) => void writer.write(JSON.stringify(x) + "\n").catch(() => {});
+    const line = (x: AskEvent | { type: "thread"; id: string; title: string; projectId: string | null } | { type: "title"; id: string; title: string }) => void writer.write(JSON.stringify(x) + "\n").catch(() => {});
     line({ type: "thread", id: thread.id, title: thread.title, projectId: thread.project_id });
     if (thread.project_id) void db.from("ask_projects").update({ updated_at: new Date().toISOString() }).eq("id", thread.project_id);
     const w = body.where && typeof body.where === "object" ? body.where : null;
@@ -184,12 +211,17 @@ async function handle(request: Request) {
           title: str(w.title, 200) || null,
         }
       : null;
-    const work = answer({ db, ws, userId, canEdit, threadId: thread.id, projectId: thread.project_id, where }, message, line, str(body.skill, 120) || null)
+    const naming = named ? nameChat(db, thread.id, message, named, line) : Promise.resolve();
+    const work = answer({ db, ws, userId, canEdit, threadId: thread.id, projectId: thread.project_id, where }, message, line, str(body.skill, 120) || null, files, body.retry === true && Boolean(body.threadId))
       .then(() => true)
       .catch((e) => {
         const r = report(e, "api/ask");
         line({ type: "error", error: r.error, ref: r.ref });
         return false;
+      })
+      .then(async (ok) => {
+        await naming;
+        return ok;
       })
       .finally(() => writer.close().catch(() => {}));
     const headers = { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" };
@@ -197,6 +229,26 @@ async function handle(request: Request) {
   }
 
   return err("Unknown action.");
+}
+
+/** Haiku's model for chat names. */
+const TITLE_MODEL = "claude-haiku-5-5";
+const TITLE_TOKENS = 40;
+
+/**
+ * Name a new chat from its first message, the way Claude does, and tell the browser. The name only replaces the first
+ * line it started with, so a rename that lands first stays. A failed call keeps the first line.
+ */
+async function nameChat(db: NonNullable<ReturnType<typeof adminClient>>, id: string, message: string, first: string, line: (x: { type: "title"; id: string; title: string }) => void) {
+  try {
+    const { text } = await askClaude(titlePrompt(message), { model: TITLE_MODEL, maxTokens: TITLE_TOKENS, effort: "low" });
+    const title = cleanTitle(text);
+    if (!title || title === first) return;
+    const { error } = await db.from("ask_threads").update({ title }).eq("id", id).eq("title", first);
+    if (!error) line({ type: "title", id, title });
+  } catch {
+    /* the chat keeps its first line */
+  }
 }
 
 export const POST = meteredRoute("Zippie", handle);

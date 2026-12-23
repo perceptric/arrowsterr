@@ -15,6 +15,7 @@ import { cmsScheduleKey, publishPlan } from "@/lib/cmsSchedule";
 import { signState, stateReady } from "@/lib/google";
 import { webflowAuthUrl, webflowReady } from "@/lib/webflowAuth";
 import { freshConfig, oauthReady, oauthUrl } from "@/lib/cmsTokens";
+import { openConfig, sealConfig } from "@/lib/cmsSecrets";
 import { shopDomain } from "@/lib/cmsOauth";
 import { errorResponse, report } from "@/lib/errorsServer";
 import { NOT_READY } from "@/lib/errors";
@@ -140,7 +141,7 @@ export async function POST(request: Request) {
       return errorResponse(e, "api/cms", { status: 400, hint: `${spec.label} didn't accept these details. Check them.` });
     }
     const name = str(body.name, 80) || config.siteUrl || config.shop || spec.label;
-    const { data, error } = await db.from("cms_connections").insert({ workspace_id: ws, brand_id: brandId, kind: spec.id, name, config }).select(COLS).single();
+    const { data, error } = await db.from("cms_connections").insert({ workspace_id: ws, brand_id: brandId, kind: spec.id, name, config: sealConfig(config) }).select(COLS).single();
     if (noBrandCol(error)) return err(NOT_READY, 500);
     if (missing(error)) return err(NOT_READY, 500);
     if (error) return errorResponse(error, "api/cms");
@@ -186,7 +187,7 @@ export async function POST(request: Request) {
     if (!ids.length) return none;
     const { data, error } = await db.from("doc_publications").select(PUB_COLS).eq("doc_id", docId).in("connection_id", ids);
     if (error) throw error;
-    return { pubs: (data ?? []) as Pub[], conns: new Map((conns ?? []).map((c) => [c.id as string, c.config as Record<string, string>])) };
+    return { pubs: (data ?? []) as Pub[], conns: new Map((conns ?? []).map((c) => [c.id as string, openConfig(c.config)])) };
   };
 
   if (body.action === "publish_info") {
@@ -220,7 +221,7 @@ export async function POST(request: Request) {
   if (body.action === "wp_plugin") {
     const { data: conn } = await db.from("cms_connections").select("id, kind, config").eq("id", str(body.connectionId, 60)).eq("workspace_id", ws).maybeSingle();
     if (!conn || conn.kind !== "wordpress") return err("Site not found.", 404);
-    const status = await wpClient(conn.config as Record<string, string>)
+    const status = await wpClient(openConfig(conn.config))
       .req("GET", "/arrowsterr/v1/status")
       .catch(() => ({ status: 0, data: {} }));
     const version = status.status === 200 ? String((status.data as { version?: string }).version ?? "") : "";
@@ -230,8 +231,8 @@ export async function POST(request: Request) {
   if (body.action === "wp_site") {
     const s = await brandSite(body.docId, body.connectionId);
     if (!s || s.conn.kind !== "wordpress") return err("Site not found.", 404);
-    const wp = wpClient(s.conn.config as Record<string, string>);
     try {
+      const wp = wpClient(openConfig(s.conn.config));
       const status = await wp.req("GET", "/arrowsterr/v1/status").catch(() => ({ status: 0, data: {} }));
       const cats = await wp.req("GET", "/wp/v2/categories?per_page=100&orderby=name&_fields=id,name,parent");
       if (cats.status === 401 || cats.status === 403) return err("WordPress refused the sign-in. Check the site's username and application password in Settings → Brand.", 502);
@@ -408,7 +409,7 @@ async function publishWordPress(
     schema: input.schema,
   };
   try {
-    const { pub, warnings } = await publishToWp(wpClient(conn.config), pubStore(db), { workspaceId: ws, docId: doc.id, connectionId: conn.id, title: input.title, html: input.html, mode, scheduleAt, options, asNew: Boolean(body.asNew) });
+    const { pub, warnings } = await publishToWp(wpClient(openConfig(conn.config)), pubStore(db), { workspaceId: ws, docId: doc.id, connectionId: conn.id, title: input.title, html: input.html, mode, scheduleAt, options, asNew: Boolean(body.asNew) });
     await mirrorMeta(db, doc.id, { title: input.title, slug: options.slug, description: input.description, image: input.image, schema: input.schema }).catch((e) => console.error("Publish meta failed:", e instanceof Error ? e.message : e));
     const live = pub.remote_status === "publish";
     if (live && doc.calendar_item_id) await sb.from("calendar_items").update({ status: "published", ...(pub.url ? { url: pub.url } : {}) }).eq("id", doc.calendar_item_id);

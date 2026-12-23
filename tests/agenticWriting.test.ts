@@ -76,9 +76,10 @@ test("review findings are kept only for lines that exist, once each", () => {
 });
 
 test("the writing skills and the house rules go into the style system prompt", () => {
-  for (const key of ["humanizer", "antiAi", "enforcer", "claims", "proofread"] as const) assert.ok(SKILL_TEXT[key].length > 200, key);
+  for (const key of ["humanizer", "humanizeWriting", "antiAi", "enforcer", "claims", "proofCheck", "proofread", "copyEdit", "answerReady"] as const) assert.ok(SKILL_TEXT[key].length > 200, key);
   assert.match(STYLE_SYSTEM, /Method 1: Humanizer/);
-  assert.match(STYLE_SYSTEM, /Method 2: Anti-AI writing/);
+  assert.match(STYLE_SYSTEM, /Method 2: Humanize writing/);
+  assert.match(STYLE_SYSTEM, /Method 3: Anti-AI writing/);
   assert.ok(STYLE_SYSTEM.includes(rulesText()));
   assert.equal(HOUSE_RULES.length, new Set(HOUSE_RULES.map((r) => r.id)).size);
   assert.ok(!/[—–]/.test(DEFAULT_SAMPLE), "the default sample has no dashes");

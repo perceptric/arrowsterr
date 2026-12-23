@@ -22,13 +22,13 @@ export function CompetitorsDoc({ r }: { r: CompetitorsSnapshot }) {
   const logoOf = (x: CompetitorsSnapshot["rows"][number]) => (x.isYou && r.brand.logo ? r.brand.logo : favicon(x.domain || guess(x.name)));
 
   return (
-    <article className="mx-auto flex max-w-6xl flex-col gap-6 bg-white p-8 print:max-w-none print:p-0">
+    <article className="mx-auto flex max-w-6xl flex-col gap-6 bg-paper p-8 print:max-w-none print:p-0">
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-rule pb-4">
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- a remote logo on a static report */}
           {r.brand.logo ? <img src={r.brand.logo} alt="" width={36} height={36} className="h-9 w-9 object-contain" /> : null}
           <div className="flex flex-col">
-            <h1 className="text-[24px] font-medium text-ink">{r.brand.name}: competitors</h1>
+            <h1 className="text-title text-ink">{r.brand.name}: competitors</h1>
             <span className="aw-small">
               {r.brand.domain} · last {r.days} days · as of {new Date(r.at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
             </span>
@@ -68,7 +68,7 @@ export function CompetitorsDoc({ r }: { r: CompetitorsSnapshot }) {
                   {best === x.name ? <span aria-label="Best brand">👑</span> : null}
                   <BrandLogo src={logoOf(x)} name={x.name} size={20} />
                   {x.name}
-                  {x.isYou ? <span className="aw-badge">You</span> : null}
+                  {x.isYou ? <span className="aw-tag aw-tag--brand">You</span> : null}
                 </span>
               </td>
               <td className="aw-num">{pct(x.visibility)}</td>

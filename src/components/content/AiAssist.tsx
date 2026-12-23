@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { errorText } from "@/lib/errors";
 import type { RunAuth } from "@/lib/runner";
 import { post } from "../research/shared";
-import { ErrorNote, toast } from "../ui";
+import { Button, ErrorNote, toast } from "../ui";
 
 // The AI actions on an article's paragraphs: Rewrite, Expand and Shorten the selected paragraphs, or work one of the
 // brief's terms into the paragraph at the cursor (the Score panel's Terms). The AI's suggestion shows under the text,
@@ -186,39 +186,39 @@ export function AssistCard({ editor, canvas, assist }: { editor: Editor; canvas:
   if (!state || top === null) return null;
   const label = LABEL[state.ask.kind](state.ask.term ?? "");
   return (
-    <div ref={card} role="dialog" aria-label={`AI suggestion: ${label}`} className="absolute right-6 left-6 z-30 mx-auto flex max-w-[760px] flex-col gap-3 rounded-aw-lg border border-rule bg-white p-4 shadow-aw-lg sm:right-14 sm:left-14" style={{ top }}>
-      <span className="text-[12px] font-medium text-muted">{label}</span>
+    <div ref={card} role="dialog" aria-label={`AI suggestion: ${label}`} className="absolute right-6 left-6 z-30 mx-auto flex max-w-[760px] flex-col gap-3 rounded-aw-lg border border-rule bg-paper p-4 shadow-aw-lg sm:right-14 sm:left-14" style={{ top }}>
+      <span className="text-note font-medium text-muted">{label}</span>
       {state.status === "loading" ? (
-        <span className="flex items-center gap-2 text-[13px] text-muted" role="status">
+        <span className="flex items-center gap-2 text-ui text-muted" role="status">
           <span className="aw-spin" aria-hidden="true" />
           Writing a suggestion
         </span>
       ) : null}
-      {state.status === "error" ? <ErrorNote error={state.error} className="text-[13px]" /> : null}
+      {state.status === "error" ? <ErrorNote error={state.error} className="text-ui" /> : null}
       {state.status === "ready" ? (
         <>
-          <div className="flex flex-col gap-2 text-[15px] leading-relaxed whitespace-pre-line text-ink">
+          <div className="flex flex-col gap-2 text-read leading-relaxed whitespace-pre-line text-ink">
             {previewOf(state.html).map((p, i) => (
               <p key={i}>{p}</p>
             ))}
           </div>
-          {state.note ? <span className="text-[12px] text-muted">{state.note}</span> : null}
+          {state.note ? <span className="text-note text-muted">{state.note}</span> : null}
         </>
       ) : null}
       <span className="flex flex-wrap items-center gap-2">
         {state.status === "ready" ? (
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={assist.replace}>
+          <Button variant="secondary" size="sm" onClick={assist.replace}>
             Replace
-          </button>
+          </Button>
         ) : null}
         {state.status === "loading" ? null : (
-          <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={assist.again}>
+          <Button variant="ghost" size="sm" onClick={assist.again}>
             Try again
-          </button>
+          </Button>
         )}
-        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={assist.discard}>
+        <Button variant="ghost" size="sm" onClick={assist.discard}>
           {state.status === "loading" ? "Cancel" : "Discard"}
-        </button>
+        </Button>
       </span>
     </div>
   );

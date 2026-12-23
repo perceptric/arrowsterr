@@ -3,11 +3,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { allowed } from "@/lib/cronAuth";
 import { claim, enqueue, prune, queueReady, retry, type Job, type WebJobKind } from "@/lib/jobs";
 import { metered } from "@/lib/meter";
+import { sealOldSites } from "@/lib/cmsSecrets";
 import { sendNudges } from "@/lib/nudges";
 import { sendWeekly } from "@/lib/notify";
 import { adminClient } from "@/lib/serverAuth";
 import { reportSend } from "@/lib/scheduleServer";
 import { closeStaleRuns } from "@/lib/visuals/server";
+import { zippieTask } from "@/lib/zippieTasksServer";
 import { apply, article_research, brief, check, clean_brands, link_check, perception, perception_probe, plan, play, rollup, schedule, writer_brief, writer_draft, wp_publish, cms_publish, shop_detect, shop_catalog_sync, shop_match, shop_lookup, shop_runs_post, shop_runs_collect, analytics_sync, draft_sync, agent_run } from "@/lib/worker/handlers";
 import { errorResponse } from "@/lib/errorsServer";
 import { rawText } from "@/lib/errors";
@@ -18,8 +20,8 @@ import { NOT_READY } from "@/lib/errors";
 
 export const maxDuration = 300;
 
-const HANDLERS: Record<WebJobKind, (db: SupabaseClient, job: Job) => Promise<void>> = { schedule, check, brief, plan, rollup, play, apply, report_send: reportSend, article_research, writer_brief, writer_draft, wp_publish, cms_publish, clean_brands, perception, perception_probe, link_check, shop_detect, shop_catalog_sync, shop_match, shop_lookup, shop_runs_post, shop_runs_collect, analytics_sync, draft_sync, agent_run };
-const ACTION: Record<WebJobKind, string> = { schedule: "daily check", check: "daily check", brief: "content brief", plan: "content plan", rollup: "daily numbers", play: "ask arrowsterr", apply: "ask arrowsterr apply", report_send: "scheduled report", article_research: "article research", writer_brief: "writer brief", writer_draft: "writer draft", wp_publish: "publish to wordpress", cms_publish: "scheduled publish", clean_brands: "brand check", perception: "perception", perception_probe: "perception questions", link_check: "link check", shop_detect: "ai shopping check", shop_catalog_sync: "catalog sync", shop_match: "product matching", shop_lookup: "google product lookup", shop_runs_post: "shopping runs", shop_runs_collect: "shopping answers", analytics_sync: "analytics sync", draft_sync: "drafts folder sync", agent_run: "add visuals" };
+const HANDLERS: Record<WebJobKind, (db: SupabaseClient, job: Job) => Promise<void>> = { schedule, check, brief, plan, rollup, play, apply, report_send: reportSend, article_research, writer_brief, writer_draft, wp_publish, cms_publish, clean_brands, perception, perception_probe, link_check, shop_detect, shop_catalog_sync, shop_match, shop_lookup, shop_runs_post, shop_runs_collect, analytics_sync, draft_sync, agent_run, zippie_task: zippieTask };
+const ACTION: Record<WebJobKind, string> = { schedule: "daily check", check: "daily check", brief: "content brief", plan: "content plan", rollup: "daily numbers", play: "ask arrowsterr", apply: "ask arrowsterr apply", report_send: "scheduled report", article_research: "article research", writer_brief: "writer brief", writer_draft: "writer draft", wp_publish: "publish to wordpress", cms_publish: "scheduled publish", clean_brands: "brand check", perception: "perception", perception_probe: "perception questions", link_check: "link check", shop_detect: "ai shopping check", shop_catalog_sync: "catalog sync", shop_match: "product matching", shop_lookup: "google product lookup", shop_runs_post: "shopping runs", shop_runs_collect: "shopping answers", analytics_sync: "analytics sync", draft_sync: "drafts folder sync", agent_run: "add visuals", zippie_task: "zippie scheduled task" };
 const WORKER = `web-${randomUUID().slice(0, 8)}`;
 const KINDS = Object.keys(HANDLERS) as WebJobKind[];
 const CONCURRENCY = Math.max(1, Number(process.env.WORKER_CONCURRENCY) || 8);
@@ -43,8 +45,9 @@ export async function POST(request: Request) {
     const window = Math.floor(Date.now() / 600_000);
     await enqueue("schedule", {}, { key: `schedule:${window}`, maxAttempts: 2 });
     if (window % 36 === 0) await prune();
-    // About once an hour: emails for tasks running low and trials ending, and visuals runs that lost their job.
+    // About once an hour: emails for tasks running low and trials ending, site keys saved before they were encrypted, and visuals runs that lost their job.
     if (window % 6 === 0) {
+      await sealOldSites(db).catch((e) => console.error("Encrypting saved site keys failed:", e instanceof Error ? e.message : e));
       await sendNudges(db).catch((e) => console.error("Nudges failed:", e instanceof Error ? e.message : e));
       await sendWeekly(db).catch((e) => console.error("Weekly emails failed:", e instanceof Error ? e.message : e));
       await closeStaleRuns(db).catch((e) => console.error("Closing stale visuals runs failed:", e instanceof Error ? e.message : e));

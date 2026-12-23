@@ -5,12 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { BrandLogo } from "./BrandLogo";
-import { EmptyScreen } from "./Drawing";
+import { EmptyScreen } from "./Figure";
 import { Dropdown } from "./Pickers";
 import { Ga4Report } from "./analytics/Ga4Report";
 import { ga4Properties, GA4_LOGO, GSC_LOGO, propertyName, type Call, type Status } from "./analytics/google";
 import { GscReport } from "./analytics/GscReport";
-import { ErrorNote, favicon, Seg, Thinking } from "./ui";
+import { Button, ErrorNote, favicon, Seg, Thinking } from "./ui";
 import { errorText, httpError } from "@/lib/errors";
 
 // Visibility › Analytics: Search Console and Google Analytics 4 inside Arrowsterr, each as its own report read live
@@ -97,7 +97,7 @@ export function AnalyticsPage({ view, auth, sb, canEdit }: { view: View; auth: R
 
   const title = (
     <>
-      <h1 className="aw-h2 mb-0!">Analytics</h1>
+      <h1 className="aw-h2 mb-0">Analytics</h1>
       {picked && !setup ? (
         <Seg
           label="Report"
@@ -181,7 +181,7 @@ function Setup({ status, canEdit, call, brandName, onDone, onClose }: { status: 
   if (!signedIn)
     return (
       <EmptyScreen
-        drawing="chart"
+        figure="terrain"
         title="Google data"
         action={
           <div className="flex flex-col items-center gap-5">
@@ -200,10 +200,10 @@ function Setup({ status, canEdit, call, brandName, onDone, onClose }: { status: 
             ) : !status.ready ? (
               <p className="aw-small">Google sign-in isn&apos;t set up on this server yet.</p>
             ) : (
-              <button type="button" className="aw-btn aw-btn--primary" onClick={signIn} disabled={busy}>
+              <Button variant="primary" onClick={signIn} disabled={busy}>
                 <BrandLogo src={GOOGLE_LOGO} name="Google" size={16} />
                 {busy ? "Opening Google..." : status.connected ? "Sign in again to add Search Console" : "Continue with Google"}
-              </button>
+              </Button>
             )}
             {error ? <ErrorNote error={error} /> : null}
           </div>
@@ -215,18 +215,18 @@ function Setup({ status, canEdit, call, brandName, onDone, onClose }: { status: 
 
   return (
     <EmptyScreen
-      drawing="chart"
+      figure="terrain"
       title="Google properties"
       action={
         <div className="flex w-full max-w-[560px] flex-col gap-3 text-left">
           <div className="aw-an-account">
             <BrandLogo src={GOOGLE_LOGO} name="Google" size={20} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-medium text-ink">{status.email ?? "Your Google account"}</span>
-              <span className="block text-[12.5px] text-muted">Google account</span>
+              <span className="block truncate text-lead font-medium text-ink">{status.email ?? "Your Google account"}</span>
+              <span className="block text-note text-muted">Google account</span>
             </span>
             {canEdit ? (
-              <button type="button" className="aw-text-link text-[13px]" onClick={signIn} disabled={busy}>
+              <button type="button" className="aw-text-link text-ui" onClick={signIn} disabled={busy}>
                 {busy ? "Opening..." : "Switch"}
               </button>
             ) : null}
@@ -234,9 +234,9 @@ function Setup({ status, canEdit, call, brandName, onDone, onClose }: { status: 
           {canEdit ? <Picks status={status} call={call} onDone={onDone} /> : <p className="aw-small text-center">Ask an editor to pick the site and GA4 property.</p>}
           {error ? <ErrorNote error={error} /> : null}
           {onClose ? (
-            <button type="button" className="aw-btn aw-btn--secondary self-center" onClick={onClose}>
+            <Button variant="secondary" className="self-center" onClick={onClose}>
               Back to the report
-            </button>
+            </Button>
           ) : null}
         </div>
       }
@@ -295,14 +295,14 @@ function Picks({ status, call, onDone }: { status: Status; call: Call; onDone: (
 
   const card = (name: string, logo: string, hint: string, l: Loaded, set: typeof setGsc, none: string, open: string) => (
     <div className="aw-an-pick">
-      <span className="flex items-center gap-2 text-[14px] font-medium text-ink">
+      <span className="flex items-center gap-2 text-lead font-medium text-ink">
         <BrandLogo src={logo} name={name} size={20} />
         {name}
       </span>
       {!l.list ? (
         <span className="aw-small">Loading from Google...</span>
       ) : l.list.length ? (
-        <Dropdown label={name} value={l.pick} onChange={(v) => set({ ...l, pick: v })} className="aw-dropdown--field h-10! w-full" options={[...l.list, SKIP]} />
+        <Dropdown label={name} value={l.pick} onChange={(v) => set({ ...l, pick: v })} className="aw-dropdown--field h-10 w-full" options={[...l.list, SKIP]} />
       ) : (
         <span className="aw-small">
           {l.error ? "Couldn't load this from Google." : none}{" "}
@@ -311,7 +311,7 @@ function Picks({ status, call, onDone }: { status: Status; call: Call; onDone: (
           </a>
         </span>
       )}
-      <span className="text-[12.5px] text-muted">{hint}</span>
+      <span className="text-note text-muted">{hint}</span>
     </div>
   );
 
@@ -325,9 +325,9 @@ function Picks({ status, call, onDone }: { status: Status; call: Call; onDone: (
       {[gsc.error, ga4.error, error].filter(Boolean).map((m) => (
         <ErrorNote key={m} error={m} />
       ))}
-      <button type="button" className="aw-btn aw-btn--primary aw-btn--block" onClick={start} disabled={busy || !loaded || (!gsc.pick && !ga4.pick)}>
+      <Button variant="primary" block onClick={start} disabled={busy || !loaded || (!gsc.pick && !ga4.pick)}>
         {busy ? "Starting..." : "Start syncing"}
-      </button>
+      </Button>
     </>
   );
 }

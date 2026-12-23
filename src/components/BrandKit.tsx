@@ -9,8 +9,9 @@ import { FONTS, fontStack, fontsUrl, type Font } from "@/lib/reportTheme";
 import type { RunAuth } from "@/lib/runner";
 import { Copy } from "./InstallGuide";
 import { Dropdown } from "./Pickers";
-import { EmptyScreen } from "./Drawing";
-import { ErrorNote, Glyph, SkeletonRows, Thinking, type GlyphName } from "./ui";
+import { EmptyScreen } from "./Figure";
+import { LockedNote } from "./Locked";
+import { Button, ErrorNote, Glyph, type GlyphName, SkeletonRows, Thinking } from "./ui";
 import { NOT_READY, errorText, httpError } from "@/lib/errors";
 
 // Brand Kits (docs/reports.md, section 31): the learning animation shown in onboarding and Settings,
@@ -63,8 +64,8 @@ function KitFacts({ kit, domain }: { kit: BrandKit; domain: string }) {
   return (
     <section className="flex flex-col gap-3" aria-label="Findings">
       <div className="flex items-baseline justify-between gap-3 px-1">
-        <h2 className="text-[15px] font-semibold text-ink">Findings</h2>
-        <span className="text-[13px] text-muted">From {domain}</span>
+        <h2 className="text-read font-semibold text-ink">Findings</h2>
+        <span className="text-ui text-muted">From {domain}</span>
       </div>
       <div className="aw-kit__facts">
         <Fact icon="image" title="Logo" note={kit.logo ? (kit.logoOnDark ? "A light logo, shown on dark" : "Found on your site") : "None found, so reports show your name"} i={0} dark={kit.logoOnDark}>
@@ -73,13 +74,13 @@ function KitFacts({ kit, domain }: { kit: BrandKit; domain: string }) {
         <Fact icon="type" title="Heading font" note={fontLine(kit.siteFonts.heading, kit.fonts.heading)} i={1}>
           <span className="flex flex-col items-center leading-none">
             <b style={{ fontFamily: head, fontSize: 52, fontWeight: kit.type.h1.weight, color: c.ink }}>Aa</b>
-            <small className="mt-2 text-[13px]" style={{ fontFamily: head, color: c.text }}>{kit.siteFonts.heading || kit.fonts.heading}</small>
+            <small className="mt-2 text-ui" style={{ fontFamily: head, color: c.text }}>{kit.siteFonts.heading || kit.fonts.heading}</small>
           </span>
         </Fact>
         <Fact icon="type" title="Text font" note={fontLine(kit.siteFonts.body, kit.fonts.body)} i={2}>
           <span className="flex flex-col items-center leading-none">
             <b style={{ fontFamily: body, fontSize: 52, fontWeight: kit.type.body.weight, color: c.ink }}>Aa</b>
-            <small className="mt-2 text-[13px]" style={{ fontFamily: body, color: c.text }}>{kit.siteFonts.body || kit.fonts.body}</small>
+            <small className="mt-2 text-ui" style={{ fontFamily: body, color: c.text }}>{kit.siteFonts.body || kit.fonts.body}</small>
           </span>
         </Fact>
         <Fact icon="size" title="Type sizes" note="Headings shown at half size" wide="two" i={3}>
@@ -116,17 +117,17 @@ function KitFacts({ kit, domain }: { kit: BrandKit; domain: string }) {
           {kit.voice.tone.length ? (
             <span className="flex flex-wrap justify-center gap-1.5">
               {kit.voice.tone.map((t) => (
-                <span key={t} className="aw-tag bg-surface!">
+                <span key={t} className="aw-tag bg-paper">
                   {t}
                 </span>
               ))}
             </span>
           ) : (
-            <span className="text-[13px] text-muted">Not enough text to tell</span>
+            <span className="text-ui text-muted">Not enough text to tell</span>
           )}
         </Fact>
         <Fact icon="footer" title="Report footer" note="The last line of every report" wide="all" i={8}>
-          <span className="flex w-full items-center justify-between gap-3 border-t pt-3 text-[12px]" style={{ borderColor: c.line, color: c.muted, fontFamily: body }}>
+          <span className="flex w-full items-center justify-between gap-3 border-t pt-3 text-note" style={{ borderColor: c.line, color: c.muted, fontFamily: body }}>
             <span className="truncate">{kit.footer || domain}</span>
             <span className="shrink-0">Page 1</span>
           </span>
@@ -164,16 +165,16 @@ export function KitLearn({ auth, website, brandId = null, onDone, onAnother, onS
         <p className="aw-h4">We could not read that site.</p>
         <div className="aw-kit__actions">
           <ErrorNote error={error} />
-          <button type="button" className="aw-btn aw-btn--accent" onClick={() => setTries((n) => n + 1)}>
+          <Button variant="primary" onClick={() => setTries((n) => n + 1)}>
             Try again
-          </button>
+          </Button>
           {onAnother ? (
             <button type="button" className="aw-text-link" onClick={onAnother}>
               Use another website
             </button>
           ) : null}
           {onSkip ? (
-            <button type="button" className="aw-text-link text-muted!" onClick={onSkip}>
+            <button type="button" className="aw-text-link text-muted" onClick={onSkip}>
               Skip for now
             </button>
           ) : null}
@@ -197,7 +198,7 @@ export function KitLearn({ auth, website, brandId = null, onDone, onAnother, onS
     <section className="aw-kit" aria-label="Brand Kit">
       <div className="flex flex-col items-center gap-1 text-center">
         <h1 className="aw-onb__title">Brand Kit</h1>
-        <p className="text-[15px] text-body">{done.saved === false ? NOT_READY : "Every report and article uses this look."}</p>
+        <p className="text-read text-muted">{done.saved === false ? NOT_READY : "Every report and article uses this look."}</p>
       </div>
       <div className="aw-kit__show">
         <KitSpecimen kit={kit} />
@@ -205,9 +206,9 @@ export function KitLearn({ auth, website, brandId = null, onDone, onAnother, onS
       </div>
       <KitFacts kit={kit} domain={domain} />
       <div className="aw-kit__actions">
-        <button type="button" className="aw-btn aw-btn--accent aw-btn--lg" onClick={() => onDone(done.kit, done.saved)}>
+        <Button variant="primary" size="lg" onClick={() => onDone(done.kit, done.saved)}>
           Looks right →
-        </button>
+        </Button>
         {onAnother ? (
           <button type="button" className="aw-text-link" onClick={onAnother}>
             Use another website
@@ -309,10 +310,10 @@ function LearnForm({ website, canEdit, label, onLearn }: { website: string; canE
         if (site.trim()) onLearn(site.trim());
       }}
     >
-      <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="acme.com" aria-label="Website" className="aw-input w-64!" disabled={!canEdit} />
-      <button type="submit" className="aw-btn aw-btn--accent" disabled={!canEdit || !site.trim()}>
+      <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="acme.com" aria-label="Website" className="aw-input w-64" disabled={!canEdit} />
+      <Button type="submit" variant="primary" disabled={!canEdit || !site.trim()}>
         {label}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -340,7 +341,7 @@ export function WorkspaceKitPanel({ sb, auth, canEdit, website, name }: { sb: Su
   }, [rows, own, canEdit, sb, auth.workspaceId, name, reload]);
 
   if (rows === undefined) return <SkeletonRows rows={3} cols={2} />;
-  if (rows === null) return <p className="aw-callout max-w-xl text-[15px]!">{NOT_READY}</p>;
+  if (rows === null) return <p className="aw-callout max-w-xl text-read">{NOT_READY}</p>;
   if (learning)
     return (
       <KitLearn
@@ -356,7 +357,7 @@ export function WorkspaceKitPanel({ sb, auth, canEdit, website, name }: { sb: Su
         onSkip={() => setLearning(null)}
       />
     );
-  if (!own) return canEdit ? <SkeletonRows rows={3} cols={2} /> : <p className="aw-callout max-w-xl text-[15px]!">No Workspace Brand Kit yet.</p>;
+  if (!own) return canEdit ? <SkeletonRows rows={3} cols={2} /> : <p className="aw-callout max-w-xl text-read">No Workspace Brand Kit yet.</p>;
   const starter = !own.learned_at && !own.confirmed_at;
   return (
     <div className="flex flex-col gap-6">
@@ -395,7 +396,7 @@ export function BrandKitSettings({ sb, auth, canEdit, website, brands, clientKit
       <WorkspaceKitPanel sb={sb} auth={auth} canEdit={canEdit} website={website} name={name} />
       {clientKits && brands.length && rows ? (
         <section className="flex flex-col gap-3">
-          <h3 className="aw-h4 mb-0!">Client brands</h3>
+          <h3 className="aw-h4 mb-0">Client brands</h3>
           <div className="aw-frame overflow-x-auto">
             <table className="aw-table aw-table--compact">
               <tbody>
@@ -412,14 +413,14 @@ export function BrandKitSettings({ sb, auth, canEdit, website, brands, clientKit
                             ))}
                           </span>
                         ) : (
-                          <span className="aw-status aw-status--pending">Not learned</span>
+                          <span className="aw-tag aw-tag--muted">Not learned</span>
                         )}
                       </td>
                       <td className="text-right">
                         {canEdit ? (
-                          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setLearning({ website: r?.website || b.domain, brandId: b.id })}>
+                          <Button variant="secondary" size="sm" onClick={() => setLearning({ website: r?.website || b.domain, brandId: b.id })}>
                             {r ? "Learn again" : "Learn"}
-                          </button>
+                          </Button>
                         ) : null}
                       </td>
                     </tr>
@@ -429,7 +430,9 @@ export function BrandKitSettings({ sb, auth, canEdit, website, brands, clientKit
             </table>
           </div>
         </section>
-      ) : null}
+      ) : clientKits ? null : (
+        <LockedNote id="clientKits" />
+      )}
     </div>
   );
 }
@@ -443,7 +446,7 @@ export function BrandKitPanel({ sb, auth, canEdit, brand }: { sb: SupabaseClient
   const [learning, setLearning] = useState<string | null>(null);
   const [error, setError] = useState("");
   if (rows === undefined) return <SkeletonRows rows={3} cols={2} />;
-  if (rows === null) return <p className="aw-callout max-w-xl text-[15px]!">{NOT_READY}</p>;
+  if (rows === null) return <p className="aw-callout max-w-xl text-read">{NOT_READY}</p>;
   const row = rows.find((r) => r.key === brand.id);
   const ws = rows.find((r) => r.key === "workspace" && (r.learned_at || r.confirmed_at));
 
@@ -466,7 +469,7 @@ export function BrandKitPanel({ sb, auth, canEdit, brand }: { sb: SupabaseClient
   if (!row)
     return (
       <EmptyScreen
-        drawing="palette"
+        figure="stamp"
         title="Brand Kit"
         fill={false}
         action={
@@ -514,7 +517,7 @@ function ColorField({ label, value, disabled, onChange }: { label: string; value
       <input type="color" value={hexOk(value) ? value : "#000000"} disabled={disabled} onChange={(e) => onChange(e.target.value)} aria-label={label} />
       <span>
         <small>{label}</small>
-        <input className="aw-num tw-bare" value={value} maxLength={7} disabled={disabled} onChange={(e) => onChange(e.target.value.trim())} aria-label={`${label} hex`} />
+        <input className="aw-num aw-bare" value={value} maxLength={7} disabled={disabled} onChange={(e) => onChange(e.target.value.trim())} aria-label={`${label} hex`} />
       </span>
     </label>
   );
@@ -646,7 +649,7 @@ function KitEditor({ sb, workspaceId, row, canEdit, onLearn }: { sb: SupabaseCli
               <input className="aw-input" value={kit.logo.startsWith("data:") ? "Logo from the site" : kit.logo} disabled={off || kit.logo.startsWith("data:")} placeholder="https://" onChange={(e) => set({ logo: e.target.value.trim() })} />
             </label>
           </div>
-          <label className="flex items-center gap-2 text-[14px] text-ink">
+          <label className="flex items-center gap-2 text-lead text-ink">
             <input type="checkbox" className="h-4 w-4" checked={kit.logoOnDark} disabled={off} onChange={(e) => set({ logoOnDark: e.target.checked })} />
             Light logo on a dark background
           </label>
@@ -658,7 +661,7 @@ function KitEditor({ sb, workspaceId, row, canEdit, onLearn }: { sb: SupabaseCli
               <ColorField key={f.id} label={f.label} value={kit.colors[f.id]} disabled={off} onChange={(v) => setColor(f.id, v)} />
             ))}
           </div>
-          {weak.length ? <p className="aw-small text-warn!">{weak.map((k) => COLOR_FIELDS.find((f) => f.id === k)?.label).join(" and ")} hard to read on cards. Saving picks a darker color.</p> : null}
+          {weak.length ? <p className="aw-small text-warn">{weak.map((k) => COLOR_FIELDS.find((f) => f.id === k)?.label).join(" and ")} hard to read on cards. Saving picks a darker color.</p> : null}
         </Part>
 
         <Part title="Typography">
@@ -754,7 +757,7 @@ function KitEditor({ sb, workspaceId, row, canEdit, onLearn }: { sb: SupabaseCli
                       <small className="text-muted">Padding</small>
                       <NumField label={`${name} side padding`} value={b.padX} min={8} max={48} disabled={off} onChange={(v) => setButton(id, { padX: v })} />
                     </label>
-                    <label className="flex h-9 items-center gap-2 text-[13px] text-ink">
+                    <label className="flex h-9 items-center gap-2 text-ui text-ink">
                       <input type="checkbox" className="h-4 w-4" checked={b.upper} disabled={off} onChange={(e) => setButton(id, { upper: e.target.checked })} />
                       Caps
                     </label>
@@ -765,7 +768,7 @@ function KitEditor({ sb, workspaceId, row, canEdit, onLearn }: { sb: SupabaseCli
           </div>
           <div className="grid items-end gap-2 sm:grid-cols-4">
             <ColorField label="Links" value={kit.link.color} disabled={off} onChange={(v) => set({ link: { ...kit.link, color: v } })} />
-            <label className="flex h-9 items-center gap-2 text-[13px] text-ink">
+            <label className="flex h-9 items-center gap-2 text-ui text-ink">
               <input type="checkbox" className="h-4 w-4" checked={kit.link.underline} disabled={off} onChange={(e) => set({ link: { ...kit.link, underline: e.target.checked } })} />
               Underlined
             </label>
@@ -810,13 +813,13 @@ function KitEditor({ sb, workspaceId, row, canEdit, onLearn }: { sb: SupabaseCli
 
         {canEdit ? (
           <div className="aw-kit__save">
-            <button type="submit" className="aw-btn aw-btn--primary" disabled={busy || !changed}>
+            <Button type="submit" variant="primary" disabled={busy || !changed}>
               Save
-            </button>
+            </Button>
             {changed ? (
-              <button type="button" className="aw-btn aw-btn--secondary" onClick={() => setKit(saved)}>
+              <Button variant="secondary" onClick={() => setKit(saved)}>
                 Discard changes
-              </button>
+              </Button>
             ) : null}
             <button type="button" className="aw-text-link ml-auto" onClick={onLearn}>
               Learn again{row.website ? ` from ${row.website}` : ""}

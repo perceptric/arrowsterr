@@ -28,8 +28,11 @@ Empty means off: nothing loads and every call does nothing.
 | `article_published` | Publish | mode, kind |
 | `cms_connected` | A site connected | kind, one_click |
 
-- **Session replay** with every input masked (passwords, API keys, anything typed) and any element marked `data-private` hidden.
+- **Session replay** with all text hidden: everything typed and every word and number on the screen shows as stars. You still see the layout, clicks, scrolling and page moves.
+- **Clicks** say which element was clicked, never its words, tooltip or link. To count a button, name an event with `track()`.
 - Signing out resets it, so the next person on that browser starts fresh.
+
+The hiding is `PRIVACY` in `src/lib/analytics.ts`, and it wins over the masking settings in PostHog. Keep it on: screens show customers' Google data, which Google's Limited Use rules and our privacy policy say people here don't read.
 
 Events go to `/ingest` on our own address and on to `us.i.posthog.com`, so ad blockers don't drop them. Name new events object_verb in the past tense and call `track()`.
 

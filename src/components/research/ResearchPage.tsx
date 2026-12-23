@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyScreen } from "../Drawing";
+import { EmptyScreen } from "../Figure";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect } from "react";
 import { putStash, useStash } from "@/lib/stash";
@@ -8,21 +8,24 @@ import { siteForBrand, type Site } from "@/lib/db";
 import { answered, brandStats } from "@/lib/metrics";
 import type { View } from "@/lib/view";
 import type { RunAuth } from "@/lib/runner";
-import { ErrorNote, Thinking } from "../ui";
+import { ErrorNote, Tabs, Thinking } from "../ui";
+import { NavIcon } from "../NavIcon";
 import { EditorialCalendar, type Refresh } from "./EditorialCalendar";
 import { DomainResearch, type SeoStart } from "./DomainResearch";
+import { BacklinkResearch } from "./BacklinkResearch";
 import { KeywordGap } from "./KeywordGap";
 import { KeywordOverview } from "./KeywordOverview";
 import { AnalyzeSeo, ResearchKeyword } from "./shared";
 import type { WriterAccess } from "./shared";
 import { errorText } from "@/lib/errors";
 
-export type Tool = "keywords" | "domain" | "gap" | "calendar";
+export type Tool = "keywords" | "domain" | "backlinks" | "gap" | "calendar";
 /** Research's tabs (docs/content-v3-plan.md, section 1). Content Research joins them in phase 2. */
-const TABS: { id: Tool; label: string }[] = [
-  { id: "keywords", label: "Keywords" },
-  { id: "domain", label: "Domains" },
-  { id: "gap", label: "Competitors" },
+const TABS: { id: Tool; label: string; icon: string }[] = [
+  { id: "keywords", label: "Keywords", icon: "key" },
+  { id: "domain", label: "Domains", icon: "globe" },
+  { id: "backlinks", label: "Backlinks", icon: "chain" },
+  { id: "gap", label: "Competitors", icon: "competitors" },
 ];
 
 /** The Research tools for the website picked in the top bar. */
@@ -38,6 +41,7 @@ export function ResearchPage({
   onSeo,
   refresh,
   writer,
+  planTabs,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -50,6 +54,8 @@ export function ResearchPage({
   onSeo?: (target: string, scope: SeoStart["scope"]) => void;
   refresh?: Refresh;
   writer?: WriterAccess;
+  /** The Content plan's tabs, under the Calendar's title. */
+  planTabs?: React.ReactNode;
 }) {
   const brand = view.brand;
   const [site, setSite] = useStash<Site | null | undefined>(`site:${brand.id}`, undefined);
@@ -85,14 +91,21 @@ export function ResearchPage({
       {/* Calendar and Opportunities draw their own header, with their actions beside the title. */}
       {tool === "calendar" ? null : (
         <header className="flex flex-col gap-3">
-          <h1 className="aw-h2 mb-0!">Research</h1>
-          <div className="aw-tabs flex max-w-full overflow-x-auto" role="tablist" aria-label="Research">
-            {TABS.map((t) => (
-              <button key={t.id} type="button" role="tab" aria-selected={tool === t.id} onClick={() => onTool(t.id)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <h1 className="aw-h2 mb-0">Research</h1>
+          <Tabs
+            label="Research"
+            value={tool}
+            onChange={onTool}
+            options={TABS.map((t) => ({
+              id: t.id,
+              label: (
+                <>
+                  <NavIcon name={t.icon} />
+                  {t.label}
+                </>
+              ),
+            }))}
+          />
         </header>
       )}
       {error ? <ErrorNote error={error} /> : null}
@@ -100,7 +113,7 @@ export function ResearchPage({
         <Thinking text={`Loading ${brand.domain}...`} />
       ) : !site ? (
         error ? null : (
-          <EmptyScreen drawing="search" title="Research not set up">
+          <EmptyScreen figure="loupe" title="Research not set up">
             Ask an editor to open Research once for {brand.domain}.
           </EmptyScreen>
         )
@@ -108,6 +121,8 @@ export function ResearchPage({
         <KeywordOverview sb={sb} auth={auth} site={site} canEdit={canEdit} />
       ) : tool === "domain" ? (
         <DomainResearch sb={sb} auth={auth} site={site} canEdit={canEdit} start={seoStart} onStarted={onSeoStarted} />
+      ) : tool === "backlinks" ? (
+        <BacklinkResearch sb={sb} auth={auth} site={site} canEdit={canEdit} />
       ) : tool === "gap" ? (
         <KeywordGap
           sb={sb}
@@ -129,6 +144,7 @@ export function ResearchPage({
           brandName={brand.name}
           onSite={setSite}
           mode="calendar"
+          tabs={planTabs}
         />
       )}
     </div>

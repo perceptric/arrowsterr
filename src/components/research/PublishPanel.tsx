@@ -1,6 +1,5 @@
 "use client";
 
-import { EmptyNote } from "../Drawing";
 import { track } from "@/lib/analytics";
 import { DateField, Dropdown } from "../Pickers";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -10,7 +9,11 @@ import { getDocMeta } from "@/lib/db";
 import type { RunAuth } from "@/lib/runner";
 import type { DocPublishMeta } from "@/lib/writerAgent";
 import { ConnectWizard } from "../ConnectWizard";
-import { ErrorNote, SidePanel, Thinking } from "../ui";
+import { CmsLogo } from "../CmsLogo";
+import { Button, buttonClass, ErrorNote, Field, Seg, Thinking } from "../ui";
+import { Choice, Wizard } from "../Wizard";
+import { BrowserPicture } from "../WizardPictures";
+import { useShownBrand } from "@/lib/shownBrand";
 import { post } from "./shared";
 import { errorText } from "@/lib/errors";
 
@@ -45,16 +48,16 @@ type Site = { categories: { id: number; name: string }[]; plugin: { version: str
 export const syncPublished = (auth: RunAuth, docId: string) => post<{ publications: Publication[]; setup?: string }>(auth, "/api/cms", { action: "sync", docId });
 
 const STATE: Record<NonNullable<Publication["status"]>, { label: string; tone: string }> = {
-  publish: { label: "Live", tone: "aw-status--ranked" },
-  future: { label: "Scheduled", tone: "aw-status--warn" },
-  draft: { label: "Draft", tone: "aw-status--pending" },
-  pending: { label: "Pending review", tone: "aw-status--pending" },
-  private: { label: "Private", tone: "aw-status--pending" },
-  trash: { label: "In trash", tone: "aw-status--missed" },
-  deleted: { label: "Deleted in WordPress", tone: "aw-status--missed" },
+  publish: { label: "Live", tone: "aw-tag--pos" },
+  future: { label: "Scheduled", tone: "aw-tag--warn" },
+  draft: { label: "Draft", tone: "aw-tag--muted" },
+  pending: { label: "Pending review", tone: "aw-tag--muted" },
+  private: { label: "Private", tone: "aw-tag--muted" },
+  trash: { label: "In trash", tone: "aw-tag--neg" },
+  deleted: { label: "Deleted in WordPress", tone: "aw-tag--neg" },
 };
 
-/** Send a draft to a connected CMS, as a draft, live or on a date, with its SEO details. WordPress posts stay in sync; other sites schedule with a cms_publish job. */
+/** Send a draft to a connected CMS: where it goes and when, then its SEO details, then its address. WordPress posts stay in sync; other sites schedule with a cms_publish job. */
 export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }: { sb: SupabaseClient; auth: RunAuth; docId: string; brandId?: string; title: string; html: () => string; onClose: () => void }) {
   const [conns, setConns] = useState<CmsConnection[] | null>(null);
   const [pubs, setPubs] = useState<Publication[]>([]);
@@ -75,6 +78,8 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
   const [reload, setReload] = useState(0);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [done, setDone] = useState<Published | null>(null);
+  const [step, setStep] = useState(1);
+  const brand = useShownBrand();
 
   const sync = useCallback(async () => {
     setSyncing(true);
@@ -214,24 +219,24 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
     <label className="flex flex-col gap-1.5">
       <span className="flex items-center justify-between">
         <span className="aw-label">{label}</span>
-        <span className="text-[11px] text-muted">{hint}</span>
+        <span className="text-tiny text-muted">{hint}</span>
       </span>
       {area ? (
-        <textarea value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} rows={id === "schema" ? 5 : 3} className="aw-textarea text-[13px]!" />
+        <textarea value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} rows={id === "schema" ? 5 : 3} className="aw-textarea text-ui" />
       ) : (
-        <input value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} className="aw-input py-2! text-[14px]!" />
+        <input value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} className="aw-input py-2 text-lead" />
       )}
     </label>
   );
 
   // A live post on Webflow, Framer and the rest can only be updated live: a draft would take it off the site.
   const liveElsewhere = !wp && Boolean(before?.live);
-  const modes: { v: Mode; label: string }[] = liveElsewhere
-    ? [{ v: "publish", label: "Live" }]
+  const modes: { id: Mode; label: string }[] = liveElsewhere
+    ? [{ id: "publish", label: "Live" }]
     : [
-        { v: "draft", label: "Draft" },
-        { v: "publish", label: "Publish now" },
-        { v: "schedule", label: "Schedule" },
+        { id: "draft", label: "Draft" },
+        { id: "publish", label: "Publish now" },
+        { id: "schedule", label: "Schedule" },
       ];
   const late = mode === "schedule" && scheduleAt && Date.parse(scheduleAt) < now;
   const action = gone
@@ -246,157 +251,204 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
           ? `Save draft to ${conn?.name}`
           : `Publish to ${conn?.name}`;
   const state = pub?.status ? STATE[pub.status] : null;
+  const sent = Boolean(pub?.remoteId || before);
+  // A connection is mostly named by its site's address; the brand's own site stands in for one that isn't.
+  const host = conn && /^\S+\.[a-z]{2,}$/i.test(conn.name) ? conn.name : brand.domain;
+  const link = done?.url || (gone ? "" : pub?.url || before?.url || "");
+  const address = (link || (host ? `${host}/${f.slug}` : "")).replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const page = {
+    icon: "send",
+    name: "Publish",
+    about: title,
+    onClose,
+    stage: <BrowserPicture url={address} title={f.title} lead={f.description || undefined} image={f.image || undefined} shows="post" live={done ? done.live : pub?.status === "publish" || liveElsewhere} />,
+  };
+  const publishButton = (first: boolean) => (
+    <Button variant={first ? "primary" : "ghost"} disabled={busy || !to || !f.title.trim() || (mode === "schedule" && !day)} onClick={publish}>
+      {busy ? "Publishing..." : action}
+    </Button>
+  );
 
-  return (
-    <SidePanel narrow kicker="Drafts" title="Publish" onClose={onClose}>
-      {!conns || !meta ? (
+  if (!conns || !meta) {
+    return (
+      <Wizard {...page} title="Where should it go?">
         <Thinking text="Getting your publishing sites..." />
-      ) : (
-        <div className="flex flex-col gap-5">
+      </Wizard>
+    );
+  }
+  if (!conns.length) {
+    return (
+      <>
+        <Wizard
+          {...page}
+          title="Connect a site first"
+          sub="Drafts publish to this brand's own sites. It takes a minute, and you only do it once."
+          footer={
+            <Button variant="primary" onClick={() => setConnecting(true)}>
+              Connect a site
+            </Button>
+          }
+        >
           {setup ? <div className="aw-callout">{setup}</div> : null}
-          {conns.length ? (
-            <label className="flex flex-col gap-1.5">
-              <span className="aw-label">Publish to</span>
-              <Dropdown label="Publish to" value={to} onChange={pickSite} className="aw-dropdown--field w-full" options={conns.map((c) => ({ id: c.id, label: `${c.name} · ${CMS.find((x) => x.id === c.kind)?.label ?? ""}` }))} />
-            </label>
-          ) : (
-            <EmptyNote
-              drawing="plug"
-              action={
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => setConnecting(true)}>
-                  Connect a site
-                </button>
-              }
-            >
-              Drafts publish to this brand&apos;s own sites.
-            </EmptyNote>
-          )}
-
-          {wp && pub?.remoteId ? (
-            <div className="flex flex-col gap-2 border-y border-rule-faint py-3">
-              <span className="flex flex-wrap items-center gap-2">
-                {state ? <span className={`aw-status ${state.tone}`}>{state.label}</span> : null}
-                {pub.status === "future" && pub.scheduledFor ? <span className="text-[13px] text-ink">{when(pub.scheduledFor)}</span> : null}
-                {pub.edited && !gone ? <span className="aw-status aw-status--warn">Edited in WordPress</span> : null}
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm ml-auto" disabled={syncing} onClick={() => void sync()}>
-                  {syncing ? "Syncing..." : "Sync"}
-                </button>
-              </span>
-              {pub.url && !gone ? (
-                <a href={pub.url} target="_blank" rel="noopener noreferrer" className="truncate text-[13px]">
-                  {pub.url}
-                </a>
-              ) : null}
-              {pub.syncedAt ? <span className="text-[12px] text-muted">Synced {when(pub.syncedAt)}</span> : null}
-              {pub.syncError ? <ErrorNote error={pub.syncError} /> : null}
-            </div>
-          ) : null}
-
-          {!wp && before ? (
-            <div className="flex flex-col gap-2 border-y border-rule-faint py-3">
-              <span className="flex flex-wrap items-center gap-2">
-                {before.live ? (
-                  <span className="aw-status aw-status--ranked">Live</span>
-                ) : before.scheduledFor ? (
-                  <>
-                    <span className="aw-status aw-status--warn">Scheduled</span>
-                    <span className="text-[13px] text-ink">{when(before.scheduledFor)}</span>
-                  </>
-                ) : (
-                  <span className="aw-status aw-status--pending">Draft</span>
-                )}
-                <span className="text-[12px] text-muted">Sent {when(before.at)}</span>
-              </span>
-              {before.url ? (
-                <a href={before.url} target="_blank" rel="noopener noreferrer" className="text-[13px] wrap-anywhere">
-                  {before.url}
-                </a>
-              ) : null}
-            </div>
-          ) : null}
-
-          {field("title", "Title", `${f.title.length} characters`)}
-          {field("slug", "Slug", "")}
-          {wp ? field("metaTitle", "Meta title", `${f.metaTitle.length}/60`) : null}
-          {field("description", "Meta description", `${f.description.length}/155`, true)}
-          {field("image", "Featured image URL", "")}
-          {wp ? (
-            <>
-              <label className="flex flex-col gap-1.5">
-                <span className="aw-label">Category</span>
-                <Dropdown
-                  label="Category"
-                  value={category}
-                  onChange={setCategory}
-                  disabled={!site}
-                  placeholder={site ? "No category" : siteError ? "Unavailable" : "Loading..."}
-                  className="aw-dropdown--field w-full"
-                  options={[{ id: "", label: "No category" }, ...(site?.categories ?? []).map((c) => ({ id: String(c.id), label: c.name }))]}
-                />
-              </label>
-              {field("tags", "Tags", "Comma-separated")}
-            </>
-          ) : null}
-          {field("schema", "Schema (JSON-LD)", f.schema ? "Added to the post" : "Optional", true)}
-          {siteError ? <ErrorNote error={siteError} /> : null}
-          {wp && site && hasModules && !site.plugin?.current ? (
-            <div className="aw-callout flex flex-col gap-2 text-[13px]">
-              <span>{site.plugin ? `Arrowsterr Connector ${site.plugin.version} is out of date.` : "Arrowsterr Connector is not installed."} Modules publish at a fixed height without version 1.1.</span>
-              <a href="/downloads/arrowsterr-connector.zip" download className="aw-btn aw-btn--secondary aw-btn--sm self-start">
-                Download the plugin
-              </a>
-            </div>
-          ) : null}
-
-          {conns.length ? (
-            <div className="flex flex-col gap-3 border-t border-rule-faint pt-4">
-              <div role="radiogroup" aria-label="Publish as" className="flex gap-2">
-                {modes.map((o) => (
-                  <button key={o.v} type="button" role="radio" aria-checked={mode === o.v} onClick={() => setMode(o.v)} className={`aw-chip ${mode === o.v ? "aw-chip--brand" : ""}`}>
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-              {mode === "schedule" ? (
-                <div className="flex gap-2">
-                  <DateField label="Publish date" value={day} onChange={(v) => setDay(v ?? "")} className="aw-dropdown--field flex-1" clearable={false} />
-                  <Dropdown label="Publish time" value={time} onChange={setTime} className="aw-dropdown--field w-28" options={TIMES.map((t) => ({ id: t, label: t }))} />
-                </div>
-              ) : null}
-              {late ? <ErrorNote error="That time has passed. It publishes now." /> : null}
-              <button type="button" className="aw-btn aw-btn--primary self-start" disabled={busy || !to || !f.title.trim() || (mode === "schedule" && !day)} onClick={publish}>
-                {busy ? "Publishing..." : action}
-              </button>
-            </div>
-          ) : null}
           {error ? <ErrorNote error={error} /> : null}
-          {warnings.map((w) => (
-            <ErrorNote key={w} error={w} />
+        </Wizard>
+        {connecting ? (
+          <ConnectWizard
+            auth={auth}
+            brandId={brandId}
+            onClose={() => setConnecting(false)}
+            onConnected={() => {
+              setConns(null);
+              setReload((n) => n + 1);
+            }}
+          />
+        ) : null}
+      </>
+    );
+  }
+  if (done) {
+    return (
+      <Wizard
+        {...page}
+        step={3}
+        of={3}
+        title={done.status === "future" || done.scheduledFor ? "It's scheduled" : done.live ? "It's live" : "It's saved as a draft"}
+        sub={`${done.scheduledFor ? `${conn?.name} publishes it on ${when(done.scheduledFor)}.` : `It's on ${conn?.name}.`}`}
+        footer={
+          <>
+            <Button variant="primary" onClick={onClose}>
+              Done
+            </Button>
+            {done.url ? (
+              <a href={done.url} target="_blank" rel="noopener noreferrer" className={buttonClass("ghost")}>
+                Open it ↗
+              </a>
+            ) : null}
+          </>
+        }
+      >
+        {done.url ? <p className="text-lead wrap-anywhere text-muted">{done.url}</p> : null}
+        {warnings.map((w) => (
+          <ErrorNote key={w} error={w} />
+        ))}
+      </Wizard>
+    );
+  }
+  if (step === 1) {
+    return (
+      <Wizard
+        {...page}
+        step={1}
+        of={3}
+        title="Where should it go?"
+        footer={
+          <>
+            <Button variant="primary" disabled={!to || (mode === "schedule" && !day)} onClick={() => setStep(2)}>
+              Continue
+            </Button>
+            {sent && !gone ? publishButton(false) : null}
+          </>
+        }
+      >
+        {setup ? <div className="aw-callout">{setup}</div> : null}
+        <div role="radiogroup" aria-label="Publish to" className="flex flex-col gap-2.5">
+          {conns.map((c) => (
+            <Choice key={c.id} on={c.id === to} onPick={() => pickSite(c.id)} icon={<CmsLogo kind={c.kind} size={32} />} title={c.name} sub={CMS.find((x) => x.id === c.kind)?.label} />
           ))}
-          {done ? (
-            <div className="aw-callout flex flex-col gap-1">
-              <span>{done.status === "future" || done.scheduledFor ? "Scheduled." : done.live ? "Published live." : "Saved as a draft."}</span>
-              {done.url ? (
-                <a href={done.url} target="_blank" rel="noopener noreferrer">
-                  {done.url}
-                </a>
-              ) : null}
-            </div>
-          ) : null}
-
         </div>
-      )}
-      {connecting ? (
-        <ConnectWizard
-          auth={auth}
-          brandId={brandId}
-          onClose={() => setConnecting(false)}
-          onConnected={() => {
-            setConns(null);
-            setReload((n) => n + 1);
-          }}
-        />
+
+        {wp && pub?.remoteId ? (
+          <div className="flex flex-col gap-2 border-y border-rule-faint py-3">
+            <span className="flex flex-wrap items-center gap-2">
+              {state ? <span className={`aw-tag ${state.tone}`}>{state.label}</span> : null}
+              {pub.status === "future" && pub.scheduledFor ? <span className="text-ui text-ink">{when(pub.scheduledFor)}</span> : null}
+              {pub.edited && !gone ? <span className="aw-tag aw-tag--warn">Edited in WordPress</span> : null}
+              <Button variant="secondary" size="sm" className="ml-auto" disabled={syncing} onClick={() => void sync()}>
+                {syncing ? "Syncing..." : "Sync"}
+              </Button>
+            </span>
+            {pub.url && !gone ? (
+              <a href={pub.url} target="_blank" rel="noopener noreferrer" className="text-ui wrap-anywhere">
+                {pub.url}
+              </a>
+            ) : null}
+            {pub.syncedAt ? <span className="text-note text-muted">Synced {when(pub.syncedAt)}</span> : null}
+            {pub.syncError ? <ErrorNote error={pub.syncError} /> : null}
+          </div>
+        ) : null}
+        {!wp && before ? (
+          <div className="flex flex-col gap-2 border-y border-rule-faint py-3">
+            <span className="flex flex-wrap items-center gap-2">
+              {before.live ? (
+                <span className="aw-tag aw-tag--pos">Live</span>
+              ) : before.scheduledFor ? (
+                <>
+                  <span className="aw-tag aw-tag--warn">Scheduled</span>
+                  <span className="text-ui text-ink">{when(before.scheduledFor)}</span>
+                </>
+              ) : (
+                <span className="aw-tag aw-tag--muted">Draft</span>
+              )}
+              <span className="text-note text-muted">Sent {when(before.at)}</span>
+            </span>
+            {before.url ? (
+              <a href={before.url} target="_blank" rel="noopener noreferrer" className="text-ui wrap-anywhere">
+                {before.url}
+              </a>
+            ) : null}
+          </div>
+        ) : null}
+
+        <Field label="Publish as">
+          <div className="flex">
+            <Seg label="Publish as" value={mode} onChange={setMode} options={modes} />
+          </div>
+        </Field>
+        {mode === "schedule" ? (
+          <div className="flex gap-2">
+            <DateField label="Publish date" value={day} onChange={(v) => setDay(v ?? "")} className="aw-dropdown--field flex-1" clearable={false} />
+            <Dropdown label="Publish time" value={time} onChange={setTime} className="aw-dropdown--field w-28" options={TIMES.map((t) => ({ id: t, label: t }))} />
+          </div>
+        ) : null}
+        {late ? <ErrorNote error="That time has passed. It publishes now." /> : null}
+        {error ? <ErrorNote error={error} /> : null}
+      </Wizard>
+    );
+  }
+  return (
+    <Wizard {...page} step={2} of={3} onBack={() => setStep(1)} title="Check the details" sub="This is what readers see on your site and in search results." footer={publishButton(true)}>
+      {field("title", "Title", `${f.title.length} characters`)}
+      {field("slug", "Slug", "")}
+      {wp ? field("metaTitle", "Meta title", `${f.metaTitle.length}/60`) : null}
+      {field("description", "Meta description", `${f.description.length}/155`, true)}
+      {field("image", "Featured image URL", "")}
+      {wp ? (
+        <>
+          <Field label="Category">
+            <Dropdown
+              label="Category"
+              value={category}
+              onChange={setCategory}
+              disabled={!site}
+              placeholder={site ? "No category" : siteError ? "Unavailable" : "Loading..."}
+              className="aw-dropdown--field w-full"
+              options={[{ id: "", label: "No category" }, ...(site?.categories ?? []).map((c) => ({ id: String(c.id), label: c.name }))]}
+            />
+          </Field>
+          {field("tags", "Tags", "Comma-separated")}
+        </>
       ) : null}
-    </SidePanel>
+      {field("schema", "Schema (JSON-LD)", f.schema ? "Added to the post" : "Optional", true)}
+      {siteError ? <ErrorNote error={siteError} /> : null}
+      {wp && site && hasModules && !site.plugin?.current ? (
+        <div className="aw-callout flex flex-col gap-2 text-ui">
+          <span>{site.plugin ? `Arrowsterr Connector ${site.plugin.version} is out of date.` : "Arrowsterr Connector is not installed."} Modules publish at a fixed height without version 1.1.</span>
+          <a href="/downloads/arrowsterr-connector.zip" download className={`${buttonClass("secondary", "sm")} self-start`}>
+            Download the plugin
+          </a>
+        </div>
+      ) : null}
+      {error ? <ErrorNote error={error} /> : null}
+    </Wizard>
   );
 }

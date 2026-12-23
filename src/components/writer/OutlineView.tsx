@@ -10,9 +10,10 @@ import { briefMarkdown } from "@/lib/briefDoc";
 import { answered, countTerm, type DocSection } from "@/lib/draftTerms";
 import { relevance } from "@/lib/promptCoverage";
 import { askConfirm } from "../Dialogs";
-import { Modal } from "../reports/Dialog";
+import { Wizard } from "../Wizard";
+import { DocPicture } from "../WizardPictures";
 import { post } from "../research/shared";
-import { ErrorNote, Thinking } from "../ui";
+import { Button, Chevron, ErrorNote, StatStrip, Thinking } from "../ui";
 import { CommandMenu, type Command } from "./CommandMenu";
 import { StateTag, usePoll } from "./parts";
 import { VisualSketch } from "./VisualSketch";
@@ -136,34 +137,34 @@ export function OutlineView({
     }
   }
 
-  if (row === undefined) return <Thinking text="Opening the outline..." />;
+  if (row === undefined) return <Thinking text="Opening the outline" />;
   const head = b?.h1 || row?.keyword || "Outline";
   const canWrite = Boolean(b && canEdit && row && (row.status === "ready" || row.status === "approved"));
   const top = (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="flex min-w-0 flex-wrap items-center gap-3">
-        <button type="button" className="aw-text-link shrink-0 text-[13px]" onClick={onBack}>
-          ← Drafts
+        <button type="button" className="aw-text-link shrink-0 text-ui" onClick={onBack}>
+          <Chevron dir="left" size={12} /> Drafts
         </button>
-        {b ? null : <span className="min-w-0 text-[15px] font-medium text-ink [overflow-wrap:anywhere]">{head}</span>}
+        {b ? null : <span className="min-w-0 text-read font-medium text-ink [overflow-wrap:anywhere]">{head}</span>}
         {row ? <StateTag status={row.status} /> : null}
       </span>
       <span className="flex items-center gap-3">
         {b ? (
-          <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => download(`${fileName(b.slug || row?.keyword || "brief")}-brief.md`, briefMarkdown(row?.keyword ?? "", b))}>
+          <Button variant="ghost" size="sm" onClick={() => download(`${fileName(b.slug || row?.keyword || "brief")}-brief.md`, briefMarkdown(row?.keyword ?? "", b))}>
             Export brief
-          </button>
+          </Button>
         ) : null}
         {b && canEdit ? (
-          <span className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-muted" aria-live="polite">
+          <span className="flex items-center gap-1.5 text-note whitespace-nowrap text-muted" aria-live="polite">
             <i className={`inline-block h-1.5 w-1.5 rounded-full ${saving ? "bg-warn" : "bg-pos"}`} aria-hidden="true" />
             {saving ? "Saving" : "Saved"}
           </span>
         ) : null}
         {canWrite ? (
-          <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={writing || saving} onClick={() => setAsking(true)}>
+          <Button variant="primary" size="sm" disabled={writing || saving} onClick={() => setAsking(true)}>
             {writing ? "Starting" : "Write draft"}
-          </button>
+          </Button>
         ) : null}
       </span>
     </div>
@@ -175,7 +176,7 @@ export function OutlineView({
         {top}
         {row.error ? <ErrorNote error={row.error} /> : null}
         {error ? <ErrorNote error={error} /> : null}
-        {row.status === "generating" ? <Thinking text="Writing the outline..." /> : null}
+        {row.status === "generating" ? <Thinking text="Writing the outline" /> : null}
       </div>
     );
 
@@ -196,7 +197,7 @@ export function OutlineView({
   const addH2 = (h2: string) => void save({ sections: [...rows, { from: null, h2, h3: [] }] });
   const setH3s = (i: number, h3: string[]) => void save({ sections: rows.map((r, k) => (k === i ? { ...r, h3 } : r)) });
   const removeH2 = async (i: number) => {
-    const ok = await askConfirm({ title: `Remove “${b.outline[i]?.h2 ?? "this section"}”?`, text: "Its points and the visuals planned under it go too.", action: "Remove" });
+    const ok = await askConfirm({ title: `Remove “${b.outline[i]?.h2 ?? "this section"}”?`, text: "Its points and the visuals planned under it go too.", action: "Remove", about: { icon: "lines", kind: "Section", name: b.outline[i]?.h2 } });
     if (ok) await save({ sections: rows.filter((_, k) => k !== i) });
   };
   const indexOf = (c: SectionCard) => (c.key === "intro" ? -1 : Number(c.key.slice(H2_KEY.length)));
@@ -228,9 +229,9 @@ export function OutlineView({
       {error ? <ErrorNote error={error} /> : null}
 
       <header className="flex flex-col gap-3">
-        <h1 className="text-[28px] leading-tight font-semibold tracking-tight text-ink [overflow-wrap:anywhere]">{head}</h1>
-        {b.job ? <p className="max-w-3xl text-[16px] leading-relaxed text-body">{b.job}</p> : null}
-        <p className="flex flex-wrap gap-x-2 text-[13px] text-muted">
+        <h1 className="text-title text-ink [overflow-wrap:anywhere]">{head}</h1>
+        {b.job ? <p className="max-w-3xl text-read leading-relaxed text-muted">{b.job}</p> : null}
+        <p className="flex flex-wrap gap-x-2 text-ui text-muted">
           {facts.map((f, i) => (
             <span key={f} className="aw-num">
               {i ? <span aria-hidden="true">· </span> : null}
@@ -247,7 +248,7 @@ export function OutlineView({
 
       <section className="flex flex-col gap-3" aria-label="Outline">
         <h2 className="aw-micro">Outline</h2>
-        <ol className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-white">
+        <ol className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-paper">
           {cards.map((c, i) => (
             <Section
               key={c.key}
@@ -278,6 +279,8 @@ export function OutlineView({
 
       {asking ? (
         <WriteDialog
+          title={b.h1}
+          headings={b.outline.map((o) => o.h2)}
           sections={cards.length}
           words={words}
           monthly={monthly}
@@ -332,15 +335,15 @@ function Section({
   const intro = card.key === "intro";
   const volume = searches.reduce((v, q) => v + q.volume, 0);
   const [h2, setH2] = useState(card.h2);
-  const num = <span className="aw-num w-5 shrink-0 pt-0.5 text-[14px] text-muted">{intro ? "" : n}</span>;
-  const vol = volume ? <span className="aw-num shrink-0 pt-0.5 text-[13px] text-muted">{compact(volume)} / mo</span> : null;
+  const num = <span className="aw-num w-5 shrink-0 pt-0.5 text-lead text-muted">{intro ? "" : n}</span>;
+  const vol = volume ? <span className="aw-num shrink-0 pt-0.5 text-ui text-muted">{compact(volume)} / mo</span> : null;
   const chevron = (
     <span className={`shrink-0 pt-0.5 text-muted transition-transform ${open ? "rotate-180" : ""}`}>
       <I.down />
     </span>
   );
   return (
-    <li className={`border-rule-faint not-first:border-t ${open ? "bg-[var(--bg-secondary)]" : ""}`}>
+    <li className={`border-rule-faint not-first:border-t ${open ? "bg-[var(--canvas)]" : ""}`}>
       {open && !intro ? (
         // Open: the heading itself is the field to rename it.
         <div className="flex items-start gap-4 px-6 pt-5 pb-2">
@@ -352,7 +355,7 @@ function Section({
             onChange={(e) => setH2(e.target.value)}
             onBlur={() => (h2.trim() && h2.trim() !== card.h2 ? onSave({ h2: h2.trim() }) : setH2(card.h2))}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            className="tw-bare -mx-2 -my-1 min-w-0 flex-1 rounded-aw-sm border-0 bg-transparent px-2 py-1 text-[16px] leading-snug font-medium text-ink outline-none hover:bg-white focus:bg-white"
+            className="aw-bare -mx-2 -my-1 min-w-0 flex-1 rounded-aw-sm border-0 bg-transparent px-2 py-1 text-read leading-snug font-medium text-ink outline-none hover:bg-paper focus:bg-paper"
           />
           {vol}
           <button type="button" aria-expanded aria-label="Close section" title="Close (Esc)" onClick={onToggle} className="flex">
@@ -360,11 +363,11 @@ function Section({
           </button>
         </div>
       ) : (
-        <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-start gap-4 px-6 py-5 text-left hover:bg-[var(--bg-secondary)]">
+        <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-start gap-4 px-6 py-5 text-left hover:bg-[var(--canvas)]">
           {num}
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <span className={`text-[16px] leading-snug [overflow-wrap:anywhere] ${intro ? "text-muted" : "font-medium text-ink"}`}>{sectionName(card)}</span>
-            {!open && h3s.length ? <span className="text-[14px] leading-relaxed text-muted">{h3s.join(" · ")}</span> : null}
+            <span className={`text-read leading-snug [overflow-wrap:anywhere] ${intro ? "text-muted" : "font-medium text-ink"}`}>{sectionName(card)}</span>
+            {!open && h3s.length ? <span className="text-lead leading-relaxed text-muted">{h3s.join(" · ")}</span> : null}
           </span>
           {vol}
           {chevron}
@@ -394,21 +397,21 @@ function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: Wr
     : [];
   const host = (domain || "").replace(/^https?:\/\//, "").replace(/\/+$/, "");
   return (
-    <section className="flex flex-col rounded-aw-lg border border-rule bg-white" aria-label="Google preview">
+    <section className="flex flex-col rounded-aw-lg border border-rule bg-paper" aria-label="Google preview">
       <div className="flex items-start gap-6 px-6 py-5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate text-[13px] text-muted">{[host || "your-site.com", ...v.slug.split("/").filter(Boolean)].join(" › ")}</span>
-          <span className="text-[20px] leading-7 text-brand [overflow-wrap:anywhere]">{v.h1.length > 60 ? `${v.h1.slice(0, 58).trim()} …` : v.h1 || "Add a title"}</span>
-          <span className="text-[14px] leading-relaxed text-body">{v.meta.length > 155 ? `${v.meta.slice(0, 152).trim()} …` : v.meta || "Add a meta description."}</span>
+          <span className="truncate text-ui text-muted">{[host || "your-site.com", ...v.slug.split("/").filter(Boolean)].join(" › ")}</span>
+          <span className="text-title text-brand [overflow-wrap:anywhere]">{v.h1.length > 60 ? `${v.h1.slice(0, 58).trim()} …` : v.h1 || "Add a title"}</span>
+          <span className="text-lead leading-relaxed text-muted">{v.meta.length > 155 ? `${v.meta.slice(0, 152).trim()} …` : v.meta || "Add a meta description."}</span>
         </div>
         {disabled ? null : (
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm shrink-0" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>
+          <Button variant="secondary" size="sm" className="shrink-0" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>
             {editing ? "Done" : "Edit"}
-          </button>
+          </Button>
         )}
       </div>
       {checks.length ? (
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule-faint px-6 py-3 text-[13px]">
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-rule-faint px-6 py-3 text-ui">
           <span className="text-muted">Keyword in</span>
           {checks.map((c) => (
             <span key={c.label} className={`inline-flex items-center gap-1 ${c.ok ? "text-pos" : "text-warn"}`}>
@@ -425,7 +428,7 @@ function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: Wr
           </Field>
           <Field label="URL" id="ol-slug">
             <span className="flex min-w-0 items-stretch">
-              {host ? <span className="flex shrink-0 items-center rounded-l-aw border border-r-0 border-rule bg-[var(--bg-secondary)] px-2.5 text-[13px] text-muted">{host}/</span> : null}
+              {host ? <span className="flex shrink-0 items-center rounded-l-aw border border-r-0 border-rule bg-[var(--canvas)] px-2.5 text-ui text-muted">{host}/</span> : null}
               <input
                 id="ol-slug"
                 value={v.slug}
@@ -434,7 +437,7 @@ function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: Wr
                 onChange={(e) => setV({ ...v, slug: e.target.value.toLowerCase().replace(/[^a-z0-9/-]+/g, "-").replace(/-{2,}/g, "-") })}
                 onBlur={() => done("slug", "slug", brief.slug)}
                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                className={`aw-input min-w-0 flex-1 ${host ? "rounded-l-none!" : ""}`}
+                className={`aw-input min-w-0 flex-1 ${host ? "rounded-l-none" : ""}`}
               />
             </span>
           </Field>
@@ -458,11 +461,11 @@ function Field({ label, id, count, lo, hi, children }: { label: string; id: stri
   return (
     <div className="flex flex-col gap-1.5">
       <span className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-[13px] text-body">
+        <label htmlFor={id} className="text-ui text-muted">
           {label}
         </label>
         {count !== undefined && hi ? (
-          <span className={`aw-num text-[12px] whitespace-nowrap ${tone}`}>
+          <span className={`aw-num text-note whitespace-nowrap ${tone}`}>
             {note ? `${note} · ` : ""}
             {count} / {hi}
           </span>
@@ -477,7 +480,7 @@ function Field({ label, id, count, lo, hi, children }: { label: string; id: stri
 type OnVisual = (v: VisualChip, edit?: Patch) => void;
 
 /** A part's heading inside an open section: as big as the text under it, and bolder. */
-const Label = ({ children }: { children: React.ReactNode }) => <h3 className="text-[15px] leading-snug font-semibold text-ink">{children}</h3>;
+const Label = ({ children }: { children: React.ReactNode }) => <h3 className="text-read leading-snug font-semibold text-ink">{children}</h3>;
 
 /** An open section: goal, the searches it answers, its H3s, what it covers and its visuals. */
 function SectionDetail({
@@ -511,14 +514,14 @@ function SectionDetail({
   );
   return (
     <div className="flex flex-col gap-7 pt-2 pr-6 pb-7 pl-15">
-      {card.job ? <p className="text-[15.5px] leading-relaxed text-body">{card.job}</p> : null}
+      {card.job ? <p className="text-read leading-relaxed text-muted">{card.job}</p> : null}
 
       {searches.length
         ? block(
             "Searches",
             <span className="flex flex-wrap gap-2">
               {searches.map((q) => (
-                <span key={q.keyword} className="inline-flex items-center gap-2 rounded-full border border-rule bg-white px-3 py-1 text-[14px] text-ink">
+                <span key={q.keyword} className="inline-flex items-center gap-2 rounded-full border border-rule bg-paper px-3 py-1 text-lead text-ink">
                   {q.keyword}
                   {q.volume ? <span className="aw-num text-muted">{q.volume.toLocaleString("en-US")}</span> : null}
                 </span>
@@ -543,9 +546,9 @@ function SectionDetail({
         : null}
 
       {onRemove ? (
-        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm self-start" onClick={onRemove}>
+        <Button variant="ghost" size="sm" className="self-start" onClick={onRemove}>
           Remove section
-        </button>
+        </Button>
       ) : null}
     </div>
   );
@@ -607,7 +610,7 @@ function Points({ points, disabled, onSave }: { points: string[]; disabled: bool
                 e.currentTarget.style.height = "auto";
                 e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
               }}
-              className="tw-bare w-full resize-none overflow-hidden rounded-aw-sm border-0 bg-transparent px-2 py-1.5 text-[15px] leading-relaxed text-ink shadow-none outline-none hover:bg-white focus:bg-white focus-visible:outline-none"
+              className="aw-bare w-full resize-none overflow-hidden rounded-aw-sm border-0 bg-transparent px-2 py-1.5 text-read leading-relaxed text-ink shadow-none outline-none hover:bg-paper focus:bg-paper focus-visible:outline-none"
             />
           </li>
         ))}
@@ -615,7 +618,7 @@ function Points({ points, disabled, onSave }: { points: string[]; disabled: bool
       {disabled || list.length >= MAX_POINTS ? null : (
         <button
           type="button"
-          className="aw-text-link inline-flex items-center gap-1 self-start pl-4 text-[13px]"
+          className="aw-text-link inline-flex items-center gap-1 self-start pl-4 text-ui"
           onClick={() => {
             setList([...list, ""]);
             setFocus(list.length);
@@ -674,12 +677,11 @@ function VisualCard({ visual: v, fixed, onVisual }: { visual: VisualChip; fixed:
           <span className="aw-visual__actions">
             {editing ? (
               <>
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={done}>
+                <Button variant="secondary" size="sm" onClick={done}>
                   Save
-                </button>
-                <button
-                  type="button"
-                  className="aw-btn aw-btn--ghost aw-btn--sm"
+                </Button>
+                <Button
+                  variant="ghost" size="sm"
                   onClick={() => {
                     setA(v.title);
                     setZ(image ? alt : v.shows);
@@ -687,16 +689,16 @@ function VisualCard({ visual: v, fixed, onVisual }: { visual: VisualChip; fixed:
                   }}
                 >
                   Cancel
-                </button>
+                </Button>
               </>
             ) : (
               <>
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" aria-label={`Edit ${v.title}`} onClick={() => setEditing(true)}>
+                <Button variant="secondary" size="sm" aria-label={`Edit ${v.title}`} onClick={() => setEditing(true)}>
                   Edit
-                </button>
-                <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" aria-label={`Remove ${v.title}`} onClick={() => onVisual(v)}>
+                </Button>
+                <Button variant="ghost" size="sm" aria-label={`Remove ${v.title}`} onClick={() => onVisual(v)}>
                   Remove
-                </button>
+                </Button>
               </>
             )}
           </span>
@@ -708,6 +710,8 @@ function VisualCard({ visual: v, fixed, onVisual }: { visual: VisualChip; fixed:
 
 /** Write asks once: what the draft is built from. */
 function WriteDialog({
+  title,
+  headings,
   sections,
   words,
   monthly,
@@ -715,6 +719,8 @@ function WriteDialog({
   onWrite,
   onClose,
 }: {
+  title: string;
+  headings: string[];
   sections: number;
   words: number;
   monthly: number;
@@ -722,31 +728,28 @@ function WriteDialog({
   onWrite: () => void;
   onClose: () => void;
 }) {
-  const stat = (n: string, l: string) => (
-    <div className="flex flex-col rounded-aw border border-rule-faint px-3 py-2">
-      <span className="aw-num text-[18px] font-medium text-ink">{n}</span>
-      <span className="text-[12px] text-muted">{l}</span>
-    </div>
-  );
   return (
-    <Modal title="Write the draft?" onClose={onClose} width="max-w-md">
-      <div className="flex flex-col gap-4">
-        <p className="text-[13px] text-body">The writer drafts every section from this outline. You can edit the draft afterwards.</p>
-        <div className="grid grid-cols-3 gap-2">
-          {stat(String(sections), "sections")}
-          {stat(`~${words.toLocaleString("en-US")}`, "words")}
-          {stat(monthly ? monthly.toLocaleString("en-US") : "–", "searches a month")}
-        </div>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={busy} onClick={onWrite}>
-            {busy ? "Starting..." : "Write draft"}
-          </button>
-        </div>
-      </div>
-    </Modal>
+    <Wizard
+      icon="pen"
+      name="Draft"
+      title="Write the draft?"
+      sub="The writer drafts every section from this outline. You can edit the draft afterwards."
+      stage={<DocPicture title={title} sections={headings} />}
+      onClose={onClose}
+      footer={
+        <Button variant="primary" disabled={busy} onClick={onWrite}>
+          {busy ? "Starting" : "Write"}
+        </Button>
+      }
+    >
+      <StatStrip
+        stats={[
+          { label: "Words", value: `~${words.toLocaleString("en-US")}` },
+          { label: "Sections", value: String(sections) },
+          { label: "Searches a month", value: monthly ? monthly.toLocaleString("en-US") : "–" },
+        ]}
+      />
+    </Wizard>
   );
 }
 
@@ -773,28 +776,28 @@ function Plan({ brief, words }: { brief: WriterBrief; words: number }) {
   const shape = brief.shape;
   const typical = brief.bar?.words;
   return (
-    <section className="aw-props rounded-aw-lg border border-rule bg-white" aria-label="Plan">
+    <section className="aw-props rounded-aw-lg border border-rule bg-paper" aria-label="Plan">
       {brief.searchIntent ? (
         <div className="aw-props__row py-2">
           <span className="aw-props__label self-start pt-0.5">Searcher intent</span>
-          <span className="min-w-0 flex-1 self-start text-[14px] leading-relaxed text-ink">{brief.searchIntent}</span>
+          <span className="min-w-0 flex-1 self-start text-lead leading-relaxed text-ink">{brief.searchIntent}</span>
         </div>
       ) : null}
       {shape?.picked ? (
         <div className="aw-props__row py-2">
           <span className="aw-props__label self-start pt-0.5">Format</span>
-          <span className="flex min-w-0 flex-1 self-start flex-col gap-1 text-[14px] text-ink">
+          <span className="flex min-w-0 flex-1 self-start flex-col gap-1 text-lead text-ink">
             <span className="flex flex-wrap items-center gap-2">
               {shape.picked}
-              {shape.picked === shape.usual ? <span className="aw-status aw-status--ranked">Best match</span> : <span className="text-[13px] text-muted">Most top pages: {shape.usual}</span>}
+              {shape.picked === shape.usual ? <span className="aw-tag aw-tag--pos">Best match</span> : <span className="text-ui text-muted">Most top pages: {shape.usual}</span>}
             </span>
-            {shape.why ? <span className="text-[13px] leading-relaxed text-muted">{shape.why}</span> : null}
+            {shape.why ? <span className="text-ui leading-relaxed text-muted">{shape.why}</span> : null}
           </span>
         </div>
       ) : null}
       <div className="aw-props__row py-2">
         <span className="aw-props__label">Length</span>
-        <span className="aw-num min-w-0 flex-1 text-[14px] text-ink">
+        <span className="aw-num min-w-0 flex-1 text-lead text-ink">
           About {num(words)} words
           {typical ? (
             <span className="text-muted">
@@ -807,7 +810,7 @@ function Plan({ brief, words }: { brief: WriterBrief; words: number }) {
       {brief.reader ? (
         <div className="aw-props__row py-2">
           <span className="aw-props__label self-start pt-0.5">Reader</span>
-          <span className="min-w-0 flex-1 self-start text-[14px] leading-relaxed text-ink">{brief.reader}</span>
+          <span className="min-w-0 flex-1 self-start text-lead leading-relaxed text-ink">{brief.reader}</span>
         </div>
       ) : null}
     </section>
@@ -821,15 +824,15 @@ function Titles({ brief, disabled, onUse }: { brief: WriterBrief; disabled: bool
   return (
     <section className="flex flex-col gap-3" aria-label="Titles">
       <h2 className="aw-micro">Titles</h2>
-      <ul className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-white">
+      <ul className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-paper">
         {titles.map((t) => (
           <li key={t} className="flex items-center justify-between gap-3 px-6 py-3 not-first:border-t not-first:border-rule-faint">
-            <span className="min-w-0 text-[15px] text-ink [overflow-wrap:anywhere]">{t}</span>
-            {t === brief.h1 ? <span className="aw-status aw-status--ranked shrink-0">In use</span> : null}
+            <span className="min-w-0 text-read text-ink [overflow-wrap:anywhere]">{t}</span>
+            {t === brief.h1 ? <span className="aw-tag aw-tag--pos shrink-0">In use</span> : null}
             {t !== brief.h1 && !disabled ? (
-              <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm shrink-0" onClick={() => onUse(t)}>
+              <Button variant="ghost" size="sm" className="shrink-0" onClick={() => onUse(t)}>
                 Use
-              </button>
+              </Button>
             ) : null}
           </li>
         ))}
@@ -843,10 +846,10 @@ function SubHeadings({ h3s, onChange }: { h3s: string[]; onChange?: (h3: string[
   return (
     <ul className="flex flex-col gap-1.5">
       {h3s.map((h, i) => (
-        <li key={`${i}:${h}`} className="flex items-center gap-2 text-[15px] text-ink">
+        <li key={`${i}:${h}`} className="flex items-center gap-2 text-read text-ink">
           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{h}</span>
           {onChange ? (
-            <button type="button" className="aw-icon-btn flex h-7 w-7 shrink-0 items-center justify-center text-muted" aria-label={`Remove “${h}”`} title="Remove" onClick={() => onChange(h3s.filter((_, k) => k !== i))}>
+            <button type="button" className="aw-iconbtn aw-iconbtn--xs flex h-7 w-7 shrink-0 items-center justify-center text-muted" aria-label={`Remove “${h}”`} title="Remove" onClick={() => onChange(h3s.filter((_, k) => k !== i))}>
               <I.x />
             </button>
           ) : null}
@@ -867,7 +870,7 @@ function AddLine({ label, placeholder, onAdd }: { label: string; placeholder: st
   const drop = useRef(false);
   if (text === null)
     return (
-      <button type="button" className="aw-text-link inline-flex items-center gap-1.5 text-[13px]" onClick={() => setText("")}>
+      <button type="button" className="aw-text-link inline-flex items-center gap-1.5 text-ui" onClick={() => setText("")}>
         <I.plus />
         {label}
       </button>
@@ -893,7 +896,7 @@ function AddLine({ label, placeholder, onAdd }: { label: string; placeholder: st
           e.currentTarget.blur();
         }
       }}
-      className="aw-input h-9 w-full max-w-md text-[14px]"
+      className="aw-input h-9 w-full max-w-md text-lead"
     />
   );
 }
@@ -915,10 +918,10 @@ function Coverage({ brief, cards, onAdd }: { brief: WriterBrief; cards: SectionC
   return (
     <section className="flex flex-col gap-3" aria-label="Coverage">
       <h2 className="aw-micro">Coverage</h2>
-      <div className="flex flex-col rounded-aw-lg border border-rule bg-white">
+      <div className="flex flex-col rounded-aw-lg border border-rule bg-paper">
         {terms.length ? (
           <div className="flex flex-col gap-2.5 px-6 py-4">
-            <p className="text-[14px] text-ink">
+            <p className="text-lead text-ink">
               <span className="aw-num font-semibold">
                 {terms.length - missingTerms.length} of {terms.length}
               </span>{" "}
@@ -927,7 +930,7 @@ function Coverage({ brief, cards, onAdd }: { brief: WriterBrief; cards: SectionC
             {missingTerms.length ? (
               <span className="flex flex-wrap gap-2">
                 {missingTerms.map((x) => (
-                  <span key={x.t} className="rounded-full border border-rule px-3 py-1 text-[13px] text-muted">
+                  <span key={x.t} className="rounded-full border border-rule px-3 py-1 text-ui text-muted">
                     {x.t}
                   </span>
                 ))}
@@ -937,7 +940,7 @@ function Coverage({ brief, cards, onAdd }: { brief: WriterBrief; cards: SectionC
         ) : null}
         {questions.length ? (
           <div className="flex flex-col gap-2.5 border-t border-rule-faint px-6 py-4 first:border-t-0">
-            <p className="text-[14px] text-ink">
+            <p className="text-lead text-ink">
               <span className="aw-num font-semibold">
                 {questions.length - missingQs.length} of {questions.length}
               </span>{" "}
@@ -947,11 +950,11 @@ function Coverage({ brief, cards, onAdd }: { brief: WriterBrief; cards: SectionC
               <ul className="flex flex-col">
                 {missingQs.map((x) => (
                   <li key={x.q} className="flex items-center justify-between gap-3 py-2 not-first:border-t not-first:border-rule-faint">
-                    <span className="min-w-0 text-[14px] text-body [overflow-wrap:anywhere]">{x.q}</span>
+                    <span className="min-w-0 text-lead text-muted [overflow-wrap:anywhere]">{x.q}</span>
                     {onAdd ? (
-                      <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm shrink-0" onClick={() => onAdd(x.q)}>
+                      <Button variant="ghost" size="sm" className="shrink-0" onClick={() => onAdd(x.q)}>
                         Add as H2
-                      </button>
+                      </Button>
                     ) : null}
                   </li>
                 ))}

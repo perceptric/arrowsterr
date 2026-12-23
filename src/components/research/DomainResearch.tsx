@@ -12,8 +12,8 @@ import { peek, useStash } from "@/lib/stash";
 import { BrandLogo } from "../BrandLogo";
 import { TrendChart } from "../TrendChart";
 import { Sheet, type Col } from "../Sheet";
-import { EmptyScreen } from "../Drawing";
-import { BusyButton, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking } from "../ui";
+import { EmptyScreen } from "../Figure";
+import { BusyButton, Button, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking } from "../ui";
 import { BulkDomains } from "./Bulk";
 import { flag, KdDot, short } from "./KeywordOverview";
 import { BAR_BUTTON, BAR_FIELD, BAR_INPUT, downloadCsv, KeywordLink, post } from "./shared";
@@ -262,10 +262,10 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
               <BrandLogo src={favicon(report.domain.split("/")[0])} name={report.domain} size={28} />
               <div className="flex flex-col">
                 <h2 className="aw-h3">
-                  {report.domain} {own ? <span className="aw-badge align-middle">You</span> : null}
+                  {report.domain} {own ? <span className="aw-tag aw-tag--brand align-middle">You</span> : null}
                   {report.scope && report.scope !== "domain" ? <span className="aw-tag ml-2 align-middle">{SCOPES.find((x) => x.id === report.scope)?.label}</span> : null}
                 </h2>
-                <span className="text-[13px] text-muted">
+                <span className="text-ui text-muted">
                   {flag(report.country)} {report.country}
                 </span>
               </div>
@@ -282,7 +282,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
                 {
                   lab: "New · lost this month",
                   v: (
-                    <span className="text-[22px]">
+                    <span className="text-title">
                       <span className="text-pos">↗ {short(o.newKw)}</span> <span className="text-neg">↘ {short(o.lostKw)}</span>
                     </span>
                   ),
@@ -317,9 +317,9 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
               />
             }
             action={
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => exportCsv(report, tab)}>
+              <Button variant="secondary" size="sm" onClick={() => exportCsv(report, tab)}>
                 Export CSV
-              </button>
+              </Button>
             }
           >
             {tab === "keywords" ? (
@@ -414,7 +414,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
       ) : null}
 
       {!busy && !report ? (
-        <EmptyScreen drawing="globe" title="Domain research" examples={[site.domain, "hubspot.com", "notion.so"]} onExample={canEdit ? (x) => analyze(x, "domain") : undefined} fill={false}>
+        <EmptyScreen figure="dish" title="Domain research" examples={[site.domain, "hubspot.com", "notion.so"]} onExample={canEdit ? (x) => analyze(x, "domain") : undefined} fill={false}>
           Type a domain to see its keywords, pages and competitors.
         </EmptyScreen>
       ) : null}
@@ -426,12 +426,12 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
 function PickedBar({ count, own, onAdd, onClear }: { count: number; own: boolean; onAdd: () => Promise<void>; onClear: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint bg-brand-pale px-5 py-2.5">
-      <span className="text-[13px] font-medium text-ink">{count} selected</span>
+      <span className="text-ui font-medium text-ink">{count} selected</span>
       <BusyButton className="aw-btn aw-btn--primary aw-btn--sm" onClick={onAdd} done={null}>
         <CalendarIcon />
         {own ? "Add to calendar as page updates" : "Add to calendar"}
       </BusyButton>
-      <button type="button" className="aw-text-link text-[13px]" onClick={onClear}>
+      <button type="button" className="aw-text-link text-ui" onClick={onClear}>
         Clear
       </button>
     </div>
@@ -514,7 +514,7 @@ function PagesTab({
   };
   return (
     <>
-      <p className="border-b border-rule-faint px-5 py-2.5 text-[13px] text-muted">
+      <p className="border-b border-rule-faint px-5 py-2.5 text-ui text-muted">
         {all ? (
           <>
             <b className="font-semibold text-ink">{report.pages.length >= PAGES_MAX ? `The top ${count} pages` : `All ${count} pages`}</b> that rank{" "}
@@ -590,16 +590,16 @@ function History({ months, overview }: { months: DomainMonth[]; overview: NonNul
         action={<Seg label="Chart" value={metric} onChange={setMetric} options={[{ id: "traffic", label: "Visits" }, { id: "keywords", label: "Keywords" }]} />}
       >
         <div className="p-4">
-          <TrendChart points={points} lines={[{ name, color: "#0943B0", isYou: true }]} metric="count" mode="line" />
+          <TrendChart points={points} lines={[{ name, color: "var(--data-1)", isYou: true }]} metric="count" mode="line" />
         </div>
       </Card>
       <Card title="Keyword positions">
         <ul className="flex flex-col gap-4 p-5">
           {bands.map((b) => (
-            <li key={b.lab} className="flex items-center gap-3 text-[13px]">
+            <li key={b.lab} className="flex items-center gap-3 text-ui">
               <span className="w-14 shrink-0 text-muted">{b.lab}</span>
               <span className="aw-meter h-2 flex-1">
-                <span className="block h-full" style={{ width: `${(b.n / max) * 100}%`, background: "#0943B0" }} />
+                <span className="block h-full" style={{ width: `${(b.n / max) * 100}%`, background: "var(--data-1)" }} />
               </span>
               <span className="w-14 shrink-0 text-right tabular-nums text-ink">{short(b.n)}</span>
             </li>

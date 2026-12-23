@@ -5,9 +5,12 @@ import { Fragment, useState } from "react";
 import { ARTICLE_TASKS, MIX_PRICES, PLANS, PROMPT_STEP, SELF_SERVE, TASK_COST, TASK_STEP, UNLIMITED, VIS_TASKS, type Interval, type Plan, type PlanId } from "@/lib/plans";
 import { SALES } from "./BillingPage";
 import { BrandLogo } from "./BrandLogo";
+import { Figure } from "./Figure";
 import { Logo } from "./Logo";
 import { NavIcon } from "./NavIcon";
 import { AIS, CMS, CMS_MORE, IntervalSwitch, LogoRow, LogoStack, LOGOS, MCP_APPS, PlanGrid } from "./PlanGrid";
+import { buttonClass } from "./ui";
+import { signupHref } from "@/lib/planPick";
 
 const n = (v: number) => (v >= UNLIMITED ? "Unlimited" : v.toLocaleString("en-US"));
 const yes = (on: boolean) => (on ? "✓" : "–");
@@ -97,8 +100,8 @@ const FAQ: { q: string; a: string }[] = [
 /** The public pricing page. */
 export function PricingPage() {
   const [cycle, setCycle] = useState<Interval>("month");
-  const trial = (primary: boolean) => (
-    <Link href="/" className={`aw-btn aw-btn--block ${primary ? "aw-btn--primary" : "aw-btn--secondary"}`}>
+  const trial = (href: string, primary: boolean) => (
+    <Link href={href} className={`aw-btn aw-btn--block ${primary ? "aw-btn--primary" : "aw-btn--secondary"}`}>
       Try 7 days free
       <svg viewBox="0 0 24 24" aria-hidden="true" className="h-[15px] w-[15px] fill-none stroke-current stroke-[2.2]" strokeLinecap="round" strokeLinejoin="round">
         <path d="M7 17 17 7M8 7h9v9" />
@@ -107,7 +110,7 @@ export function PricingPage() {
   );
   return (
     <main className="min-h-screen bg-paper">
-      <div className="bg-[radial-gradient(1200px_500px_at_50%_-120px,var(--aw-brand-pale),transparent)]">
+      <div className="bg-[radial-gradient(1200px_500px_at_50%_-120px,var(--signal-soft),transparent)]">
         <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-6 sm:px-8">
           <Link href="/" aria-label="Arrowsterr home">
             <Logo size="sm" />
@@ -116,18 +119,18 @@ export function PricingPage() {
             <Link href="/" className="aw-btn aw-btn--secondary aw-btn--sm">
               Sign in
             </Link>
-            <Link href="/" className="aw-btn aw-btn--primary aw-btn--sm hidden sm:inline-flex">
+            <Link href="/signup" className="aw-btn aw-btn--primary aw-btn--sm hidden sm:inline-flex">
               Try 7 days free
             </Link>
           </nav>
         </header>
 
         <section className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-4 pt-10 pb-12 text-center sm:px-8">
-          <h1 className="aw-display mb-0!">Pricing</h1>
+          <h1 className="aw-display mb-0">Pricing</h1>
           <p className="aw-lede max-w-2xl">Be the brand AI recommends. Tick what you need on any plan: AI Visibility, SEO Research or both. Every plan starts with a 7-day free trial, no card.</p>
           <ul className="flex flex-wrap justify-center gap-2">
             {AIS.map((a) => (
-              <li key={a.name} className="flex items-center gap-2 rounded-full border border-rule bg-white py-1.5 pr-3.5 pl-1.5 text-[13px] font-medium text-ink shadow-aw-sm">
+              <li key={a.name} className="flex items-center gap-2 rounded-full border border-rule bg-paper py-1.5 pr-3.5 pl-1.5 text-ui font-medium text-ink shadow-aw-sm">
                 <BrandLogo src={a.logo} name={a.name} size={22} />
                 {a.name}
               </li>
@@ -140,30 +143,30 @@ export function PricingPage() {
       <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-8">
         <PlanGrid
           interval={cycle}
-          action={(id) =>
-            id === "enterprise" ? (
-              <a href={SALES} className="aw-btn aw-btn--block bg-white! text-ink!">
+          action={(id, choice) =>
+            id === "enterprise" || !choice ? (
+              <a href={SALES} className={buttonClass("secondary", "md", true)}>
                 Talk to us
               </a>
             ) : (
-              trial(id === "scale")
+              trial(signupHref({ plan: id, interval: cycle, ...choice }), id === "scale")
             )
           }
         />
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-8">
-        <h2 className="aw-h2 mb-2! text-center">Compare plans</h2>
-        <p className="mb-6 text-center text-[15px] text-muted">Prices with both toolsets. Untick one on a card above to see its price.</p>
-        <div className="overflow-x-auto rounded-aw-lg border border-rule bg-white">
-          <table className="w-full min-w-[760px] text-[14px]">
+        <h2 className="aw-h2 mb-2 text-center">Compare plans</h2>
+        <p className="mb-6 text-center text-read text-muted">Prices with both toolsets. Untick one on a card above to see its price.</p>
+        <div className="overflow-x-auto rounded-aw-lg border border-rule bg-paper">
+          <table className="w-full min-w-[760px] text-lead">
             <thead>
               <tr className="border-b border-rule">
                 <th className="w-[40%] p-4 text-left font-medium text-muted" />
                 {SELF_SERVE.map((id) => (
                   <th key={id} className={`p-4 text-center ${id === "scale" ? "bg-brand-pale/50" : ""}`}>
-                    <span className="block text-[16px] font-medium text-ink">{PLANS[id].name}</span>
-                    <span className="aw-num text-[13px] font-normal text-muted">${cycle === "year" ? PLANS[id].annual : PLANS[id].price}/mo</span>
+                    <span className="block text-read font-medium text-ink">{PLANS[id].name}</span>
+                    <span className="aw-num text-ui font-normal text-muted">${cycle === "year" ? PLANS[id].annual : PLANS[id].price}/mo</span>
                   </th>
                 ))}
               </tr>
@@ -172,7 +175,7 @@ export function PricingPage() {
               {ROWS.map((g) => (
                 <Fragment key={g.group}>
                   <tr>
-                    <td colSpan={SELF_SERVE.length + 1} className="bg-surface-2 px-4 py-2.5 text-[12px] font-medium tracking-wide text-muted uppercase">
+                    <td colSpan={SELF_SERVE.length + 1} className="bg-surface-2 px-4 py-2.5 text-note font-medium text-muted">
                       {g.group}
                     </td>
                   </tr>
@@ -207,7 +210,7 @@ export function PricingPage() {
       </section>
 
       <section className="mx-auto max-w-3xl px-4 pb-20 sm:px-8">
-        <h2 className="aw-h2 mb-6! text-center">Questions</h2>
+        <h2 className="aw-h2 mb-6 text-center">Questions</h2>
         <div className="aw-faq">
           {FAQ.map((f) => (
             <details key={f.q}>
@@ -221,13 +224,15 @@ export function PricingPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-8">
-        <div className="flex flex-col items-center gap-5 rounded-aw-xl bg-[linear-gradient(135deg,var(--aw-brand),var(--aw-brand-deep))] px-6 py-14 text-center text-white">
-          <LogoStack size={30} />
-          <h2 className="text-[32px] leading-tight font-medium text-white sm:text-[40px]">AI visibility</h2>
-          <p className="max-w-xl text-[16px] text-white/80">Find out what AI says about you. Your first results in minutes. 7 days free, no card.</p>
-          <Link href="/" className="aw-btn aw-btn--lg bg-white! text-brand!">
-            Try 7 days free
-          </Link>
+        <div className="aw-fig-panel items-center gap-6 rounded-aw-xl px-6 py-10 sm:px-14 md:grid-cols-2">
+          <div className="flex max-w-md flex-col items-start gap-4 md:justify-self-start">
+            <h2 className="text-display text-balance text-ink">Try Arrowsterr free for 7 days</h2>
+            <p className="text-read text-body">Add your website and see where your brand stands in AI answers and on Google. You don&apos;t need a card to start.</p>
+            <Link href="/signup" className={buttonClass("primary", "lg")}>
+              Try 7 days free
+            </Link>
+          </div>
+          <Figure name="mark" play />
         </div>
       </section>
     </main>

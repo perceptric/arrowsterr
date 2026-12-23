@@ -4,13 +4,14 @@ import { useState } from "react";
 import type { RunAuth } from "@/lib/runner";
 import { fitSnapshot } from "@/lib/shareSnapshot";
 import type { CompetitorsSnapshot, PromptsSnapshot } from "@/lib/reportTypes";
-import { Modal } from "./reports/Dialog";
 import { LinkSettings, type LinkLock } from "./reports/LinkSettings";
 import { post } from "./reports/reportApi";
 import { errorText } from "@/lib/errors";
-import { ErrorNote } from "./ui";
+import { Button, buttonClass, ErrorNote, Field, Input } from "./ui";
+import { Wizard } from "./Wizard";
+import { BrowserPicture } from "./WizardPictures";
 
-// Share on Prompts and Competitors (docs/reports.md, section 32.7): the window opens at once, the page is frozen
+// Share on Prompts and Competitors (docs/reports.md, section 32.7): the setup page opens at once, the page is frozen
 // into a link, and the link is copied as soon as it is ready.
 
 type State = { busy: boolean; url: string; copied: boolean; error: string; link: LinkLock | null } | null;
@@ -22,6 +23,9 @@ export function ShareIcon() {
     </svg>
   );
 }
+
+/** A link as a browser shows it; the app's own address until there is one. */
+export const shown = (url: string) => (url || `${window.location.origin}/r/`).replace(/^https?:\/\//, "");
 
 async function copy(text: string) {
   try {
@@ -69,27 +73,50 @@ export function ShareButton({
         <ShareIcon />
       </button>
       {state ? (
-        <Modal title={`${title} link`} onClose={() => setState(null)} width="max-w-lg">
+        <Wizard
+          icon="chain"
+          name="Share"
+          about={title}
+          title={state.busy ? "Making your link" : state.error ? "No link this time" : "Your link is ready"}
+          label={`${title} link`}
+          sub={state.error ? undefined : `Anyone with the link sees ${title} as it looks right now.`}
+          stage={<BrowserPicture url={shown(state.url)} title={title} shows="report" live={Boolean(state.url)} />}
+          onClose={() => setState(null)}
+          footer={
+            state.error ? (
+              <Button variant="primary" onClick={share}>
+                Try again
+              </Button>
+            ) : (
+              <>
+                <Button
+                  variant="primary"
+                  disabled={state.busy}
+                  onClick={async () => {
+                    const ok = await copy(state.url);
+                    setState((s) => s && { ...s, copied: ok });
+                  }}
+                >
+                  {state.copied ? "Copied" : "Copy link"}
+                </Button>
+                {state.url ? (
+                  <a href={state.url} target="_blank" rel="noopener noreferrer" className={buttonClass("ghost")}>
+                    Open link
+                  </a>
+                ) : null}
+              </>
+            )
+          }
+        >
           {state.error ? (
             <ErrorNote error={state.error} />
           ) : (
-            <div className="flex items-center gap-2">
-              <input readOnly value={state.busy ? "Creating link…" : state.url} aria-label="Share link" onFocus={(e) => e.target.select()} className="aw-input min-w-0 flex-1" />
-              <button type="button" className="aw-btn aw-btn--primary shrink-0" disabled={state.busy} onClick={async () => {
-                const ok = await copy(state.url);
-                setState((s) => s && { ...s, copied: ok });
-              }}>
-                {state.copied ? "Copied" : "Copy link"}
-              </button>
-            </div>
+            <Field label="Link" htmlFor="aw-share-link">
+              <Input id="aw-share-link" readOnly value={state.busy ? "Creating link…" : state.url} onFocus={(e) => e.target.select()} />
+            </Field>
           )}
-          {state.url ? (
-            <a href={state.url} target="_blank" rel="noopener noreferrer" className="aw-text-link self-start text-[13px]">
-              Open link
-            </a>
-          ) : null}
           {state.link ? <LinkSettings auth={auth} link={state.link} secure={secure} onSaved={(link) => setState((s) => s && { ...s, link })} /> : null}
-        </Modal>
+        </Wizard>
       ) : null}
     </>
   );

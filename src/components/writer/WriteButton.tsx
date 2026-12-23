@@ -7,13 +7,14 @@ import { getDoc, getGuideline } from "@/lib/db";
 import { docToHtml } from "@/lib/docHtml";
 import type { RunAuth } from "@/lib/runner";
 import type { WriteState } from "@/lib/writeFlow";
-import { Confirm } from "../reports/Dialog";
+import { Confirm } from "../Dialogs";
 import { PublishPanel } from "../research/PublishPanel";
 import { post } from "../research/shared";
 import { brandTables } from "../research/Writer";
 import { exportClean } from "../research/writerNodes";
 import { openInLibrary } from "./parts";
 import { errorText } from "@/lib/errors";
+import { Button } from "@/components/ui";
 
 // The Write cell (docs/agentic-writing.md, section 1, and docs/drafts-plan.md): Write draft, Publish content and View
 // post, with the open button beside it. Write draft researches and outlines in the background, then writes the draft;
@@ -34,9 +35,9 @@ export function WriteButton({ state, busy, canEdit, onAct, onOpen }: { state: Wr
   };
   // Row buttons are outlined: a screen with many rows keeps its one primary button for the page's own action.
   const main = (label: string, title?: string) => (
-    <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm whitespace-nowrap" disabled={busy} title={title} onClick={stop(onAct)}>
-      {busy ? "Starting..." : label}
-    </button>
+    <Button variant="secondary" size="sm" className="whitespace-nowrap" disabled={busy} title={title} onClick={stop(onAct)}>
+      {busy ? "Starting" : label}
+    </Button>
   );
   const open = (title: string) => (
     <button type="button" className="aw-iconbtn shrink-0" title={title} aria-label={title} onClick={stop(onOpen)}>
@@ -44,13 +45,14 @@ export function WriteButton({ state, busy, canEdit, onAct, onOpen }: { state: Wr
     </button>
   );
   const s = state;
+  // In a grid the buttons show when the pointer is on the row (aw-rowact), so a long list reads as a list.
   return (
-    <span className="flex items-center gap-1">
+    <span className="aw-rowact flex items-center gap-1">
       {s.kind === "busy" ? (
         // The cell names the next step; while the writer works there's none, so it shows progress and the step on hover.
-        <span className="flex items-center gap-1.5 whitespace-nowrap text-[12px] text-muted" title={s.label} role="status">
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-note text-muted" title={s.label} role="status">
           <span className="aw-spin" aria-hidden="true" />
-          Working...
+          Working
         </span>
       ) : s.kind === "view" ? (
         main("View post")
@@ -210,6 +212,7 @@ export function useWriteActions({
           title="Replace your edits?"
           text="This draft was edited by hand. Writing a new draft replaces those edits."
           action="Write draft"
+          about={{ icon: "pen", kind: "Draft", name: "Your edits" }}
           busy={replacing}
           onClose={() => setReplace(null)}
           onConfirm={async () => {

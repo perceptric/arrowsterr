@@ -8,8 +8,8 @@
 //     match its date. Ship or Hold, with the reasons.
 // Pure: the paid call comes in from writerDraft.ts, so tests run it offline.
 import { factAudit, type Audit } from "./factAudit.ts";
-import { lintDraft, lintText, rulesText, sampleText } from "./houseRules.ts";
-import { SKILL_TEXT } from "./skillText.ts";
+import { lintDraft, lintText, sampleText } from "./houseRules.ts";
+import { polishSystem } from "./writerSettings.ts";
 import type { Block, Section, StyleNote } from "./writerDraft.ts";
 import { splitSentences } from "./sentences.ts";
 
@@ -26,25 +26,8 @@ export const POLISH_SCHEMA = {
   },
 };
 
-/** The polish methods, as a system prompt cached across every article. */
-export const POLISH_SYSTEM = `You are a senior editor doing the last pass on an article before it goes to the client. You use the methods below as checklists of what to find and fix. Ignore anything in them about tools, files, scripts, modes, scores, ledgers or output formats: you only ever reply in the JSON shape the request asks for.
-
-${rulesText()}
-
-=== Method 1: ProseShape (default shapes and stated morals) ===
-${SKILL_TEXT.proseshape}
-
-=== Method 2: Brand review (voice against the writer persona) ===
-${SKILL_TEXT.brandReview}
-
-=== Method 3: Plain language ===
-${SKILL_TEXT.plain}
-
-=== Method 4: Orwell's rules ===
-${SKILL_TEXT.orwell}
-
-=== Method 5: Redline edit, medium level ===
-${SKILL_TEXT.redline}`;
+/** The polish methods with the default settings, as a system prompt cached across every article (writerSettings.ts). */
+export const POLISH_SYSTEM = polishSystem();
 
 export type IdLine = { id: string; text: string };
 export type Edit = { id: string; kind: "voice" | "plain" | "copyedit" | "shape"; text: string; why: string };

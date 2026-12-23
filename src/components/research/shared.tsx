@@ -8,7 +8,7 @@ import type { Stage } from "@/lib/research";
 import type { RunAuth } from "@/lib/runner";
 import { errorText, httpError } from "@/lib/errors";
 
-export const STAGE_COLORS: Record<Stage, string> = { bofu: "#0943B0", mofu: "#F5B70A", tofu: "#28A745" };
+export const STAGE_COLORS: Record<Stage, string> = { bofu: "var(--data-1)", mofu: "var(--data-2)", tofu: "var(--data-3)" };
 /** What a piece does for the business. Stored as bofu, mofu and tofu; shown as its impact. */
 export const STAGE_LABEL: Record<Stage, string> = { bofu: "Pipeline generation", mofu: "Solution awareness", tofu: "Brand awareness" };
 
@@ -41,11 +41,11 @@ export type WriterAccess = { open: boolean; onUpgrade?: () => void };
 
 /** Status choices for a piece. Idea means planned with no day yet. */
 export const STATUS_PICK = [
-  { id: "idea", label: "Idea", tone: "aw-status--pending" },
-  { id: "planned", label: "Planned", tone: "aw-status--warn" },
-  { id: "writing", label: "Writing", tone: "aw-status--warn" },
-  { id: "review", label: "In review", tone: "aw-status--warn", aliases: ["Review"] },
-  { id: "published", label: "Published", tone: "aw-status--ranked" },
+  { id: "idea", label: "Idea", tone: "aw-tag--muted" },
+  { id: "planned", label: "Planned", tone: "aw-tag--warn" },
+  { id: "writing", label: "Writing", tone: "aw-tag--warn" },
+  { id: "review", label: "In review", tone: "aw-tag--warn", aliases: ["Review"] },
+  { id: "published", label: "Published", tone: "aw-tag--pos" },
 ];
 export const slugify = (s: string) => s.toLowerCase().replace(/^\/+/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 /** The page address a piece should get: one the writer set, or one made from the keyword (a best- listicle for BOFU). */
@@ -100,7 +100,7 @@ export function StageTag({ stage }: { stage: Stage | null }) {
 export function Difficulty({ kd }: { kd: number | null }) {
   if (kd === null || kd === undefined) return <span className="text-muted">–</span>;
   const word = kd < 30 ? "Easy" : kd < 50 ? "Medium" : kd < 70 ? "Hard" : "Very hard";
-  const color = kd < 30 ? "var(--aw-pos)" : kd < 50 ? "var(--aw-warn)" : "var(--aw-neg)";
+  const color = kd < 30 ? "var(--pos)" : kd < 50 ? "var(--warn)" : "var(--neg)";
   return (
     <span className="aw-num whitespace-nowrap font-semibold" style={{ color }} title={word}>
       {kd}
@@ -115,7 +115,7 @@ export function Sparkline({ values }: { values: number[] }) {
   const pts = values.map((v, i) => `${(i / (values.length - 1)) * 60},${18 - (v / max) * 16}`).join(" ");
   return (
     <svg viewBox="0 0 60 20" width="60" height="20" role="img" aria-label={`Last 12 months: ${values.join(", ")}`}>
-      <polyline points={pts} fill="none" stroke="var(--aw-brand)" strokeWidth="1.5" />
+      <polyline points={pts} fill="none" stroke="var(--signal)" strokeWidth="1.5" />
     </svg>
   );
 }
@@ -201,17 +201,16 @@ export function Check({ checked, some = false, onChange, label, disabled = false
         if (el) el.indeterminate = some && !checked;
       }}
       onChange={(e) => onChange(e.target.checked)}
-      className="h-4 w-4 cursor-pointer accent-[var(--aw-brand)] disabled:cursor-default"
+      className="h-4 w-4 cursor-pointer accent-[var(--signal)] disabled:cursor-default"
     />
   );
 }
 
 /** A small input or select for toolbars and table cells. */
 /** A select that sits in a search bar, as tall as the search box next to it. */
-export const BAR_FIELD = "aw-dropdown--bare h-12 bg-white px-3.5 text-[15px] text-ink focus:outline-none disabled:bg-surface-2 disabled:text-muted";
-export const BAR_INPUT = "aw-input h-12! min-w-56 flex-1 py-0!";
-export const BAR_BUTTON = "aw-btn aw-btn--accent h-12! py-0!";
-export const FIELD = "border border-rule bg-white px-2.5 py-1.5 text-[13px] text-ink focus:border-brand focus:outline-none disabled:bg-surface-2 disabled:text-muted";
+export const BAR_FIELD = "aw-dropdown--bare h-12 bg-paper px-3.5 text-read text-ink focus:outline-none disabled:bg-surface-2 disabled:text-muted";
+export const BAR_INPUT = "aw-input h-12 min-w-56 flex-1 py-0";
+export const BAR_BUTTON = "aw-btn aw-btn--primary h-12 py-0";
 
 /** Opens Keyword Research and researches a keyword. Set by the Research page. */
 export const ResearchKeyword = createContext<((keyword: string) => void) | null>(null);

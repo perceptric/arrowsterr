@@ -8,10 +8,13 @@ import type { PdfDesign } from "@/lib/pdf/design";
 import type { PdfPage } from "@/lib/pdf/pages";
 import type { RunAuth } from "@/lib/runner";
 import type { PdfTarget } from "../research/pdfTarget";
-import { Modal } from "../reports/Dialog";
 import { post } from "../reports/reportApi";
 import { errorText } from "@/lib/errors";
-import { ErrorNote } from "../ui";
+import { Figure } from "../Figure";
+import { openPlans, PlanTag } from "../Locked";
+import { Button, ErrorNote } from "../ui";
+import { Wizard } from "../Wizard";
+import { CoverPicture } from "../WizardPictures";
 
 // Download PDF on every page (docs/reports.md, section 32.2): pick a design, the server makes the file,
 // it downloads and is kept in Reports.
@@ -31,7 +34,7 @@ export function DownloadPdf({
   auth: RunAuth;
   page: PdfPage;
   brand: { id: string; name: string };
-  /** What the file is made from, read when the window opens: the page's filters, or the search open on a research page. */
+  /** What the file is made from, read when the setup page opens: the page's filters, or the search open on a research page. */
   target: () => PdfTarget;
   whiteLabel: boolean;
   onBrandKit: () => void;
@@ -102,17 +105,27 @@ export function DownloadPdf({
         Download PDF
       </button>
       {open ? (
-        <Modal title="Download PDF" onClose={close} width="max-w-xl">
-          {"error" in what ? (
-            <p className="aw-callout">{errorText(what.error)}</p>
-          ) : (
-            <div className="flex flex-col gap-1">
-              <h2 className="aw-h3 mb-0!">{what.title}</h2>
-              <p className="text-[13px] text-muted">
-                {brand.name} · {what.line}
-              </p>
-            </div>
-          )}
+        <Wizard
+          icon="report"
+          name="Download PDF"
+          about={brand.name}
+          title={"error" in what ? "Download PDF" : what.title}
+          sub={"error" in what ? undefined : `${what.line}. Pick how it looks.`}
+          stage={
+            design === "brand" && kit ? (
+              <CoverPicture title={"error" in what ? "" : what.title} line={"error" in what ? "" : what.line} look={{ paper: kit.logoOnDark ? kit.colors.ink : kit.colors.surface, ink: kit.logoOnDark ? kit.colors.surface : kit.colors.ink, accent: kit.colors.primary }} maker={kit.logo ? <img src={kit.logo} alt="" /> : kit.name} />
+            ) : (
+              <CoverPicture title={"error" in what ? "" : what.title} line={"error" in what ? "" : what.line} look={{ paper: "#0B1B3F", ink: "#FFFFFF", accent: "#0943B0" }} maker={<img src="/brand/arrowsterr-logo-white.svg" alt="" />} />
+            )
+          }
+          onClose={close}
+          footer={
+            <Button variant="primary" onClick={download} disabled={"error" in what || state.at === "making" || (design === "brand" && !brandReady)}>
+              {state.at === "making" ? "Making your PDF…" : "Download"}
+            </Button>
+          }
+        >
+          {"error" in what ? <p className="aw-callout">{errorText(what.error)}</p> : null}
           <div className="aw-design" role="radiogroup" aria-label="Design">
             <button type="button" role="radio" aria-checked={design === "arrowsterr"} className={`aw-design__card ${design === "arrowsterr" ? "is-on" : ""}`} onClick={() => setDesign("arrowsterr")}>
               <span className="aw-design__cover" style={{ background: "#0B1B3F" }}>
@@ -129,8 +142,12 @@ export function DownloadPdf({
               className={`aw-design__card ${design === "brand" ? "is-on" : ""}`}
               onClick={() => setDesign("brand")}
             >
-              {kit ? (
-                <span className="aw-design__cover" style={{ background: kit.logoOnDark ? kit.colors.ink : kit.colors.surface, boxShadow: "inset 0 0 0 1px var(--aw-rule)" }}>
+              {!whiteLabel ? (
+                <span className="aw-design__cover aw-design__cover--locked">
+                  <Figure name="stamp" />
+                </span>
+              ) : kit ? (
+                <span className="aw-design__cover" style={{ background: kit.logoOnDark ? kit.colors.ink : kit.colors.surface, boxShadow: "inset 0 0 0 1px var(--line)" }}>
                   {kit.logo ? <img src={kit.logo} alt="" /> : <b style={{ color: kit.colors.ink }}>{kit.name}</b>}
                   <i style={{ background: kit.colors.primary }} />
                 </span>
@@ -138,9 +155,21 @@ export function DownloadPdf({
                 <span className="aw-design__cover aw-design__cover--empty">Brand Kit</span>
               )}
               <b>{kit?.name ? `${kit.name} style` : "Your brand's style"}</b>
-              {!whiteLabel ? <span className="aw-status aw-status--pending">Agency</span> : null}
+              {!whiteLabel ? <PlanTag id="whitelabel" /> : null}
             </button>
           </div>
+          {!whiteLabel ? (
+            <button
+              type="button"
+              className="aw-text-link self-start"
+              onClick={() => {
+                close();
+                openPlans();
+              }}
+            >
+              See Agency
+            </button>
+          ) : null}
           {whiteLabel && kit === null ? (
             <button type="button" className="aw-text-link self-start" onClick={onBrandKit}>
               Set up your Brand Kit
@@ -148,22 +177,14 @@ export function DownloadPdf({
           ) : null}
           {state.at === "failed" ? <ErrorNote error={state.error} /> : null}
           {state.at === "stalled" ? (
-            <p className="aw-callout flex flex-wrap items-center gap-3 text-[13px]">
+            <p className="aw-callout flex flex-wrap items-center gap-3 text-ui">
               The PDF is taking longer than usual.
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => window.print()}>
+              <Button variant="secondary" size="sm" onClick={() => window.print()}>
                 Print this page instead
-              </button>
+              </Button>
             </p>
           ) : null}
-          <div className="flex justify-end gap-2">
-            <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={close}>
-              Cancel
-            </button>
-            <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={download} disabled={"error" in what || state.at === "making" || (design === "brand" && !brandReady)}>
-              {state.at === "making" ? "Making your PDF…" : "Download"}
-            </button>
-          </div>
-        </Modal>
+        </Wizard>
       ) : null}
     </>
   );

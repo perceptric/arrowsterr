@@ -2,11 +2,17 @@
 // The sender (src/lib/playbook.ts) loads the state; the words live in src/lib/emails.ts (playbookEmail). Plan: docs/emails.md.
 //
 // The playbook is a run of short lessons, two a week, in the style of a founder's newsletter: one idea, one Zippie
-// prompt and a "Run the prompt" button that opens Zippie and runs it (/zippie?ask=). Each lesson goes out once per
+// question and a button that opens Zippie with it typed in (/home?ask=). Each lesson goes out once per
 // workspace, in order, on Tuesday and Thursday between 9:00 and 18:00 in the workspace's time zone.
 //
 // It starts once the workspace is 7 days old and has AI answers, so the getting-started emails go first. It never goes
 // out within 20 hours of another app email to the same workspace.
+
+/**
+ * The one switch for the lessons: whether they send, and whether Settings, Notifications shows them. When it turns on,
+ * every workspace older than START_DAYS gets its first lesson on the next Tuesday or Thursday.
+ */
+export const PLAYBOOK_ON: boolean = false;
 
 export const LESSONS = ["buyers", "competitors", "sources", "crawlers", "engines", "facts", "pages", "monday"] as const;
 export type Lesson = (typeof LESSONS)[number];
@@ -46,5 +52,5 @@ export function pickLesson(s: PlaybookState): Lesson | null {
   return LESSONS.find((l) => !s.sent.has(l) && (s.hasSite || !NEEDS_SITE.has(l))) ?? null;
 }
 
-/** The link that opens Zippie on a brand and runs a prompt once (src/components/zippie/ZippieContext.tsx). */
-export const askUrl = (app: string, brandId: string, prompt: string) => `${app}/zippie?brand=${encodeURIComponent(brandId)}&ask=${encodeURIComponent(prompt)}`;
+/** Opens Zippie on a brand with the question typed in (Chat.tsx reads it). The person sends it, so a link never uses tasks on its own. */
+export const askUrl = (app: string, brandId: string, prompt: string) => `${app}/home?brand=${encodeURIComponent(brandId)}&ask=${encodeURIComponent(prompt)}`;

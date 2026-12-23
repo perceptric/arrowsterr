@@ -2,20 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { askConfirm, askText } from "@/components/Dialogs";
-import { EmptyNote } from "../Drawing";
+import { EmptyNote } from "../Figure";
 import { Markdown } from "../Markdown";
-import { I, Icon, readFile } from "./Cards";
+import { FILE_TYPES, goTo, I, Icon, readFile } from "./Cards";
 import { useZippie, type KnowledgeRow } from "./ZippieContext";
-import { BusyButton, ErrorNote } from "../ui";
+import { BusyButton, Button, ErrorNote, Seg, SidePanel } from "../ui";
 import { errorText } from "@/lib/errors";
 
 export const TREE_W = 288;
 
 // Knowledge, laid out like Omniscient's: the pages on the left (the team's Workspace pages, then your Personal ones),
-// the open page on the right with Preview and Edit. Zippie and the writer read every page. Files and links become
+// the open page on the right with Preview and Edit. Zippie reads every page; the writer reads the team pages that are on in Writer › Knowledge. Files and links become
 // pages too; their text can be edited like any other.
 
-const FILE_TYPES = ".txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.pdf";
 const ago = (iso: string) => {
   const d = (Date.now() - Date.parse(iso)) / 1000;
   if (d < 90) return "just now";
@@ -32,26 +31,75 @@ function writeOpen(id: string) {
   window.history.replaceState(null, "", window.location.pathname + (p.size ? `?${p}` : ""));
 }
 
-export function KnowledgePage() {
+/** Knowledge on the right of any page, opened from the chat box: the pages, and a way to the full Knowledge page. */
+export function KnowledgePanel() {
   const z = useZippie();
-  const docs = z.lib.knowledge;
-  const [openId, setOpenId] = useState(readOpen);
+  const [scope, setScope] = useState<"workspace" | "personal">("workspace");
+  if (!z.knowledgeOpen) return null;
+  const close = () => z.setKnowledgeOpen(false);
+  const open = (path: string) => {
+    close();
+    goTo(path);
+  };
+  const shown = z.lib.knowledge.filter((d) => d.scope === scope);
+  const count = (s: "workspace" | "personal") => z.lib.knowledge.filter((d) => d.scope === s).length;
+  return (
+    <SidePanel
+      title="Knowledge"
+      narrow
+      onClose={close}
+      footer={
+        <div className="flex w-full items-center gap-2">
+          <span className="aw-small flex-1">Zippie reads every page. The writer reads the team pages you turn on.</span>
+          {z.canEdit ? (
+            <Button size="sm" onClick={() => open("/knowledge")}>
+              <Icon d={I.plus} size={13} /> Add page
+            </Button>
+          ) : null}
+        </div>
+      }
+    >
+      <div className="flex flex-col items-start gap-3">
+        <Seg
+          label="Whose pages"
+          value={scope}
+          onChange={setScope}
+          options={[
+            { id: "workspace", label: `Workspace ${count("workspace")}` },
+            { id: "personal", label: `Personal ${count("personal")}` },
+          ]}
+        />
+        {shown.length ? (
+          <div className="flex w-full flex-col gap-0.5">
+            {shown.map((d) => (
+              <button key={d.id} type="button" className="zp-tree__row" onClick={() => open(`/knowledge?page=${encodeURIComponent(d.id)}`)}>
+                <Icon d={d.kind === "url" ? I.link : d.kind === "file" ? I.file : I.doc} size={15} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="wrap-break-word">{d.name || "Untitled"}</span>
+                  <span className="text-tiny font-normal text-faint">Edited {ago(d.updated_at ?? d.created_at)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="aw-small">{scope === "workspace" ? "No workspace pages yet. Add your product facts and how you write." : "No personal pages yet."}</p>
+        )}
+      </div>
+    </SidePanel>
+  );
+}
+
+/** Adding Knowledge pages: a blank page, uploaded files or a link. `onOpen` gets the new page's id. */
+export function useKnowledgeAdd(onOpen: (id: string) => void) {
+  const z = useZippie();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-  const fileInput = useRef<HTMLInputElement>(null);
-  const current = docs.find((d) => d.id === openId) ?? docs[0] ?? null;
-  const open = (id: string) => {
-    setOpenId(id);
-    writeOpen(id);
-  };
-  const total = docs.reduce((n, d) => n + d.chars, 0);
-
   async function create(scope: "workspace" | "personal") {
     setError("");
     try {
       const r = await z.api<{ item: KnowledgeRow }>("/api/ask/library", { action: "knowledge_save", name: "Untitled", content: "", scope });
       z.reloadLib();
-      open(r.item.id);
+      onOpen(r.item.id);
     } catch (e) {
       setError(errorText(e));
     }
@@ -71,28 +119,49 @@ export function KnowledgePage() {
     z.reloadLib();
   }
   async function addLink() {
-    const url = await askText({ title: "Page link", placeholder: "https://", action: "Add" });
+    const url = await askText({ title: "Page link", text: "Zippie and the writer read this page before they write for you.", placeholder: "https://", action: "Add page", about: { icon: "book", kind: "Knowledge" } });
     if (!url) return;
     setBusy("Reading the page");
     setError("");
     try {
       const r = await z.api<{ item: KnowledgeRow }>("/api/ask/library", { action: "knowledge_add", kind: "url", url });
       z.reloadLib();
-      open(r.item.id);
+      onOpen(r.item.id);
     } catch (e) {
       setError(errorText(e));
     }
     setBusy("");
   }
+  return { create, upload, addLink, busy, error, setError };
+}
+
+export function KnowledgePage() {
+  const z = useZippie();
+  const docs = z.lib.knowledge;
+  const [openId, setOpenId] = useState(readOpen);
+  // A page picked in the Knowledge panel while this page is open.
+  useEffect(() => {
+    const follow = () => setOpenId(readOpen());
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
+  const open = (id: string) => {
+    setOpenId(id);
+    writeOpen(id);
+  };
+  const { create, upload, addLink, busy, error } = useKnowledgeAdd(open);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const current = docs.find((d) => d.id === openId) ?? docs[0] ?? null;
+  const total = docs.reduce((n, d) => n + d.chars, 0);
 
   const group = (scope: "workspace" | "personal", label: string) => {
     const mine = docs.filter((d) => d.scope === scope);
     return (
       <>
         <div className="zp-tree__head">
-          <span className="zp-lbl flex-1 px-2">{label}</span>
+          <span className="aw-micro flex-1 px-2">{label}</span>
           {z.canEdit ? (
-            <button type="button" className="zp-icon-btn zp-icon-btn--sm" onClick={() => void create(scope)} aria-label={`New ${label.toLowerCase()} page`} title={`New ${label.toLowerCase()} page`}>
+            <button type="button" className="aw-iconbtn aw-iconbtn--sm" onClick={() => void create(scope)} aria-label={`New ${label.toLowerCase()} page`} title={`New ${label.toLowerCase()} page`}>
               <Icon d={I.plus} size={14} />
             </button>
           ) : null}
@@ -103,7 +172,7 @@ export function KnowledgePage() {
               <Icon d={d.kind === "url" ? I.link : d.kind === "file" ? I.file : I.doc} size={15} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="wrap-break-word">{d.name || "Untitled"}</span>
-                <span className="text-[11.5px] font-normal text-faint">Edited {ago(d.updated_at ?? d.created_at)}</span>
+                <span className="text-tiny font-normal text-faint">Edited {ago(d.updated_at ?? d.created_at)}</span>
               </span>
             </button>
           ))
@@ -118,27 +187,27 @@ export function KnowledgePage() {
     <div className="zp-split">
       <aside className="zp-tree" style={{ width: TREE_W }} aria-label="Knowledge pages">
         <div className="flex gap-1 px-1 pt-3">
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm flex-1" onClick={() => fileInput.current?.click()} disabled={!z.canEdit || Boolean(busy)}>
+          <Button variant="secondary" size="sm" className="flex-1" onClick={() => fileInput.current?.click()} disabled={!z.canEdit || Boolean(busy)}>
             <Icon d={I.upload} size={13} /> Upload
-          </button>
-          <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm flex-1" onClick={() => void addLink()} disabled={!z.canEdit || Boolean(busy)}>
+          </Button>
+          <Button variant="secondary" size="sm" className="flex-1" onClick={() => void addLink()} disabled={!z.canEdit || Boolean(busy)}>
             <Icon d={I.link} size={13} /> Link
-          </button>
+          </Button>
           <input ref={fileInput} type="file" multiple accept={FILE_TYPES} className="hidden" onChange={(e) => (void upload(e.target.files), (e.target.value = ""))} />
         </div>
         {group("workspace", "Workspace")}
         {group("personal", "Personal")}
-        <p className="px-2 pt-4 text-[12px] text-faint">Zippie and the writer read every page. {Math.round(total / 1000).toLocaleString("en-US")}K characters.</p>
+        <p className="px-2 pt-4 text-note text-faint">Zippie reads every page, and the writer reads the team pages that are on in Writer › Knowledge. {Math.round(total / 1000).toLocaleString("en-US")}K characters.</p>
       </aside>
       <section className="zp-pane">
-        {busy ? <p className="mx-6 mt-4 text-[13px] text-muted">{busy}...</p> : null}
+        {busy ? <p className="mx-6 mt-4 text-ui text-muted">{busy}...</p> : null}
         {error ? <ErrorNote error={error} className="mx-6 mt-4" /> : null}
         {current ? (
-          <Page key={current.id} doc={current} onDeleted={() => (z.reloadLib(), open(""))} />
+          <KnowledgeDoc key={current.id} doc={current} onDeleted={() => (z.reloadLib(), open(""))} />
         ) : (
           <div className="zp-pane__in">
             <EmptyNote
-              drawing="files"
+              figure="riffle"
               action={
                 z.canEdit ? (
                   <BusyButton className="aw-btn aw-btn--primary" onClick={() => create("workspace")} done={null}>
@@ -157,7 +226,7 @@ export function KnowledgePage() {
 }
 
 /** One Knowledge page: title and text, Preview or Edit, saved a moment after you stop typing. */
-function Page({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted: () => void }) {
+export function KnowledgeDoc({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted: () => void }) {
   const z = useZippie();
   const [name, setName] = useState(doc.name);
   const [body, setBody] = useState<string | null>(null);
@@ -199,12 +268,12 @@ function Page({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted: () => void }) 
   return (
     <div className="zp-pane__in">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`zp-badge ${doc.scope === "workspace" ? "zp-badge--brand" : ""}`}>{doc.scope === "workspace" ? "Shared with the team" : "Only you"}</span>
-        {doc.source ? <span className="text-[12px] text-muted wrap-anywhere">{doc.kind === "url" ? doc.source : `From ${doc.source}`}</span> : null}
-        <span className="text-[12px] text-faint">{state}</span>
+        <span className={`aw-tag ${doc.scope === "workspace" ? "aw-tag--brand" : ""}`}>{doc.scope === "workspace" ? "Shared with the team" : "Only you"}</span>
+        {doc.source ? <span className="text-note text-muted wrap-anywhere">{doc.kind === "url" ? doc.source : `From ${doc.source}`}</span> : null}
+        <span className="text-note text-faint">{state}</span>
         <span className="ml-auto flex items-center gap-2">
           {editable ? (
-            <span className="zp-seg">
+            <span className="aw-seg aw-seg--sm">
               <button type="button" aria-pressed={mode === "read"} onClick={() => setMode("read")}>
                 Preview
               </button>
@@ -216,11 +285,11 @@ function Page({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted: () => void }) 
           {editable ? (
             <button
               type="button"
-              className="zp-icon-btn"
+              className="aw-iconbtn"
               aria-label="Delete page"
               title="Delete page"
               onClick={async () => {
-                if (!(await askConfirm({ title: `Delete ${doc.name || "this page"}?`, text: "Zippie and the writer stop reading it.", action: "Delete", danger: true }))) return;
+                if (!(await askConfirm({ title: `Delete ${doc.name || "this page"}?`, text: "Zippie and the writer stop reading it.", action: "Delete", danger: true, about: { icon: "book", kind: "Knowledge", name: doc.name || undefined } }))) return;
                 try {
                   await z.api("/api/ask/library", { action: "knowledge_delete", id: doc.id });
                   onDeleted();
@@ -243,12 +312,12 @@ function Page({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted: () => void }) 
           setName(e.target.value);
           if (body !== null) save({ name: e.target.value, content: body });
         }}
-        className="zp-kn-title tw-bare"
+        className="zp-kn-title aw-bare"
       />
       {error ? <ErrorNote error={error} className="mt-2" /> : null}
       <div className="zp-filebox">
         {body === null ? (
-          <p className="px-5 py-4 text-[13px] text-muted">Opening...</p>
+          <p className="px-5 py-4 text-ui text-muted">Opening...</p>
         ) : editable && mode === "edit" ? (
           <textarea
             value={body}
@@ -258,7 +327,7 @@ function Page({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted: () => void }) 
               setBody(e.target.value);
               save({ name, content: e.target.value });
             }}
-            className="zp-filebox__edit zp-filebox__edit--prose tw-bare"
+            className="zp-filebox__edit zp-filebox__edit--prose aw-bare"
           />
         ) : (
           <div className="zp-md">{body.trim() ? <Markdown text={body} /> : <p className="text-faint">Nothing here yet.</p>}</div>

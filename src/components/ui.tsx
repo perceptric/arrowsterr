@@ -4,6 +4,8 @@
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 import { errorText, splitRef } from "@/lib/errors";
 import { BrandLogo } from "./BrandLogo";
+import { NavIcon } from "./NavIcon";
+import { Zippie } from "./Zippie";
 
 export const favicon = (domain: string) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
 export const guessDomain = (name: string) => `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}.com`;
@@ -11,10 +13,10 @@ export const pct = (n: number | null | undefined) => (n === null || n === undefi
 export const pos = (n: number | null | undefined) => (n === null || n === undefined ? "–" : `#${n.toFixed(1)}`);
 export const score = (n: number | null | undefined) => (n === null || n === undefined ? "–" : `${Math.round(n)}`);
 
-// Your brand is the blue series. Competitors are black and grays.
-export const YOU_COLOR = "#0943B0";
-export const RIVAL_COLOR = "#111111"; // the competitor in any one-on-one view
-export const OTHER_COLORS = ["#111111", "#5C6B89", "#A6AEBB", "#2B3242", "#7C8697", "#3A3A3A", "#8A8A8A", "#C9CED8"];
+// Your brand is always the blue series. The others take the data colors in this order (docs/brand.md, Charts).
+export const YOU_COLOR = "var(--data-1)";
+export const RIVAL_COLOR = "var(--data-2)"; // the competitor in any one-on-one view
+export const OTHER_COLORS = ["var(--data-2)", "var(--data-3)", "var(--data-4)", "var(--data-5)", "var(--data-6)"];
 
 export function Card({ title, action, children, className = "" }: { title?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
@@ -38,7 +40,7 @@ export function BrandName({ name, domain, logo, isYou, size = 20 }: { name: stri
     <span className="flex min-w-0 items-center gap-2 font-medium text-ink">
       <BrandLogo src={logo || favicon(domain || guessDomain(name))} name={name} size={size} />
       <span className="truncate">{name}</span>
-      {isYou ? <span className="aw-badge">You</span> : null}
+      {isYou ? <span className="aw-tag aw-tag--brand">You</span> : null}
     </span>
   );
 }
@@ -51,7 +53,7 @@ export function Delta({ now, before, unit = "", lowerIsBetter = false, digits = 
   if (Number(shown) === 0) return null;
   const good = lowerIsBetter ? d < 0 : d > 0;
   return (
-    <span className={`whitespace-nowrap text-[12px] font-medium ${good ? "text-pos" : "text-neg"}`} title={good ? "Better than the period before" : "Worse than the period before"}>
+    <span className={`whitespace-nowrap text-note font-medium ${good ? "text-pos" : "text-neg"}`} title={good ? "Better than the period before" : "Worse than the period before"}>
       {d > 0 ? "↗" : "↘"} {shown}
       {unit}
     </span>
@@ -81,7 +83,7 @@ export function StatStrip({ stats, spark, extra }: { stats: StripStat[]; spark?:
   return (
     <section className="aw-strip" style={{ "--aw-strip-n": Math.max(1, stats.length - 1) } as React.CSSProperties}>
       {stats.map((s, i) => (
-        <div key={s.label} className={`aw-strip__cell ${i === 0 ? "aw-strip__lead" : ""}`}>
+        <div key={s.label} className={`aw-strip__cell`}>
           <span className="aw-strip__label">{s.label}</span>
           <span className="aw-strip__row">
             <span className={`aw-num aw-strip__num ${s.tone ? `is-${s.tone}` : ""}`}>{s.value}</span>
@@ -99,7 +101,7 @@ export function StatStrip({ stats, spark, extra }: { stats: StripStat[]; spark?:
 /** Pick one of a few options. `extra` sits at the end of the group, like a "More" button that opens a menu. */
 export function Seg<T extends string>({ value, options, onChange, label, extra }: { value: T; options: { id: T; label: React.ReactNode }[]; onChange: (v: T) => void; label: string; extra?: React.ReactNode }) {
   return (
-    <div role="tablist" aria-label={label} className="aw-seg inline-flex max-w-full flex-wrap">
+    <div role="tablist" aria-label={label} className="aw-seg">
       {options.map((o) => (
         <button
           key={o.id}
@@ -116,7 +118,183 @@ export function Seg<T extends string>({ value, options, onChange, label, extra }
   );
 }
 
-/** Something is loading: a spinner and one short line of text. When done, a check mark takes the spinner's place. */
+/* ── The shared parts. Each one draws one class family in globals.css; screens use these instead of writing the classes. ── */
+
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+type ButtonSize = "sm" | "md" | "lg";
+
+/** The classes for a button, for a link or label that has to look like one. */
+export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSize = "md", block = false) {
+  return ["aw-btn", `aw-btn--${variant}`, size === "md" ? "" : `aw-btn--${size}`, block ? "aw-btn--block" : ""].filter(Boolean).join(" ");
+}
+
+/** A pill button. Primary is dark ink: one per screen. Start the label with a verb that names the result. */
+export function Button({
+  variant = "secondary",
+  size = "md",
+  block = false,
+  className = "",
+  type = "button",
+  ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize; block?: boolean; ref?: React.Ref<HTMLButtonElement> }) {
+  return <button type={type} className={`${buttonClass(variant, size, block)} ${className}`.trim()} {...rest} />;
+}
+
+/** A round icon button with a tooltip. The label names the action for screen readers. */
+export function IconButton({
+  label,
+  size = "md",
+  className = "",
+  type = "button",
+  ...rest
+}: Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-label"> & { label: string; size?: "md" | "sm" | "xs"; ref?: React.Ref<HTMLButtonElement> }) {
+  const cls = ["aw-iconbtn", size === "md" ? "" : `aw-iconbtn--${size}`, className].filter(Boolean).join(" ");
+  return <button type={type} aria-label={label} title={rest.title ?? label} className={cls} {...rest} />;
+}
+
+export type TagTone = "neutral" | "brand" | "pos" | "warn" | "neg" | "muted";
+
+/** A status tag: a soft fill and deep text. Color only means status. */
+export function Tag({ tone = "neutral", className = "", children, ...rest }: React.HTMLAttributes<HTMLSpanElement> & { tone?: TagTone }) {
+  return (
+    <span className={`aw-tag${tone === "neutral" ? "" : ` aw-tag--${tone}`} ${className}`.trim()} {...rest}>
+      {children}
+    </span>
+  );
+}
+
+/** A small white chip. With onClick it toggles, and `on` marks the picked one. */
+export function Chip({ on, onClick, className = "", children, title }: { on?: boolean; onClick?: () => void; className?: string; children: React.ReactNode; title?: string }) {
+  if (!onClick) return <span className={`aw-chip ${className}`.trim()} title={title}>{children}</span>;
+  return (
+    <button type="button" className={`aw-chip aw-chip--btn ${className}`.trim()} aria-pressed={Boolean(on)} onClick={onClick} title={title}>
+      {children}
+    </button>
+  );
+}
+
+/** One property row, Notion style: an icon and a muted name on the left, the value on the right. `top` lines the name up with the first line of a tall value. */
+export function Prop({ name, icon, top = false, children }: { name: string; icon?: string; top?: boolean; children: React.ReactNode }) {
+  return (
+    <div className={`aw-prop ${top ? "aw-prop--top" : ""}`.trim()}>
+      <span className="aw-prop__name">
+        {icon ? <NavIcon name={icon} /> : null}
+        {name}
+      </span>
+      <span className="aw-prop__value flex-1">{children}</span>
+    </div>
+  );
+}
+
+/** A list of short terms as chips: × removes one, typing and Enter (or a comma) adds one. */
+export function ChipsInput({
+  values,
+  onChange,
+  label,
+  placeholder = "Add",
+  empty = "Empty",
+  max = 50,
+  maxLength = 60,
+  disabled = false,
+}: {
+  values: string[];
+  onChange: (next: string[]) => void;
+  label: string;
+  placeholder?: string;
+  /** The hint while there are no chips yet. */
+  empty?: string;
+  max?: number;
+  maxLength?: number;
+  disabled?: boolean;
+}) {
+  const [draft, setDraft] = useState("");
+  const add = (text = draft) => {
+    const terms = text.split(",").map((t) => t.trim().slice(0, maxLength)).filter(Boolean);
+    setDraft("");
+    const next = [...values];
+    for (const t of terms) if (next.length < max && !next.some((v) => v.toLowerCase() === t.toLowerCase())) next.push(t);
+    if (next.length !== values.length) onChange(next);
+  };
+  return (
+    <span className="aw-chips">
+      {values.map((v) => (
+        <span key={v} className="aw-chip">
+          {v}
+          {disabled ? null : (
+            <button type="button" className="aw-chip__x" aria-label={`Remove ${v}`} onClick={() => onChange(values.filter((x) => x !== v))}>
+              ×
+            </button>
+          )}
+        </span>
+      ))}
+      {disabled || values.length >= max ? null : (
+        <input
+          className="aw-chips__add aw-bare"
+          placeholder={values.length ? placeholder : empty}
+          aria-label={label}
+          value={draft}
+          maxLength={maxLength * 4}
+          onChange={(e) => (e.target.value.includes(",") ? add(e.target.value) : setDraft(e.target.value))}
+          onBlur={() => add()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            } else if (e.key === "Backspace" && !draft && values.length) onChange(values.slice(0, -1));
+          }}
+        />
+      )}
+    </span>
+  );
+}
+
+/** A text field. */
+export function Input({ className = "", ...rest }: React.InputHTMLAttributes<HTMLInputElement> & { ref?: React.Ref<HTMLInputElement> }) {
+  return <input className={`aw-input ${className}`.trim()} {...rest} />;
+}
+
+/** A text box for more than one line. */
+export function TextArea({ className = "", ...rest }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: React.Ref<HTMLTextAreaElement> }) {
+  return <textarea className={`aw-textarea ${className}`.trim()} {...rest} />;
+}
+
+/** A label over its control, with an optional line of help under it. `row` puts the label beside it. */
+export function Field({ label, hint, row, htmlFor, className = "", children }: { label: React.ReactNode; hint?: React.ReactNode; row?: boolean; htmlFor?: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={`flex ${row ? "items-center justify-between gap-4" : "flex-col gap-1.5"} ${className}`.trim()}>
+      <label className="aw-label" htmlFor={htmlFor}>
+        {label}
+      </label>
+      {children}
+      {hint ? <p className="aw-micro">{hint}</p> : null}
+    </div>
+  );
+}
+
+/** Tabs under a header: plain words with a Signal Blue line under the open one. */
+export function Tabs<T extends string>({ value, options, onChange, label, className = "" }: { value: T; options: { id: T; label: React.ReactNode }[]; onChange: (v: T) => void; label: string; className?: string }) {
+  // On a phone the row scrolls sideways: the open tab stays in sight.
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = row.current;
+    const on = el?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - el.offsetLeft - 16;
+  }, [value]);
+  return (
+    <div ref={row} role="tablist" aria-label={label} className={`aw-tabs ${className}`.trim()}>
+      {options.map((o) => (
+        <button key={o.id} type="button" role="tab" aria-selected={value === o.id} onClick={() => onChange(o.id)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** How wide Zippie is on a loading screen, in pixels. */
+const ZIPPIE_LOADING = 52;
+
+/** Something is loading: Zippie spins above one short line of text. When done, a check mark takes his place. */
 export function Thinking({ text, children, done }: { text: string; children?: React.ReactNode; done?: boolean }) {
   return (
     <div className="aw-frame aw-think" role="status" aria-live="polite">
@@ -128,7 +306,7 @@ export function Thinking({ text, children, done }: { text: string; children?: Re
             </svg>
           </span>
         ) : (
-          <span className="aw-spin" />
+          <Zippie size={ZIPPIE_LOADING} mood="spinning" />
         )}
       </span>
       <span className="aw-h4">{text}</span>
@@ -202,7 +380,7 @@ export const TIPS = {
 export function Tip({ text }: { text: string }) {
   return (
     <span className="group/tip relative ml-1 inline-flex align-middle normal-case">
-      <span role="img" aria-label={text} className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-current font-sans text-[9px] leading-none font-medium opacity-60">
+      <span role="img" aria-label={text} className="inline-flex h-3.5 w-3.5 cursor-help items-center justify-center rounded-full border border-current font-sans text-tiny leading-none font-medium opacity-60">
         i
       </span>
       <span
@@ -212,6 +390,16 @@ export function Tip({ text }: { text: string }) {
         {text}
       </span>
     </span>
+  );
+}
+
+/** An on/off switch. With children it reads as a labeled control; without, `label` names it for screen readers. */
+export function Switch({ on, onChange, label, disabled, children }: { on: boolean; onChange: (v: boolean) => void; label?: string; disabled?: boolean; children?: React.ReactNode }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} title={label} disabled={disabled} className="aw-switch" onClick={() => onChange(!on)}>
+      <span className="aw-switch__track" aria-hidden="true" />
+      {children}
+    </button>
   );
 }
 
@@ -451,10 +639,10 @@ export function Meter({ label, used, limit }: { label: string; used: number; lim
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 100;
   const full = used >= limit;
   return (
-    <div className="aw-card-stat flex flex-col gap-2">
+    <div className="aw-card-stat">
       <span className="aw-small">{label}</span>
-      <span className="aw-num text-[22px] font-medium text-ink">
-        {used} <span className="text-[15px] font-normal text-muted">of {limit}</span>
+      <span className="aw-num">
+        {used} <span className="text-read font-normal text-muted">of {limit}</span>
       </span>
       <div
         className="h-2 overflow-hidden rounded-full bg-rule-faint"
@@ -466,7 +654,7 @@ export function Meter({ label, used, limit }: { label: string; used: number; lim
       >
         <div className={`h-full ${full ? "bg-neg" : "bg-brand"}`} style={{ width: `${pct}%` }} />
       </div>
-      {full ? <span className="text-[13px] font-medium text-neg">Limit reached</span> : null}
+      {full ? <span className="text-ui font-medium text-neg">Limit reached</span> : null}
     </div>
   );
 }

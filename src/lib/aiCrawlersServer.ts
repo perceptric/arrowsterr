@@ -4,6 +4,7 @@ import { buildReport, chunks, CLOUDFLARE_SETTINGS, cloudflareQuery, cloudflareWi
 import { composioReady, hasApp, runAppTool, userOf, type AppOwner } from "./composio";
 import { findPages } from "./sitemap";
 import { wpClient } from "./wpSyncServer";
+import { openConfig } from "./cmsSecrets";
 
 // The AI crawler report for one brand's site (aiCrawlers.ts has the rules). Two sources:
 //   Cloudflare, through the workspace's Apps for Zippie connection (Composio): GraphQL Analytics, every plan.
@@ -77,7 +78,7 @@ async function fromWordPress(db: SupabaseClient, ws: string, brandId: string, da
   const { data: conns } = await db.from("cms_connections").select("id, name, config").eq("workspace_id", ws).eq("brand_id", brandId).eq("kind", "wordpress").order("created_at");
   const conn = (conns ?? [])[0] as { id: string; name: string; config: Record<string, string> } | undefined;
   if (!conn) return { rows: [], pages: [], state: { state: "off" } };
-  const wp = wpClient(conn.config);
+  const wp = wpClient(openConfig(conn.config));
   const r = await wp.req("GET", `/arrowsterr/v1/crawlers?days=${days}`);
   const d = r.data as { version?: string; rows?: unknown; pages?: unknown; page_cache?: boolean; since?: string | null; logging?: boolean; message?: string };
   if (r.status === 404) {

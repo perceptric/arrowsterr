@@ -1,16 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { figureOf } from "@/lib/skillFigures";
+import { Figure } from "../Figure";
 import { Zippie } from "../Zippie";
 import { I, Icon, Reply } from "./Cards";
 import { Composer } from "./Composer";
+import { ChatsMenu } from "./ChatsMenu";
+import { ConnectNudge } from "./Connections";
 import { WorkingOn } from "./WritingChats";
 import { hereLabel, useZippie } from "./ZippieContext";
-import { ErrorNote } from "../ui";
+import { Button, ErrorNote } from "../ui";
 
 // Zippie on every page, the way Lightfield and Omniscient do it: a chat box floating at the bottom of the page names
 // what's on screen; sending opens Zippie as a panel on the right that stays open from page to page. The Zippie page
 // shows the same chat full width.
+
+/** A link can carry a question to type into Zippie's box: /home?ask=<words>. Emails use it ("Meet Zippie"). */
+const ASK_PARAM = "ask";
+const readAsk = () => (typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get(ASK_PARAM) ?? "").slice(0, 500));
 
 /** What to suggest on each page, by the page's name in the sidebar. */
 const SUGGEST: Record<string, string[]> = {
@@ -24,7 +32,12 @@ const SUGGEST: Record<string, string[]> = {
   Skills: ["Create a skill from how we write", "Which skills fix technical SEO?"],
   Knowledge: ["Build our writer persona", "Add our pricing page to Knowledge"],
 };
-const START = ["Run a site health check", "Audit my homepage", "Can ChatGPT read my site?", "Write our monthly SEO report"];
+const START: Suggestion[] = [
+  { text: "Run a site health check", skill: "system:site-health-check" },
+  { text: "Audit my homepage", skill: "system:page-audit" },
+  { text: "Can ChatGPT read my site?", skill: "system:ai-crawlers" },
+  { text: "Write our monthly SEO report", skill: "system:monthly-report" },
+];
 
 const NEAR = 100; // px from the bottom that still counts as "at the bottom"
 
@@ -142,11 +155,24 @@ export function ZippieDock({ offset = 0 }: { offset?: number }) {
           pending={z.pending}
           onPending={z.setPending}
           onStop={z.stop}
-          onSend={(t, k, withHere) => z.send(t, k, { here: withHere })}
+          onSend={(t, k, withHere, files) => z.send(t, k, { here: withHere, files })}
           slim
         />
       </div>
     </div>
+  );
+}
+
+/** Ask Zippie, in each page's header: opens and closes the panel on the right. */
+export function AskZippie() {
+  const z = useZippie();
+  return (
+    <Button variant="secondary" size="sm" className="zp-ask max-sm:hidden" aria-pressed={z.panel} onClick={() => z.setPanel(!z.panel)}>
+      <span aria-hidden="true" className="flex">
+        <Zippie size={16} mood={z.busy ? "thinking" : "idle"} />
+      </span>
+      Ask Zippie
+    </Button>
   );
 }
 
@@ -170,14 +196,16 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
     <aside className="zp-panel print:hidden" aria-label="Zippie">
       <header className="zp-panel__head">
         <Zippie size={22} mood={z.busy ? "thinking" : "idle"} />
-        <h2 className="min-w-0 flex-1 text-[13.5px] font-semibold text-ink wrap-break-word">{title}</h2>
-        <button type="button" className="zp-icon-btn" onClick={z.newChat} aria-label="New chat" title="New chat">
+        <h2 className="sr-only">{title}</h2>
+        <ChatsMenu />
+        <span className="flex-1" />
+        <button type="button" className="aw-iconbtn" onClick={z.newChat} aria-label="New chat" title="New chat">
           <Icon d={I.plus} size={16} />
         </button>
-        <button type="button" className="zp-icon-btn" onClick={onOpenFull} aria-label="Open in Zippie" title="Open in Zippie">
+        <button type="button" className="aw-iconbtn" onClick={onOpenFull} aria-label="Open full page" title="Open full page">
           <Icon d={I.expand} size={15} />
         </button>
-        <button type="button" className="zp-icon-btn" onClick={() => z.setPanel(false)} aria-label="Close" title="Close (Esc)">
+        <button type="button" className="aw-iconbtn" onClick={() => z.setPanel(false)} aria-label="Close" title="Close (Esc)">
           <Icon d={I.x} size={16} />
         </button>
       </header>
@@ -187,7 +215,7 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
           <Thread compact content={content} />
         ) : (
           <div className="zp-panel__empty">
-            <h3 className="text-[15px] font-semibold text-ink">Suggestions</h3>
+            <h3 className="text-read font-semibold text-ink">Suggestions</h3>
             <div className="zp-sugg zp-sugg--left">
               {(SUGGEST[z.where.page] ?? START).map((s) => (
                 <button key={s} type="button" onClick={() => z.send(s)}>
@@ -207,7 +235,7 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
           pending={z.pending}
           onPending={z.setPending}
           onStop={z.stop}
-          onSend={(t, k, withHere) => z.send(t, k, { here: withHere })}
+          onSend={(t, k, withHere, files) => z.send(t, k, { here: withHere, files })}
         />
       </div>
     </aside>
@@ -218,6 +246,44 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
 /** A suggestion under the box: plain text, or text sent with a skill. */
 export type Suggestion = string | { text: string; skill: string };
 
+/** First questions to pick from. One that runs a skill is a card with the skill's picture. */
+function Starters({ list, onPick }: { list: Suggestion[]; onPick: (text: string, skill?: string) => void }) {
+  const cards = list.filter((s): s is Exclude<Suggestion, string> => typeof s !== "string");
+  const words = list.filter((s): s is string => typeof s === "string");
+  return (
+    <>
+      {cards.length ? (
+        <div className="zp-starts">
+          {cards.map((s) => (
+            <Starter key={s.text} s={s} onPick={() => onPick(s.text, s.skill)} />
+          ))}
+        </div>
+      ) : null}
+      {words.length ? (
+        <div className="zp-sugg">
+          {words.map((s) => (
+            <button key={s} type="button" onClick={() => onPick(s)}>
+              {s}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function Starter({ s, onPick }: { s: Exclude<Suggestion, string>; onPick: () => void }) {
+  const [on, setOn] = useState(false);
+  return (
+    <button type="button" className="zp-start" onClick={onPick} onPointerEnter={() => setOn(true)} onPointerLeave={() => setOn(false)} onFocus={() => setOn(true)} onBlur={() => setOn(false)}>
+      <span className="aw-fig-panel">
+        <Figure name={figureOf({ slug: s.skill.replace("system:", "") })} play={on} />
+      </span>
+      {s.text}
+    </button>
+  );
+}
+
 /** The Zippie page, and the Writer (Plan & Create › Writer) with its own hello, suggestions and a line under them. */
 export function ZippieHome({
   hello = "What should Zippie do?",
@@ -225,8 +291,17 @@ export function ZippieHome({
   start = START,
   footer,
   titled = false,
-}: { hello?: string; intro?: string; start?: Suggestion[]; footer?: React.ReactNode; /** The page has its own H1, so the greeting is an H2. */ titled?: boolean } = {}) {
+  nudge = false,
+}: { hello?: string; intro?: string; start?: Suggestion[]; footer?: React.ReactNode; /** The page has its own H1, so the greeting is an H2. */ titled?: boolean; /** Home: ask for a missing integration on top of the chat box. */ nudge?: boolean } = {}) {
   const z = useZippie();
+  // The question a link carried goes into the box once, and leaves the address so a reload doesn't bring it back.
+  const [ask] = useState(readAsk);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has(ASK_PARAM)) return;
+    params.delete(ASK_PARAM);
+    window.history.replaceState(null, "", window.location.pathname + (params.size ? `?${params}` : ""));
+  }, []);
   // The page itself scrolls here (no box): the thread sticks to the bottom of the window.
   const page = useRef<HTMLElement | null>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -235,22 +310,14 @@ export function ZippieHome({
   if (!z.messages.length)
     return (
       <div className="zp-home">
-        <Zippie size={84} mood="happy" />
+        <Figure name="zippie" className="w-64" label="Zippie" />
         {titled ? <h2 className="zp-hello">{hello}</h2> : <h1 className="zp-hello">{hello}</h1>}
-        <p className="max-w-md text-center text-[14px] text-muted">{intro}</p>
+        <p className="max-w-md text-center text-lead text-muted">{intro}</p>
         <div className="w-full max-w-2xl">
-          <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k) => z.send(t, k)} big autoFocus />
+          {nudge ? <ConnectNudge /> : null}
+          <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k, _here, files) => z.send(t, k, { files })} big autoFocus initial={ask} />
         </div>
-        <div className="zp-sugg">
-          {start.map((s) => {
-            const text = typeof s === "string" ? s : s.text;
-            return (
-              <button key={text} type="button" onClick={() => (typeof s === "string" ? z.send(s) : z.send(s.text, s.skill))}>
-                {text}
-              </button>
-            );
-          })}
-        </div>
+        <Starters list={start} onPick={(text, skill) => z.send(text, skill)} />
         {footer}
         {z.error ? <ErrorNote error={z.error} onRetry={z.retry} className="w-full max-w-2xl" /> : null}
       </div>
@@ -263,7 +330,7 @@ export function ZippieHome({
       </div>
       <div className="zp-full__foot">
         <JumpToLatest show={stick.away} onJump={stick.jump} />
-        <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k) => z.send(t, k)} />
+        <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k, _here, files) => z.send(t, k, { files })} />
       </div>
     </div>
   );

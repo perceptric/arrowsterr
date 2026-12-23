@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CMS, type CmsConnection, type CmsKind } from "@/lib/cmsTypes";
+import { CMS, CMS_LOGO, type CmsConnection, type CmsKind } from "@/lib/cmsTypes";
 import type { RunAuth } from "@/lib/runner";
 import { ConnectWizard } from "./ConnectWizard";
 import { CmsLogo } from "./CmsLogo";
 import { Dropdown } from "./Pickers";
-import { Confirm } from "./reports/Dialog";
+import { Confirm } from "./Dialogs";
 import { post } from "./research/shared";
 import { errorText } from "@/lib/errors";
-import { ErrorNote } from "./ui";
+import { Button, ErrorNote } from "./ui";
 
 type BrandRef = { id: string; name: string };
 
@@ -88,7 +88,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
       {notice && isAdmin ? (
         <div className="aw-callout flex max-w-2xl items-start justify-between gap-3">
           <span>Each brand now has its own publishing sites. Your sites were added to {brands[0]?.name ?? "your first brand"}. Move any that belong to another brand.</span>
-          <button type="button" className="aw-text-link shrink-0 text-[13px]" onClick={dismiss}>
+          <button type="button" className="aw-text-link shrink-0 text-ui" onClick={dismiss}>
             Dismiss
           </button>
         </div>
@@ -104,18 +104,18 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
               <li key={c.id} className="aw-int-row">
                 <CmsLogo kind={c.kind} size={40} />
                 <div className="flex min-w-0 flex-1 basis-40 flex-col">
-                  <span className="text-[15px] font-medium text-ink wrap-anywhere">{c.name}</span>
-                  <span className="text-[13px] text-muted">{CMS.find((x) => x.id === c.kind)?.label}</span>
+                  <span className="text-read font-medium text-ink wrap-anywhere">{c.name}</span>
+                  <span className="text-ui text-muted">{CMS.find((x) => x.id === c.kind)?.label}</span>
                 </div>
-                <span className="aw-status aw-status--ranked">Connected</span>
+                <span className="aw-tag aw-tag--pos">Connected</span>
                 {isAdmin ? (
                   <div className="flex flex-wrap items-center gap-2">
                     {brands.length > 1 ? (
                       <Dropdown label="Brand" value={brand.id} onChange={(to) => move(c, to)} className="aw-dropdown--sm" options={brands.map((b) => ({ id: b.id, label: b.name }))} />
                     ) : null}
-                    <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm text-neg!" onClick={() => setRemoving(c)}>
+                    <Button variant="ghost" size="sm" className="text-neg" onClick={() => setRemoving(c)}>
                       Disconnect
-                    </button>
+                    </Button>
                   </div>
                 ) : null}
               </li>
@@ -127,7 +127,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
       {list?.some((c) => c.kind === "wordpress") || kind === "wordpress" ? (
         <div className="aw-int-note">
           <CmsLogo kind="wordpress" size={36} />
-          <span className="flex-1 text-[14px] text-body">
+          <span className="flex-1 text-lead text-muted">
             <span className="font-medium text-ink">Arrowsterr Connector for WordPress (1.1)</span> carries interactive modules, SEO titles and structured data. Works with Yoast SEO and Rank Math.
           </span>
           <a href="/downloads/arrowsterr-connector.zip" download className="aw-btn aw-btn--secondary aw-btn--sm">
@@ -146,12 +146,12 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
                 <li key={c.id} className="aw-int-card">
                   <CmsLogo kind={c.id} size={36} />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-[14px] font-medium text-ink">{c.label}</span>
-                    {count ? <span className="text-[12px] text-muted">{count} connected</span> : null}
+                    <span className="text-lead font-medium text-ink">{c.label}</span>
+                    {count ? <span className="text-note text-muted">{count} connected</span> : null}
                   </span>
-                  <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={!isAdmin} title={isAdmin ? undefined : "Admins connect sites"} onClick={() => setKind(c.id)}>
+                  <Button variant="secondary" size="sm" disabled={!isAdmin} title={isAdmin ? undefined : "Admins connect sites"} onClick={() => setKind(c.id)}>
                     Connect
-                  </button>
+                  </Button>
                 </li>
               );
             })}
@@ -172,7 +172,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
         />
       ) : null}
 
-      {removing ? <Confirm title="Disconnect site" text={`Disconnect ${removing.name}? Articles already published stay on the site.`} action="Disconnect" busy={busy} onConfirm={() => remove(removing)} onClose={() => setRemoving(null)} /> : null}
+      {removing ? <Confirm title="Disconnect site" text={`Disconnect ${removing.name}? Articles already published stay on the site.`} action="Disconnect" about={{ icon: "globe", kind: CMS.find((c) => c.id === removing.kind)?.label ?? "Site", name: removing.name, logo: CMS_LOGO[removing.kind] ?? undefined }} busy={busy} onConfirm={() => remove(removing)} onClose={() => setRemoving(null)} /> : null}
     </section>
   );
 }

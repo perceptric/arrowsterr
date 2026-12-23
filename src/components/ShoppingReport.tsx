@@ -5,10 +5,10 @@ import type { RunAuth } from "@/lib/runner";
 import type { ShopReport } from "@/lib/shopReportServer";
 import type { Rate } from "@/lib/shopNumbers";
 import { askConfirm } from "./Dialogs";
-import { EmptyScreen } from "./Drawing";
+import { EmptyScreen } from "./Figure";
 import { post } from "./research/shared";
 import { TrendChart, type Line } from "./TrendChart";
-import { ErrorNote, favicon, OTHER_COLORS, Seg, StatStrip, Thinking, toast, YOU_COLOR } from "./ui";
+import { Button, ErrorNote, favicon, toast, OTHER_COLORS, Seg, StatStrip, Thinking, YOU_COLOR } from "./ui";
 import { errorText } from "@/lib/errors";
 
 // AI Shopping's tabs (docs/ai-shopping-plan.md, sections 6 to 8): Overview, Products, Prompts, Stores and Sources.
@@ -41,7 +41,7 @@ function Change({ now, before, real, points = true }: { now: number | null; befo
   const d = Math.round((now - before) * (points ? 100 : 10)) / (points ? 1 : 10);
   if (!d) return null;
   const tone = !real ? "text-muted" : d > 0 ? "text-pos" : "text-neg";
-  return <span className={`aw-num text-[12px] ${tone}`}>{`${d > 0 ? "+" : ""}${d}${points ? " pts" : ""}`}</span>;
+  return <span className={`aw-num text-note ${tone}`}>{`${d > 0 ? "+" : ""}${d}${points ? " pts" : ""}`}</span>;
 }
 
 function ShareBar({ r, color = YOU_COLOR }: { r: Rate | null; color?: string }) {
@@ -56,10 +56,10 @@ function ShareBar({ r, color = YOU_COLOR }: { r: Rate | null; color?: string }) 
 }
 
 const FLAG: Record<string, { label: string; tone: string }> = {
-  own_price: { label: "Your price differs", tone: "aw-status--missed" },
-  below_floor: { label: "Under your floor", tone: "aw-status--missed" },
-  out_of_stock: { label: "Out of stock", tone: "aw-status--missed" },
-  reseller: { label: "Reseller", tone: "aw-status--warn" },
+  own_price: { label: "Your price differs", tone: "aw-tag--neg" },
+  below_floor: { label: "Under your floor", tone: "aw-tag--neg" },
+  out_of_stock: { label: "Out of stock", tone: "aw-tag--neg" },
+  reseller: { label: "Reseller", tone: "aw-tag--warn" },
 };
 
 export function ShoppingReport({ auth, brand, canEdit, onCatalog }: { auth: RunAuth; brand: BrandRef; canEdit: boolean; onCatalog: () => void }) {
@@ -94,9 +94,9 @@ export function ShoppingReport({ auth, brand, canEdit, onCatalog }: { auth: RunA
       <div className="flex flex-wrap items-center gap-2">
         <Seg label="AI" value={engine} onChange={setEngine} options={[{ id: "all", label: "Both" }, { id: "gpt", label: "ChatGPT" }, { id: "aim", label: "AI Mode" }]} />
         <Seg label="Range" value={days} onChange={setDays} options={[{ id: "7", label: "7 days" }, { id: "30", label: "30 days" }, { id: "90", label: "90 days" }]} />
-        <button type="button" className="aw-btn aw-btn--primary" onClick={onCatalog}>
+        <Button variant="primary" onClick={onCatalog}>
           Catalog
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -110,7 +110,7 @@ export function ShoppingReport({ auth, brand, canEdit, onCatalog }: { auth: RunA
       {tab === "prompts" || noPrompts ? (
         <Prompts auth={auth} brand={brand} canEdit={canEdit} report={report} onChange={reload} empty={noPrompts} />
       ) : !report.totals.runs ? (
-        <EmptyScreen drawing="waiting" title="No answers yet">
+        <EmptyScreen figure="turntable" title="No answers yet">
           Numbers show after the first runs on ChatGPT and Google AI Mode.
         </EmptyScreen>
       ) : tab === "overview" ? (
@@ -141,8 +141,8 @@ function Overview({ report: r, brand }: { report: ShopReport; brand: BrandRef })
         stats={[
           { label: "Product share", value: pctText(n.productShare), delta: <Change now={n.productShare?.p ?? null} before={b.productShare?.p ?? null} real={r.shareChange.real} />, sub: rangeText(n.productShare) },
           { label: "Avg card position", value: posText(n.avgPosition), sub: b.avgPosition !== null && n.avgPosition !== null ? `was ${posText(b.avgPosition)}` : undefined },
-          { label: "Products seen", value: <>{n.productsSeen}<span className="text-muted text-[13px]"> of {r.products.length}</span></> },
-          { label: "Prompt coverage", value: <>{n.promptsIn}<span className="text-muted text-[13px]"> of {n.prompts}</span></> },
+          { label: "Products seen", value: <>{n.productsSeen}<span className="text-muted text-ui"> of {r.products.length}</span></> },
+          { label: "Prompt coverage", value: <>{n.promptsIn}<span className="text-muted text-ui"> of {n.prompts}</span></> },
           { label: "Card rate", value: pctText(n.cardRate), sub: `${r.totals.runs.toLocaleString()} runs` },
         ]}
       />
@@ -160,9 +160,9 @@ function Overview({ report: r, brand }: { report: ShopReport; brand: BrandRef })
           <ol className="flex flex-col gap-1 p-3">
             {top.map((x, i) => (
               <li key={x.name} className={`flex items-center gap-3 rounded-aw px-2 py-2 ${x.you ? "bg-surface-2" : ""}`}>
-                <span className="aw-num w-4 text-right text-[12px] text-muted">{i + 1}</span>
+                <span className="aw-num w-4 text-right text-note text-muted">{i + 1}</span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-ui">
                     <span className="break-words font-medium text-ink">{x.name}</span>
                     <span className="flex items-baseline gap-1.5">
                       <span className="aw-num">{pctText(x.share)}</span>
@@ -195,7 +195,7 @@ function Products({ report: r, limit }: { report: ShopReport; limit?: number }) 
           <h2 className="aw-h4">Products</h2>
         </div>
       ) : null}
-      <table className="aw-table aw-table--keep">
+      <table className="aw-table">
         <thead>
           <tr>
             <th>Product</th>
@@ -218,11 +218,11 @@ function Products({ report: r, limit }: { report: ShopReport; limit?: number }) 
                     {p.image ? <img src={p.image} alt="" className="size-9 shrink-0 rounded-aw border border-rule object-cover" loading="lazy" /> : <span className="size-9 shrink-0 rounded-aw bg-surface-2" />}
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="break-words text-ink">{p.title}</span>
-                      {p.reason ? <span className="break-words text-[12px] text-muted">{p.reason}</span> : null}
+                      {p.reason ? <span className="break-words text-note text-muted">{p.reason}</span> : null}
                       {flags.length ? (
                         <span className="flex flex-wrap gap-1">
                           {flags.map((f) => (
-                            <span key={f} className={`aw-status ${FLAG[f].tone}`}>
+                            <span key={f} className={`aw-tag ${FLAG[f].tone}`}>
                               {FLAG[f].label}
                             </span>
                           ))}
@@ -231,7 +231,7 @@ function Products({ report: r, limit }: { report: ShopReport; limit?: number }) 
                     </span>
                   </span>
                 </td>
-                <td>{p.runs ? <ShareBar r={p.share} /> : <span className="aw-status aw-status--missed">Not seen</span>}</td>
+                <td>{p.runs ? <ShareBar r={p.share} /> : <span className="aw-tag aw-tag--neg">Not seen</span>}</td>
                 <td className="aw-num text-right">{posText(p.avgPosition)}</td>
                 <td className="aw-num text-right">{p.prompts}</td>
                 <td className="break-words">{p.store ?? "–"}</td>
@@ -241,7 +241,7 @@ function Products({ report: r, limit }: { report: ShopReport; limit?: number }) 
                   ) : (
                     <>
                       <span className={ownPrice ? "font-medium text-neg" : ""}>{money(p.priceShown)}</span>
-                      {p.price !== null && Math.abs(p.priceShown - p.price) > 1 ? <span className="ml-1.5 text-[12px] text-muted">yours {money(p.price)}</span> : null}
+                      {p.price !== null && Math.abs(p.priceShown - p.price) > 1 ? <span className="ml-1.5 text-note text-muted">yours {money(p.price)}</span> : null}
                     </>
                   )}
                 </td>
@@ -299,31 +299,31 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
         }}
       >
         <input className="aw-input min-w-0 flex-1" value={text} onChange={(e) => setText(e.target.value)} placeholder="best trail running shoes under $150" aria-label="New prompt" />
-        <button type="submit" className="aw-btn aw-btn--secondary" disabled={!text.trim() || Boolean(busy)}>
+        <Button type="submit" variant="secondary" disabled={!text.trim() || Boolean(busy)}>
           Add
-        </button>
-        <button type="button" className="aw-btn aw-btn--primary" disabled={Boolean(busy)} onClick={suggest}>
+        </Button>
+        <Button variant="primary" disabled={Boolean(busy)} onClick={suggest}>
           {busy === "suggest" ? "Thinking..." : "Suggest prompts"}
-        </button>
+        </Button>
       </form>
       {ideas ? (
         <section className="aw-frame flex flex-col gap-2 p-4">
           {ideas.length ? (
             <>
               {ideas.map((q, i) => (
-                <label key={q.prompt} className="flex items-start gap-2 text-[13px]">
+                <label key={q.prompt} className="flex items-start gap-2 text-ui">
                   <input type="checkbox" className="mt-0.5" checked={picked.has(i)} onChange={() => setPicked((s) => (s.has(i) ? new Set([...s].filter((x) => x !== i)) : new Set([...s, i])))} />
                   <span className="min-w-0 flex-1 break-words text-ink">{q.prompt}</span>
                   <span className="text-muted">{q.category}</span>
                 </label>
               ))}
               <div className="flex justify-end gap-2">
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setIdeas(null)}>
+                <Button variant="secondary" size="sm" onClick={() => setIdeas(null)}>
                   Cancel
-                </button>
-                <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={!picked.size || Boolean(busy)} onClick={() => add(ideas.filter((_, i) => picked.has(i)))}>
+                </Button>
+                <Button variant="primary" size="sm" disabled={!picked.size || Boolean(busy)} onClick={() => add(ideas.filter((_, i) => picked.has(i)))}>
                   Track {picked.size}
-                </button>
+                </Button>
               </div>
             </>
           ) : (
@@ -341,13 +341,13 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
         {ideas ? adder : null}
         {!ideas ? (
           <EmptyScreen
-            drawing="prompts"
+            figure="query"
             title="Shopping prompts"
             action={
               canEdit ? (
-                <button type="button" className="aw-btn aw-btn--primary" disabled={Boolean(busy)} onClick={suggest}>
+                <Button variant="primary" disabled={Boolean(busy)} onClick={suggest}>
                   {busy === "suggest" ? "Thinking..." : "Suggest prompts"}
-                </button>
+                </Button>
               ) : undefined
             }
           >
@@ -362,7 +362,7 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
       {error ? <ErrorNote error={error} /> : null}
       {adder}
       <section className="aw-frame overflow-x-auto">
-        <table className="aw-table aw-table--keep">
+        <table className="aw-table">
           <thead>
             <tr>
               <th>Prompt</th>
@@ -379,7 +379,7 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
                 <td>
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="break-words text-ink">{q.prompt}</span>
-                    {q.category ? <span className="text-[12px] text-muted">{q.category}</span> : null}
+                    {q.category ? <span className="text-note text-muted">{q.category}</span> : null}
                   </span>
                 </td>
                 <td>{q.runs ? <ShareBar r={q.share} /> : <span className="text-muted">–</span>}</td>
@@ -387,16 +387,16 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
                 <td className="aw-num text-right">{posText(q.avgPosition)}</td>
                 <td>
                   <span className="flex flex-wrap items-center gap-2">
-                    {q.deep ? <span className="aw-num text-[12.5px]">{q.deep.cardRuns ? `${q.deep.you} of ${q.deep.cardRuns}` : `0 of ${q.deep.runs}`}</span> : null}
+                    {q.deep ? <span className="aw-num text-note">{q.deep.cardRuns ? `${q.deep.you} of ${q.deep.cardRuns}` : `0 of ${q.deep.runs}`}</span> : null}
                     {canEdit ? (
                       <>
-                        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy === `deep-${q.id}`} aria-busy={busy === `deep-${q.id}` || undefined} onClick={() => run(`deep-${q.id}`, () => post(auth, "/api/shop", { action: "deep", brandId: brand.id, promptId: q.id, engine: "gpt" }), "Started 20 runs on ChatGPT.")} title="20 runs on ChatGPT">
+                        <Button variant="secondary" size="sm" disabled={busy === `deep-${q.id}`} aria-busy={busy === `deep-${q.id}` || undefined} onClick={() => run(`deep-${q.id}`, () => post(auth, "/api/shop", { action: "deep", brandId: brand.id, promptId: q.id, engine: "gpt" }), "Started 20 runs on ChatGPT.")} title="20 runs on ChatGPT">
                           {busy === `deep-${q.id}` ? <span className="aw-spin" aria-hidden="true" /> : null}
                           ChatGPT
-                        </button>
-                        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy === `deep-${q.id}`} onClick={() => run(`deep-${q.id}`, () => post(auth, "/api/shop", { action: "deep", brandId: brand.id, promptId: q.id, engine: "aim" }), "Started 20 runs on Google AI Mode.")} title="20 runs on Google AI Mode">
+                        </Button>
+                        <Button variant="secondary" size="sm" disabled={busy === `deep-${q.id}`} onClick={() => run(`deep-${q.id}`, () => post(auth, "/api/shop", { action: "deep", brandId: brand.id, promptId: q.id, engine: "aim" }), "Started 20 runs on Google AI Mode.")} title="20 runs on Google AI Mode">
                           AI Mode
-                        </button>
+                        </Button>
                       </>
                     ) : null}
                   </span>
@@ -404,7 +404,7 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
                 {canEdit ? (
                   <td>
                     <span className="flex items-center gap-1">
-                      <button type="button" className="aw-text-link text-[12.5px]" disabled={busy === `act-${q.id}`} aria-busy={busy === `act-${q.id}` || undefined} onClick={() => run(`act-${q.id}`, () => post(auth, "/api/shop", { action: "prompt_update", brandId: brand.id, id: q.id, active: !q.active }), q.active ? "Prompt paused." : "Prompt resumed.")}>
+                      <button type="button" className="aw-text-link text-note" disabled={busy === `act-${q.id}`} aria-busy={busy === `act-${q.id}` || undefined} onClick={() => run(`act-${q.id}`, () => post(auth, "/api/shop", { action: "prompt_update", brandId: brand.id, id: q.id, active: !q.active }), q.active ? "Prompt paused." : "Prompt resumed.")}>
                         {q.active ? "Pause" : "Resume"}
                       </button>
                       <button
@@ -414,7 +414,7 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
                         title="Delete"
                         disabled={busy === `rm-${q.id}`}
                         onClick={async () => {
-                          if (await askConfirm({ title: "Delete this prompt?", text: "Its runs and numbers go with it.", action: "Delete", danger: true })) run(`rm-${q.id}`, () => post(auth, "/api/shop", { action: "prompt_remove", brandId: brand.id, id: q.id }), "Prompt deleted.");
+                          if (await askConfirm({ title: "Delete this prompt?", text: "Its runs and numbers go with it.", action: "Delete", danger: true, about: { icon: "bag", kind: "Prompt", name: q.prompt } })) run(`rm-${q.id}`, () => post(auth, "/api/shop", { action: "prompt_remove", brandId: brand.id, id: q.id }), "Prompt deleted.");
                         }}
                       >
                         <svg className="aw-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -436,10 +436,10 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
 // ─────────────── Stores ───────────────
 
 function Stores({ report: r }: { report: ShopReport }) {
-  if (!r.stores.length) return <EmptyScreen drawing="sources" title="No stores yet" fill={false} />;
+  if (!r.stores.length) return <EmptyScreen figure="relay" title="No stores yet" fill={false} />;
   return (
     <section className="aw-frame overflow-x-auto">
-      <table className="aw-table aw-table--keep">
+      <table className="aw-table">
         <thead>
           <tr>
             <th>Store</th>
@@ -456,7 +456,7 @@ function Stores({ report: r }: { report: ShopReport }) {
               <td className="aw-num text-right">{s.you}</td>
               <td className="aw-num text-right">{s.cards}</td>
               <td className="aw-num text-right">{s.gaps || "–"}</td>
-              <td>{s.own ? <span className="aw-status aw-status--ranked">Your store</span> : null}</td>
+              <td>{s.own ? <span className="aw-tag aw-tag--pos">Your store</span> : null}</td>
             </tr>
           ))}
         </tbody>
@@ -468,10 +468,10 @@ function Stores({ report: r }: { report: ShopReport }) {
 // ─────────────── Sources ───────────────
 
 function Sources({ report: r }: { report: ShopReport }) {
-  if (!r.sources.length) return <EmptyScreen drawing="sources" title="No sources yet" fill={false} />;
+  if (!r.sources.length) return <EmptyScreen figure="relay" title="No sources yet" fill={false} />;
   return (
     <section className="aw-frame overflow-x-auto">
-      <table className="aw-table aw-table--keep">
+      <table className="aw-table">
         <thead>
           <tr>
             <th>Page</th>

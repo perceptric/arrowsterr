@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { clientIp } from "./authGuard";
 import { DAY, readCache, writeCache } from "./cache";
 import { sendBuilt } from "./email";
 import { appUrl } from "./emailKit";
@@ -20,7 +21,7 @@ export const cors = (request: Request) => {
 };
 export const reply = (request: Request, body: unknown, status = 200) => Response.json(body, { status, headers: cors(request) });
 
-const ipOf = (request: Request) => (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || request.headers.get("x-real-ip") || "unknown";
+const ipOf = (request: Request) => clientIp(request) || "unknown";
 const hashIp = (ip: string) => createHash("sha256").update(`free:${ip}:${process.env.SUPABASE_SECRET_KEY ?? ""}`).digest("hex").slice(0, 32);
 
 /** True when Turnstile is off, or the token is good. */

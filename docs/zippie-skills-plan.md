@@ -156,6 +156,33 @@ That's 52 skills in all: 12 technical SEO, 6 internal linking, 7 on-page, 5 AI v
 
 ---
 
+### 3.x Automations and the chats sidebar
+
+Zippie's pages share one sidebar, laid out like Claude's: New chat, Search, Knowledge, Skills and Automations on top, then Pinned, Content writing, Automation runs and Recents (`ChatsSidebar.tsx`).
+
+Automations (`/automations`, `AutomationsPage.tsx`; `/scheduled` still opens it) are small workflows Zippie runs for you. Each one is a trigger and a list of steps, built on a canvas the way you'd build an email flow. Open one and you get two tabs: Build, where the trigger sits on top and the steps run down below it, and Runs, where each run shows up step by step.
+
+**Triggers.** One of three things starts an automation:
+
+- **When I press Run.** It runs only when someone presses Run. These have no on or off.
+- **On a schedule.** Every day, weekdays, every week or every month, at an hour in a time zone. The worker's 10-minute tick starts each one that's due. A missed time runs once when the worker is back, so it never catches up one by one.
+- **When something happens.** One of the app's events: the daily AI check, a visibility alert, a brief that's ready, a page going live, an outside draft coming in or changing, or an AI Shopping alert. These are the same events webhooks get (`integrationTypes.ts`), sent from the same `dispatch` in `integrations.ts`, and they reach automations on every plan. With more than one brand, you can limit it to one brand. Zippie reads the event's details with the first Ask Zippie step.
+
+Scheduled and event automations start as drafts. Turn on lets them run; the person who turns one on is the person it runs as.
+
+**Steps.** Press + between two cards to add a step there, and click a card to change it in the side panel. An automation holds up to 12 steps.
+
+- **Ask Zippie** sends an instruction, with an optional skill, into the run's chat. Each one uses tasks, like a message.
+- **Wait** pauses the run for some hours or days, up to 30.
+- **Send email** sends Zippie's latest answer in the run to you, the admins or everyone, with a link to the chat.
+- **Post to team chat** sends the latest answer to the Slack, Teams or Discord set up in Settings. With none set up, the step is skipped and the run carries on.
+
+An automation can run once it has an Ask Zippie step and every Ask Zippie step has words. Until then the builder says what's missing, and Run and Turn on wait. The builder saves as you type.
+
+**Runs.** Run and each trigger make an `automation_runs` row with a copy of the steps, so changing the automation doesn't change a run that's already going. The worker runs one step per `zippie_task` job and queues the next; a Wait queues it for later. All of a run's answers land in one chat, named like "Weekly AI check · Dec 21", under Automation runs in the sidebar. A run fails, and says why, when the workspace is out of tasks or the person it runs as has left the workspace; leaving also turns the automation off.
+
+**Code.** In the code and database an automation is a "task" (`zippie_tasks`). The pure parts (triggers, steps, checking one, the next run, which automations an event starts) are in `src/lib/zippieTasks.ts`, tested in `tests/zippieTasks.test.ts`. The run engine is `src/lib/zippieTasksServer.ts`, the API is `/api/zippie-tasks`, and the email is `automationEmail` in `journeyEmails.ts`. `supabase/113_zippie_tasks.sql` makes the table and adds `ask_threads.task_id`; `supabase/114_automations.sql` adds triggers, events and steps, moves old one-instruction tasks into an Ask Zippie step, and makes `automation_runs`. The worker runs both files on its own. A workspace keeps up to 25 automations, and only the person who made one, or an editor, can change it.
+
 ## 4. The writer persona at onboarding
 
 This step is required. The first draft waits for it.
@@ -198,6 +225,8 @@ This step is required. The first draft waits for it.
 | 5. The rest of the catalog | 1 | On-page, AI visibility, research, reporting and writing skills in chat | Every system skill names only tools Zippie has |
 
 **Status, November 13, 2026:** Phases 3, 4 and 5 shipped in #136. The sidebar has Home and Zippie tabs, the chat bar floats on every page and opens Zippie on the right, and Skills and Knowledge have their own pages. All 50 system skills and the new tools are live. The skill-picking evals and the 3-site runs are still to do.
+
+**Update, December 17, 2026:** The Home and Zippie tabs are gone. Zippie is the Home page (`/home`, and `/` lands there): a greeting, the chat box, suggestions and a This week card with ready drafts, articles being written and the change in AI visibility against last week. The sidebar has New chat, Home, the modules and then the chats. Skills and Knowledge left the sidebar: the Skills and Knowledge buttons in every chat box open the skills menu (with All skills) and the Knowledge panel (with Add page). Their full pages moved to `/skills` and `/knowledge`; the old `/zippie` addresses still work.
 
 **Phase 1 shipped (writer persona).** Onboarding starts building the persona as soon as the site is read, and "Your writer" is the last step: the persona card, the measured voice stats and the sample paragraph, with Edit and Looks right. Saving writes the voice and the persona to `brand_voices` (087), the brand's own posts as the voice sample when it has none, and the Knowledge page "Persona: {Brand} writer". Every writer prompt now carries the persona: who writes, the point of view, approved proof and claims to never make. Brand > Tone of voice shows it with Edit and Build again. Code: `src/lib/writerPersona.ts` (pure), `writerPersonaRead.ts`, `writerPersonaServer.ts`, `/api/writer-persona`, `src/components/WriterPersona.tsx`.
 
@@ -250,3 +279,5 @@ Claude Sonnet 5.5 at $2 in and $10 out per million tokens (check). Beta is 50 te
 | **Added a month** | | **~$237** (first month ~$244) | **~$2,370** (first month ~$2,440) |
 
 The voice check, claim ledger, copyedit and proof passes are counted in `docs/draft-and-write-build.md` and are left out here.
+
+**Update, December 17, 2026 (later):** The chats left the sidebar. Every page header has Ask Zippie, which opens the panel on the right. The panel's header and Home's header have a Chats menu: search, the Content writing chats first, then the rest by day, with Delete on each row. The Writer's Recent writing list opens the same menu from All chats.

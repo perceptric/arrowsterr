@@ -5,9 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { fileLine, PDF_PAGES } from "@/lib/pdf/pages";
 import type { ReportLimits } from "@/lib/plans";
 import type { RunAuth } from "@/lib/runner";
-import { EmptyScreen } from "../Drawing";
-import { ErrorNote, Seg, Thinking } from "../ui";
-import { Confirm } from "./Dialog";
+import { EmptyScreen } from "../Figure";
+import { Button, ErrorNote, Seg, Thinking } from "../ui";
+import { Confirm } from "../Dialogs";
 import { LinksTab } from "./LinksTab";
 import { openFile, post } from "./reportApi";
 import { SchedulesTab } from "./SchedulesTab";
@@ -21,6 +21,9 @@ const COLS = "id, brand_id, page, title, design, params, status, error, source, 
 export const when = (t: string) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 type Tab = "files" | "schedules" | "links";
 
+/** A brand as the reports show it. */
+export type ReportBrand = { id: string; name: string; domain: string; logo: string };
+
 export function ReportsPage({
   sb,
   auth,
@@ -32,7 +35,7 @@ export function ReportsPage({
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
-  brands: { id: string; name: string }[];
+  brands: ReportBrand[];
   canEdit: boolean;
   limits: ReportLimits | null;
   historyDays: number;
@@ -115,7 +118,7 @@ function Downloads({ sb, auth, brands, canEdit }: { sb: SupabaseClient; auth: Ru
     <>
       {error ? <ErrorNote error={error} /> : null}
       {!files.length ? (
-        <EmptyScreen drawing="reports" title="PDF downloads" fill={false}>
+        <EmptyScreen figure="chart" title="PDF downloads" fill={false}>
           Download a PDF from any page and it shows up here.
         </EmptyScreen>
       ) : (
@@ -136,29 +139,29 @@ function Downloads({ sb, auth, brands, canEdit }: { sb: SupabaseClient; auth: Ru
                 <tr key={f.id}>
                   <td className="font-medium text-ink">
                     {f.title || PDF_PAGES.find((p) => p.id === f.page)?.title}
-                    {f.source === "schedule" ? <span className="aw-status aw-status--pending ml-2 align-middle">Scheduled</span> : null}
+                    {f.source === "schedule" ? <span className="aw-tag aw-tag--muted ml-2 align-middle">Scheduled</span> : null}
                   </td>
                   <td>{brandName(f.brand_id)}</td>
-                  <td className="aw-num text-[13px]">{fileLine(f.page, f.params ?? {})}</td>
+                  <td className="aw-num text-ui">{fileLine(f.page, f.params ?? {})}</td>
                   <td>{f.design === "brand" ? "Brand Kit" : "Arrowsterr"}</td>
-                  <td className="text-[13px] text-muted">{when(f.created_at)}</td>
+                  <td className="text-ui text-muted">{when(f.created_at)}</td>
                   <td className="text-right">
                     <span className="inline-flex items-center gap-2">
                       {f.status === "ready" ? (
-                        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={busy === f.id} onClick={() => download(f)}>
+                        <Button variant="secondary" size="sm" disabled={busy === f.id} onClick={() => download(f)}>
                           Download
-                        </button>
+                        </Button>
                       ) : f.status === "failed" ? (
-                        <span className="aw-status aw-status--missed" title={f.error ? errorText(f.error) : undefined}>
+                        <span className="aw-tag aw-tag--neg" title={f.error ? errorText(f.error) : undefined}>
                           Failed
                         </span>
                       ) : (
-                        <span className="aw-status aw-status--pending">Making</span>
+                        <span className="aw-tag aw-tag--muted">Making</span>
                       )}
                       {canEdit ? (
-                        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" disabled={busy === f.id} onClick={() => setDeleting(f)}>
+                        <Button variant="ghost" size="sm" disabled={busy === f.id} onClick={() => setDeleting(f)}>
                           Delete
-                        </button>
+                        </Button>
                       ) : null}
                     </span>
                   </td>
@@ -168,7 +171,7 @@ function Downloads({ sb, auth, brands, canEdit }: { sb: SupabaseClient; auth: Ru
           </table>
         </section>
       )}
-      {deleting ? <Confirm title="Delete this PDF?" text="The file goes for everyone in this workspace." action="Delete" busy={busy === deleting.id} onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} /> : null}
+      {deleting ? <Confirm title="Delete this PDF?" text="The file goes for everyone in this workspace." action="Delete" about={{ icon: "report", kind: "PDF", name: deleting.title }} busy={busy === deleting.id} onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} /> : null}
     </>
   );
 }

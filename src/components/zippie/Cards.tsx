@@ -10,15 +10,18 @@ import type { WriterCard } from "@/lib/contentPicks";
 import { ConnectWizard } from "../ConnectWizard";
 import { Markdown } from "../Markdown";
 import { Zippie } from "../Zippie";
+import { figureOf } from "@/lib/skillFigures";
+import { Figure } from "../Figure";
 import { OutlineEditCard, PicksCard, PieceCard, ReviseCard } from "./WriterCards";
 import { errorText, httpError } from "@/lib/errors";
-import { ErrorNote } from "../ui";
+import { Button, ErrorNote } from "../ui";
 
 // Zippie's replies and the cards inside them: a change set to review, a Connect card, and a skill or Knowledge page to
 // save. Shared by the chat bar's panel and the Zippie page.
 
 export type Card = { kind: "changeset" | "setup"; id: string } | { kind: "proposal"; id: string; proposal: Proposal } | { kind: "writer"; id: string; card: WriterCard };
-export type Msg = { id: number | string; role: "user" | "assistant"; text: string; tools: string[]; cards: Card[]; working?: string; skill?: string; context?: string };
+/** sent and files: what a message sent, kept so Try again can send it the same way (text shows the files' names too). */
+export type Msg = { id: number | string; role: "user" | "assistant"; text: string; tools: string[]; cards: Card[]; working?: string; skill?: string; /** The skill at work, so its picture can play beside the step. */ run?: { title: string; slug: string }; context?: string; sent?: string; files?: { name: string; content?: string; pdf?: string }[] };
 export type SendFn = (text: string, skillKey?: string | null) => void;
 
 const TOOL_LABEL: Record<string, string> = {
@@ -98,6 +101,10 @@ export const I = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7Z"/>',
+  play: '<path d="M7 4.5v15l12.5-7.5Z"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+  send: '<path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5Z"/>',
+  back: '<path d="m15 6-6 6 6 6"/>',
   dots: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
   up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
@@ -110,12 +117,16 @@ export const I = {
   chev: '<path d="m9 6 6 6-6 6"/>',
   panel: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M14.5 4.5v15"/>',
   chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>',
+  status: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
   box: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>',
   doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  clip: '<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/>',
+  plug: '<path d="M9 3v5M15 3v5M7 8h10v4a5 5 0 0 1-10 0zM12 17v4"/>',
   expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
 };
 
@@ -126,7 +137,7 @@ export function Reply({ m, api, auth, canEdit, onSend }: { m: Msg; api: ReturnTy
     <div className="zp-reply">
       <Zippie size={30} mood={m.working ? "thinking" : "idle"} className="mt-0.5" />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-        {m.skill ? (
+        {m.skill && !m.working ? (
           <span className="zp-used">
             <Icon d={I.box} size={13} /> Used {m.skill}
           </span>
@@ -170,15 +181,25 @@ export function Reply({ m, api, auth, canEdit, onSend }: { m: Msg; api: ReturnTy
             <SetupCard key={c.id} id={c.id} auth={auth} canEdit={canEdit} onSend={onSend} />
           ),
         )}
-        {m.working ? (
-          <span className="aw-agent-working text-[13px]" role="status" aria-live="polite">
+        {m.working && m.run ? (
+          <div className="zp-running" role="status" aria-live="polite">
+            <div className="aw-fig-panel">
+              <Figure name={figureOf(m.run)} play />
+            </div>
+            <span className="zp-running__words">
+              <span className="zp-running__name">{m.run.title}</span>
+              <span className="aw-agent-working text-ui">{m.working}...</span>
+            </span>
+          </div>
+        ) : m.working ? (
+          <span className="aw-agent-working text-ui" role="status" aria-live="polite">
             {m.working}...
           </span>
         ) : m.text ? (
           <div className="flex gap-1">
             <button
               type="button"
-              className="zp-icon-btn zp-icon-btn--sm"
+              className="aw-iconbtn aw-iconbtn--sm"
               title={copied ? "Copied" : "Copy"}
               aria-label="Copy"
               onClick={() => {
@@ -202,18 +223,18 @@ export function Reply({ m, api, auth, canEdit, onSend }: { m: Msg; api: ReturnTy
 type SetRow = { id: string; title: string; status: string; step: string; error: string | null; cms_connections: { name: string; kind: string } | null };
 type Change = { id: number; url: string | null; label: string; field: string; before: Record<string, unknown> | null; after: Record<string, unknown>; note: string; status: string; error: string | null };
 const STATUS: Record<string, string> = {
-  ready: "aw-status--warn",
-  proposed: "aw-status--warn",
-  approved: "aw-status--pending",
-  applied: "aw-status--ranked",
-  undone: "aw-status--pending",
-  rejected: "aw-status--pending",
-  failed: "aw-status--missed",
-  partly: "aw-status--warn",
-  preparing: "aw-status--pending",
-  applying: "aw-status--pending",
-  running: "aw-status--pending",
-  done: "aw-status--ranked",
+  ready: "aw-tag--warn",
+  proposed: "aw-tag--warn",
+  approved: "aw-tag--muted",
+  applied: "aw-tag--pos",
+  undone: "aw-tag--muted",
+  rejected: "aw-tag--muted",
+  failed: "aw-tag--neg",
+  partly: "aw-tag--warn",
+  preparing: "aw-tag--muted",
+  applying: "aw-tag--muted",
+  running: "aw-tag--muted",
+  done: "aw-tag--pos",
 };
 
 /** A change set Zippie prepared: review each change, approve, apply to the site, or undo. */
@@ -228,16 +249,15 @@ function SetupCard({ id, auth, canEdit, onSend }: { id: string; auth: RunAuth; c
       <div className="zp-setup-card">
         <Zippie size={34} mood="happy" />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[14px] font-medium text-ink">Google data</span>
-          <span className="text-[13px] text-muted">Connect Google Analytics and Search Console.</span>
+          <span className="text-lead font-medium text-ink">Google data</span>
+          <span className="text-ui text-muted">Connect Google Analytics and Search Console.</span>
         </span>
-        <button
-          type="button"
-          className="aw-btn aw-btn--primary aw-btn--sm"
+        <Button
+          variant="primary" size="sm"
           onClick={() => goTo("/analytics")}
         >
           Open Analytics
-        </button>
+        </Button>
       </div>
     );
   }
@@ -245,15 +265,15 @@ function SetupCard({ id, auth, canEdit, onSend }: { id: string; auth: RunAuth; c
     <div className="zp-setup-card">
       <Zippie size={34} mood="happy" />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[14px] font-medium text-ink">{connected ? `${connected} is connected` : `Connect ${label ?? "your CMS"}`}</span>
-        <span className="text-[13px] text-muted">{connected ? "Zippie can read and fix your pages now." : "Zippie walks you through it, one click at a time."}</span>
+        <span className="text-lead font-medium text-ink">{connected ? `${connected} is connected` : `Connect ${label ?? "your CMS"}`}</span>
+        <span className="text-ui text-muted">{connected ? "Zippie can read and fix your pages now." : "Zippie walks you through it, one click at a time."}</span>
       </span>
       {connected ? (
-        <span className="aw-status aw-status--ranked">Connected</span>
+        <span className="aw-tag aw-tag--pos">Connected</span>
       ) : (
-        <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => setOpen(true)} disabled={!canEdit} title={canEdit ? undefined : "Ask an admin to connect it"}>
+        <Button variant="primary" size="sm" onClick={() => setOpen(true)} disabled={!canEdit} title={canEdit ? undefined : "Ask an admin to connect it"}>
           Connect
-        </button>
+        </Button>
       )}
       {open ? (
         <ConnectWizard
@@ -297,7 +317,7 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
     return () => clearInterval(t);
   }, [set?.status, load]);
   const act = async (key: string, body: Record<string, unknown>, ask?: string) => {
-    if (ask && !(await askConfirm({ title: ask, action: "Continue", danger: false }))) return;
+    if (ask && !(await askConfirm({ title: ask, action: "Continue", danger: false, about: { icon: "globe", kind: "Your website", name: set?.title } }))) return;
     setBusy(key);
     setError("");
     try {
@@ -309,7 +329,7 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
       setBusy("");
     }
   };
-  if (!set) return <div className="zp-card text-[13px] text-muted">{error || "Getting the changes..."}</div>;
+  if (!set) return <div className="zp-card text-ui text-muted">{error || "Getting the changes..."}</div>;
   const working = set.status === "preparing" || set.status === "applying";
   const open = changes.filter((c) => ["proposed", "rejected", "failed"].includes(c.status));
   const approved = changes.filter((c) => c.status === "approved");
@@ -323,36 +343,36 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
             <Spark size={13} />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-[14px] font-medium text-ink">{set.title}</p>
-            <p className="text-[12px] text-muted">
-              {set.cms_connections?.name ?? "CMS"} · <span className={`aw-status ${STATUS[set.status] ?? ""}`}>{set.status}</span> {set.error || set.step}
+            <p className="truncate text-lead font-medium text-ink">{set.title}</p>
+            <p className="text-note text-muted">
+              {set.cms_connections?.name ?? "CMS"} · <span className={`aw-tag ${STATUS[set.status] ?? ""}`}>{set.status}</span> {set.error || set.step}
             </p>
           </div>
         </div>
         {canEdit && !working ? (
           <div className="flex flex-wrap gap-2">
             {open.length ? (
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy)} aria-busy={busy === "approve-all" || undefined} onClick={() => act("approve-all", { action: "review", approve: open.map((c) => c.id) })}>
+              <Button variant="secondary" size="sm" disabled={Boolean(busy)} aria-busy={busy === "approve-all" || undefined} onClick={() => act("approve-all", { action: "review", approve: open.map((c) => c.id) })}>
                 {busy === "approve-all" ? <span className="aw-spin" aria-hidden="true" /> : null}
                 Approve all ({open.length})
-              </button>
+              </Button>
             ) : null}
             {approved.length ? (
-              <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" disabled={Boolean(busy)} aria-busy={busy === "apply" || undefined} onClick={() => act("apply", { action: "apply" }, `Make ${approved.length} change${approved.length === 1 ? "" : "s"} live on ${set.cms_connections?.name ?? "your site"}? You can undo them.`)}>
+              <Button variant="primary" size="sm" disabled={Boolean(busy)} aria-busy={busy === "apply" || undefined} onClick={() => act("apply", { action: "apply" }, `Make ${approved.length} change${approved.length === 1 ? "" : "s"} live on ${set.cms_connections?.name ?? "your site"}? You can undo them.`)}>
                 {busy === "apply" ? <span className="aw-spin" aria-hidden="true" /> : null}
                 Apply {approved.length} to the site
-              </button>
+              </Button>
             ) : null}
             {live.length ? (
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" disabled={Boolean(busy)} aria-busy={busy === "undo" || undefined} onClick={() => act("undo", { action: "undo" }, `Put ${live.length} page${live.length === 1 ? "" : "s"} back the way they were?`)}>
+              <Button variant="secondary" size="sm" disabled={Boolean(busy)} aria-busy={busy === "undo" || undefined} onClick={() => act("undo", { action: "undo" }, `Put ${live.length} page${live.length === 1 ? "" : "s"} back the way they were?`)}>
                 {busy === "undo" ? <span className="aw-spin" aria-hidden="true" /> : null}
                 Undo
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
       </div>
-      {working ? <span className="aw-agent-working text-[13px]">{set.step || "Working"}...</span> : null}
+      {working ? <span className="aw-agent-working text-ui">{set.step || "Working"}...</span> : null}
       {error ? <ErrorNote error={error} /> : null}
       {shown.length ? (
         <div className="flex flex-col divide-y divide-rule-faint">
@@ -360,24 +380,24 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
             <div key={c.id} className="flex flex-col gap-2 py-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-2">
-                  <span className={`aw-status ${STATUS[c.status] ?? ""}`}>{c.status}</span>
+                  <span className={`aw-tag ${STATUS[c.status] ?? ""}`}>{c.status}</span>
                   {c.url ? (
-                    <a href={c.url} target="_blank" rel="noreferrer" className="truncate text-[13px] font-medium text-ink hover:underline">
+                    <a href={c.url} target="_blank" rel="noreferrer" className="truncate text-ui font-medium text-ink hover:underline">
                       {c.label || c.url}
                     </a>
                   ) : (
-                    <span className="truncate text-[13px] font-medium text-ink">{c.label}</span>
+                    <span className="truncate text-ui font-medium text-ink">{c.label}</span>
                   )}
                 </span>
                 {canEdit && !working && !["applied", "undone"].includes(c.status) ? (
                   <span className="flex shrink-0 gap-2">
                     {c.status !== "approved" ? (
-                      <button type="button" className="aw-text-link text-[13px]" disabled={Boolean(busy)} aria-busy={busy === String(c.id) || undefined} onClick={() => act(String(c.id), { action: "review", approve: [c.id] })}>
+                      <button type="button" className="aw-text-link text-ui" disabled={Boolean(busy)} aria-busy={busy === String(c.id) || undefined} onClick={() => act(String(c.id), { action: "review", approve: [c.id] })}>
                         {busy === String(c.id) ? "Saving..." : "Approve"}
                       </button>
                     ) : null}
                     {c.status !== "rejected" ? (
-                      <button type="button" className="aw-text-link text-[13px] text-muted!" disabled={Boolean(busy)} onClick={() => act(String(c.id), { action: "review", reject: [c.id] })}>
+                      <button type="button" className="aw-text-link text-ui text-muted" disabled={Boolean(busy)} onClick={() => act(String(c.id), { action: "review", reject: [c.id] })}>
                         Skip
                       </button>
                     ) : null}
@@ -385,13 +405,13 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
                 ) : null}
               </div>
               <Diff c={c} />
-              {c.error ? <p className="text-[12px] text-neg">{errorText(c.error)}</p> : null}
+              {c.error ? <p className="text-note text-neg">{errorText(c.error)}</p> : null}
             </div>
           ))}
         </div>
       ) : null}
       {changes.length > 3 ? (
-        <button type="button" className="aw-text-link self-start text-[13px]" onClick={() => setAll(!all)}>
+        <button type="button" className="aw-text-link self-start text-ui" onClick={() => setAll(!all)}>
           {all ? "Show less" : `Show all ${changes.length} changes`}
         </button>
       ) : null}
@@ -405,28 +425,28 @@ function Diff({ c }: { c: Change }) {
   if (c.field === "meta") {
     const b = c.before ?? {};
     return (
-      <div className="grid gap-2 text-[13px] sm:grid-cols-2">
+      <div className="grid gap-2 text-ui sm:grid-cols-2">
         <div className="rounded-aw bg-surface-2 p-3">
-          <p className="mb-1 text-[11px] font-medium text-muted uppercase">Now</p>
+          <p className="mb-1 text-tiny font-medium text-muted">Now</p>
           <p className="font-medium text-ink">{String(b.title || "No SEO title")}</p>
-          <p className="text-body">{String(b.description || "No meta description")}</p>
+          <p className="text-muted">{String(b.description || "No meta description")}</p>
         </div>
         <div className="rounded-aw bg-brand-pale p-3">
-          <p className="mb-1 text-[11px] font-medium text-brand uppercase">Zippie&apos;s version</p>
+          <p className="mb-1 text-tiny font-medium text-brand">Zippie&apos;s version</p>
           <p className="font-medium text-ink">{String(a.title ?? "")}</p>
-          <p className="text-body">{String(a.description ?? "")}</p>
+          <p className="text-muted">{String(a.description ?? "")}</p>
         </div>
       </div>
     );
   }
   if (c.field === "alt") {
     return (
-      <div className="flex flex-col gap-2 text-[13px]">
+      <div className="flex flex-col gap-2 text-ui">
         {((a.images as { src: string; alt: string }[]) ?? []).map((img) => (
           <div key={img.src} className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={img.src} alt="" className="h-12 w-16 shrink-0 rounded-aw object-cover" loading="lazy" />
-            <span className="text-body">“{img.alt}”</span>
+            <span className="text-muted">“{img.alt}”</span>
           </div>
         ))}
       </div>
@@ -434,11 +454,11 @@ function Diff({ c }: { c: Change }) {
   }
   if (c.field === "faq") {
     return (
-      <div className="flex flex-col gap-2 text-[13px]">
+      <div className="flex flex-col gap-2 text-ui">
         {((a.items as { q: string; a: string }[]) ?? []).map((f) => (
           <div key={f.q}>
             <p className="font-medium text-ink">{f.q}</p>
-            <p className="text-body">{f.a}</p>
+            <p className="text-muted">{f.a}</p>
           </div>
         ))}
       </div>
@@ -446,9 +466,9 @@ function Diff({ c }: { c: Change }) {
   }
   if (c.field === "links") {
     return (
-      <ul className="flex flex-col gap-1 text-[13px]">
+      <ul className="flex flex-col gap-1 text-ui">
         {((a.links as { anchor: string; url: string }[]) ?? []).map((l) => (
-          <li key={l.url + l.anchor} className="text-body">
+          <li key={l.url + l.anchor} className="text-muted">
             “{l.anchor}” → <span className="text-ink">{l.url}</span>
           </li>
         ))}
@@ -461,13 +481,13 @@ function Diff({ c }: { c: Change }) {
       pretty = JSON.stringify(JSON.parse(pretty), null, 2);
     } catch {}
     return (
-      <details className="text-[13px]">
-        <summary className="cursor-pointer text-body">{c.note || "Structured data"}</summary>
+      <details className="text-ui">
+        <summary className="cursor-pointer text-muted">{c.note || "Structured data"}</summary>
         <pre className="aw-md-code mt-2 max-h-72">{pretty}</pre>
       </details>
     );
   }
-  return <p className="text-[13px] text-body">{c.note}</p>;
+  return <p className="text-ui text-muted">{c.note}</p>;
 }
 
 // ─────────────── Right panel: chats and projects ───────────────
@@ -501,32 +521,34 @@ function ProposalCard({ proposal, api, canEdit }: { proposal: Proposal; api: Ret
           <Icon d={isSkill ? I.box : I.doc} size={15} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[13px] font-medium text-ink wrap-break-word">{title}</span>
-          <span className="text-[12px] text-muted">
+          <span className="text-ui font-medium text-ink wrap-break-word">{title}</span>
+          <span className="text-note text-muted">
             {isSkill ? "Skill" : proposal.replaces ? `Knowledge, replaces ${proposal.replaces}` : "Knowledge page"} · {proposal.scope === "personal" ? "Personal" : "Workspace"}
           </span>
         </span>
       </div>
-      {isSkill && head?.head.description ? <p className="text-[12.5px] text-body wrap-break-word">{head.head.description}</p> : null}
+      {isSkill && head?.head.description ? <p className="text-note text-muted wrap-break-word">{head.head.description}</p> : null}
       {open ? <pre className="zp-pcard__pre">{isSkill ? proposal.files[MAIN] : proposal.body}</pre> : null}
       {error ? <ErrorNote error={error} /> : null}
       <div className="flex flex-wrap items-center gap-2">
         {state === "saved" ? (
-          <span className="aw-status aw-status--ranked">Saved</span>
+          <span className="aw-tag aw-tag--pos">Saved</span>
         ) : (
-          <button type="button" className="aw-btn aw-btn--primary aw-btn--sm" onClick={save} disabled={!canEdit || state === "saving"} title={canEdit ? "" : "Editors and admins can save"}>
+          <Button variant="primary" size="sm" onClick={save} disabled={!canEdit || state === "saving"} title={canEdit ? "" : "Editors and admins can save"}>
             {state === "saving" ? "Saving..." : isSkill ? "Save skill" : "Save to Knowledge"}
-          </button>
+          </Button>
         )}
-        <button type="button" className="aw-btn aw-btn--ghost aw-btn--sm" onClick={() => setOpen(!open)}>
+        <Button variant="ghost" size="sm" onClick={() => setOpen(!open)}>
           {open ? "Hide" : "Read it"}
-        </button>
+        </Button>
       </div>
     </div>
   );
 }
 
 /** Read a file the person picked: text as text, PDFs as base64 for the server to read. */
+/** Files Zippie can read: text, data and PDF. Knowledge takes them, and so does the chat box. */
+export const FILE_TYPES = ".txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.pdf";
 export async function readFile(f: File): Promise<{ name: string; content?: string; pdf?: string }> {
   if (f.size > 10_000_000) throw new Error(`${f.name} is over 10 MB.`);
   if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {

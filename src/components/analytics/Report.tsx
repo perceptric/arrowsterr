@@ -10,7 +10,7 @@ import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { BrandLogo } from "../BrandLogo";
 import { DateField, Dropdown, Pop, useAnchoredPop } from "../Pickers";
-import { Chevron, ErrorNote, Seg, sortRows, SortTh, Tip, useSort, type Sort } from "../ui";
+import { Button, Chevron, ErrorNote, Seg, type Sort, sortRows, SortTh, Switch as UiSwitch, Tip, useSort } from "../ui";
 import { useZippieMaybe } from "../zippie/ZippieContext";
 import type { CalendarPick, CalendarResult } from "./ResearchPanel";
 import { errorText } from "@/lib/errors";
@@ -159,6 +159,10 @@ function scaleOf(values: number[], lower: boolean, whole: boolean): Scale {
   return { lo: 0, hi: top, lower, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step) };
 }
 
+/** How strong the other lines look next to the first, and how far every line fades behind the one you point at. */
+const RIVAL = 0.4;
+const FADED = 0.15;
+
 export type Line = { key: string; label: string; logo?: string; tone: string; values: (number | null)[]; fmt: (v: number | null) => string; lower?: boolean; whole?: boolean; kind: ChangeKind };
 export type ChartPin = { i: number; title: string; event: "published" | "refreshed" };
 
@@ -170,6 +174,9 @@ export type ChartPin = { i: number; title: string; event: "published" | "refresh
 export function LineChart({ keys, lines, pins, axis }: { keys: string[]; lines: Line[]; pins: ChartPin[]; axis?: string }) {
   const [ref, W] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
+  // On one shared axis the first line leads and the rest sit faint behind it. Pointing at a key brings its line forward.
+  const [focus, setFocus] = useState<string | null>(null);
+  const shade = (l: Line, k: number) => (focus ? (focus === l.key ? 1 : FADED) : axis && k > 0 ? RIVAL : 1);
   const counts = lines.every((l) => l.kind === "pct" && !l.lower && l.whole);
   const maxes = lines.map((l) => Math.max(0, ...l.values.filter((v): v is number => v !== null)));
   const shared = lines.length > 1 && (Boolean(axis) || (counts && Math.max(...maxes) <= 4 * Math.max(1, Math.min(...maxes))));
@@ -240,9 +247,12 @@ export function LineChart({ keys, lines, pins, axis }: { keys: string[]; lines: 
                 <circle cx={x(p.i)} cy={H - pb} r={5} className="aw-rep-chart__pin" />
               </g>
             ))}
-            {lines.map((l, k) => (
-              <path key={l.key} d={path(l, scales[k])} className={`aw-rep-chart__line ${l.tone}`} />
-            ))}
+            {lines
+              .map((l, k) => ({ l, k }))
+              .sort((a, b) => Number(a.l.key === focus) - Number(b.l.key === focus))
+              .map(({ l, k }) => (
+                <path key={l.key} d={path(l, scales[k])} opacity={shade(l, k)} className={`aw-rep-chart__line ${l.tone} ${axis && k > 0 ? "is-rival" : ""}`} />
+              ))}
             {h >= 0 ? (
               <>
                 <line x1={x(h)} x2={x(h)} y1={pt} y2={H - pb} className="aw-rep-chart__cross" />
@@ -270,14 +280,23 @@ export function LineChart({ keys, lines, pins, axis }: { keys: string[]; lines: 
           </div>
         ) : null}
       </div>
-      {axis ? (
-        <span className="aw-rep-chart__keys">
-          {lines.map((l) => (
-            <span key={l.key} className={l.tone}>
-              <i />
+      {lines.length > 1 ? (
+        <span className="aw-rep-chart__keys" onMouseLeave={() => setFocus(null)}>
+          {lines.map((l, k) => (
+            <button
+              key={l.key}
+              type="button"
+              className={`aw-chart-key ${l.tone}`}
+              aria-pressed={focus === l.key}
+              onMouseEnter={() => setFocus(l.key)}
+              onFocus={() => setFocus(l.key)}
+              onBlur={() => setFocus(null)}
+              onClick={() => setFocus(focus === l.key ? null : l.key)}
+            >
+              <i style={{ opacity: shade(l, k) }} />
               {l.logo !== undefined ? <BrandLogo src={l.logo} name={l.label} size={14} /> : null}
               {l.label}
-            </span>
+            </button>
           ))}
         </span>
       ) : null}
@@ -348,12 +367,11 @@ export function RangePicker({ main, more, value, custom, onChange }: { main: Ran
             ))}
           </div>
           <div className="aw-rep-form">
-            <span className="aw-label mb-0!">Custom dates</span>
+            <span className="aw-label mb-0">Custom dates</span>
             <DateField label="Start date" value={from} onChange={(v) => setFrom(v ?? "")} clearable={false} placeholder="Start" />
             <DateField label="End date" value={to} onChange={(v) => setTo(v ?? "")} clearable={false} placeholder="End" />
-            <button
-              type="button"
-              className="aw-btn aw-btn--primary aw-btn--sm"
+            <Button
+              variant="primary" size="sm"
               disabled={!from || !to || from > to || to > isoToday()}
               onClick={() => {
                 pop.close();
@@ -361,7 +379,7 @@ export function RangePicker({ main, more, value, custom, onChange }: { main: Ran
               }}
             >
               Apply
-            </button>
+            </Button>
           </div>
         </Pop>
       ) : null}
@@ -430,7 +448,7 @@ export function AddFilter<D extends string, O extends FilterOp | TableOp = Filte
                 add();
               }}
             >
-              <span className="aw-label mb-0!">{dim.label}</span>
+              <span className="aw-label mb-0">{dim.label}</span>
               <Dropdown label="Condition" value={op} onChange={setOp} options={dim.ops.map((o) => ({ id: o, label: OP_LABEL[o] }))} />
               {list ? (
                 <Dropdown label="Value" value={value} onChange={setValue} options={list.map((v) => ({ id: v, label: v }))} />
@@ -438,12 +456,12 @@ export function AddFilter<D extends string, O extends FilterOp | TableOp = Filte
                 <input autoFocus className="aw-input w-full" value={value} onChange={(e) => setValue(e.target.value)} placeholder={dim.id === "country" ? "United States" : op === "gt" || op === "lt" ? "A number, like 100 or 20%" : "Type a value"} aria-label="Value" />
               )}
               <span className="flex justify-between gap-2">
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => setDim(null)}>
+                <Button variant="secondary" size="sm" onClick={() => setDim(null)}>
                   Back
-                </button>
-                <button type="submit" className="aw-btn aw-btn--primary aw-btn--sm" disabled={!value.trim()}>
+                </Button>
+                <Button type="submit" variant="primary" size="sm" disabled={!value.trim()}>
                   Apply
-                </button>
+                </Button>
               </span>
             </form>
           )}
@@ -472,11 +490,10 @@ export function FilterChips<D extends string, O extends FilterOp | TableOp = Fil
 /** An on/off switch with a logo, for the extra columns from the other Google product. */
 export function Switch({ on, onChange, logo, children }: { on: boolean; onChange: (v: boolean) => void; logo?: string; children: React.ReactNode }) {
   return (
-    <button type="button" role="switch" aria-checked={on} className="aw-rep-switch" onClick={() => onChange(!on)}>
-      <span className="aw-rep-switch__track" aria-hidden="true" />
+    <UiSwitch on={on} onChange={onChange}>
       {logo ? <BrandLogo src={logo} name="" size={14} /> : null}
       {children}
-    </button>
+    </UiSwitch>
   );
 }
 
@@ -561,7 +578,7 @@ export function ReportTable<R extends { children?: R[] }>({ cols, rows, rowKey, 
         <span className="aw-rep-tools__count aw-num">{q.trim() || filters.length ? `${kept.length.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} rows` : `${rows.length.toLocaleString("en-US")} ${rows.length === 1 ? "row" : "rows"}`}</span>
       </div>
       <div className="overflow-x-auto">
-        <table className="aw-table aw-table--keep">
+        <table className="aw-table">
           <thead>
             <tr>
               {cols.map((c, k) =>
@@ -753,7 +770,7 @@ export function usePageActions({ view, sb, auth, canEdit }: { view: View; sb: Su
       {notice ? (
         <div className="aw-callout flex items-center justify-between gap-3">
           <span>{notice}</span>
-          <button type="button" className="aw-text-link text-[13px]" onClick={() => setNotice("")}>
+          <button type="button" className="aw-text-link text-ui" onClick={() => setNotice("")}>
             Close
           </button>
         </div>

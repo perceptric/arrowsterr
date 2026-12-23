@@ -13,7 +13,7 @@ import { domainHref, keywordHref, plainClick, setUrl, urlParams } from "@/lib/re
 import { useStash } from "@/lib/stash";
 import { BrandLogo } from "../BrandLogo";
 import { Sheet } from "../Sheet";
-import { BusyButton, CalendarIcon, ErrorNote, favicon, Thinking } from "../ui";
+import { BusyButton, Button, CalendarIcon, ErrorNote, favicon, Thinking } from "../ui";
 import { flag, KdDot, short } from "./KeywordOverview";
 import { BAR_BUTTON, BAR_FIELD, downloadCsv, fmtCpc, post, Sparkline } from "./shared";
 import { errorText } from "@/lib/errors";
@@ -43,19 +43,19 @@ function BulkInput({ value, onChange, noun, placeholder, disabled }: { value: st
         aria-label={`${noun} to analyze, one per line`}
         rows={8}
         disabled={disabled}
-        className="aw-textarea min-h-40 w-full resize-y font-mono text-[14px]"
+        className="aw-textarea min-h-40 w-full resize-y text-lead"
       />
-      <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted">
+      <div className="flex flex-wrap items-center gap-3 text-note text-muted">
         <span className={`aw-num ${over ? "font-medium text-neg" : ""}`}>
           {count.toLocaleString("en-US")} / {BULK_LIMIT} {noun}
           {over ? ` · remove ${count - BULK_LIMIT} to run` : ""}
         </span>
         <span className="text-rule">|</span>
-        <button type="button" className="aw-text-link text-[12px]" onClick={() => file.current?.click()} disabled={disabled}>
+        <button type="button" className="aw-text-link text-note" onClick={() => file.current?.click()} disabled={disabled}>
           Upload CSV or TXT
         </button>
         {value ? (
-          <button type="button" className="aw-text-link text-[12px]" onClick={() => onChange("")} disabled={disabled}>
+          <button type="button" className="aw-text-link text-note" onClick={() => onChange("")} disabled={disabled}>
             Clear
           </button>
         ) : null}
@@ -96,7 +96,7 @@ function Stats({ items }: { items: [string, string, string?][] }) {
           <div className="aw-stat__lab">{lab}</div>
           <div className="flex flex-col gap-1">
             <span className="aw-stat__num">{num}</span>
-            {sub ? <span className="text-[12px] text-muted">{sub}</span> : null}
+            {sub ? <span className="text-note text-muted">{sub}</span> : null}
           </div>
         </div>
       ))}
@@ -178,7 +178,7 @@ function useSavedRuns<R extends { id?: string | null }>(
 function RecentRuns({ runs, current, noun, path, onOpen }: { runs: Recent[] | null; current?: string | null; noun: string; path: string; onOpen: (id: string) => void }) {
   if (!runs?.length) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[12px]">
+    <div className="flex flex-wrap items-center gap-2 text-note">
       <span className="text-muted">Recent runs</span>
       {runs.map((r) => (
         <a
@@ -292,9 +292,9 @@ export function BulkKeywords({
           <button type="submit" className={BAR_BUTTON} disabled={!canEdit || Boolean(busy) || !list.length || list.length > BULK_LIMIT}>
             Analyze {list.length > 1 ? `${list.length.toLocaleString("en-US")} keywords` : ""}
           </button>
-          <span className="text-[12px] text-muted">{costNote(list.length)}</span>
+          <span className="text-note text-muted">{costNote(list.length)}</span>
           {onSingle ? (
-            <button type="button" className="aw-text-link ml-auto text-[13px]" onClick={onSingle}>
+            <button type="button" className="aw-text-link ml-auto text-ui" onClick={onSingle}>
               Single keyword
             </button>
           ) : null}
@@ -320,22 +320,22 @@ export function BulkKeywords({
           <div className="aw-frame">
             <div className="flex flex-wrap items-center justify-end gap-3 border-b border-rule-faint px-5 py-3">
               <span className="flex flex-wrap items-center gap-2">
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => navigator.clipboard?.writeText(rows.map((r) => r.keyword).join("\n")).then(() => setNotice("Keywords copied."))}>
+                <Button variant="secondary" size="sm" onClick={() => navigator.clipboard?.writeText(rows.map((r) => r.keyword).join("\n")).then(() => setNotice("Keywords copied."))}>
                   Copy keywords
-                </button>
-                <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={exportCsv}>
+                </Button>
+                <Button variant="secondary" size="sm" onClick={exportCsv}>
                   Export CSV
-                </button>
+                </Button>
               </span>
             </div>
             {picked.size && canEdit ? (
               <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint bg-brand-pale px-5 py-2.5">
-                <span className="text-[13px] font-medium text-ink">{picked.size} selected</span>
+                <span className="text-ui font-medium text-ink">{picked.size} selected</span>
                 <BusyButton className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => addToPlan(rows.filter((r) => picked.has(r.keyword)))} done={null}>
                   <CalendarIcon />
                   Add to Content Plan
                 </BusyButton>
-                <button type="button" className="aw-text-link text-[13px]" onClick={() => setPicked(new Set())}>
+                <button type="button" className="aw-text-link text-ui" onClick={() => setPicked(new Set())}>
                   Clear
                 </button>
               </div>
@@ -464,7 +464,7 @@ export function BulkDomains({ sb, auth, site, canEdit, onOpen }: { sb: SupabaseC
           <button type="submit" className={BAR_BUTTON} disabled={!canEdit || Boolean(busy) || !list.length || list.length > BULK_LIMIT}>
             Analyze {list.length > 1 ? `${list.length.toLocaleString("en-US")} sites` : ""}
           </button>
-          <span className="text-[12px] text-muted">{costNote(list.length)}</span>
+          <span className="text-note text-muted">{costNote(list.length)}</span>
         </div>
         <RecentRuns runs={saved.recent} current={result?.id} noun="sites" path="/domain-research" onOpen={(id) => saved.open(id, true)} />
       </form>
@@ -485,9 +485,8 @@ export function BulkDomains({ sb, auth, site, canEdit, onOpen }: { sb: SupabaseC
           />
           <div className="aw-frame">
             <div className="flex flex-wrap items-center justify-end gap-3 border-b border-rule-faint px-5 py-3">
-              <button
-                type="button"
-                className="aw-btn aw-btn--secondary aw-btn--sm"
+              <Button
+                variant="secondary" size="sm"
                 onClick={() =>
                   downloadCsv(
                     "bulk-sites.csv",
@@ -497,7 +496,7 @@ export function BulkDomains({ sb, auth, site, canEdit, onOpen }: { sb: SupabaseC
                 }
               >
                 Export CSV
-              </button>
+              </Button>
             </div>
             <Sheet<DomainBulkRow>
               label="Bulk sites"
@@ -535,7 +534,7 @@ export function BulkDomains({ sb, auth, site, canEdit, onOpen }: { sb: SupabaseC
                         ) : (
                           <span className="min-w-0 truncate">{label}</span>
                         )}
-                        {host.replace(/^www\./, "") === me ? <span className="aw-badge">You</span> : null}
+                        {host.replace(/^www\./, "") === me ? <span className="aw-tag aw-tag--brand">You</span> : null}
                         <NewTab href={href(r)} />
                       </span>
                     );

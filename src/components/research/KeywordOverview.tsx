@@ -10,8 +10,8 @@ import { countryOf, dbOf, domainHref, keywordHref, plainClick, setUrl, urlParams
 import { peek, putStash, useStash } from "@/lib/stash";
 import { BrandLogo } from "../BrandLogo";
 import { Sheet } from "../Sheet";
-import { EmptyScreen } from "../Drawing";
-import { BusyButton, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking } from "../ui";
+import { EmptyScreen } from "../Figure";
+import { BusyButton, Button, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking } from "../ui";
 import { BulkKeywords } from "./Bulk";
 import { OwnRank } from "../analytics/OwnRank";
 import { BAR_BUTTON, BAR_FIELD, BAR_INPUT, AnalyzeSeo, downloadCsv, fmtCpc, post, postLines, Sparkline } from "./shared";
@@ -23,7 +23,7 @@ export const flag = (country: string) => {
   return c ? String.fromCodePoint(...[...c].map((ch) => 127397 + ch.charCodeAt(0))) : "🌐";
 };
 export { kdWord };
-export const kdColor = (kd: number) => (kd < 30 ? "var(--aw-pos)" : kd < 50 ? "#F5B70A" : kd < 70 ? "#EA580C" : "var(--aw-neg)");
+export const kdColor = (kd: number) => (kd < 30 ? "var(--pos)" : kd < 50 ? "var(--data-2)" : kd < 70 ? "var(--data-4)" : "var(--neg)");
 export const short = (n: number | null | undefined) =>
   n === null || n === undefined ? "–" : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1).replace(/\.0$/, "")}K` : String(n);
 
@@ -269,12 +269,12 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
     <>
       {picked.size && canEdit ? (
         <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint bg-brand-pale px-5 py-2.5">
-          <span className="text-[13px] font-medium text-ink">{picked.size} selected</span>
+          <span className="text-ui font-medium text-ink">{picked.size} selected</span>
           <BusyButton className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => addToCalendar(rows.filter((r) => picked.has(r.keyword)))} done={null}>
             <CalendarIcon />
             Add to Content Plan
           </BusyButton>
-          <button type="button" className="aw-text-link text-[13px]" onClick={() => setPicked(new Set())}>
+          <button type="button" className="aw-text-link text-ui" onClick={() => setPicked(new Set())}>
             Clear
           </button>
         </div>
@@ -306,14 +306,14 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
     <div className="flex flex-col gap-3 p-5">
       <span className="aw-label">{title}</span>
       <span className="flex items-baseline gap-2">
-        <span className="aw-num text-[32px] leading-none text-brand">{short(l.total)}</span>
+        <span className="aw-num text-title font-semibold leading-none text-brand">{short(l.total)}</span>
         <span className="aw-small">{l.total === 1 ? "keyword" : "keywords"}</span>
       </span>
       <table className="aw-table aw-table--compact">
         <thead>
           <tr>
             <th>Keyword</th>
-            <th className="w-20 text-right!">Volume</th>
+            <th className="w-20 text-right">Volume</th>
             <th className="w-16">KD</th>
           </tr>
         </thead>
@@ -337,9 +337,9 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
         </tbody>
       </table>
       {canEdit && (l.total > 5 || !questions) ? (
-        <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm self-start" onClick={() => viewAll(questions)}>
+        <Button variant="secondary" size="sm" className="self-start" onClick={() => viewAll(questions)}>
           {l.total > 1000 ? "View top 1,000 keywords" : l.total > 5 ? `View all ${l.total.toLocaleString("en-US")} keywords` : "Broad, exact and related"}
-        </button>
+        </Button>
       ) : null}
     </div>
   );
@@ -359,27 +359,26 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
     const avgKd = kds.length ? Math.round(kds.reduce((n, x) => n + (x.kd ?? 0), 0) / kds.length) : null;
     const switchTo = (m: MatchType, questions: boolean) => canEdit && viewAll(questions, r, "replace", m);
     return (
-      <div role="region" aria-label="All keywords" className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-white">
-        <div className="sticky top-0 z-10 flex flex-col gap-3 border-b border-rule bg-white px-6 py-4">
+      <div data-full role="region" aria-label="All keywords" className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-paper">
+        <div className="sticky top-0 z-10 flex flex-col gap-3 border-b border-rule bg-paper px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-0.5">
               <h2 className="aw-h3">Keywords for &ldquo;{r.keyword}&rdquo;</h2>
-              <span className="text-[13px] text-muted">
+              <span className="text-ui text-muted">
                 {flag(r.country)} {r.country} · {rows.length.toLocaleString("en-US")} keywords · {short(volume)} searches a month{avgKd !== null ? ` · average KD ${avgKd}` : ""}
                 {a.list.total > a.list.rows.length ? ` · top ${a.list.rows.length.toLocaleString("en-US")} of ${a.list.total.toLocaleString("en-US")}` : ""}
               </span>
             </div>
             <span className="flex items-center gap-2">
-              <button
-                type="button"
-                className="aw-btn aw-btn--secondary aw-btn--sm"
+              <Button
+                variant="secondary" size="sm"
                 onClick={() => downloadCsv(`${r.keyword.replace(/\W+/g, "-")}-${match}.csv`, ["keyword", "volume", "kd", "intent", "cpc"], rows.map((x) => [x.keyword, x.volume, x.kd, x.intent, x.cpc]))}
               >
                 Export CSV
-              </button>
-              <button type="button" className="aw-btn aw-btn--secondary aw-btn--sm" onClick={closeAll} title="Close (Esc)">
+              </Button>
+              <Button variant="secondary" size="sm" onClick={closeAll} title="Close (Esc)">
                 Close
-              </button>
+              </Button>
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -398,7 +397,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
             {include || exclude || group ? (
               <button
                 type="button"
-                className="aw-text-link text-[13px]"
+                className="aw-text-link text-ui"
                 onClick={() => {
                   setInclude("");
                   setExclude("");
@@ -420,7 +419,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
                   type="button"
                   aria-pressed={on}
                   onClick={() => setGroup(g.word || null)}
-                  className={`flex items-baseline justify-between gap-3 border-b border-rule-faint px-4 py-2 text-left text-[13px] last:border-b-0 ${on ? "bg-brand-pale font-medium text-ink" : "text-body hover:bg-surface-2"}`}
+                  className={`flex items-baseline justify-between gap-3 border-b border-rule-faint px-4 py-2 text-left text-ui last:border-b-0 ${on ? "bg-brand-pale font-medium text-ink" : "text-muted hover:bg-surface-2"}`}
                 >
                   <span className="min-w-0 truncate">{g.word || "All keywords"}</span>
                   <span className="aw-num shrink-0 text-muted">{g.count.toLocaleString("en-US")}</span>
@@ -470,7 +469,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
         <button type="submit" className={BAR_BUTTON} disabled={!canEdit || Boolean(busy) || waiting.length > 0 || !query.trim()}>
           Analyze
         </button>
-        <button type="button" className="aw-text-link text-[13px]" onClick={() => switchMode("bulk")}>
+        <button type="button" className="aw-text-link text-ui" onClick={() => switchMode("bulk")}>
           Paste a list
         </button>
       </form>
@@ -484,7 +483,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-col gap-1">
               <h2 className="aw-h3">{report.keyword}</h2>
-              <span className="text-[13px] text-muted">
+              <span className="text-ui text-muted">
                 {flag(report.country)} {report.country}{live ? " · Getting the latest numbers..." : ""}
               </span>
               <OwnRank auth={auth} brandId={site.brand_id} keyword={report.keyword} />
@@ -508,7 +507,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
               <div className="aw-stat">
                 <div className="aw-stat__lab">Volume</div>
                 <span className="aw-stat__num">{short(o.volume)}</span>
-                {o.source ? <span className="text-[12px] text-muted">{o.source === "ads" ? "From Google Ads" : "Clickstream estimate"}</span> : null}
+                {o.source ? <span className="text-note text-muted">{o.source === "ads" ? "From Google Ads" : "Clickstream estimate"}</span> : null}
               </div>
               <div className="aw-stat">
                 <div className="aw-stat__lab">Difficulty</div>
@@ -517,7 +516,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
                 ) : (
                   <div className="flex items-baseline gap-2">
                     <span className="aw-stat__num">{o.kd}</span>
-                    <span className="text-[13px]" style={{ color: kdColor(o.kd) }}>
+                    <span className="text-ui" style={{ color: kdColor(o.kd) }}>
                       {kdWord(o.kd)}
                     </span>
                   </div>
@@ -525,7 +524,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
               </div>
               <div className="aw-stat">
                 <div className="aw-stat__lab">Intent</div>
-                <span className="text-[20px] capitalize text-ink">{o.intent ?? "–"}</span>
+                <span className="text-title capitalize text-ink">{o.intent ?? "–"}</span>
               </div>
               <div className="aw-stat">
                 <div className="aw-stat__lab">CPC</div>
@@ -535,7 +534,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
                 <div className="aw-stat__lab">12-month trend</div>
                 <div className="flex items-center gap-2">
                   <Sparkline values={o.trend.map((t) => t.volume)} />
-                  {trendChange !== null ? <span className={`text-[13px] ${trendChange >= 0 ? "text-pos" : "text-neg"}`}>{trendChange >= 0 ? `↗ ${trendChange}%` : `↘ ${-trendChange}%`}</span> : null}
+                  {trendChange !== null ? <span className={`text-ui ${trendChange >= 0 ? "text-pos" : "text-neg"}`}>{trendChange >= 0 ? `↗ ${trendChange}%` : `↘ ${-trendChange}%`}</span> : null}
                 </div>
               </div>
             </div>
@@ -555,9 +554,9 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
                   <span className="aw-small">Groups of keywords one page can cover. Click one to research it.</span>
                   <ul className="flex flex-col gap-2">
                     {report.clusters.map((c) => (
-                      <li key={c.name} className="flex items-baseline justify-between gap-3 text-[14px]">
+                      <li key={c.name} className="flex items-baseline justify-between gap-3 text-lead">
                         <span className="min-w-0">{kwLink(c.name)}</span>
-                        <span className="aw-num shrink-0 text-[12px] text-muted">
+                        <span className="aw-num shrink-0 text-note text-muted">
                           {c.count} kw · {short(c.volume)}
                         </span>
                       </li>
@@ -580,8 +579,8 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
                   <tr>
                     <th className="w-12">#</th>
                     <th>URL</th>
-                    <th className="w-32 text-right!">Visits / mo</th>
-                    <th className="w-32 text-right!">Keywords</th>
+                    <th className="w-32 text-right">Visits / mo</th>
+                    <th className="w-32 text-right">Keywords</th>
                     <th className="w-12" aria-label="Open" />
                   </tr>
                 </thead>
@@ -590,12 +589,12 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
                     <tr>
                       <td className="text-muted">✦</td>
                       <td colSpan={4}>
-                        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                        <div className="flex flex-wrap items-center gap-2 text-ui">
                           <span className="font-medium text-ink">
                             AI Overview ({s.aio.cites.length} {s.aio.cites.length === 1 ? "link" : "links"})
                           </span>
                           {s.aio.cites.slice(0, 8).map((c) => (
-                            <a key={c.url} href={c.url} target="_blank" rel="noopener noreferrer nofollow" title={c.url} className="flex items-center gap-1 rounded-aw-sm border border-rule px-1.5 py-0.5 text-[12px]">
+                            <a key={c.url} href={c.url} target="_blank" rel="noopener noreferrer nofollow" title={c.url} className="flex items-center gap-1 rounded-aw-sm border border-rule px-1.5 py-0.5 text-note">
                               <BrandLogo src={favicon(c.domain)} name={c.domain} size={12} />
                               {c.domain}
                             </a>
@@ -627,7 +626,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
                               {r.url}
                             </span>
                           )}
-                          <span className="flex flex-wrap items-center gap-2 text-[13px]">
+                          <span className="flex flex-wrap items-center gap-2 text-ui">
                             <BrandLogo src={favicon(r.domain)} name={r.domain} size={14} />
                             {toDomain ? (
                               <a
@@ -646,7 +645,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
                               <span className="font-medium text-ink">{r.domain}</span>
                             )}
                             {r.sitelinks ? <span className="text-muted">Sitelinks</span> : null}
-                            {r.aiCited ? <span className="aw-badge">AI cited</span> : null}
+                            {r.aiCited ? <span className="aw-tag aw-tag--brand">AI cited</span> : null}
                           </span>
                         </div>
                       </td>
@@ -676,7 +675,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
 
       {!busy && !report ? (
         <EmptyScreen
-          drawing="search"
+          figure="loupe"
           title="Keyword research"
           examples={["crm software", "best seo agencies", "how to start a podcast"]}
           onExample={canEdit ? (x) => analyze(x) : undefined}

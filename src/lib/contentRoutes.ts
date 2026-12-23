@@ -2,18 +2,20 @@
 // Brand moved into Settings; its old addresses are forwarded in App.tsx. Opportunities was the same list as the
 // Calendar, so it folded into Calendar; Writer is Zippie writing from the Calendar.
 
-export type ContentPage = "calendar" | "writer" | "library";
+export type ContentPage = "plan" | "calendar" | "writer" | "library";
 
 export const CONTENT_SLUGS: Record<ContentPage, string> = {
+  plan: "/content-plan",
   calendar: "/calendar",
   writer: "/writer",
   library: "/drafts",
 };
 
-/** Older addresses: Opportunities and every Content Plan name open Calendar; Content, the Library and the Agentic Writer open Drafts. */
+/** Older addresses: Opportunities and the other planner names open Calendar; Content, the Library and the Agentic Writer open Drafts. */
 export const CONTENT_ALIASES: Record<string, ContentPage> = {
   "/opportunities": "calendar",
-  "/content-plan": "calendar",
+  "/plan": "plan",
+  "/projects": "plan",
   "/agentic-research": "calendar",
   "/topic-bank": "calendar",
   "/planner": "calendar",

@@ -1,7 +1,8 @@
 "use client";
 
 import { PLANS, priceOf, SELF_SERVE, TRACKS, type Interval, type PlanId, type Track } from "@/lib/plans";
-import { EmptyScreen } from "./Drawing";
+import { EmptyScreen } from "./Figure";
+import { Button } from "@/components/ui";
 
 // A toolset the plan doesn't have (docs/empty-screens-plan.md): the lock picture, what to add, and the way to add it.
 // A one-toolset plan adds the other toolset on the same plan. title and pitch let a caller name a smaller piece of a toolset.
@@ -13,18 +14,18 @@ export function Glimpse({ track, plan, interval, title, pitch, admin, busy, onBo
   const to = addPlanFor(plan);
   return (
     <EmptyScreen
-      drawing="lock"
+      figure="padlock"
       title={title ?? TRACKS[track].label}
       action={
         <>
           {admin ? (
-            <button type="button" className="aw-btn aw-btn--primary" disabled={busy} onClick={onBoost}>
+            <Button variant="primary" disabled={busy} onClick={onBoost}>
               {busy ? "Opening..." : `Get both on ${PLANS[to].name}, $${priceOf(to, "both", interval)}/mo`}
-            </button>
+            </Button>
           ) : null}
-          <button type="button" className="aw-btn aw-btn--secondary" onClick={onPlans}>
+          <Button variant="secondary" onClick={onPlans}>
             See plans
-          </button>
+          </Button>
         </>
       }
     >

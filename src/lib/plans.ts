@@ -123,6 +123,7 @@ export const TASK_COST = {
   bulk: (n: number) => Math.max(5, Math.ceil(n / 10)), // enriching many keywords at once
   domain: 10, // a website's keywords, pages and competitors; also the domain_overview MCP tool (size, 12 months, top 100 keywords)
   gap: 25, // a competitive analysis
+  backlinks: 10, // who links to a site or page: totals, 12 months, top referring domains, links and anchors
   pages: 40, // every page of your site on Google
   brief: 100, // a full content brief
   serp: 20, // Google's top 10 for one keyword, every page read

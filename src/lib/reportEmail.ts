@@ -49,16 +49,18 @@ export function reportEmail(e: ReportEmail): { subject: string; html: string; te
   }
   blocks.push({ t: "label", text: "Attached" }, { t: "files", items: e.files.map((name, i) => ({ name, ...(e.sizes?.[i] ? { size: fileSize(e.sizes[i]) } : {}) })) });
   const lead = s?.visibility.now !== null && s?.visibility.now !== undefined ? `${round(s.visibility.now)}% visibility.` : "";
+  // A Brand Kit report goes out under the agency's name, so it never shows Zippie or Arrowsterr's scene.
+  const own = e.maker.trim().toLowerCase() === "arrowsterr";
   const mail = renderEmail({
     subject,
     preview: [lead, `${e.files.length} PDF${e.files.length === 1 ? "" : "s"} attached.`].filter(Boolean).join(" "),
-    eyebrow: e.name,
+    ...(own ? { hero: { kicker: e.name, scene: { name: "riffle" as const, alt: "Zippie, the Arrowsterr mascot, beside a box of files flipping open" } } } : { eyebrow: e.name }),
     title: `${e.brand}'s report`,
     sub: { text: period },
-    blocks,
+    blocks: own ? [{ t: "p", text: "Here's your report, fresh off the press. The full PDFs are attached." }, ...blocks] : blocks,
     footer: { text: `${e.when}. Reply to this email to change or stop it.` },
     // Arrowsterr's own design shows the logo; a Brand Kit shows its name in its color.
-    ...(e.maker.trim().toLowerCase() === "arrowsterr" ? {} : { maker: { name: e.maker, color: e.accent } }),
+    ...(own ? {} : { maker: { name: e.maker, color: e.accent } }),
   });
   return { subject: mail.subject, html: mail.html, text: mail.text };
 }
