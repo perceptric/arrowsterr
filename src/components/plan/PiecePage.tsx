@@ -9,7 +9,7 @@ import { assigneeKey, ZIPPIE } from "@/lib/contentPlan";
 import type { PieceChange } from "@/lib/contentPlanDb";
 import { clusterTone, coverFor, COVERS } from "@/lib/covers";
 import type { Site } from "@/lib/db";
-import { webAddress } from "@/lib/piece";
+import { webAddress } from "@/lib/pieceDetails";
 import { dayLabel, type PlanPiece } from "@/lib/planView";
 import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
@@ -31,6 +31,8 @@ import { useKeptText } from "./useKeptText";
 import { usePieceArticle, writtenByHand } from "./usePieceArticle";
 import type { PlanData } from "./usePlanData";
 
+/** The name of the live link's field in PieceDetails. */
+const LIVE_LINK = "Live link";
 const notesKey = (id: string) => `plan:piece:${id}:notes`;
 
 type Shared = { sb: SupabaseClient; auth: RunAuth; site: Site; data: PlanData; view: View; userId: string | null; canEdit: boolean; onBack: () => void; detailsOpen?: boolean };
@@ -87,21 +89,25 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
   const [factsAt, setFactsAt] = useState<HTMLElement | null>(null);
   const [articleOpen, setArticleOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  /** Each ask for Details, so asking again after it was closed opens it again. */
-  const [asked, setAsked] = useState(0);
+  /** "Add live link" was pressed, here or on the plan: Details opens at the link's field. */
+  const [linking, setLinking] = useState(detailsOpen);
   const heading = titleAt;
   const details = useRef<HTMLDivElement>(null);
 
   // The plan may have been scrolled far down, and what opened this page is out of sight.
   useEffect(() => {
+    if (detailsOpen) return;
     window.scrollTo(0, 0);
     heading?.focus({ preventScroll: true });
-  }, [heading]);
+  }, [heading, detailsOpen]);
   useEffect(() => {
-    if (!asked && !detailsOpen) return;
-    details.current?.scrollIntoView({ block: "start" });
-    details.current?.focus({ preventScroll: true });
-  }, [asked, detailsOpen]);
+    if (!linking) return;
+    const field = details.current?.querySelector<HTMLElement>(`[aria-label="${LIVE_LINK}"]`) ?? details.current;
+    field?.scrollIntoView({ block: "center" });
+    field?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- done, so the next press opens Details again
+    setLinking(false);
+  }, [linking]);
 
   const { written, error, load } = usePieceArticle({ sb, auth, piece: p, canEdit });
   const notes = useKeptText(notesKey(p.id), { text: p.notes ?? null, began: data.began.pieces.get(p.id) ?? 0 }, (text, from) => data.saveNotes(p, text, from), () => void data.reload());
@@ -118,7 +124,7 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
 
   const save = (change: PieceChange) => void data.save(p, change);
   const act = () => {
-    if (p.next?.id === "link") return setAsked((n) => n + 1);
+    if (p.next?.id === "link") return setLinking(true);
     // The open editor has the newest words, so it publishes those.
     if (p.next?.id === "publish" && articleOpen) return setPublishing(true);
     void data.act(p, notes.leave);
@@ -129,7 +135,12 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
   };
 
   const planned = !article && !zippieWrites && !stopped && !outlineId && p.shown !== "ready" && p.shown !== "published" && !writtenByHand(p);
-  const takesNotes = planned || notes.state !== "saved" || (Boolean(notes.saved) && p.shown === "writing");
+  const unsaved = notes.state !== "saved";
+  const writersNotes = canEdit ? (
+    <KeptBox label="Notes for the writer" kept={notes} noun="notes" canEdit placeholder="What to cover, what to leave out, who it's for" />
+  ) : (
+    <ReadNotes text={notes.saved} />
+  );
   return (
     <div className="aw-piece-wrap">
       <Top piece={p} canEdit={canEdit} onBack={onBack} onCover={(cover) => save({ cover })} />
@@ -161,7 +172,7 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
         {waits && p.shown !== "planned" ? <Thinking text="Opening the piece" /> : null}
         {written && (zippieWrites || stopped) ? <PieceWriting piece={p} brief={brief} draft={draft} /> : null}
         {planned ? <PieceBrief piece={p} pieces={data.pieces ?? []} /> : null}
-        {takesNotes ? canEdit ? <KeptBox label="Notes for the writer" kept={notes} noun="notes" canEdit placeholder="What to cover, what to leave out, who it's for" /> : <ReadNotes text={notes.saved} /> : null}
+        {planned ? writersNotes : null}
         {p.shown === "published" ? <PieceResults piece={p} view={view} canEdit={canEdit} /> : null}
         {outlineId ? <OutlineView key={outlineId} frame="piece" sb={sb} auth={auth} id={outlineId} canEdit={canEdit} domain={site.domain} onBack={onBack} onDraft={() => void data.reload()} /> : null}
         {article ? (
@@ -186,7 +197,21 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
         {written && !article && writtenByHand(p) && !canEdit ? <p className="text-muted">Nothing is written yet.</p> : null}
         {written && !article && p.shown === "ready" && !outlineId ? <p className="text-muted">There&apos;s no article here. Add its live link once it&apos;s on your site.</p> : null}
         <div ref={details} tabIndex={-1} className="scroll-mt-20 outline-none">
-          <PieceDetails key={asked} piece={p} data={data} view={view} canEdit={canEdit} open={detailsOpen || asked > 0} extra={article ? <dl ref={setFactsAt} /> : undefined} onDeleted={onBack} />
+          <PieceDetails
+            piece={p}
+            data={data}
+            view={view}
+            canEdit={canEdit}
+            // Notes that didn't save are never out of sight.
+            open={linking || (!planned && unsaved)}
+            extra={
+              <>
+                {article ? <dl ref={setFactsAt} className="flex flex-col gap-1.5" /> : null}
+                {!planned && (notes.saved || unsaved) ? writersNotes : null}
+              </>
+            }
+            onDeleted={onBack}
+          />
         </div>
       </div>
     </div>

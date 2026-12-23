@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { attention, canMove, nextAction, PIECE_STATUSES, pieceStatus, PLAN_WORDS, planQuery, planWord, readStatus, statusChange, statusUpdate, storedStatus, taskWord, webAddress, writerStopped, writingLine, type PieceLike } from "../src/lib/piece.ts";
+import { attention, canMove, nextAction, PIECE_STATUSES, pieceStatus, PLAN_WORDS, planQuery, planWord, readStatus, statusChange, statusUpdate, storedStatus, taskWord, writerStopped, writingLine, type PieceLike } from "../src/lib/piece.ts";
 import type { WriteState } from "../src/lib/writeFlow.ts";
 
 const p = (x: Partial<PieceLike> = {}): PieceLike => ({ status: "planned", url: null, task_status: "todo", assignee_id: null, assigned_zippie: false, blocked_note: null, ...x });
@@ -135,8 +135,4 @@ test("the writing line is true at every step the writer has", () => {
   assert.equal(line("sections").line, "Zippie is writing part 2 of 2");
   assert.equal(writingLine("Zippie", [], [], "sections").line, "Zippie is writing");
   assert.equal(line("a step from next year").line, "Zippie is writing");
-});
-test("only an http or https address opens", () => {
-  assert.equal(webAddress(" https://acme.com/post "), "https://acme.com/post");
-  for (const bad of ["javascript:alert(1)", "data:text/html,x", "acme.com/post", "", null]) assert.equal(webAddress(bad), null);
 });

@@ -143,9 +143,3 @@ export function writingLine(owner: string, headings: string[], sections: unknown
   const doing = DOING.get(step) ?? (total && step === "sections" ? `writing part ${Math.min(at + 1, total)} of ${total}` : "writing");
   return { line: `${owner} is ${doing}`, at, total };
 }
-
-/** An address a link may open: http or https only, or null. */
-export function webAddress(text: string | null): string | null {
-  const address = text?.trim() ?? "";
-  return URL.canParse(address) && ["http:", "https:"].includes(new URL(address).protocol) ? address : null;
-}
