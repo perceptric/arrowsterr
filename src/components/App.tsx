@@ -587,7 +587,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
     const params = new URLSearchParams(window.location.search);
     if (switched && params.has("brand") && params.get("brand") !== activeId) {
       params.delete("brand");
-      window.history.replaceState(window.history.state, "", window.location.pathname + (params.size ? `?${params}` : ""));
+      window.history.replaceState(null, "", window.location.pathname + (params.size ? `?${params}` : ""));
     }
     const { pathname, search } = window.location;
     if (!switched || page !== "plan" || planClosed(search) === search) return;
