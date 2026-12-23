@@ -36,7 +36,7 @@ const PATH = "/api/drafts/import";
 const ACCEPT = ".docx,.md,.markdown,.html,.htm,.txt";
 const AI_PROMPT = 'Write a draft on "best crm for startups" in our brand voice and push it to Arrowsterr.';
 const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "Not yet");
-const syncLine = (s: Sync) => `${s.added} added, ${s.updated} updated${s.skipped ? `, ${s.skipped} unchanged or edited in Drafts` : ""}.`;
+const syncLine = (s: Sync) => `${s.added} added, ${s.updated} updated${s.skipped ? `, ${s.skipped} unchanged or edited here` : ""}.`;
 
 function base64(file: File): Promise<string> {
   return new Promise((done, fail) => {
@@ -196,8 +196,8 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
         {...page}
         step={1}
         title="Where is your draft?"
-        sub="It opens in Drafts, tied to a piece in your Content Plan. Add the same thing again to update it."
-        stage={<ListPicture title={brand.name || "Drafts"} count="Drafts" rows={recent.map((d) => ({ icon: <NavIcon name="doc" />, name: d.title || "Untitled", line: ago(d.updated_at) }))} />}
+        sub="It goes on the Content plan. Add the same thing again to update it."
+        stage={<ListPicture title={brand.name || "Content plan"} count="Content plan" rows={recent.map((d) => ({ icon: <NavIcon name="doc" />, name: d.title || "Untitled", line: ago(d.updated_at) }))} />}
       >
         <div className="flex flex-col gap-2.5">
           {SOURCES.map((x) => (
@@ -331,7 +331,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
     return (
       <Wizard
         {...step}
-        sub="Every Google Doc in the folder becomes a draft. Arrowsterr reads the folder again each day: new docs are added and changed docs update their drafts. A draft someone edited in Drafts is never written over."
+        sub="Every Google Doc in the folder becomes a draft. Arrowsterr reads the folder again each day: new docs are added and changed docs update their drafts. A draft someone edited here is never written over."
         footer={
           needsDrive ? (
             <Button variant="primary" onClick={() => goTo("/settings/integrations")}>

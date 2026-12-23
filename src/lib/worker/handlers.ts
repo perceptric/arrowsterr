@@ -5,6 +5,7 @@ import { readAnswer } from "../answer";
 import { runBrief } from "../brief";
 import { BRAND_CHECK_VERSION, cleanMentions, notBrand } from "../brandNames";
 import { askJson } from "../claude";
+import { CONTENT_SLUGS, pieceHref } from "../contentRoutes";
 import type { Chat } from "../chats";
 import { getTask, postTasks, type DfsAnswer, type DfsEngine } from "../dataforseo";
 import { answerRows, saveAnswers, type Profile } from "../db";
@@ -273,7 +274,7 @@ export async function brief(db: SupabaseClient, job: Job) {
   if (job.workspace_id && (data?.brief_status === "done" || (data?.brief_status === "failed" && data.brief_error !== "Stopped."))) {
     const ok = data.brief_status === "done";
     const doc = (data.brief as Brief | null)?.brief;
-    const url = `${process.env.APP_URL?.trim().replace(/\/+$/, "") || "https://app.arrowsterr.com"}/editorial-calendar?item=${itemId}`;
+    const url = `${process.env.APP_URL?.trim().replace(/\/+$/, "") || "https://app.arrowsterr.com"}${pieceHref(itemId)}`;
     await emailJob(db, job.workspace_id, userId, (footer) =>
       briefEmail(
         {
@@ -294,7 +295,7 @@ export async function brief(db: SupabaseClient, job: Job) {
     ).catch((e) => console.error("Brief email failed:", e instanceof Error ? e.message : e));
   }
   if (data?.brief_status === "done" && job.workspace_id) {
-    await dispatch(db, job.workspace_id, "brief.ready", { keyword: data.keyword, item_id: itemId, url: `${process.env.APP_URL?.trim() || "https://app.arrowsterr.com"}/editorial-calendar` }).catch(() => {});
+    await dispatch(db, job.workspace_id, "brief.ready", { keyword: data.keyword, item_id: itemId, url: `${process.env.APP_URL?.trim().replace(/\/+$/, "") || "https://app.arrowsterr.com"}${pieceHref(itemId)}` }).catch(() => {});
   }
   if (data?.brief_status === "failed" && job.workspace_id && period) {
     const n = tasks ?? 75;
@@ -316,7 +317,7 @@ export async function plan(db: SupabaseClient, job: Job) {
       ...(result.groups ?? []).map((g) => ({ keyword: g.primary, volume: g.volume, stage: g.stage })),
       ...(result.updates ?? []).map((u) => ({ keyword: u.page.replace(/^https?:\/\/[^/]+/, "") || u.page, volume: u.volume ?? 0, stage: u.stage, update: true })),
     ];
-    const url = `${process.env.APP_URL?.trim().replace(/\/+$/, "") || "https://app.arrowsterr.com"}/editorial-calendar`;
+    const url = `${process.env.APP_URL?.trim().replace(/\/+$/, "") || "https://app.arrowsterr.com"}${CONTENT_SLUGS.plan}`;
     await emailJob(db, job.workspace_id, data.created_by, (footer) => planEmail({ ok, site: site.domain, pages, error: data.error, url }, footer)).catch((e) =>
       console.error("Plan email failed:", e instanceof Error ? e.message : e),
     );

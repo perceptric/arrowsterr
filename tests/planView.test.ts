@@ -252,6 +252,12 @@ test("a box of keywords keeps only what was typed since they were sent", () => {
   assert.equal(leftToAdd("CRM  tools\nbest crm\nnew one", "crm tools\nbest crm"), "new one");
   assert.equal(leftToAdd("crm tools for shops", "crm tools"), "crm tools for shops");
   assert.equal(leftToAdd("", "crm tools"), "");
+  // The person may still be typing, so the rest stays as it was typed.
+  assert.equal(leftToAdd("crm\nnew one\n", "crm"), "new one\n");
+  assert.equal(leftToAdd("crm\nnew  one ", "crm"), "new  one ");
+  assert.equal(leftToAdd("crm\n\nnew one\nnew one", "crm"), "\nnew one\nnew one");
+  assert.equal(leftToAdd("first\ncrm\nlast", "crm\n"), "first\nlast");
+  assert.equal(leftToAdd("crm\n\n", "crm"), "");
 });
 
 test("bulk Write starts only what the writer can start, and says why it leaves the rest", () => {

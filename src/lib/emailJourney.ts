@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { CONTENT_SLUGS } from "./contentRoutes";
 import { listRuns } from "./db";
 import { appUrl } from "./emailKit";
 import { entitlement } from "./entitlements";
@@ -88,7 +89,7 @@ async function milestones(db: SupabaseClient, w: Ws, brands: BrandRow[], today: 
   const row = ((first ?? []) as { keyword?: string; published_at: string; url?: string | null }[])[0];
   if (row && Date.now() - Date.parse(row.published_at) < 7 * DAY) {
     const title = row.keyword || "Your first piece";
-    return once(db, w.id, "ms:live", "once", () => emailMembers(db, w.id, "milestones", (f) => firstLiveEmail({ brand: brands[0]?.name ?? w.name, title, pageUrl: row.url ?? null, url: `${app()}/calendar` }, f)));
+    return once(db, w.id, "ms:live", "once", () => emailMembers(db, w.id, "milestones", (f) => firstLiveEmail({ brand: brands[0]?.name ?? w.name, title, pageUrl: row.url ?? null, url: `${app()}${CONTENT_SLUGS.plan}` }, f)));
   }
   return false;
 }

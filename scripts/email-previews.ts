@@ -88,8 +88,8 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
     },
     footer,
   ),
-  "brief-ready": briefEmail({ ok: true, keyword: "sample keyword", volume: 1900, difficulty: 42, stage: "bofu", outline: ["What it is", "How it works", "What to ask", "Pricing"], terms: 24, questions: 6, url: `${app}/editorial-calendar` }, footer),
-  "brief-failed": briefEmail({ ok: false, keyword: "sample keyword", error: "DataForSEO returned 502: Bad Gateway", tasks: 75, url: `${app}/editorial-calendar` }, footer),
+  "brief-ready": briefEmail({ ok: true, keyword: "sample keyword", volume: 1900, difficulty: 42, stage: "bofu", outline: ["What it is", "How it works", "What to ask", "Pricing"], terms: 24, questions: 6, url: `${app}/content-plan` }, footer),
+  "brief-failed": briefEmail({ ok: false, keyword: "sample keyword", error: "DataForSEO returned 502: Bad Gateway", tasks: 75, url: `${app}/content-plan` }, footer),
   "plan-ready": planEmail(
     {
       ok: true,
@@ -101,11 +101,11 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
         { keyword: "what is a sample", volume: 2400, stage: "tofu" },
         { keyword: "/services/seo", volume: 0, stage: "bofu", update: true },
       ],
-      url: `${app}/editorial-calendar`,
+      url: `${app}/content-plan`,
     },
     footer,
   ),
-  "plan-failed": planEmail({ ok: false, site: "example.com", error: "timeout", url: `${app}/editorial-calendar` }, footer),
+  "plan-failed": planEmail({ ok: false, site: "example.com", error: "timeout", url: `${app}/content-plan` }, footer),
   trial: trialEmail(
     {
       workspace: "Sample workspace",
@@ -307,7 +307,7 @@ Object.assign(samples, {
   "j-16-passed": J.passedEmail({ brand: "Northwind", competitor: "Fabrikam", you: 38.2, them: 34.9, url: `${app}/prompts` }, tips),
   "j-17-best-week": J.bestWeekEmail({ brand: "Northwind", visibility: 41.5, before: 36.8, url: `${app}/prompts` }, tips),
   "j-18-first-live": J.firstLiveEmail({ brand: "Northwind", title: "best review software for restaurants", pageUrl: "https://northwind.com/blog/review-software", url: `${app}/calendar` }, tips),
-  "j-19-page-working": J.pageWorkingEmail({ title: "best review software for restaurants", clicks: 214, citedBy: ["Perplexity", "ChatGPT"], url: `${app}/drafts` }, tips),
+  "j-19-page-working": J.pageWorkingEmail({ title: "best review software for restaurants", clicks: 214, citedBy: ["Perplexity", "ChatGPT"], url: `${app}/content-plan` }, tips),
   "j-20-monthly": J.monthlyEmail(
     {
       workspace: "Northwind",

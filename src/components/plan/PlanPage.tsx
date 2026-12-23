@@ -5,6 +5,7 @@
 // A cluster's page takes the plan's place, with the cluster in the address.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { planViewKey, type PlanScreen } from "@/lib/contentRoutes";
 import { clusterTone } from "@/lib/covers";
 import type { Site } from "@/lib/db";
 import type { PlanCluster } from "@/lib/planClusters";
@@ -21,7 +22,7 @@ import { downloadCsv, type WriterAccess } from "../research/shared";
 import { Button, ErrorNote, IconButton, Seg, Thinking } from "../ui";
 import { useBrandSite } from "../writer/parts";
 import { ClusterPage, UnsavedBrief } from "./ClusterPage";
-import { OPEN_TASK_EVENT, planViewKey, TASK_PARAM } from "./ContentPlanPage";
+import { LinkedPiece } from "./LinkedPiece";
 import { PlanIcon, Ring, type PlanIconName } from "./parts";
 import { PlanBoard } from "./PlanBoard";
 import { PlanCalendar } from "./PlanCalendar";
@@ -29,7 +30,6 @@ import { PlanList } from "./PlanList";
 import { useDayDrafts } from "./useDayDrafts";
 import { openPiece, PlanNotReady, usePlanData } from "./usePlanData";
 
-export type PlanScreen = "board" | "list" | "calendar";
 /** The screens, in order. */
 const SCREENS: { id: PlanScreen; label: string; icon: PlanIconName }[] = [
   { id: "board", label: "Board", icon: "board" },
@@ -55,12 +55,13 @@ type Props = {
   canEdit: boolean;
   refresh?: Refresh;
   writer?: WriterAccess;
+  /** Show another brand of the workspace, for a link to its piece. False when there's no such brand. */
+  onBrand: (id: string) => boolean;
 };
 
-export function PlanPage({ view, auth, canEdit, writer }: Props) {
+export function PlanPage({ view, auth, canEdit, refresh, writer, onBrand }: Props) {
   const [sb] = useState(() => currentSupabase());
   const { site, error } = useBrandSite(sb, view.brand, canEdit);
-  usePieceLinks();
   if (site === undefined) return <Thinking text="Opening the content plan" />;
   if (!site)
     return error ? (
@@ -70,26 +71,11 @@ export function PlanPage({ view, auth, canEdit, writer }: Props) {
         The plan lists the pages for the brand&apos;s website.
       </EmptyScreen>
     );
-  return <Plan sb={sb} auth={auth} site={site} brandId={view.brand.id} canEdit={canEdit} writer={writer} />;
-}
-
-/** Links that name a piece open it: /content-plan?task=<id> from an email, and an Inbox alert while the plan is open. */
-function usePieceLinks() {
-  const follow = useCallback((id: string | null) => {
-    // Tidy the address first, so Back comes to the plan and not to the link again.
-    const params = new URLSearchParams(window.location.search);
-    if (params.has(TASK_PARAM)) {
-      params.delete(TASK_PARAM);
-      window.history.replaceState(null, "", window.location.pathname + (params.size ? `?${params}` : ""));
-    }
-    if (id) openPiece(id);
-  }, []);
-  useEffect(() => {
-    follow(new URLSearchParams(window.location.search).get(TASK_PARAM));
-    const onAlert = (e: Event) => follow((e as CustomEvent<string>).detail);
-    window.addEventListener(OPEN_TASK_EVENT, onAlert);
-    return () => window.removeEventListener(OPEN_TASK_EVENT, onAlert);
-  }, [follow]);
+  return (
+    <LinkedPiece sb={sb} auth={auth} site={site} brandId={view.brand.id} canEdit={canEdit} onBrand={onBrand}>
+      <Plan sb={sb} auth={auth} site={site} brandId={view.brand.id} canEdit={canEdit} writer={writer} />
+    </LinkedPiece>
+  );
 }
 
 /** The open cluster's id, or "". The browser's Back closes it. */

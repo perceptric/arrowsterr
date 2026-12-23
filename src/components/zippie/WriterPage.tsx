@@ -20,6 +20,7 @@ import { getWorkspaceSettings, listCalendar, saveSite, type Brand, type Calendar
 import { putStash } from "@/lib/stash";
 import { Dropdown } from "../Pickers";
 import { statusLabel, STATUS_PICK } from "../research/shared";
+import { CONTENT_SLUGS, pieceHref } from "@/lib/contentRoutes";
 import { statusChoice } from "@/lib/library";
 import { useBrandSite } from "../writer/parts";
 import { goTo, I, Icon } from "./Cards";
@@ -170,7 +171,7 @@ export function WriterPage({ sb, brand, canEdit, userId, workspaceId }: { sb: Su
 
 const dueLabel = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
-/** The next few Calendar pieces that are not live yet, soonest first. A piece in Drafts opens there; any other starts a writing chat. */
+/** The next few Calendar pieces that are not live yet, soonest first. A piece with a draft opens on the Content plan; any other starts a writing chat. */
 function NextUp({ items }: { items: CalendarItem[] }) {
   const z = useZippie();
   const next = items
@@ -182,8 +183,8 @@ function NextUp({ items }: { items: CalendarItem[] }) {
     <section aria-label="Next up" className="mt-6 flex w-full max-w-2xl flex-col gap-2.5">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-read font-semibold text-ink">Next up</h2>
-        <button type="button" className="aw-text-link text-ui" onClick={() => goTo(`/calendar${window.location.search}`)}>
-          Open Calendar
+        <button type="button" className="aw-text-link text-ui" onClick={() => goTo(`${CONTENT_SLUGS.plan}${window.location.search}`)}>
+          Open Content plan
         </button>
       </div>
       <ul className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-paper">
@@ -195,8 +196,8 @@ function NextUp({ items }: { items: CalendarItem[] }) {
               <button
                 type="button"
                 className="flex w-full items-center gap-3.5 px-4 py-3 text-left hover:bg-surface-2"
-                title={inDrafts ? "Open in Drafts" : "Write with Zippie"}
-                onClick={() => (inDrafts ? goTo(`/drafts?item=${i.id}`) : z.send(`Write "${i.keyword}"`, "system:write-article"))}
+                title={inDrafts ? "Open piece" : "Write with Zippie"}
+                onClick={() => (inDrafts ? goTo(pieceHref(i.id)) : z.send(`Write "${i.keyword}"`, "system:write-article"))}
               >
                 <span className="min-w-0 flex-1 truncate text-lead font-medium text-ink">{i.keyword}</span>
                 <span className="aw-num flex-none text-ui text-muted">{i.due_date ? dueLabel(i.due_date) : "No date"}</span>
@@ -312,7 +313,7 @@ function AutopilotDialog({ sb, site, brand, tz, userId, canEdit, onClose }: { sb
   }
   if (step === 2) {
     return (
-      <Wizard {...page} title="How far should it go?" sub={a.stop === "outline" ? "Finished pieces wait in Drafts for you to publish." : undefined}>
+      <Wizard {...page} title="How far should it go?" sub={a.stop === "outline" ? "Finished pieces wait on the Content plan for you to publish." : undefined}>
         <div role="radiogroup" aria-label="Last step" className="flex flex-col gap-2.5">
           <Choice on={a.stop === "outline"} disabled={!canEdit} onPick={() => setA({ ...a, stop: "outline" })} icon={<NavIcon name="lines" />} title="The outline" sub="You review it, then write the draft" />
           <Choice on={a.stop === "draft"} disabled={!canEdit} onPick={() => setA({ ...a, stop: "draft" })} icon={<NavIcon name="pen" />} title="The full draft" sub="Outline, then draft, no stop" />
@@ -324,7 +325,7 @@ function AutopilotDialog({ sb, site, brand, tz, userId, canEdit, onClose }: { sb
   return (
     <Wizard {...page} title="Where do finished drafts go?">
       <div role="radiogroup" aria-label="Finished drafts" className="flex flex-col gap-2.5">
-        <Choice on={a.after === "keep"} disabled={!canEdit} onPick={() => setA({ ...a, after: "keep" })} icon={<NavIcon name="doc" />} title="Keep in Drafts" sub="They wait there for you to publish." />
+        <Choice on={a.after === "keep"} disabled={!canEdit} onPick={() => setA({ ...a, after: "keep" })} icon={<NavIcon name="doc" />} title="Keep on the Content plan" sub="They wait there for you to publish." />
         <Choice on={a.after === "draft"} disabled={!canEdit} onPick={() => setA({ ...a, after: "draft" })} icon={<NavIcon name="send" />} title="Send as a draft" sub={`To ${brand.name}'s first connected site, unpublished.`} />
         <Choice on={a.after === "live"} disabled={!canEdit} onPick={() => setA({ ...a, after: "live" })} icon={<NavIcon name="globe" />} title="Publish live" sub={`On ${brand.name}'s first connected site, on the Calendar date (9:00 UTC), or right away when the date has passed.`} />
       </div>
