@@ -22,8 +22,7 @@ const readAsk = () => (typeof window === "undefined" ? "" : (new URLSearchParams
 
 /** What to suggest on each page, by the page's name in the sidebar. */
 const SUGGEST: Record<string, string[]> = {
-  Drafts: ["Run the anti-AI review on this draft", "Link this post from older posts", "Proofread this draft"],
-  Calendar: ["What should we write next?", "Plan internal links for my top cluster", "Find pages fighting for one keyword"],
+  "Content plan": ["What should we write next?", "Plan internal links for my top cluster", "Find pages fighting for one keyword"],
   Research: ["Find content gaps against my competitors", "Write a brief for this keyword"],
   Traffic: ["Why did my rankings drop?", "Run a site health check"],
   Prompts: ["How visible are we in AI this month?", "Suggest new prompts to track"],

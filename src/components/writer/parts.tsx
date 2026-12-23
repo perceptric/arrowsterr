@@ -2,10 +2,10 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { pieceHref } from "@/lib/contentRoutes";
 import type { Brand, Site } from "@/lib/db";
 import { siteForBrand } from "@/lib/db";
 import type { RunAuth } from "@/lib/runner";
-import { putStash } from "@/lib/stash";
 import type { FullBrief, FullDraft } from "@/lib/writerLibrary";
 import { statusLabel } from "@/lib/writerLibrary";
 import { useStash } from "@/lib/stash";
@@ -91,10 +91,12 @@ export const libraryKey = (brandId: string) => `library:${brandId}:open`;
  */
 export type LibraryOpen = { kind: "piece" | "doc"; id: string } | null;
 
-/** Go to Drafts with one piece or doc open. */
-export function openInLibrary(brandId: string, open: LibraryOpen) {
-  putStash(libraryKey(brandId), open);
-  window.history.pushState(null, "", `/drafts${window.location.search}`);
+/** The link to a piece that names its brand, so it opens in a new tab too. */
+export const pieceLink = (brandId: string | null, itemId: string) => pieceHref(itemId) + (brandId ? `&brand=${encodeURIComponent(brandId)}` : "");
+
+/** Go to a piece on the Content plan. */
+export function openPiece(brandId: string | null, itemId: string) {
+  window.history.pushState(null, "", pieceLink(brandId, itemId));
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 

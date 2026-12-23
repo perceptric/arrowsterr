@@ -82,13 +82,11 @@ import { KnowledgePage, KnowledgePanel, TREE_W } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
 import { AutomationsPage } from "./zippie/AutomationsPage";
 import { ZippieProvider } from "./zippie/ZippieContext";
-import { LibraryPage } from "./writer/LibraryPage";
-import { PlanTabs } from "./plan/ContentPlanPage";
 import { PlanPage } from "./plan/PlanPage";
 import { Inbox } from "./plan/Inbox";
 import { ShoppingPage } from "./ShoppingPage";
 import { shopOn, type ShopMode } from "@/lib/shopDetect";
-import { CONTENT_ALIASES, CONTENT_SLUGS, type ContentPage } from "@/lib/contentRoutes";
+import { CONTENT_ALIASES, CONTENT_SLUGS, forwardOldPlan, type ContentPage } from "@/lib/contentRoutes";
 import { errorText } from "@/lib/errors";
 import { Button, Chevron, ErrorBoundary, ErrorNote, IconButton, Tag } from "./ui";
 
@@ -99,10 +97,10 @@ type ZippiePageId = "zippie" | "skills" | "knowledge" | "automations";
 const ZIPPIE_PAGES: Page[] = ["zippie", "skills", "knowledge", "automations"];
 const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Zippie Chats", skills: "Skills", knowledge: "Knowledge", automations: "Automations" };
 const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
-const RESEARCH: Page[] = ["keywords", "domain", "backlinks", "gap", "calendar"];
+const RESEARCH: Page[] = ["keywords", "domain", "backlinks", "gap"];
 /** Pages with their own PDF (docs/reports.md, section 32.3). */
-/** Pages where a PDF of the screen means nothing: the writer's chat, the Drafts grid and the Content plan. */
-const NO_PDF: Page[] = ["writer", "library", "plan", "calendar"];
+/** Pages where a PDF of the screen means nothing: the writer's chat and the Content plan. */
+const NO_PDF: Page[] = ["writer", "plan"];
 const PDF_OF: Partial<Record<Page, PdfPage>> = { prompts: "prompts", competitors: "competitors", keywords: "keywords", domain: "domain", gap: "gap" };
 /** Pages with Share, a frozen link anyone can open (docs/reports.md, section 32.7). */
 const SHARE_OF: Partial<Record<Page, "prompts" | "competitors">> = { prompts: "prompts", competitors: "competitors" };
@@ -176,7 +174,6 @@ const ALIASES: Record<string, Page> = {
   "/brand": "voice",
   "/brand-voice": "voice",
   "/settings/brand-voice": "voice",
-  "/plan": "billing",
   "/billing": "billing",
 };
 const isSettings = (p: Page): p is SettingsTab => SETTINGS_TABS.some((t) => t.id === p);
@@ -184,6 +181,11 @@ const pageFromPath = (path: string): Page => {
   const p = path.replace(/\/+$/, "") || "/";
   return (Object.entries(SLUGS).find(([, slug]) => slug === p)?.[0] as Page | undefined) ?? ALIASES[p] ?? "traffic";
 };
+/** An older address of the Content plan becomes the plan's own in place, so Back never stops on it. */
+function replaceOldAddress() {
+  const to = forwardOldPlan(window.location.pathname, window.location.search);
+  if (to) window.history.replaceState(null, "", to);
+}
 const PENDING_BRAND = "arrowsterr.brand.pending";
 /** Adding a brand has its own address. */
 const ONBOARDING = "/onboarding";
@@ -371,8 +373,10 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
     if (samePage) window.dispatchEvent(new PopStateEvent("popstate"));
   }, []);
   useEffect(() => {
+    replaceOldAddress();
     if (window.location.pathname !== SLUGS[page] && !onOnboarding()) window.history.replaceState(null, "", SLUGS[page] + window.location.search);
     const back = () => {
+      replaceOldAddress();
       setPage(pageFromPath(window.location.pathname));
       setAdding(onOnboarding());
     };
@@ -579,12 +583,26 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
     if (!activeId || activeId === shownBrand.current) return;
     const switched = shownBrand.current !== null;
     shownBrand.current = activeId;
+    // A link's brand leaves the address once another is on screen, or a reload would go back to it.
+    const params = new URLSearchParams(window.location.search);
+    if (switched && params.has("brand") && params.get("brand") !== activeId) {
+      params.delete("brand");
+      window.history.replaceState(window.history.state, "", window.location.pathname + (params.size ? `?${params}` : ""));
+    }
     const { pathname, search } = window.location;
     if (!switched || page !== "plan" || planClosed(search) === search) return;
     window.history.replaceState(null, "", pathname + planClosed(search));
     // While a brand is added the address is onboarding's, and the plan isn't on screen to hear it.
     if (pathname === SLUGS.plan) window.dispatchEvent(new PopStateEvent("popstate"));
   }, [activeId, page]);
+
+  /** Show the brand a link's piece belongs to, and keep the piece open. False when it isn't in this workspace. */
+  function openLinkedBrand(id: string): boolean {
+    if (!brands?.some((b) => b.id === id)) return false;
+    shownBrand.current = id;
+    setActiveId(id);
+    return true;
+  }
 
   // Load a brand's run history: the chosen timeframe and the one before it, for the change numbers.
   // A longer timeframe loads more; a shorter one keeps what is already loaded.
@@ -773,8 +791,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
         onDone={onboard}
         onExit={() => {
           setAdding(false);
-          // A plan with SEO Research only lands on the Calendar; everyone else on Analytics.
-          go(plan && !plan.open.visibility ? "calendar" : "traffic");
+          // A plan with SEO Research only lands on the Content plan; everyone else on Analytics.
+          go(plan && !plan.open.visibility ? "plan" : "traffic");
         }}
         engines={engines ?? []}
         checkEvery={plan?.limits.checkEvery ?? 1}
@@ -1091,19 +1109,14 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           ) : page === "writer" ? (
             <WriterPage key={view.brand.id} sb={sb} brand={view.brand} canEdit={canEdit} userId={userId} workspaceId={ws.id} />
           ) : page === "plan" ? (
-            <PlanPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} refresh={refresh} writer={writer} />
-          ) : page === "library" ? (
-            <LibraryPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} tabs={<PlanTabs brandId={view.brand.id} value="library" onGo={(t) => go(t === "calendar" || t === "library" ? t : "plan")} />} />
+            <PlanPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} refresh={refresh} writer={writer} onBrand={openLinkedBrand} />
           ) : RESEARCH.includes(page) ? (
             <ResearchPage key={view.brand.id} sb={sb} auth={auth} view={view} canEdit={canEdit} tool={page as Tool} onTool={(t) => go(t)} seoStart={seoStart}
-              refresh={refresh}
-              writer={writer}
               onSeoStarted={() => setSeoStart(null)}
               onSeo={(target, scope) => {
                 setSeoStart({ target, scope });
                 go("domain");
               }}
-              planTabs={<PlanTabs brandId={view.brand.id} value="calendar" onGo={(t) => go(t === "calendar" || t === "library" ? t : "plan")} />}
             />
           ) : page === "competitors" ? (
             <CompetitorsPage
@@ -1185,7 +1198,7 @@ const ROLE_LABEL = { owner: "Owner", admin: "Admin", editor: "Editor", viewer: "
 
 /** The toolset a page belongs to. Starter opens one of them. */
 const trackOf = (page: Page): Track | null =>
-  ["traffic", "visitors", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "backlinks", "gap", "plan", "calendar", "writer", "library"].includes(page) ? "seo" : null;
+  ["traffic", "visitors", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "backlinks", "gap", "plan", "writer"].includes(page) ? "seo" : null;
 
 /** The big modules of the app. Each opens to its own pages. */
 const NAV: { group: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
@@ -1205,7 +1218,7 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
     icon: "pen",
     items: [
       { id: "keywords", label: "Research", icon: "search", also: ["domain", "backlinks", "gap"] },
-      { id: "plan", label: "Content plan", icon: "board", also: ["calendar", "library"] },
+      { id: "plan", label: "Content plan", icon: "board" },
       { id: "writer", label: "Writer", icon: "spark" },
     ],
   },

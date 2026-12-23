@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { CONTENT_SLUGS } from "./contentRoutes";
 import type { Chat } from "./chats";
 import { flatPrompts, listRuns, topicsOf, type Brand } from "./db";
 import type { EmailExtra } from "./email";
@@ -158,7 +159,7 @@ async function build(db: SupabaseClient, step: NurtureStep, w: Ws, ctx: { plan: 
     case "plan":
       if (!brand) return null;
       // Calendar is where a Content Plan is built (the Build button); /opportunities is an old address for it.
-      return (f) => contentPlanEmail({ brand: brand.name, site: brand.domain || brand.name, trialEnds: onTrial, url: `${app}/calendar` }, f);
+      return (f) => contentPlanEmail({ brand: brand.name, site: brand.domain || brand.name, trialEnds: onTrial, url: `${app}${CONTENT_SLUGS.plan}` }, f);
     case "research":
       if (!brand) return null;
       // The competitors from the brand's profile that have a website, each one click from its report.
@@ -172,7 +173,7 @@ async function build(db: SupabaseClient, step: NurtureStep, w: Ws, ctx: { plan: 
       const { data: voice } = await db.from("brand_voices").select("distilled_at").eq("brand_id", brand.id).maybeSingle();
       return (f) =>
         firstDraftEmail(
-          { brand: brand.name, piece, draftsPerBrand: ctx.plan.draftsPerBrand, voice: Boolean((voice as { distilled_at?: string | null } | null)?.distilled_at), url: `${app}/calendar`, voiceUrl: `${app}/settings/tone-of-voice` },
+          { brand: brand.name, piece, draftsPerBrand: ctx.plan.draftsPerBrand, voice: Boolean((voice as { distilled_at?: string | null } | null)?.distilled_at), url: `${app}${CONTENT_SLUGS.plan}`, voiceUrl: `${app}/settings/tone-of-voice` },
           f,
         );
     }
@@ -405,7 +406,7 @@ async function buildJourney(
     }
     case "pplan":
       if (!brand) return null;
-      return (f) => contentPlanEmail({ brand: brand.name, site, trialEnds: null, url: `${app}/calendar` }, f);
+      return (f) => contentPlanEmail({ brand: brand.name, site, trialEnds: null, url: `${app}${CONTENT_SLUGS.plan}` }, f);
     case "psources": {
       if (!brand) return null;
       const runs = await listRuns(db, brand.id, 14).catch(() => []);
@@ -424,7 +425,7 @@ async function buildJourney(
       const { data: items } = await db.from("calendar_items").select("keyword, volume, stage").eq("workspace_id", w.id).eq("status", "planned").order("volume", { ascending: false, nullsFirst: false }).limit(30);
       const rank = (x: { stage?: string | null }) => ["bofu", "mofu", "tofu"].indexOf(x.stage ?? "") + 1 || 4;
       const piece = ((items ?? []) as { keyword: string; volume: number | null; stage: string | null }[]).sort((a, b) => rank(a) - rank(b))[0] ?? null;
-      return (f) => firstDraftEmail({ brand: brand.name, piece, draftsPerBrand: ctx.plan.draftsPerBrand, voice: sig.voice, url: `${app}/calendar`, voiceUrl: `${app}/settings/tone-of-voice`, trial: false }, f);
+      return (f) => firstDraftEmail({ brand: brand.name, piece, draftsPerBrand: ctx.plan.draftsPerBrand, voice: sig.voice, url: `${app}${CONTENT_SLUGS.plan}`, voiceUrl: `${app}/settings/tone-of-voice`, trial: false }, f);
     }
     case "psearchconsole":
       if (!brand) return null;
@@ -440,7 +441,7 @@ async function buildJourney(
     case "pskills":
       return (f) => skillsEmail({ url: `${app}/skills` }, f);
     case "pautopilot":
-      return (f) => autopilotEmail({ brand: brand?.name ?? w.name, published: sig.published, url: `${app}/calendar` }, f);
+      return (f) => autopilotEmail({ brand: brand?.name ?? w.name, published: sig.published, url: `${app}${CONTENT_SLUGS.plan}` }, f);
     case "pchat":
       return (f) => chatAlertsEmail({ url: `${app}/settings/alerts` }, f);
     case "pshopping":

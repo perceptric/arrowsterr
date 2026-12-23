@@ -68,12 +68,15 @@ export function keywordLines(text: string): string[] {
   return [...first.values()];
 }
 
-/** What a box of keywords still holds once the `sent` ones are added: the lines typed since. */
+/** One line of a box as its keyword, to compare: "CRM  Tools " is "crm tools". */
+const asKeyword = (line: string) => line.replace(SPACES, " ").trim().toLowerCase();
+
+/** What a box of keywords still holds once the `sent` ones are added: the lines typed since, just as they were typed,
+ *  since the person may still be typing. Blank lines alone are nothing. */
 export function leftToAdd(text: string, sent: string): string {
-  const added = new Set(keywordLines(sent).map((word) => word.toLowerCase()));
-  return keywordLines(text)
-    .filter((word) => !added.has(word.toLowerCase()))
-    .join("\n");
+  const added = new Set(sent.split("\n").map(asKeyword).filter(Boolean));
+  const left = text.split("\n").filter((line) => !added.has(asKeyword(line))).join("\n");
+  return left.trim() ? left : "";
 }
 
 /** "Jan 5", with the year only when the day is far enough from today to be read as the wrong one. */

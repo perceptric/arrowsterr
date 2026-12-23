@@ -15,6 +15,7 @@ import { loadBrandContext } from "./brandContext";
 import { voiceText } from "./brandVoice";
 import { briefMarkdown } from "./briefDoc";
 import { docToHtml, type PmNode } from "./docHtml";
+import { CONTENT_SLUGS, pieceHref } from "./contentRoutes";
 import { htmlToDoc, markdownToDoc, type Converted } from "./draftConvert";
 import { errorResponse } from "./errorsServer";
 import { scoreDraft, type DraftScore } from "./draftScore";
@@ -117,7 +118,7 @@ function summary(r: DocRow, brandId: string | null): DraftSummary {
     source_url: r.source_url ?? null,
     published_url: live?.url ?? plan?.url ?? null,
     updated_at: r.updated_at,
-    app_url: `${app()}/drafts?doc=${r.id}${brandId ? `&brand=${brandId}` : ""}`,
+    app_url: `${app()}${r.calendar_item_id ? pieceHref(r.calendar_item_id) : `${CONTENT_SLUGS.plan}?doc=${r.id}`}${brandId ? `&brand=${brandId}` : ""}`,
   };
 }
 

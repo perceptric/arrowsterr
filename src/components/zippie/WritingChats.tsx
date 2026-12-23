@@ -1,10 +1,11 @@
 "use client";
 
 // Writing chats on screen (writingChats.ts): the Writer's Recent writing list, the Working on bar at the top of an open
-// writing chat, and the link from an article in Drafts back to the chats about it. Every chat, writing first, is in
+// writing chat, and the link from an article back to the chats about it. Every chat, writing first, is in
 // ChatsMenu.tsx.
 
 import { useEffect, useState } from "react";
+import { pieceHref } from "@/lib/contentRoutes";
 import { ago } from "@/lib/docCollab";
 import { isAutopilot, splitChats, STATE_DOT, STATE_LABEL, type WritingPiece } from "@/lib/writingChats";
 import { Pop } from "../Pickers";
@@ -13,7 +14,7 @@ import { goTo, I, Icon } from "./Cards";
 import { useZippie, useZippieMaybe } from "./ZippieContext";
 import { Button } from "@/components/ui";
 
-const openPiece = (itemId: string) => goTo(`/drafts?item=${itemId}`);
+const openPiece = (itemId: string) => goTo(pieceHref(itemId));
 
 /** One piece: its keyword and where it stands. */
 export function PieceChip({ piece, onOpen }: { piece: WritingPiece; onOpen?: () => void }) {
@@ -24,7 +25,7 @@ export function PieceChip({ piece, onOpen }: { piece: WritingPiece; onOpen?: () 
     </>
   );
   return onOpen ? (
-    <button type="button" className="inline-flex max-w-full items-center gap-2 rounded-aw border border-rule bg-paper px-3 py-1.5 text-ui text-ink hover:border-brand" onClick={onOpen} title="Open in Drafts">
+    <button type="button" className="inline-flex max-w-full items-center gap-2 rounded-aw border border-rule bg-paper px-3 py-1.5 text-ui text-ink hover:border-brand" onClick={onOpen} title="Open piece">
       <Icon d={I.file} size={14} />
       {body}
     </button>
@@ -93,7 +94,7 @@ export function RecentWriting() {
   );
 }
 
-/** At the top of an open writing chat: the pieces it worked on, each opening in Drafts. */
+/** At the top of an open writing chat: the pieces it worked on, each opening on the Content plan. */
 export function WorkingOn({ compact = false }: { compact?: boolean }) {
   const z = useZippie();
   const pieces = z.threadId ? z.writing.pieces[z.threadId] : undefined;
@@ -110,7 +111,7 @@ export function WorkingOn({ compact = false }: { compact?: boolean }) {
 
 type Chat = { id: string; title: string; updated_at: string };
 
-/** On an article in Drafts: the chats that worked on it. One opens in Zippie; several open a short list. */
+/** On an article: the chats that worked on it. One opens in Zippie; several open a short list. */
 export function ChatsAboutPiece({ itemId }: { itemId: string }) {
   const z = useZippieMaybe();
   const api = z?.api;

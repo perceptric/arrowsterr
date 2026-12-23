@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { runAgent } from "@/lib/agent";
 import { dfsReady } from "@/lib/dataforseo";
 import type { Profile } from "@/lib/db";
+import { REFRESH_DAYS, runAhead } from "@/lib/planBuild";
 import type { PlanBrief } from "@/lib/research";
 import { adminClient, requireRole, takeAnswer } from "@/lib/serverAuth";
 import { metered, meteredRoute } from "@/lib/meter";
@@ -9,7 +10,6 @@ import { entitlement, requireContentPlan, requireTrack } from "@/lib/entitlement
 import { enqueue, queueReady } from "@/lib/jobs";
 import { errorResponse } from "@/lib/errorsServer";
 
-const REFRESH_DAYS = 30; // paid plans can refresh the Content Plan once a month
 const TRIAL_PLAN_SIZE = 10; // Content Plan items on the free trial
 
 // Agentic Keyword Research: start a run, answer right away, and keep working on the job queue
@@ -59,15 +59,30 @@ async function handle(request: Request) {
   const { data: busy } = await auth.sb.from("keyword_runs").select("id").eq("site_id", site.id).eq("status", "running").gte("created_at", since).limit(1);
   if (busy?.length) return Response.json({ error: "Research is already running for this website.", id: busy[0].id }, { status: 409 });
 
-  const limited = await takeAnswer(auth.sb, body.workspaceId);
-  if (limited) return limited;
-
   const { data: run, error: err } = await auth.sb
     .from("keyword_runs")
     .insert({ workspace_id: body.workspaceId, site_id: site.id, step: "Starting" })
-    .select("id")
+    .select("id, created_at")
     .single();
   if (err || !run) return errorResponse(err ?? new Error("Could not start."), "api/research/agentic");
+
+  // Two tabs can both get past the check above. The first run keeps going, and the other leaves before anything is counted.
+  const drop = () => auth.sb.from("keyword_runs").delete().eq("id", run.id);
+  const { data: running, error: unread } = await auth.sb.from("keyword_runs").select("id, created_at").eq("site_id", site.id).eq("status", "running").gte("created_at", since);
+  if (unread) {
+    await drop();
+    return errorResponse(unread, "api/research/agentic");
+  }
+  const ahead = runAhead(run, running ?? []);
+  if (ahead) {
+    await drop();
+    return Response.json({ error: "Research is already running for this website.", id: ahead.id }, { status: 409 });
+  }
+  const limited = await takeAnswer(auth.sb, body.workspaceId);
+  if (limited) {
+    await drop();
+    return limited;
+  }
 
   // Paid plans get the full-size plan, bottom of the funnel first. The trial gets a 10-item taste,
   // with no page updates on top, so the whole plan is 10 items.

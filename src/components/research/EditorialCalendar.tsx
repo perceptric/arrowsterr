@@ -3,7 +3,7 @@
 import { DateField, Dropdown } from "../Pickers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { addCalendarItems, clusterNames, keywordRunResult, listMembers, saveSite, type BankRow, type CalendarItem, type CalendarStatus, type NewCalendarItem, type SheetColumn, type Site } from "@/lib/db";
+import { addCalendarItems, clusterNames, keywordRunResult, listMembers, saveSite, type CalendarItem, type CalendarStatus, type SheetColumn, type Site } from "@/lib/db";
 import { nextMonday, schedulePlan, slots, STAGES, type Stage } from "@/lib/research";
 import type { RunAuth } from "@/lib/runner";
 import { quietly, recordUndo } from "@/lib/undo";
@@ -19,7 +19,8 @@ import { CalendarGrid, TopicSidebar } from "./CalendarGrid";
 import { KeywordDeepDive } from "./KeywordDeepDive";
 import { DayPanel } from "./DayPanel";
 import { byStage, CalendarViewIcon, Difficulty, downloadCsv, ListViewIcon, pageError, post, slugify, slugOf, STAGE_LABEL, StageTag, STATUS_PICK, STATUSES, statusLabel, ViewSwitch, type WriterAccess } from "./shared";
-import { isRunning, PlanProgress, planRows } from "./AgenticResearch";
+import { isRunning, planRows, REFRESH_DAYS, toItem, type PlanRow, type Refresh } from "@/lib/planBuild";
+import { PlanProgress } from "./AgenticResearch";
 import { EmptyScreen } from "../Figure";
 import { EngineName } from "../Engines";
 import { LEVELS } from "@/lib/oppData";
@@ -32,10 +33,6 @@ const parse = (s: string) => {
 };
 const dayLabel = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
 const STAGE_ORDER = (s: Stage | null) => (s ? STAGES.findIndex((x) => x.id === s) : 3);
-const REFRESH_DAYS = 30;
-/** Paid plans can refresh the Content Plan once a month. */
-export type Refresh = { paid: boolean; onUpgrade: () => void };
-type PlanRow = Omit<BankRow, "id" | "added">;
 
 type CalView = "list" | "month" | "week";
 const WeekViewIcon = () => (
@@ -58,25 +55,6 @@ const readView = (): CalView => {
     return "list";
   }
 };
-
-/** A plan row as a Content Plan item. */
-export const toItem = (siteId: string, r: PlanRow & { due_date?: string | null }): NewCalendarItem => ({
-  site_id: siteId,
-  keyword: r.keyword,
-  secondary: r.others ?? [],
-  stage: r.stage,
-  theme: r.theme ?? null,
-  volume: r.volume,
-  difficulty: r.kd,
-  intent: r.intent,
-  cpc: r.cpc ?? null,
-  source: r.source,
-  notes: r.notes,
-  due_date: r.due_date ?? null,
-  action: r.action ?? "new",
-  current_url: r.url ?? null,
-  current_rank: r.rank ?? null,
-});
 
 const WRITE_LABEL: Record<WriteState["kind"], string> = { outline: "Write outline", busy: "Working", review: "Review outline", draft: "Write draft", publish: "Publish content", view: "View post", retry: "Try again" };
 

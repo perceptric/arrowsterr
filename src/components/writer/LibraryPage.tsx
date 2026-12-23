@@ -337,7 +337,7 @@ function Prop({ name, icon, children }: { name: string; icon: keyof typeof I; ch
  * The finished article as a page: its properties (status, keyword, score, words, page, publish date), then the text
  * to read or edit. The top bar has Versions, Export and Publish. The score follows the text as it's edited.
  */
-function ArticleView({
+export function ArticleView({
   sb,
   auth,
   site,

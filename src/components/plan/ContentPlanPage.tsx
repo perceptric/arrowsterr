@@ -23,6 +23,7 @@ import {
 import { addView, listPlan, listViews, removeView, savePiece, StaleError, type PieceChange, type SavedView } from "@/lib/contentPlanDb";
 import { listPlanClusters, saveCluster, type PlanCluster } from "@/lib/planClusters";
 import { addCalendarItems, listMembers, type Member, type Site } from "@/lib/db";
+import { OPEN_TASK_EVENT, planViewKey } from "@/lib/contentRoutes";
 import { errorText } from "@/lib/errors";
 import type { RunAuth } from "@/lib/runner";
 import { useStash } from "@/lib/stash";
@@ -47,11 +48,8 @@ const TABS: { id: PlanTab; label: string; icon: PlanIconName }[] = [
   { id: "calendar", label: "Calendar", icon: "calendar" },
   { id: "library", label: "Drafts", icon: "drafts" },
 ];
-export const planViewKey = (brandId: string) => `plan:${brandId}:view`;
 /** The address part that opens one piece: /plan?task=<Calendar item id>. */
 export const TASK_PARAM = "task";
-/** Sent on window with a piece's id to open it when the Content plan is already on screen. */
-export const OPEN_TASK_EVENT = "arrowsterr:open-task";
 
 const BUSY_POLL_MS = 5000;
 const IDLE_POLL_MS = 30_000;

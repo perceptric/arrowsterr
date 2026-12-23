@@ -10,16 +10,14 @@ import type { View } from "@/lib/view";
 import type { RunAuth } from "@/lib/runner";
 import { ErrorNote, Tabs, Thinking } from "../ui";
 import { NavIcon } from "../NavIcon";
-import { EditorialCalendar, type Refresh } from "./EditorialCalendar";
 import { DomainResearch, type SeoStart } from "./DomainResearch";
 import { BacklinkResearch } from "./BacklinkResearch";
 import { KeywordGap } from "./KeywordGap";
 import { KeywordOverview } from "./KeywordOverview";
 import { AnalyzeSeo, ResearchKeyword } from "./shared";
-import type { WriterAccess } from "./shared";
 import { errorText } from "@/lib/errors";
 
-export type Tool = "keywords" | "domain" | "backlinks" | "gap" | "calendar";
+export type Tool = "keywords" | "domain" | "backlinks" | "gap";
 /** Research's tabs (docs/content-v3-plan.md, section 1). Content Research joins them in phase 2. */
 const TABS: { id: Tool; label: string; icon: string }[] = [
   { id: "keywords", label: "Keywords", icon: "key" },
@@ -39,9 +37,6 @@ export function ResearchPage({
   seoStart,
   onSeoStarted,
   onSeo,
-  refresh,
-  writer,
-  planTabs,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -52,10 +47,6 @@ export function ResearchPage({
   seoStart?: SeoStart | null;
   onSeoStarted?: () => void;
   onSeo?: (target: string, scope: SeoStart["scope"]) => void;
-  refresh?: Refresh;
-  writer?: WriterAccess;
-  /** The Content plan's tabs, under the Calendar's title. */
-  planTabs?: React.ReactNode;
 }) {
   const brand = view.brand;
   const [site, setSite] = useStash<Site | null | undefined>(`site:${brand.id}`, undefined);
@@ -88,26 +79,23 @@ export function ResearchPage({
       }
     >
     <div className="flex flex-col gap-5">
-      {/* Calendar and Opportunities draw their own header, with their actions beside the title. */}
-      {tool === "calendar" ? null : (
-        <header className="flex flex-col gap-3">
-          <h1 className="aw-h2 mb-0">Research</h1>
-          <Tabs
-            label="Research"
-            value={tool}
-            onChange={onTool}
-            options={TABS.map((t) => ({
-              id: t.id,
-              label: (
-                <>
-                  <NavIcon name={t.icon} />
-                  {t.label}
-                </>
-              ),
-            }))}
-          />
-        </header>
-      )}
+      <header className="flex flex-col gap-3">
+        <h1 className="aw-h2 mb-0">Research</h1>
+        <Tabs
+          label="Research"
+          value={tool}
+          onChange={onTool}
+          options={TABS.map((t) => ({
+            id: t.id,
+            label: (
+              <>
+                <NavIcon name={t.icon} />
+                {t.label}
+              </>
+            ),
+          }))}
+        />
+      </header>
       {error ? <ErrorNote error={error} /> : null}
       {site === undefined ? (
         <Thinking text={`Loading ${brand.domain}...`} />
@@ -123,7 +111,7 @@ export function ResearchPage({
         <DomainResearch sb={sb} auth={auth} site={site} canEdit={canEdit} start={seoStart} onStarted={onSeoStarted} />
       ) : tool === "backlinks" ? (
         <BacklinkResearch sb={sb} auth={auth} site={site} canEdit={canEdit} />
-      ) : tool === "gap" ? (
+      ) : (
         <KeywordGap
           sb={sb}
           auth={auth}
@@ -131,20 +119,6 @@ export function ResearchPage({
           canEdit={canEdit}
           stats={brandStats(answered(view.current, view.filter), { name: brand.name, domain: brand.domain })}
           me={{ name: brand.name, logo: brand.logo }}
-        />
-      ) : (
-        <EditorialCalendar
-          key={tool}
-          sb={sb}
-          auth={auth}
-          site={site}
-          canEdit={canEdit}
-          refresh={refresh}
-          writer={writer}
-          brandName={brand.name}
-          onSite={setSite}
-          mode="calendar"
-          tabs={planTabs}
         />
       )}
     </div>

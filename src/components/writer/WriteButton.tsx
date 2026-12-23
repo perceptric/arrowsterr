@@ -12,7 +12,7 @@ import { PublishPanel } from "../research/PublishPanel";
 import { post } from "../research/shared";
 import { brandTables } from "../research/Writer";
 import { exportClean } from "../research/writerNodes";
-import { openInLibrary } from "./parts";
+import { openPiece, pieceLink } from "./parts";
 import { errorText } from "@/lib/errors";
 import { Button } from "@/components/ui";
 
@@ -144,8 +144,7 @@ export function useWriteActions({
     if (onUpgrade) return onUpgrade();
     if (s.kind === "review") {
       if (onReview) return onReview(s.briefId);
-      if (brandId) return openInLibrary(brandId, { kind: "piece", id: s.briefId });
-      return void window.open(`/drafts?piece=${encodeURIComponent(s.briefId)}`, "_blank", "noopener");
+      return openPiece(brandId, p.id);
     }
     setError("");
     mark(p.id, true);
@@ -190,11 +189,9 @@ export function useWriteActions({
     onChanged();
   }
 
-  /** The open button: a written piece opens to its one page in Drafts; a live post's doc opens on its own. */
-  function open(_p: Piece, s: WriteState) {
-    const brand = brandId ? `&brand=${encodeURIComponent(brandId)}` : "";
-    if (s.kind === "publish") window.open(s.briefId ? `/drafts?piece=${encodeURIComponent(s.briefId)}${brand}` : `/drafts?doc=${encodeURIComponent(s.docId)}${brand}`, "_blank", "noopener");
-    else if (s.kind === "view" && s.docId) window.open(`/drafts?doc=${encodeURIComponent(s.docId)}${brand}`, "_blank", "noopener");
+  /** The open button: the piece's page on the Content plan, in a new tab. */
+  function open(p: Piece, s: WriteState) {
+    if (s.kind === "publish" || (s.kind === "view" && s.docId)) window.open(pieceLink(brandId, p.id), "_blank", "noopener");
   }
 
   const overlays = (
