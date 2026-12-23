@@ -417,19 +417,23 @@ export async function liveItems(db: SupabaseClient, brandId: string) {
 }
 
 const CLICK_PIECES = 1000; // the most pieces one Supabase read returns, newest first
+const NO_COLUMN = "42703"; // Postgres: the column does not exist
 
 /**
  * Daily clicks for the brand's published pieces with a live address, by piece id, over the CLICK_DAYS days ending on
  * the last day of data. `itemIds` picks pieces.
  */
 export async function clickTrends(db: SupabaseClient, brandId: string, state: SyncState | null, itemIds?: string[]): Promise<Record<string, number[]>> {
-  const { data: sites } = await db.from("sites").select("id").eq("brand_id", brandId);
+  if (itemIds && !itemIds.length) return {};
+  const { data: sites, error: noSites } = await db.from("sites").select("id").eq("brand_id", brandId);
+  if (noSites) throw new Error(`sites: ${noSites.message}`);
   const ids = (sites ?? []).map((s) => s.id as string);
   if (!ids.length) return {};
   let q = db.from("calendar_items").select("id, url, current_url").in("site_id", ids).eq("status", "published");
   if (itemIds) q = q.in("id", itemIds);
   const { data, error } = await q.order("published_at", { ascending: false, nullsFirst: false }).limit(CLICK_PIECES);
-  if (error) return {}; // before supabase/105_analytics_results.sql runs
+  if (error?.code === NO_COLUMN) return {}; // before supabase/105_analytics_results.sql runs
+  if (error) throw new Error(`calendar_items: ${error.message}`);
   const pieces = ((data ?? []) as { id: string; url: string | null; current_url: string | null }[]).flatMap((r) => {
     const page = clickPage(r.url || r.current_url);
     return page ? [{ id: r.id, page }] : [];

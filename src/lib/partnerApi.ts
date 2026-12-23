@@ -5,6 +5,7 @@ import { addBrand, deleteBrand, siteForBrand, type Brand } from "./db";
 import { entitlement, type Entitlement } from "./entitlements";
 import { adminClient } from "./serverAuth";
 import { logoFor, normalizeSite } from "./site";
+import { UUID } from "./uuid";
 
 // The partner API (docs/API.md, "Partner API"). A partner key (aw_partner_…) belongs to a partner workspace
 // (Extras.partner) and makes one brand per customer, then brand keys (aw_brand_…) that see only that brand.
@@ -21,7 +22,6 @@ export type OwnBrand = { id: string; workspace_id: string; name: string; domain:
 export const perr = (status: number, code: string, message: string, headers: Record<string, string> = {}) => Response.json({ error: { code, message } }, { status, headers });
 
 const OWN_COLS = "id, workspace_id, name, domain, external_id, created_by_key, prompts";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BRAND_KEYS = 20; // live brand keys one brand may have at once
 const out = (b: Pick<OwnBrand, "id" | "name" | "domain" | "external_id">) => ({ id: b.id, name: b.name, domain: b.domain, external_id: b.external_id });
 

@@ -1,5 +1,6 @@
 import { articleResults, clickTrends, googleFor, gscSitesFor, hasGscScope, lastDay, ownRanks, queueSyncNow } from "@/lib/seoAnalyticsServer";
 import { googleReady } from "@/lib/google";
+import { clickIds } from "@/lib/pieceResults";
 import { compareRange, GA4_DIMS, GSC_DIMS, GSC_TYPES, readFilters, readRange, type CompareMode, type GscType } from "@/lib/googleReports";
 import { ga4ByPath, ga4Now, ga4Report, gscByPath, gscDeclines, gscReport, gscTopPage } from "@/lib/googleReportsServer";
 import { adminClient, requireRole } from "@/lib/serverAuth";
@@ -22,7 +23,6 @@ import { errorResponse, report } from "@/lib/errorsServer";
 //   "site"      { property } use one for this brand and sync it. Editors only.
 //   "sync"      sync now. Editors only.
 const EDIT = new Set(["sites", "site", "sync"]);
-const MAX_CLICK_IDS = 200;
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
@@ -93,8 +93,7 @@ export async function POST(request: Request) {
 
     if (action === "clicks") {
       if (!conn || !brand.gsc_property) return Response.json({ clicks: {}, connected: false });
-      const itemIds = Array.isArray(body.itemIds) ? body.itemIds.filter((x: unknown): x is string => typeof x === "string").slice(0, MAX_CLICK_IDS) : undefined;
-      return Response.json({ clicks: await clickTrends(db, brand.id, state, itemIds), to: lastDay(state), connected: true });
+      return Response.json({ clicks: await clickTrends(db, brand.id, state, clickIds(body.itemIds)), to: lastDay(state), connected: true });
     }
 
     if (!conn) return Response.json({ error: "Connect Google first." }, { status: 400 });

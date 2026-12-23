@@ -2,10 +2,18 @@
 import { isAnswered, type Chat } from "./chats.ts";
 import { pageKey } from "./metrics.ts";
 import { addDays, pagePath } from "./seoAnalytics.ts";
+import { UUID } from "./uuid.ts";
 
 export const CLICK_DAYS = 28;
 const MAX_ROWS = 1000; // the most rows one Supabase read returns
 const BATCH_PAGES = Math.floor(MAX_ROWS / CLICK_DAYS); // one row per page per day
+const MAX_IDS = 200;
+
+/** The piece ids to read, from a list the browser sent. Undefined when it sent none, which means every piece. */
+export function clickIds(sent: unknown): string[] | undefined {
+  if (sent === undefined || sent === null) return undefined;
+  return Array.isArray(sent) ? sent.filter((x): x is string => typeof x === "string" && UUID.test(x)).slice(0, MAX_IDS) : [];
+}
 
 /** The pages to ask for, without repeats, in groups small enough that no read is cut short. */
 export function pageBatches(pages: string[]): string[][] {

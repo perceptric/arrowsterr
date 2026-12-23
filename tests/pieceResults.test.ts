@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Chat } from "../src/lib/chats.ts";
-import { citedBy, CLICK_DAYS, clickPage, dailyClicks, pageBatches } from "../src/lib/pieceResults.ts";
+import { citedBy, CLICK_DAYS, clickIds, clickPage, dailyClicks, pageBatches } from "../src/lib/pieceResults.ts";
 
 const chat = (engine: string, urls: string[], text = "t") => ({ engine, prompt: "p", text, error: text ? null : "failed", brands: [], sources: urls.map((url) => ({ url, title: null })) }) as unknown as Chat;
 
@@ -41,4 +41,18 @@ test("a piece with no address, or one that can't be read, has no page", () => {
   assert.equal(clickPage("https://www.x.com/Blog/A/#top"), "/blog/a");
   assert.equal(clickPage("/blog/a"), "/blog/a");
   for (const bad of [null, "", "  ", "(not set)", "x.com/blog/a", "soon"]) assert.equal(clickPage(bad), null, String(bad));
+});
+
+test("only uuids the caller sent reach the query, at most 200", () => {
+  const id = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
+  assert.deepEqual(clickIds([id(1), "nope", 7, null, `${id(2)}x`, id(3).toUpperCase()]), [id(1), id(3).toUpperCase()]);
+  assert.equal(clickIds(["nope", ...Array.from({ length: 250 }, (_, i) => id(i))])?.length, 200);
+});
+
+test("no list means every piece, but a list with nothing usable means none", () => {
+  assert.equal(clickIds(undefined), undefined);
+  assert.equal(clickIds(null), undefined);
+  assert.deepEqual(clickIds([]), []);
+  assert.deepEqual(clickIds(["nope"]), []);
+  assert.deepEqual(clickIds("00000000-0000-4000-8000-000000000001"), []);
 });
