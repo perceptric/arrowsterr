@@ -569,7 +569,7 @@ export function PlainEditor({
           if (files.length) upload(files);
         }}
       />
-      <div ref={canvas} className={`aw-editor aw-editor--draft relative min-h-[75vh] [&_img]:h-auto [&_img]:max-w-full ${page ? "aw-editor--page" : "px-6 py-10 sm:px-14"} ${titleAt ? "aw-editor--piece" : ""}`}>
+      <div ref={canvas} className={`aw-editor aw-editor--draft relative [&_img]:h-auto [&_img]:max-w-full ${page ? "aw-editor--page" : "px-6 py-10 sm:px-14"} ${titleAt ? "aw-editor--piece" : "min-h-[75vh]"}`}>
         {page ? (
           titleAt ? (
             createPortal(titleBox, titleAt)

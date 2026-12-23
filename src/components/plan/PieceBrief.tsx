@@ -3,7 +3,7 @@
 // What a planned piece knows before it's written: its searches beside the cluster's, how hard it is, the page to
 // update and the notes for the writer.
 
-import { webAddress } from "@/lib/piece";
+import { webAddress } from "@/lib/pieceDetails";
 import { difficultyWord, volumePeers, type PlanPiece } from "@/lib/planView";
 import { Cover } from "./Cover";
 import { coverItem } from "./parts";
@@ -21,8 +21,8 @@ function Searches({ piece, pieces }: { piece: PlanPiece; pieces: PlanPiece[] }) 
   const peers = volumePeers(piece, pieces);
   const top = Math.max(1, ...peers.map((p) => p.volume!));
   return (
-    <section className="aw-piece-tile">
-      <h2 className="aw-piece-tile__name">Monthly searches</h2>
+    <section className="aw-frame aw-piece-tile min-h-42">
+      <h2 className="text-ui text-muted">Monthly searches</h2>
       {peers.length ? (
         <ul className="aw-piece-bars">
           {peers.map((p) => (
@@ -42,8 +42,8 @@ function Searches({ piece, pieces }: { piece: PlanPiece; pieces: PlanPiece[] }) 
 
 function Difficulty({ value }: { value: number | null }) {
   return (
-    <section className="aw-piece-tile">
-      <h2 className="aw-piece-tile__name">Difficulty</h2>
+    <section className="aw-frame aw-piece-tile min-h-42">
+      <h2 className="text-ui text-muted">Difficulty</h2>
       {value === null ? (
         <p className="m-auto text-muted">No data yet</p>
       ) : (
@@ -63,7 +63,7 @@ function Difficulty({ value }: { value: number | null }) {
 function PageToUpdate({ piece, address }: { piece: PlanPiece; address: string }) {
   const link = webAddress(address);
   return (
-    <section className="aw-piece-page">
+    <section className="aw-frame flex items-center overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-4 py-3">
         <h2 className="font-medium text-ink">Page to update</h2>
         {link ? (
