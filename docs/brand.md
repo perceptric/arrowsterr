@@ -145,7 +145,7 @@ Use the component, and change it in place when it falls short. A second version 
 | `Wizard` | `aw-wiz` | A setup page. See below. |
 | `Figure`, `EmptyScreen`, `EmptyNote` | `aw-fig`, `aw-empty` | A figure, alone or over an empty screen's title and first step. |
 | `LockedNote`, `LockedShowcase`, `PlanTag` | `aw-locked`, `aw-show` | What a higher plan adds. The note sits where the piece would be, and the showcase on Billing lists them all. Which ones show comes from the plan limits (`src/lib/locked.ts`). |
-| `Thinking`, `SkeletonRows`, `ErrorNote` | `aw-think`, `aw-skel`, `aw-error` | Loading and errors. |
+| `Thinking`, `SkeletonRows`, `ErrorNote` | `aw-think`, `aw-skel`, `aw-error` | Loading and errors. Zippie spins while a page or box loads. Inside a button or a line of text, the small ring (`aw-spin`) stays, since he can't be read that small. |
 
 ### Setup pages
 

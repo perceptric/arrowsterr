@@ -810,8 +810,8 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .aw-error__ref:hover { opacity: 1; text-decoration: underline; }
 .aw-error__act { flex: none; align-self: center; }
 .aw-think { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 48px 24px; text-align: center; }
-.aw-think__mark { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
-.aw-think__mark .aw-spin { width: 26px; height: 26px; }
+/* Room for Zippie's whole turn, spark included. */
+.aw-think__mark { display: flex; align-items: center; justify-content: center; width: 72px; height: 72px; }
 .aw-think__done { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--r-pill); background: var(--pos-soft); color: var(--pos); }
 .aw-think__done svg { width: 20px; height: 20px; }
 .aw-spin { display: inline-block; flex: none; width: 13px; height: 13px; border: 2px solid var(--signal-pale); border-top-color: var(--signal); border-radius: var(--r-pill); animation: aw-spin 0.8s linear infinite; }
@@ -1485,6 +1485,11 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .zippie--thinking .zippie__spark { animation: aw-spin 1.1s linear infinite; }
 .zippie--thinking .zippie__body { animation-duration: 1.2s; }
 .zippie--happy .zippie__body { animation: zippie-hop 0.9s ease-out 2; }
+/* He turns about the middle of his body, with a beat upright each time so you see his face. */
+.zippie__turn { transform-origin: 60px 77px; }
+.zippie--spinning .zippie__turn { animation: zippie-turn 1.3s cubic-bezier(0.55, 0, 0.35, 1) infinite; }
+.zippie--spinning .zippie__body, .zippie--spinning .zippie__spark { animation: none; }
+.zippie--spinning .zippie__shadow { display: none; }
 
 /* Pointing with a mouse never draws the keyboard's focus ring. */
 [data-pointer]:root :is(:focus, :focus-visible) { outline: none; }
@@ -1499,6 +1504,7 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 @keyframes aw-shine { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 @keyframes aw-sweep { to { background-position: -200% 0; } }
 @keyframes zippie-bob { 50% { transform: translateY(-3%); } }
+@keyframes zippie-turn { 85%, 100% { transform: rotate(360deg); } }
 @keyframes zippie-hop { 40% { transform: translateY(-9%); } }
 @keyframes zippie-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
 @keyframes zippie-twinkle { 50% { transform: scale(0.8) rotate(20deg); opacity: 0.85; } }
