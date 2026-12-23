@@ -20,6 +20,7 @@
 // At most one of these a day, never on a day another app email went out, and only 9:00 to 18:00 in the workspace's
 // time zone (the welcome goes out right away). Paying workspaces only get the setup emails. Plan: docs/email-flows-plan.md.
 
+import { CONTENT_SLUGS } from "./contentRoutes.ts";
 import type { PlanId } from "./plans.ts";
 
 export const NURTURE_STEPS = ["welcome", "nobrand", "firstlook", "zippie", "prompts", "plan", "research", "draft", "trialover", "upgrade", "help", "winback"] as const;
@@ -88,9 +89,9 @@ export function pickStep(s: NurtureState): NurtureStep | null {
 export function untriedInTrial(c: { zippieChats: number; contentPlans: number; research: number; drafts: number }, app: string): { title: string; meta: string; url: string }[] {
   return [
     ...(c.zippieChats ? [] : [{ title: "Ask Zippie", meta: "Ask why AI picks a competitor and get an answer from your own data", url: `${app}/home` }]),
-    ...(c.contentPlans ? [] : [{ title: "Content Plan", meta: "The pages to write so AI quotes you, closest to a sale first", url: `${app}/calendar` }]),
+    ...(c.contentPlans ? [] : [{ title: "Content Plan", meta: "The pages to write so AI quotes you, closest to a sale first", url: `${app}${CONTENT_SLUGS.plan}` }]),
     ...(c.research ? [] : [{ title: "Keyword and competitor research", meta: "What people search on Google, and what your competitors rank for", url: `${app}/research/domains` }]),
-    ...(c.drafts ? [] : [{ title: "A first draft", meta: "Research, outline and article in your brand's voice", url: `${app}/calendar` }]),
+    ...(c.drafts ? [] : [{ title: "A first draft", meta: "Research, outline and article in your brand's voice", url: `${app}${CONTENT_SLUGS.plan}` }]),
   ].slice(0, 4);
 }
 

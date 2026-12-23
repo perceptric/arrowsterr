@@ -14,7 +14,7 @@ Send it in the `X-API-Key` header (or `Authorization: Bearer <key>`). Base URL: 
 | GET | `/competitors?brand_id=…&days=30&limit=15` | Every brand AI names next to this one over the period, most visible first: `name`, `you`, `mentions`, `visibility`, `position`, `sentiment`. The brand itself is always in the list. `limit` goes up to 50. |
 | GET | `/prompts?brand_id=…` | Tracked prompts and topics. `rows` has one `{ topic, prompt }` per prompt, with loose prompts under "Other prompts". |
 | GET | `/topic-bank?brand_id=…` | Topic Bank keywords: volume, difficulty, intent, stage, CPC, theme, job. |
-| GET | `/calendar?brand_id=…` | Editorial Calendar items with status, due date, brief status and live URL. |
+| GET | `/calendar?brand_id=…` | Editorial Calendar items with status, due date, brief status and live URL. A `review` status is shown as Ready. |
 | GET | `/drafts?brand_id=…&limit=50&since=…&source=…` | Drafts, newest change first: `id`, `title`, `keyword`, `status`, `words`, `brand_id`, `source`, `external_id`, `published_url`, `app_url`. `since` is an ISO time; `source` is `mcp`, `api`, `upload`, `gdoc`, `drive` or `url`. |
 | POST | `/drafts` | Add a draft: `{ "brand_id", "markdown" (or "html"), "title"?, "keyword"?, "external_id"?, "meta_title"?, "meta_description"?, "slug"? }`. With an `external_id` that's already there it updates that draft (200) instead of adding one (201). Needs SEO Research. |
 | GET | `/drafts/{id}?format=markdown` | One draft by its id or `external_id` (URL-encoded), with its text as `markdown`, `html` or `both`, and its meta. |

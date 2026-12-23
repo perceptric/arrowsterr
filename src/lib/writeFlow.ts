@@ -30,24 +30,28 @@ export const stepLabel = (kind: "brief" | "draft", step: string) => (kind === "b
  */
 export function writeState({ item, brief, draft, docId }: { item: { status: string; url: string | null }; brief: Brief | null; draft: Draft | null; docId?: string | null }): WriteState {
   if (item.status === "published" && item.url) return { kind: "view", url: item.url, docId: draft?.doc_id ?? null };
+  // An article the writer didn't make: written by hand, an upload, a Google Doc or your AI's. It's ready to publish, even
+  // after the writer's own outline or draft stopped.
+  const own: WriteState = { kind: "publish", docId: docId ?? "", draftId: null, briefId: null };
   if (draft) {
     if (draft.status === "generating") return { kind: "busy", label: stepLabel("draft", draft.step) };
     if (draft.status === "ready" && !draft.doc_id) return { kind: "busy", label: "Saving" };
     // The draft shows Adding visuals until the visual agent is done with it (docs/draft-visuals-design.md, section 3).
     if (draft.status === "ready" && draft.visuals === "running") return { kind: "busy", label: stepLabel("draft", "visuals") };
     if (draft.status === "ready" && draft.doc_id) return { kind: "publish", docId: draft.doc_id, draftId: draft.id, briefId: draft.brief_id };
+    if (docId && docId !== draft.doc_id) return own;
     return { kind: "retry", target: "draft", error: draft.error || "The draft stopped.", briefId: draft.brief_id };
   }
   if (brief) {
     if (brief.status === "generating") return { kind: "busy", label: stepLabel("brief", brief.step) };
+    if (docId) return own;
     if (brief.status === "failed") return { kind: "retry", target: "outline", error: brief.error || "The draft stopped while researching.", briefId: brief.id };
     if (brief.error) return { kind: "retry", target: "draft", error: brief.error, briefId: brief.id };
     // A written outline with no draft: one Zippie was asked to stop at, or an older one, waits on its screen; one
     // that was approved without a draft (the month was full) offers Write draft again.
     return brief.status === "ready" ? { kind: "review", briefId: brief.id } : { kind: "draft", briefId: brief.id };
   }
-  // A piece with a doc and nothing from the writer came from outside (an upload, a Google Doc, your AI): it's ready to publish.
-  if (docId) return { kind: "publish", docId, draftId: null, briefId: null };
+  if (docId) return own;
   return { kind: "outline" };
 }
 

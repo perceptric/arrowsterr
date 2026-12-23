@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isStale } from "./agent/limits.ts";
 import type { BriefStatus, WriterBrief } from "./writerBrief.ts";
 import type { DraftStatus, ModuleState, Section } from "./writerDraft.ts";
+import { allRows } from "./allRows.ts";
 import { NOT_READY } from "@/lib/errors";
 
 // An error naming a writer table, before its migration ran: matches 'relation "public.writer_drafts" does not exist';
@@ -94,7 +95,10 @@ export async function docsForItems(sb: SupabaseClient, itemIds: string[]): Promi
 
 /** Every piece's brief and draft on a site, by calendar item id, for the Editorial Calendar's Write column. */
 export async function writerStates(sb: SupabaseClient, siteId: string): Promise<Map<string, { brief: BriefLite | null; draft: DraftLite | null }>> {
-  const [briefs, drafts] = await Promise.all([sb.from("writer_briefs").select(BRIEF_COLS).eq("site_id", siteId), sb.from("writer_drafts").select(DRAFT_COLS).eq("site_id", siteId)]);
+  const [briefs, drafts] = await Promise.all([
+    allRows((from, to) => sb.from("writer_briefs").select(BRIEF_COLS).eq("site_id", siteId).order("id").range(from, to)),
+    allRows((from, to) => sb.from("writer_drafts").select(DRAFT_COLS).eq("site_id", siteId).order("id").range(from, to)),
+  ]);
   const out = new Map<string, { brief: BriefLite | null; draft: DraftLite | null }>();
   ((check(briefs) ?? []) as unknown as BriefLite[]).forEach((b) => out.set(b.item_id, { brief: b, draft: out.get(b.item_id)?.draft ?? null }));
   const d = await withVisuals(sb, (check(drafts) ?? []) as unknown as DraftLite[]);

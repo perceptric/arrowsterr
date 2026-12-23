@@ -36,7 +36,7 @@ const PATH = "/api/drafts/import";
 const ACCEPT = ".docx,.md,.markdown,.html,.htm,.txt";
 const AI_PROMPT = 'Write a draft on "best crm for startups" in our brand voice and push it to Arrowsterr.';
 const when = (s: string | null) => (s ? new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "Not yet");
-const syncLine = (s: Sync) => `${s.added} added, ${s.updated} updated${s.skipped ? `, ${s.skipped} unchanged or edited in Drafts` : ""}.`;
+const syncLine = (s: Sync) => `${s.added} added, ${s.updated} updated${s.skipped ? `, ${s.skipped} unchanged or edited here` : ""}.`;
 
 function base64(file: File): Promise<string> {
   return new Promise((done, fail) => {
@@ -89,7 +89,17 @@ export function AddContent({
   );
 }
 
-function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; brandId: string; siteId?: string; onClose: () => void; onAdded: (docId: string | null) => void }) {
+type PanelProps = {
+  auth: RunAuth;
+  brandId: string;
+  siteId?: string;
+  onClose: () => void;
+  onAdded: (docId: string | null) => void;
+  /** Open one of the recent imports. Without it, it counts as added. */
+  onOpen?: (docId: string) => void;
+};
+
+export function AddPanel({ auth, brandId, siteId, onClose, onAdded, onOpen = onAdded }: PanelProps) {
   const [mode, setMode] = useState<Mode | null>(null);
   const brand = useShownBrand();
   const [busy, setBusy] = useState(false);
@@ -144,8 +154,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
   async function upload(files: File[]) {
     const ok = files.filter((f) => ACCEPT.split(",").some((x) => f.name.toLowerCase().endsWith(x)));
     if (!ok.length) return setError("Drop a Word file (.docx), Markdown, HTML or plain text.");
-    const big = ok.find((f) => f.size > 8 * 1024 * 1024);
-    if (big) return setError(`${big.name} is over 8 MB. Files can be up to 8 MB.`);
+    if (ok.some((f) => f.size > 8 * 1024 * 1024)) return setError(`${ok.length === 1 ? "That file is" : "One of those files is"} over 8 MB. Files can be up to 8 MB.`);
     if (ok.length === 1) return run({ action: "file", name: ok[0].name, data: await base64(ok[0]) });
     setBusy(true);
     setError("");
@@ -162,7 +171,10 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
     setBusy(false);
     if (added) toast(`Imported ${added} of ${ok.length} files.`);
     if (failed.length) {
-      if (added) loadRecent();
+      if (added) {
+        loadRecent();
+        onAdded(null);
+      }
       return setError(failed.join(" "));
     }
     onClose();
@@ -196,8 +208,8 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
         {...page}
         step={1}
         title="Where is your draft?"
-        sub="It opens in Drafts, tied to a piece in your Content Plan. Add the same thing again to update it."
-        stage={<ListPicture title={brand.name || "Drafts"} count="Drafts" rows={recent.map((d) => ({ icon: <NavIcon name="doc" />, name: d.title || "Untitled", line: ago(d.updated_at) }))} />}
+        sub="It goes on the Content plan. Add the same thing again to update it."
+        stage={<ListPicture title={brand.name || "Content plan"} count="Content plan" rows={recent.map((d) => ({ icon: <NavIcon name="doc" />, name: d.title || "Untitled", line: ago(d.updated_at) }))} />}
       >
         <div className="flex flex-col gap-2.5">
           {SOURCES.map((x) => (
@@ -217,7 +229,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
                     className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-2"
                     onClick={() => {
                       onClose();
-                      onAdded(d.id);
+                      onOpen(d.id);
                     }}
                   >
                     <span className="min-w-0 flex-1 truncate text-lead text-ink">{d.title || "Untitled"}</span>
@@ -331,7 +343,7 @@ function AddPanel({ auth, brandId, siteId, onClose, onAdded }: { auth: RunAuth; 
     return (
       <Wizard
         {...step}
-        sub="Every Google Doc in the folder becomes a draft. Arrowsterr reads the folder again each day: new docs are added and changed docs update their drafts. A draft someone edited in Drafts is never written over."
+        sub="Every Google Doc in the folder becomes a draft. Arrowsterr reads the folder again each day: new docs are added and changed docs update their drafts. A draft someone edited here is never written over."
         footer={
           needsDrive ? (
             <Button variant="primary" onClick={() => goTo("/settings/integrations")}>

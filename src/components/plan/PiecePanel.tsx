@@ -1,17 +1,18 @@
 "use client";
 
-// One piece of the Content plan, open beside the list: its properties, Zippie's part, the comments and the history.
+// One piece of the Content plan, open beside the list: its properties, Zippie's part and the comments.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
-import { activityText, ago, mentionsIn, type Activity, type PlanItem } from "@/lib/contentPlan";
-import { addComment, deleteComment, listActivity, listComments, type Comment, type PieceChange } from "@/lib/contentPlanDb";
+import { ago, mentionsIn, type PlanItem } from "@/lib/contentPlan";
+import { addComment, deleteComment, listComments, type Comment, type PieceChange } from "@/lib/contentPlanDb";
 import { errorText } from "@/lib/errors";
+import { peek, putStash, useStash } from "@/lib/stash";
 import type { WriteState } from "@/lib/writeFlow";
 import { DateField, Dropdown } from "../Pickers";
 import { Button, ChipsInput, ErrorNote, IconButton, Prop, SidePanel, TextArea, toast } from "../ui";
 import { Zippie } from "../Zippie";
-import { AssigneePicker, Avatar, PersonPicker, PriorityPicker, StatusPicker, type People } from "./parts";
+import { AssigneePicker, Avatar, PersonPicker, PlanIcon, PriorityPicker, StatusPicker, type People } from "./parts";
 
 const LABEL_MAX = 24;
 const NOTE_MAX = 500;
@@ -221,41 +222,47 @@ function zippieLine(item: PlanItem, write: WriteState) {
   return WRITE_LINE[write.kind];
 }
 
-// ─────────────── comments and history ───────────────
+// ─────────────── comments ───────────────
 
-function Comments({ sb, item, people, workspaceId, userId, canEdit }: { sb: SupabaseClient; item: PlanItem; people: People; workspaceId: string; userId: string; canEdit: boolean }) {
+export const commentKey = (id: string) => `plan:piece:${id}:comment`;
+
+/** A piece's comments and the box to add one. The words in the box stay until they're sent, whatever closes the page. */
+export function Comments({ sb, item, people, workspaceId, userId, canEdit }: { sb: SupabaseClient; item: Pick<PlanItem, "id" | "rev">; people: People; workspaceId: string; userId: string | null; canEdit: boolean }) {
   const [comments, setComments] = useState<Comment[] | null>(null);
-  const [history, setHistory] = useState<Activity[]>([]);
-  const [body, setBody] = useState("");
+  const [body, setBody] = useStash(commentKey(item.id), "");
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [now] = useState(() => Date.now());
 
   const load = useCallback(async () => {
     try {
-      const [c, a] = await Promise.all([listComments(sb, item.id), listActivity(sb, item.id)]);
-      setComments(c);
-      setHistory(a);
+      setComments(await listComments(sb, item.id));
       setError(null);
     } catch (e) {
       setError(e);
     }
   }, [sb, item.id]);
-  // The history grows with each saved change, so read it again when the piece's rev moves.
+  // Someone else's comment often comes with a change to the piece, so read them again when its rev moves.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the comments and history; state is set after they load
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the comments; state is set after they load
     load();
   }, [load, item.rev]);
 
   const post = async () => {
     const text = body.trim();
-    if (!text) return;
+    if (!text || !userId || sending) return;
+    setSending(true);
     const m = mentionsIn(text, people.list);
     try {
       const c = await addComment(sb, { workspaceId, itemId: item.id, userId, body: text, mentions: m.ids, zippie: m.zippie });
       setComments((cs) => [...(cs ?? []), c]);
-      setBody("");
+      // From the stash and back, as the page may have closed since.
+      const key = commentKey(item.id);
+      if (peek<string>(key)?.trim() === text) putStash(key, "");
     } catch (e) {
       toast(errorText(e), "error");
+    } finally {
+      setSending(false);
     }
   };
   const remove = async (id: string) => {
@@ -268,66 +275,48 @@ function Comments({ sb, item, people, workspaceId, userId, canEdit }: { sb: Supa
   };
 
   return (
-    <>
-      <section className="flex flex-col gap-3">
-        <h3 className="aw-label">Comments</h3>
-        {error ? <ErrorNote error={error} onRetry={load} /> : null}
-        {(comments ?? []).map((c) => (
-          <div key={c.id} className="aw-plan-cmt">
-            <Avatar id={c.by_zippie ? "zippie" : (c.author_id ?? "")} people={people} size="sm" />
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="flex items-center gap-2 text-note">
-                <span className="font-medium text-ink">{c.by_zippie ? "Zippie" : people.name(c.author_id)}</span>
-                <span className="text-faint">{ago(c.created_at, now)}</span>
-                {c.author_id === userId ? (
-                  <IconButton size="xs" label="Delete comment" className="ml-auto" onClick={() => remove(c.id)}>
-                    ×
-                  </IconButton>
-                ) : null}
-              </span>
-              <p className="aw-plan-cmt__body">{c.body}</p>
-            </div>
-          </div>
-        ))}
-        {comments && !comments.length ? <p className="aw-small">No comments yet. Type @ and a name to ask a teammate, or @zippie.</p> : null}
-        {canEdit ? (
-          <div className="aw-composer">
-            <textarea
-              className="aw-composer__input aw-bare"
-              rows={1}
-              maxLength={COMMENT_MAX}
-              placeholder="Add a comment"
-              aria-label="Add a comment"
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  post();
-                }
-              }}
-            />
-            <IconButton label="Send comment" size="sm" className="aw-composer__send" disabled={!body.trim()} onClick={post}>
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 19V5M5 12l7-7 7 7" />
-              </svg>
+    <section className="flex flex-col gap-2" aria-label="Comments">
+      {error ? <ErrorNote error={error} onRetry={load} /> : null}
+      {(comments ?? []).map((c) => (
+        <div key={c.id} className="aw-plan-cmt">
+          <Avatar id={c.by_zippie ? "zippie" : (c.author_id ?? "")} people={people} />
+          <p className="aw-plan-cmt__body">{c.body}</p>
+          <span className="shrink-0 text-note text-muted">{ago(c.created_at, now)}</span>
+          {canEdit && c.author_id === userId ? (
+            <IconButton size="xs" label="Delete comment" onClick={() => remove(c.id)}>
+              ×
             </IconButton>
-          </div>
-        ) : null}
-      </section>
-      {history.length ? (
-        <section className="flex flex-col gap-2">
-          <h3 className="aw-label">History</h3>
-          <ol className="aw-plan-history">
-            {history.map((a) => (
-              <li key={a.id}>
-                <span>{activityText(a, people.name)}</span>
-                <span className="text-faint">{ago(a.at, now)}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+          ) : null}
+        </div>
+      ))}
+      {canEdit ? (
+        <div className="aw-plan-say">
+          <PlanIcon name="comment" />
+          <textarea
+            className="aw-plan-say__input aw-bare"
+            rows={1}
+            maxLength={COMMENT_MAX}
+            placeholder="Add a comment"
+            aria-label="Add a comment"
+            title="Type @ and a name to ask a teammate, or @zippie"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void post();
+              }
+            }}
+          />
+          {body.trim() ? (
+            <Button size="sm" disabled={sending || !userId} onClick={() => void post()}>
+              {sending ? "Sending" : "Send"}
+            </Button>
+          ) : null}
+        </div>
+      ) : comments && !comments.length ? (
+        <p className="aw-small">No comments yet.</p>
       ) : null}
-    </>
+    </section>
   );
 }

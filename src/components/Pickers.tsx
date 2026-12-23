@@ -175,6 +175,9 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
   );
 }
 
+/** How many days each arrow key moves by. */
+const ARROW_DAYS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+
 /** A month to pick a date from, in Arrowsterr's style. */
 export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear date" }: { anchor: DOMRect; value: string; onPick: (v: string | null) => void; onClose: () => void; label: string; clear?: string | null }) {
   const start = value ? new Date(`${value}T00:00:00`) : new Date();
@@ -187,6 +190,25 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
     return d;
   });
   const today = iso(new Date());
+  // The keyboard starts on the picked day, or on today. The arrows go on from there by a day or a week.
+  const grid = useRef<HTMLDivElement | null>(null);
+  const [at, setAt] = useState({ day: value || today });
+  useEffect(() => {
+    grid.current?.querySelector<HTMLElement>(`[data-day="${at.day}"]`)?.focus({ preventScroll: true });
+  }, [at]);
+  const move = (e: React.KeyboardEvent) => {
+    const step = ARROW_DAYS[e.key];
+    const from = (e.target as HTMLElement).dataset.day;
+    if (!step || !from) return;
+    e.preventDefault();
+    const next = new Date(`${from}T00:00:00`);
+    next.setDate(next.getDate() + step);
+    setMonth(new Date(next.getFullYear(), next.getMonth(), 1));
+    setAt({ day: iso(next) });
+  };
+  // Tab stops at one day only, so Today and Clear date come right after it and not after the rest of the month.
+  const shownDays = days.map(iso);
+  const stop = shownDays.includes(at.day) ? at.day : iso(month);
   return (
     <Pop anchor={anchor} onClose={onClose} label={label} width={264}>
       <div className="flex items-center justify-between px-2 pt-1 pb-2">
@@ -203,7 +225,7 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
           ›
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-0.5 px-2 text-center">
+      <div ref={grid} className="grid grid-cols-7 gap-0.5 px-2 text-center" onKeyDown={move}>
         {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
           <span key={i} className="py-1 text-tiny text-muted">
             {d}
@@ -215,6 +237,9 @@ export function DatePop({ anchor, value, onPick, onClose, label, clear = "Clear 
             <button
               key={k}
               type="button"
+              data-day={k}
+              tabIndex={k === stop ? 0 : -1}
+              aria-label={d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
               onClick={() => onPick(k)}
               className={`aw-pop__day ${d.getMonth() === month.getMonth() ? "" : "is-out"} ${k === value ? "is-on" : ""} ${k === today ? "is-today" : ""}`}
             >
@@ -384,7 +409,7 @@ export function DateField({
         />
       )}
     >
-      <span className={`truncate ${shown ? "" : "text-muted"}`}>{shown || placeholder}</span>
+      {shown || placeholder ? <span className={`truncate ${shown ? "" : "text-muted"}`}>{shown || placeholder}</span> : null}
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="aw-dropdown__chev">
         <rect x="3" y="5" width="18" height="16" rx="2" />
         <path d="M3 10h18M8 3v4M16 3v4" />

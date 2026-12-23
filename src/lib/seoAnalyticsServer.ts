@@ -23,6 +23,7 @@ import {
   type Totals,
 } from "./seoAnalytics";
 import { accessToken, GSC_SCOPE, gscQuery, listGscSites, runReports, type ReportRow } from "./google";
+import { CLICK_DAYS, clickPage, dailyClicks, pageBatches } from "./pieceResults";
 import { enqueue, enqueueMany, finish, retry, type Job } from "./jobs";
 import { gscRows, gscSites, pickGscProperty, type GscSite } from "./searchEngines";
 
@@ -413,6 +414,38 @@ export async function liveItems(db: SupabaseClient, brandId: string) {
     if (!url) return [];
     return [{ page: pagePath(url), title: r.keyword, at: r.refreshed_at ?? r.published_at, event: (r.refreshed_at ? "refreshed" : "published") as "published" | "refreshed" }];
   });
+}
+
+const CLICK_PIECES = 1000; // the most pieces one Supabase read returns, newest first
+const NO_COLUMN = "42703"; // Postgres: the column does not exist
+
+/**
+ * Daily clicks for the brand's published pieces with a live address, by piece id, over the CLICK_DAYS days ending on
+ * the last day of data. `itemIds` picks pieces.
+ */
+export async function clickTrends(db: SupabaseClient, brandId: string, state: SyncState | null, itemIds?: string[]): Promise<Record<string, number[]>> {
+  if (itemIds && !itemIds.length) return {};
+  const { data: sites, error: noSites } = await db.from("sites").select("id").eq("brand_id", brandId);
+  if (noSites) throw new Error(`sites: ${noSites.message}`);
+  const ids = (sites ?? []).map((s) => s.id as string);
+  if (!ids.length) return {};
+  let q = db.from("calendar_items").select("id, url, current_url").in("site_id", ids).eq("status", "published");
+  if (itemIds) q = q.in("id", itemIds);
+  const { data, error } = await q.order("published_at", { ascending: false, nullsFirst: false }).limit(CLICK_PIECES);
+  if (error?.code === NO_COLUMN) return {}; // before supabase/105_analytics_results.sql runs
+  if (error) throw new Error(`calendar_items: ${error.message}`);
+  const pieces = ((data ?? []) as { id: string; url: string | null; current_url: string | null }[]).flatMap((r) => {
+    const page = clickPage(r.url || r.current_url);
+    return page ? [{ id: r.id, page }] : [];
+  });
+  const to = lastDay(state);
+  const from = addDays(to, -(CLICK_DAYS - 1));
+  const batches = await Promise.all(
+    pageBatches(pieces.map((p) => p.page)).map((keys) => rpc<{ key: string; day: string; clicks: number | string }>(db, "analytics_trends", { p_brand: brandId, p_kind: "page", p_keys: keys, p_from: from, p_to: to })),
+  );
+  const rows = batches.flat().map((r) => ({ key: r.key, day: r.day, clicks: N(r.clicks) }));
+  const byPage = Map.groupBy(rows, (r) => r.key);
+  return Object.fromEntries(pieces.map((p) => [p.id, dailyClicks(byPage.get(p.page) ?? [], p.page, to)]));
 }
 
 export type OwnRank = { position: number; impressions: number; clicks: number; ctr: number; page: string | null };

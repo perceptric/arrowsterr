@@ -20,7 +20,69 @@ export type SaverIo<F extends { updated_at: string }> = {
   load: () => Promise<F>;
   /** Keep a copy in History (KEPT_LABEL). */
   keep: (d: DocCopy) => Promise<void>;
+  /** Hold a copy on this device: the editor closed and neither the article nor History took it. */
+  hold?: (d: Spare) => void;
 };
+
+/** A copy the database never took, and the updated_at of the article it was typed over. */
+export type Spare = { copy: DocCopy; since: string | null; by?: string };
+
+/** Whether this person may have the copy back. On a shared browser, someone else's words stay theirs. */
+export const isOwn = (spare: Spare, me: string | undefined) => !spare.by || spare.by === me;
+
+/** The part of localStorage the shelf needs. */
+export type SpareStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+const SPARE_PREFIX = "aw-unsaved-doc:";
+
+/**
+ * The copies this device holds, by article. They outlive the tab, as closing it is how most of them come about, so
+ * other tabs see them too. `forget` therefore only drops one this page held: a save here says nothing about the words
+ * another tab couldn't save.
+ */
+export class SpareShelf {
+  private readonly held = new Map<string, Spare>();
+  private readonly store: () => SpareStore;
+  /** `store` is asked for each time, as a browser can refuse it. */
+  constructor(store: () => SpareStore) {
+    this.store = store;
+  }
+  hold(docId: string, spare: Spare) {
+    this.held.set(docId, spare);
+    try {
+      this.store().setItem(SPARE_PREFIX + docId, JSON.stringify(spare));
+    } catch {
+      // Storage blocked or full: held until the page closes.
+    }
+  }
+  find(docId: string): Spare | null {
+    try {
+      const text = this.store().getItem(SPARE_PREFIX + docId);
+      if (text) return JSON.parse(text) as Spare;
+    } catch {
+      // Storage blocked, or a copy that can't be read.
+    }
+    return this.held.get(docId) ?? null;
+  }
+  /** This page saved the article, so what it held itself is in there. */
+  forget(docId: string) {
+    if (this.held.has(docId)) this.drop(docId);
+  }
+  /** The copy was put back, whichever page held it. */
+  drop(docId: string) {
+    this.held.delete(docId);
+    try {
+      this.store().removeItem(SPARE_PREFIX + docId);
+    } catch {
+      // Storage blocked: nothing was kept there.
+    }
+  }
+  /** Sign out. */
+  clear(keys: string[]) {
+    this.held.clear();
+    for (const key of keys) if (key.startsWith(SPARE_PREFIX)) this.drop(key.slice(SPARE_PREFIX.length));
+  }
+}
 
 /** clean: nothing to write, or a reload or close is going. missed: a newer copy is there, so reload. */
 export type WriteResult = { kind: "clean" } | { kind: "missed" } | { kind: "saved"; at: string; copy: DocCopy };
@@ -31,6 +93,7 @@ export class DocSaver<F extends { updated_at: string }> {
   dirty = false;
   reloading = false;
   closed = false;
+  private writing = false;
   /** The updated_at of the copy the editor holds. */
   stamp: string | null;
   private readonly io: SaverIo<F>;
@@ -39,6 +102,11 @@ export class DocSaver<F extends { updated_at: string }> {
   constructor(io: SaverIo<F>, stamp: string | null) {
     this.io = io;
     this.stamp = stamp;
+  }
+
+  /** Whether something typed isn't known to be saved. */
+  get unsaved() {
+    return this.dirty || this.writing;
   }
 
   /** Something was typed. */
@@ -51,6 +119,7 @@ export class DocSaver<F extends { updated_at: string }> {
     const run = async (): Promise<WriteResult> => {
       if (!this.dirty || this.reloading || this.closed) return { kind: "clean" };
       this.dirty = false;
+      this.writing = true;
       const d = copy();
       try {
         const at = this.stamp ? await this.io.saveIf(d, this.stamp) : await this.io.save(d);
@@ -63,6 +132,8 @@ export class DocSaver<F extends { updated_at: string }> {
       } catch (e) {
         this.dirty = true;
         throw e;
+      } finally {
+        this.writing = false;
       }
     };
     return this.enqueue(run);
@@ -92,7 +163,8 @@ export class DocSaver<F extends { updated_at: string }> {
 
   /**
    * The editor is closing: write what's pending (d, read now, or null when the editor is already gone), or keep it in
-   * History when the article changed. Nothing writes after. Never fails: there's no one left to tell.
+   * History when the article changed. A copy that neither takes is held on this device (reopen saves it). Nothing
+   * writes after. Never fails: there's no one left to tell.
    */
   close(d: DocCopy | null): Promise<void> {
     this.closed = true;
@@ -103,7 +175,7 @@ export class DocSaver<F extends { updated_at: string }> {
         const at = this.stamp ? await this.io.saveIf(d, this.stamp) : await this.io.save(d);
         if (at === null) await this.io.keep(d);
       } catch {
-        // What was saved before stays.
+        this.io.hold?.({ copy: d, since: this.stamp });
       }
     });
   }
@@ -122,6 +194,20 @@ export class DocSaver<F extends { updated_at: string }> {
     this.queue = settled(p);
     return p;
   }
+}
+
+/**
+ * Load an article to open it, with the copy this device still holds of it, if any. The held copy is saved when nobody
+ * changed the article since, and goes to History when someone did (`kept`). When neither works this fails, and the
+ * copy has to stay held.
+ */
+export async function reopen<F extends DocCopy & { updated_at: string }>(io: Pick<SaverIo<F>, "load" | "saveIf" | "keep">, spare: Spare | null): Promise<{ doc: F; kept: boolean }> {
+  const doc = await io.load();
+  if (!spare || (spare.copy.title === doc.title && sameJson(spare.copy.content, doc.content))) return { doc, kept: false };
+  const at = spare.since === doc.updated_at ? await io.saveIf(spare.copy, spare.since) : null;
+  if (at) return { doc: { ...doc, ...spare.copy, updated_at: at }, kept: false };
+  await io.keep(spare.copy);
+  return { doc, kept: true };
 }
 
 /** Waits for p and never fails: the queue goes on after a failed write, whose caller has the error. */

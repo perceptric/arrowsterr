@@ -40,7 +40,7 @@ test("a new draft lands on its keyword's piece, made and marked as in the writer
   assert.equal(doc.calendar_item_id, item.id);
   assert.equal(doc.source, "mcp");
   assert.equal(doc.site_id, "site-a");
-  assert.match(r.draft.app_url, /\/drafts\?doc=.+&brand=aaaaaaaa/);
+  assert.match(r.draft.app_url, new RegExp(`/content-plan\\?item=${item.id}&brand=${A}$`));
 });
 
 test("pushing again with the same external_id updates the draft and keeps the old text as a version", async () => {

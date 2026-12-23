@@ -2,6 +2,7 @@
 // teammate or Zippie), dates and a board rank. These helpers are pure, so the page and the tests share them.
 
 import type { CalendarItem } from "./db";
+import { taskWord } from "./piece.ts";
 import { rankBetween } from "./rank.ts";
 
 export type TaskStatus = "todo" | "doing" | "review" | "blocked" | "done";
@@ -9,7 +10,7 @@ export type Priority = "high" | "medium" | "low";
 export type PlanView = "board" | "table" | "timeline";
 export type GroupBy = "status" | "cluster" | "assignee";
 
-/** The task fields 109 adds to a Calendar piece. */
+/** A Calendar piece with its task fields (109), and the cover, publish date and custom values the plan shows. */
 export type PlanItem = CalendarItem & {
   task_status: TaskStatus;
   assignee_id: string | null;
@@ -25,6 +26,9 @@ export type PlanItem = CalendarItem & {
   approved_by: string | null;
   rev: number;
   task_at: string | null;
+  cover: number | null;
+  published_at: string | null;
+  extra: Record<string, string | number | null>;
 };
 
 export const STATUSES: { id: TaskStatus; label: string; tone: "muted" | "brand" | "warn" | "neg" | "pos" }[] = [
@@ -69,7 +73,7 @@ export const initials = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join("") || "?";
 
-/** Fill the 109 fields with their defaults, for rows read before the migration ran. */
+/** Fill the fields a read can leave out, for rows read before their migrations ran. */
 export function asPlanItem(row: CalendarItem & Partial<PlanItem>): PlanItem {
   return {
     ...row,
@@ -87,6 +91,9 @@ export function asPlanItem(row: CalendarItem & Partial<PlanItem>): PlanItem {
     approved_by: row.approved_by ?? null,
     rev: row.rev ?? 0,
     task_at: row.task_at ?? null,
+    cover: row.cover ?? null,
+    published_at: row.published_at ?? null,
+    extra: row.extra ?? {},
   };
 }
 
@@ -175,7 +182,11 @@ const PAST_WEEKS = 2;
 /** A piece with only a due date starts this many days before it on the timeline. */
 export const DEFAULT_SPAN_DAYS = 7;
 
+/** The UTC day of a moment. */
 export const isoDay = (d: Date) => d.toISOString().slice(0, ISO_DAY_LENGTH);
+const twoDigits = (n: number) => String(n).padStart(2, "0");
+/** The day it is at a moment for the person looking, in their own time zone. */
+export const localIsoDay = (d: Date) => `${d.getFullYear()}-${twoDigits(d.getMonth() + 1)}-${twoDigits(d.getDate())}`;
 export const addDays = (day: string, n: number) => isoDay(new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS));
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS);
 
@@ -217,7 +228,7 @@ export function activityText(a: Activity, who: (id: string | null) => string): s
   const d = a.detail as Record<string, string | null | undefined>;
   const actor = a.actor_id ? who(a.actor_id) : "Zippie";
   if (a.kind === "created") return `${actor} added this piece`;
-  if (a.kind === "status") return `${actor} moved it to ${statusInfo((d.to ?? "todo") as TaskStatus).label}`;
+  if (a.kind === "status") return `${actor} moved it to ${taskWord(d.to ?? "todo")}`;
   if (a.kind === "assignee" && d.zippie) return `${actor} assigned it to Zippie`;
   if (a.kind === "assignee") return d.to ? `${actor} assigned it to ${who(d.to)}` : `${actor} removed the assignee`;
   if (a.kind === "due") return d.to ? `${actor} set the due date to ${d.to}` : `${actor} removed the due date`;

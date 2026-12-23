@@ -3,6 +3,8 @@
 //   /domain-research?q=momos.com/blog&scope=subfolder&db=us
 // So a search can be shared, bookmarked, opened in a new tab, and Back steps through searches.
 
+import { CONTENT_SLUGS, SCREEN_PARAM } from "./contentRoutes.ts";
+
 const CODES: Record<string, string> = {
   "United States": "us",
   "United Kingdom": "uk",
@@ -20,7 +22,8 @@ const CODES: Record<string, string> = {
   Mexico: "mx",
   Global: "global",
 };
-const OURS = ["q", "db", "scope", "view", "match", "mode", "bulk", "report"];
+/** What one page keeps in the address, so it stays behind when another opens. `cluster` is the Content plan's. */
+const OURS = ["q", "db", "scope", "view", "match", "mode", "bulk", "report", "cluster"];
 
 /** The short country code in a link, like us or uk. */
 export const dbOf = (country: string) => CODES[country] ?? "us";
@@ -29,11 +32,28 @@ export const countryOf = (db: string | null) => (db ? (Object.keys(CODES).find((
 
 export const urlParams = () => new URLSearchParams(window.location.search);
 
-/** The address's query without any research search, for moving to another page. */
+/** The address's query without any research search or open cluster, for moving to another page. */
 export function withoutResearch(search: string) {
   const p = new URLSearchParams(search);
   for (const k of OURS) p.delete(k);
   return p.size ? `?${p}` : "";
+}
+
+/** What the Content plan can have open, kept in its address: a cluster, a piece or an article with none. */
+const PLAN_OPEN = ["cluster", "item", "piece", "outline", "doc", SCREEN_PARAM];
+/** The address's query with nothing open on the Content plan. The same text when nothing was. */
+export function planClosed(search: string) {
+  const p = new URLSearchParams(search);
+  if (!PLAN_OPEN.some((k) => p.has(k))) return search;
+  for (const k of PLAN_OPEN) p.delete(k);
+  return p.size ? `?${p}` : "";
+}
+
+/** Where the menu's link to a page goes, or null to stay. The plan's own link closes what it has open; other pages stay as they are. */
+export function addressFor(at: { pathname: string; search: string }, path: string): string | null {
+  const search = at.pathname === CONTENT_SLUGS.plan ? planClosed(at.search) : at.search;
+  if (at.pathname === path && search === at.search) return null;
+  return path + withoutResearch(search);
 }
 
 /**

@@ -6,12 +6,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { ago } from "@/lib/contentPlan";
+import { OPEN_TASK_EVENT, pieceHref } from "@/lib/contentRoutes";
 import { listAlerts, readAlerts, type Alert } from "@/lib/contentPlanDb";
 import { Pop, useAnchoredPop } from "../Pickers";
 import { Button } from "../ui";
 import { usePoll } from "../writer/parts";
 import { PlanIcon } from "./parts";
-import { OPEN_TASK_EVENT, TASK_PARAM } from "./ContentPlanPage";
 
 const POLL_MS = 60_000;
 const BADGE_MAX = 9;
@@ -42,8 +42,10 @@ export function Inbox({ sb, workspaceId, onOpen, rail = false }: { sb: SupabaseC
     pop.close();
     if (!a.read_at) markRead([a.id]);
     if (!a.item_id) return;
-    window.history.replaceState(null, "", `${window.location.pathname}?${TASK_PARAM}=${a.item_id}`);
+    const from = window.location.href;
     onOpen();
+    // One step for Back, whether or not going to the plan was already one.
+    window.history[window.location.href === from ? "pushState" : "replaceState"](null, "", pieceHref(a.item_id));
     window.dispatchEvent(new CustomEvent(OPEN_TASK_EVENT, { detail: a.item_id }));
   };
 

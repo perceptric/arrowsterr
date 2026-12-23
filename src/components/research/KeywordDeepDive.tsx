@@ -11,7 +11,7 @@ import { writerStateFor, type BriefLite, type DraftLite } from "@/lib/writerLibr
 import type { RunAuth } from "@/lib/runner";
 import { nextMonday, STAGES } from "@/lib/research";
 import { writeState } from "@/lib/writeFlow";
-import { openInLibrary } from "../writer/parts";
+import { openPiece } from "../writer/parts";
 import { useWriteActions, WriteButton } from "../writer/WriteButton";
 import type { WriterAccess } from "./shared";
 import { fmtCpc, slugify, slugOf, STAGE_LABEL, STATUS_PICK, Tick } from "./shared";
@@ -154,7 +154,7 @@ export function KeywordDeepDive({
         </div>
         <span className="flex flex-wrap items-center gap-2">
           {inWriterAt(item) ? (
-            <Button variant="ghost" size="sm" disabled={!brandId} onClick={() => brandId && openInLibrary(brandId, null)}>
+            <Button variant="ghost" size="sm" disabled={!brandId} onClick={() => brandId && openPiece(brandId, item.id)}>
               <Tick /> In Drafts
             </Button>
           ) : null}

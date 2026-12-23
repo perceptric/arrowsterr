@@ -1,5 +1,6 @@
-import { articleResults, googleFor, gscSitesFor, hasGscScope, ownRanks, queueSyncNow } from "@/lib/seoAnalyticsServer";
+import { articleResults, clickTrends, googleFor, gscSitesFor, hasGscScope, ownRanks, queueSyncNow } from "@/lib/seoAnalyticsServer";
 import { googleReady } from "@/lib/google";
+import { clickIds, type ClicksAnswer } from "@/lib/pieceResults";
 import { compareRange, GA4_DIMS, GSC_DIMS, GSC_TYPES, readFilters, readRange, type CompareMode, type GscType } from "@/lib/googleReports";
 import { ga4ByPath, ga4Now, ga4Report, gscByPath, gscDeclines, gscReport, gscTopPage } from "@/lib/googleReportsServer";
 import { adminClient, requireRole } from "@/lib/serverAuth";
@@ -17,6 +18,7 @@ import { errorResponse, report } from "@/lib/errorsServer";
 //   "toppage"   { query, range } the page with the most impressions for one search. Viewers and up.
 //   "ranks"     { queries: string[] } where the brand ranks for each, from Search Console. Viewers and up.
 //   "results"   { itemId? } before and after for published articles and refreshes (all recent ones, or one). Viewers and up.
+//   "clicks"    { itemIds? } daily clicks over 28 days for published articles (all of them, or up to 200 by id), or why there are none. Viewers and up.
 //   "sites"     the Search Console properties the sign-in can read. Editors only.
 //   "site"      { property } use one for this brand and sync it. Editors only.
 //   "sync"      sync now. Editors only.
@@ -87,6 +89,15 @@ export async function POST(request: Request) {
     if (action === "results") {
       const itemId = typeof body.itemId === "string" ? body.itemId : undefined;
       return Response.json({ results: await articleResults(db, brand.id, state, { itemId, limit: itemId ? 1 : 20 }), connected: Boolean(conn && (brand.gsc_property || brand.ga4_property)) });
+    }
+
+    if (action === "clicks") {
+      const answer = (a: ClicksAnswer) => Response.json(a);
+      if (!conn) return answer({ clicks: {}, connected: false });
+      if (!brand.gsc_property) return answer({ clicks: {}, connected: true, site: false });
+      // Before the first sync there's nothing to count, and a row of zeros would read as no clicks.
+      if (!state?.gsc_to) return answer({ clicks: {}, connected: true, site: true });
+      return answer({ clicks: await clickTrends(db, brand.id, state, clickIds(body.itemIds)), to: state.gsc_to, connected: true, site: true });
     }
 
     if (!conn) return Response.json({ error: "Connect Google first." }, { status: 400 });

@@ -22,13 +22,14 @@ import { exportClean } from "../research/writerNodes";
 import { VisualSketch } from "../writer/VisualSketch";
 import { ArticleResults } from "../analytics/ArticleResults";
 import { I, Icon, type SendFn, type useApi } from "./Cards";
+import { pieceHref } from "@/lib/contentRoutes";
 import { errorText } from "@/lib/errors";
 import { Button, ErrorNote } from "../ui";
 
 const WRITE_ARTICLE = "system:write-article";
 const WRITE_OUTLINE = "system:write-outline";
 
-/** Open an app page in place, the way the sidebar does. A piece opens on its own page in Drafts (?item=). */
+/** Open an app page in place, the way the sidebar does. A piece opens on its own page on the Content plan. */
 function goTo(path: string) {
   window.history.pushState(null, "", path.includes("?") ? path : `${path}${window.location.search}`);
   window.dispatchEvent(new PopStateEvent("popstate"));
@@ -139,7 +140,7 @@ export function PieceCard({ itemId, keyword, api, auth, canEdit, onSend, publish
         </span>
         {publish ? <span className="pl-[42px] text-ui text-muted">Pick the site, draft or live, and the date. Nothing goes out until you press Publish there.</span> : null}
         <span className="flex gap-2 pl-[42px]">
-          <Button variant="secondary" size="sm" onClick={() => goTo(`/drafts?item=${itemId}`)}>
+          <Button variant="secondary" size="sm" onClick={() => goTo(pieceHref(itemId))}>
             Open
           </Button>
           {canEdit && d.doc_id ? (
@@ -319,7 +320,7 @@ function OutlineCard({ outline: o, title, itemId, keyword, auth, canEdit, onSend
                 Edit outline
               </Button>
             ) : null}
-            <Button variant="ghost" size="sm" onClick={() => goTo(`/drafts?item=${itemId}`)}>
+            <Button variant="ghost" size="sm" onClick={() => goTo(pieceHref(itemId))}>
               Open
             </Button>
             <span className="ml-auto text-note text-muted">The draft uses one of this month&apos;s drafts</span>
@@ -591,8 +592,8 @@ export function ReviseCard({ docId, title, edits, canEdit, refresh, auth }: { do
             <Button variant="primary" size="sm" disabled={pub.busy} onClick={() => void pub.open(docId, where.siteId, where.brandId)}>
               {pub.busy ? "Opening..." : "Publish"}
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => goTo(`/drafts?item=${refresh.item_id}`)}>
-              Open in Drafts
+            <Button variant="secondary" size="sm" onClick={() => goTo(pieceHref(refresh.item_id))}>
+              Open piece
             </Button>
             <span className="text-ui text-pos">{note}</span>
             {pub.error ? <span className="text-ui text-neg">{errorText(pub.error)}</span> : null}

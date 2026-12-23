@@ -12,7 +12,7 @@ import { PublishPanel } from "../research/PublishPanel";
 import { post } from "../research/shared";
 import { brandTables } from "../research/Writer";
 import { exportClean } from "../research/writerNodes";
-import { openInLibrary } from "./parts";
+import { openPiece, pieceLink } from "./parts";
 import { errorText } from "@/lib/errors";
 import { Button } from "@/components/ui";
 
@@ -144,8 +144,7 @@ export function useWriteActions({
     if (onUpgrade) return onUpgrade();
     if (s.kind === "review") {
       if (onReview) return onReview(s.briefId);
-      if (brandId) return openInLibrary(brandId, { kind: "piece", id: s.briefId });
-      return void window.open(`/drafts?piece=${encodeURIComponent(s.briefId)}`, "_blank", "noopener");
+      return openPiece(brandId, p.id);
     }
     setError("");
     mark(p.id, true);
@@ -161,34 +160,38 @@ export function useWriteActions({
     }
   }
 
-  /** Write draft for several pieces from the bulk bar. Pieces already written or being written are left alone. */
-  async function actMany(list: { piece: Piece; state: WriteState }[]) {
+  /**
+   * Write draft for several pieces from the bulk bar, one after the other. Pieces already written or being written are
+   * left alone. `ready` runs just before each piece's turn and gives its state as it is then, or null to pass it over.
+   */
+  async function actMany(list: { piece: Piece; state: WriteState }[], ready?: (p: Piece) => Promise<WriteState | null>) {
     if (!canEdit) return;
     if (onUpgrade) return onUpgrade();
     setError("");
     // Bulk Write skips the outline review: the person asked for these drafts.
     const todo = list.filter(({ state: s }) => s.kind === "outline" || s.kind === "draft" || s.kind === "review" || s.kind === "retry");
-    const errors: string[] = [];
+    const failed = new Map<string, string[]>();
     for (const { piece } of todo) mark(piece.id, true);
-    for (const { piece, state: s } of todo) {
+    for (const { piece, state } of todo) {
       try {
+        const s = ready ? await ready(piece) : state;
+        if (!s) continue;
         if (s.kind === "outline" || (s.kind === "retry" && s.target === "outline")) await writeOutline(piece);
         else if ((s.kind === "draft" || s.kind === "review" || s.kind === "retry") && s.briefId) await post(auth, "/api/agentic-writer", { action: "draft", briefId: s.briefId });
       } catch (e) {
-        errors.push(`${piece.keyword}: ${errorText(e)}`);
+        failed.set(errorText(e), [...(failed.get(errorText(e)) ?? []), piece.keyword]);
       } finally {
         mark(piece.id, false);
       }
     }
-    if (errors.length) setError(errors.join(" "));
+    // A full month stops every piece after it for the same reason, so each reason is said once.
+    if (failed.size) setError([...failed].map(([why, keywords]) => `${keywords.length === 1 ? keywords[0] : `${keywords.length} pieces`}: ${why}`).join(" "));
     onChanged();
   }
 
-  /** The open button: a written piece opens to its one page in Drafts; a live post's doc opens on its own. */
-  function open(_p: Piece, s: WriteState) {
-    const brand = brandId ? `&brand=${encodeURIComponent(brandId)}` : "";
-    if (s.kind === "publish") window.open(s.briefId ? `/drafts?piece=${encodeURIComponent(s.briefId)}${brand}` : `/drafts?doc=${encodeURIComponent(s.docId)}${brand}`, "_blank", "noopener");
-    else if (s.kind === "view" && s.docId) window.open(`/drafts?doc=${encodeURIComponent(s.docId)}${brand}`, "_blank", "noopener");
+  /** The open button: the piece's page on the Content plan, in a new tab. */
+  function open(p: Piece, s: WriteState) {
+    if (s.kind === "publish" || (s.kind === "view" && s.docId)) window.open(pieceLink(brandId, p.id), "_blank", "noopener");
   }
 
   const overlays = (

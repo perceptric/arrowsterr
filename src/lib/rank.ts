@@ -1,7 +1,9 @@
 // Fractional ranks for drag-to-order on the Content plan board: plain text keys that sort as plain ASCII, so a move
-// writes one row. Keys use only 0-9 and a-z (digits sort before letters in every collation Postgres uses), like the
-// database default 'a0' and the backfilled 'a00001', 'a00002'. A key made here never ends in "0", so there is
-// always room after it.
+// writes one row. Keys use only 0-9 and a-z (digits sort before letters in every collation Postgres uses). The database
+// makes some too (supabase/118_one_status.sql): "b", 16 digits and "1". The digits are the time a new piece was
+// written, in microseconds, or its place in the site's plan for a piece older than that. So a new piece goes after the
+// ones added before it, but a card someone dragged to the end of a column ("n") stays below it. No key ends in "0", so
+// there is always room before and after it. Before 117, a piece got 'a0' (shared) or 'a00001', 'a00002'.
 
 const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
 const BASE = DIGITS.length;
@@ -43,4 +45,12 @@ export function rankBetween(a: string | null, b: string | null): string {
   check(b);
   if (a !== null && b !== null && a >= b) throw new Error(`rank: "${a}" is not before "${b}"`);
   return mid(a ?? "", b);
+}
+
+/** `count` ranks in order, all before `first` (null: an empty board), for cards added together at the top. */
+export function ranksBefore(first: string | null, count: number): string[] {
+  // The stem is below `first` in one of its digits, so anything added to it stays below too. The last "1" is so no key ends in "0".
+  const stem = rankBetween(null, first);
+  const width = String(count).length;
+  return Array.from({ length: count }, (_, i) => `${stem}${String(i).padStart(width, "0")}1`);
 }
