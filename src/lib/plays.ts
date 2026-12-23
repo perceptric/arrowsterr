@@ -6,6 +6,7 @@ import { addLink, capsOf, faqHtml, faqsIn, getItem, imagesWithoutAlt, linksIn, l
 import type { CmsKind } from "./cmsTypes";
 import { take } from "./entitlements";
 import { charge, claudeCost } from "./meter";
+import { openConfig } from "./cmsSecrets";
 
 // Plays: Zippie's site-wide fixes. Each one reads the CMS, proposes a change per page,
 // and waits in a change set until someone approves it. Applying and undoing also live here.
@@ -50,7 +51,7 @@ const abs = (src: string, page: string) => {
 async function connection(db: SupabaseClient, ws: string, id: string): Promise<Conn> {
   const { data } = await db.from("cms_connections").select("id, kind, name, config").eq("id", id).eq("workspace_id", ws).maybeSingle();
   if (!data) throw new Error("That CMS connection is gone. Connect it again in Settings → Publishing.");
-  return data as Conn;
+  return { ...data, config: openConfig(data.config) } as Conn;
 }
 
 async function brandOf(db: SupabaseClient, ws: string) {

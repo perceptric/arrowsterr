@@ -174,7 +174,7 @@ robots: { perTool: 20, cap: 2000, saveDays: 1, paid: false },
 
 ## Abuse protection with Cloudflare
 
-Free tools need no account, so a new account gets no extra free runs. The limits follow the visitor's IP. The holes today: anyone can fake `x-forwarded-for` to look like a new visitor, IPv6 hands out new addresses for free, and each new Free account costs real money in AI checks (200 tasks a month). Cloudflare plus a few app checks close them.
+Free tools need no account, so a new account gets no extra free runs. The limits follow the visitor's IP. The limits read the address our proxy (Traefik) sets, through `clientIp()` in `authGuard.ts`, so a sent `x-forwarded-for` can't fake it. The holes today: IPv6 hands out new addresses for free, and each new Free account costs real money in AI checks (200 tasks a month). Cloudflare plus a few app checks close them.
 
 ### 1. Put arrowsterr.com on Cloudflare (Free plan)
 - Add arrowsterr.com to Cloudflare. It copies the DNS records from Hostinger. Check that the MX and mail records came across before switching anything.
@@ -185,7 +185,7 @@ Free tools need no account, so a new account gets no extra free runs. The limits
 ### 2. Only accept traffic that came through Cloudflare
 - A Cloudflare Transform Rule adds a secret header, `x-origin-key`, to every request for `app.arrowsterr.com`.
 - The app's middleware refuses `/api/free/*` without the right key (`ORIGIN_KEY` on the server). Someone calling `arrowsterr-web.fly.dev` straight can't skip Cloudflare or fake their IP.
-- `ipOf()` in `freeTools.ts` reads `cf-connecting-ip` when the key matches. Cloudflare sets that header and overwrites any fake one.
+- `clientIp()` in `authGuard.ts` reads `cf-connecting-ip` when the key matches. Cloudflare sets that header and overwrites any fake one. Change this in the same step as turning the proxy on: until then every visitor looks like one of Cloudflare's addresses and shares its limits.
 
 ### 3. Count IPv6 visitors by network
 - `hashIp()` hashes the first 64 bits of an IPv6 address, since one home or server gets a whole /64. IPv4 stays as the full address.
