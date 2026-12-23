@@ -3,6 +3,7 @@
 // renders each one with sample data. Look and parts: src/lib/emailKit.ts.
 
 import { day, fileSize, firstName, num, pct, plainError, ptsTag, renderEmail, STAGE_TAG, type Block, type Email, type EmailParts, type Scene, type Tag } from "./emailKit.ts";
+import type { Lesson } from "./playbookPlan.ts";
 
 export type Footer = EmailParts["footer"];
 type PromptMove = { prompt: string; engines: string[] };
@@ -803,6 +804,172 @@ export function winBackEmail(w: WinBackData, footer: Footer): Email {
     blocks,
     button: { label: "See what changed →", url: w.url },
     after: [closing("We kept everything running while you were away. Welcome back!"), ...signOff()],
+    footer,
+  });
+}
+
+// ─────────────── playbook ───────────────
+// Short lessons after the getting-started run (src/lib/playbookPlan.ts): one idea, one question for Zippie and a button
+// that opens him with it typed in.
+
+export type PlaybookData = {
+  lesson: Lesson;
+  brand: string;
+  site?: string | null;
+  /** A competitor from the brand's profile, if it has one. */
+  competitor?: string | null;
+  /** A topic the brand is tracked on, like "guest messaging software". */
+  topic?: string | null;
+  /** Opens Zippie with the question typed in (askUrl). */
+  url: string;
+  sign?: Sign | null;
+};
+
+type LessonCopy = { kicker: string; scene: { name: Scene; alt: string }; subject: string; preview: string; title: string; lines: string[]; prompt: string; tip: string };
+
+function lessonCopy(d: PlaybookData): LessonCopy {
+  const b = d.brand;
+  const other = d.competitor || "a competitor";
+  const site = d.site || "your site";
+  const market = d.topic ? `the best ${d.topic}` : "a pick in your market";
+  switch (d.lesson) {
+    case "buyers":
+      return {
+        kicker: "Prompts",
+        scene: { name: "query", alt: "Zippie, the Arrowsterr mascot, thinking beside a question mark as it turns" },
+        subject: `What buyers ask AI before they know ${b}`,
+        preview: "Track the questions people ask while they're still choosing.",
+        title: "Track the questions buyers ask",
+        lines: [
+          `Buyers often ask AI what to buy before they've heard of ${b}.`,
+          `They might ask for ${market}, or for "${d.competitor ? `${d.competitor} alternatives` : "alternatives to the big names"}".`,
+          "When you track those questions, you can see where a new customer could find you.",
+        ],
+        prompt: "Which of my prompts would a buyer never type? Suggest 10 better ones from my topics and competitors.",
+        tip: "Add the ones you like in Prompts, and they'll count from the next daily check.",
+      };
+    case "competitors":
+      return {
+        kicker: "Competitors",
+        scene: { name: "plot", alt: "Zippie, the Arrowsterr mascot, smiling beside bars rising on a chart" },
+        subject: `Find the AI answers that skip ${b}`,
+        preview: "One question shows you where competitors get named and you don't.",
+        title: "Find the answers that skip you",
+        lines: [
+          `When someone asks AI for ${market}, it usually names a handful of brands.`,
+          "If yours is missing, that buyer may never reach your site.",
+          "Your answers are already saved in Arrowsterr, so Zippie can find the gaps for you.",
+        ],
+        prompt: `Which 5 competitors do AI answers name most, and on which prompts do they show up without ${b}?`,
+        tip: "It helps to ask again in two weeks, so you can see what moved.",
+      };
+    case "sources":
+      return {
+        kicker: "Sources",
+        scene: { name: "branches", alt: "Zippie, the Arrowsterr mascot, beside paths branching out from a row of points" },
+        subject: `Where AI gets its facts about ${b}`,
+        preview: "See which pages AI reads, and how to get onto them.",
+        title: "Get onto the pages AI already trusts",
+        lines: [
+          `AI answers often lean on other people's pages, like review sites and "best of" lists.`,
+          `If those pages name ${other} and leave out ${b}, the answer often does too.`,
+          "A friendly note to the right site can change that, and Zippie can help you write it.",
+        ],
+        prompt: `Which sources do AI answers cite most? Draft a short pitch for the ones that leave out ${b}.`,
+        tip: "A good rule is to start with the top three, since AI leans on those the most.",
+      };
+    case "crawlers":
+      return {
+        kicker: "AI crawlers",
+        scene: { name: "dish", alt: "Zippie, the Arrowsterr mascot, beside a dish turning to listen" },
+        subject: `Can AI read ${site}?`,
+        preview: "Some sites block AI by accident, and it's easy to check.",
+        title: "Make sure AI can read your site",
+        lines: [
+          "AI tools send small programs, called crawlers, to read your pages.",
+          "It's easy to block them by mistake, because one line in a settings file can do it.",
+          "If a crawler can't open a page, AI will have a hard time quoting it.",
+        ],
+        prompt: `Does ${site} block any AI crawlers? Check my robots.txt and the visits from the last 30 days.`,
+        tip: "If something is blocked, the fix is usually small, so it's a good one to do first.",
+      };
+    case "engines":
+      return {
+        kicker: "Each AI",
+        scene: { name: "router", alt: "Zippie, the Arrowsterr mascot, smiling beside a router with its antennas turning" },
+        subject: `ChatGPT may know ${b}. Does Perplexity?`,
+        preview: "Each AI reads different sources, so your results can differ.",
+        title: "Check each AI on its own",
+        lines: [
+          "It's easy to check ChatGPT and stop there, and lots of people do.",
+          "Each AI reads its own mix of sources, so you can lead in one and be missing in another.",
+          "Your weakest AI is often the easiest place to grow, so it's worth a look.",
+        ],
+        prompt: `Which AI model names ${b} least over the last 30 days, and which sources does it use?`,
+        tip: "Google's AI Overviews count too, and many buyers see them before any link.",
+      };
+    case "facts":
+      return {
+        kicker: "Brand facts",
+        scene: { name: "loupe", alt: "Zippie, the Arrowsterr mascot, thinking beside a lens sweeping over a page" },
+        subject: `Does AI have its facts right about ${b}?`,
+        preview: "Old prices and past features can hang around in AI answers.",
+        title: "Fix what AI gets wrong about you",
+        lines: [
+          "AI can repeat old facts, like a past price or a feature you've since changed.",
+          "Buyers may take the answer as it is, so you might never hear about the mix-up.",
+          "The good news is that updating the right page often helps.",
+        ],
+        prompt: `What do AI answers get wrong or leave out about ${b}, and which page should I update?`,
+        tip: "Your About and Pricing pages are usually a good place to start.",
+      };
+    case "pages":
+      return {
+        kicker: "Content",
+        scene: { name: "laptop", alt: "Zippie, the Arrowsterr mascot, beside a laptop as its lid opens" },
+        subject: "How to write a page AI wants to quote",
+        preview: "One question per page, with a short answer at the top.",
+        title: "Write a page AI wants to quote",
+        lines: [
+          "AI tends to quote pages that answer one question clearly.",
+          "Try a short answer at the top, then real numbers that back it up.",
+          `A good place to start is a question where ${other} gets named and you don't.`,
+        ],
+        prompt: `Find 5 prompts where competitors get named and ${b} doesn't. Which page should I write for each?`,
+        tip: "Like the ideas? Ask Zippie to add them to your Content Plan.",
+      };
+    case "monday":
+      return {
+        kicker: "Weekly habit",
+        scene: { name: "terrain", alt: "Zippie, the Arrowsterr mascot, beside pillars that rise and fall" },
+        subject: "A 5-minute check for Monday mornings",
+        preview: "See what moved, so you know where to spend your week.",
+        title: "Start your week with one question",
+        lines: ["AI answers change often, as new pages go up and old ones drop out.", "Five minutes on a Monday can show you where your effort will count most."],
+        prompt: `What changed in ${b}'s AI visibility this week? Show the prompts I won and lost, and who took them.`,
+        tip: "Save it as a skill in Zippie, and next week it's one click away.",
+      };
+  }
+}
+
+/** The question a lesson types into Zippie's box. */
+export const lessonPrompt = (d: Omit<PlaybookData, "url">) => lessonCopy({ ...d, url: "" }).prompt;
+
+export function playbookEmail(d: PlaybookData, footer: Footer): Email {
+  const c = lessonCopy(d);
+  return renderEmail({
+    subject: c.subject,
+    preview: c.preview,
+    hero: { kicker: c.kicker, scene: c.scene },
+    title: c.title,
+    blocks: [
+      ...c.lines.map((text): Block => ({ t: "p", text })),
+      { t: "label", text: "Your question for Zippie" },
+      { t: "callout", text: c.prompt },
+      { t: "small", text: "The button types it in for you. Change anything you like, then press send." },
+    ],
+    button: { label: "Ask Zippie →", url: d.url },
+    after: [closing(c.tip), ...signOff(d.sign)],
     footer,
   });
 }

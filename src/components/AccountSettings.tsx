@@ -11,6 +11,7 @@ import { recordUndo } from "@/lib/undo";
 import { passwordProblem } from "@/lib/passwordCheck";
 import { BusyButton, Button, ErrorNote } from "./ui";
 import { errorText } from "@/lib/errors";
+import { PLAYBOOK_ON } from "@/lib/playbookPlan";
 
 
 /** A saved note or an error, shown at the top of a settings page. */
@@ -529,9 +530,9 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
   );
 }
 
-type Prefs = { weekly: boolean; alerts: boolean; jobs: boolean; tips?: boolean; milestones?: boolean; monthly?: boolean; updates?: boolean };
-/** Columns that newer migrations add (099_nurture.sql, 112_email_journey.sql). A row shows only once its column exists. */
-const LATER: (keyof Prefs)[] = ["tips", "milestones", "monthly", "updates"];
+type Prefs = { weekly: boolean; alerts: boolean; jobs: boolean; tips?: boolean; milestones?: boolean; monthly?: boolean; updates?: boolean; playbook?: boolean };
+/** Columns that newer migrations add (099_nurture.sql, 112_email_journey.sql, 117_playbook.sql). A row shows only once its column exists. */
+const LATER: (keyof Prefs)[] = ["tips", "milestones", "monthly", "updates", "playbook"];
 const NOTIFY: { id: keyof Prefs; label: string; hint: string }[] = [
   { id: "weekly", label: "Weekly summary", hint: "Monday morning: each brand's AI visibility for the week, against the week before, and the brands AI named most." },
   { id: "alerts", label: "Visibility alerts", hint: "When a brand's AI visibility moves by your alert size, or a competitor overtakes it. Checked after each daily run." },
@@ -540,6 +541,7 @@ const NOTIFY: { id: keyof Prefs; label: string; hint: string }[] = [
   { id: "milestones", label: "Milestones", hint: "Good news worth a moment: an AI names you for the first time, you pass a competitor, or you have your best week yet." },
   { id: "monthly", label: "Monthly recap", hint: "The first weekday of each month: your month in AI answers, and what Arrowsterr did for you." },
   { id: "updates", label: "What's new", hint: "At most once a month, and only when we ship something worth knowing about." },
+  ...(PLAYBOOK_ON ? [{ id: "playbook" as const, label: "Playbook lessons", hint: "Two short lessons a week, each with a question ready to ask Zippie." }] : []),
 ];
 
 /** Which emails you get from this workspace. */
@@ -550,7 +552,7 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
   useEffect(() => {
     const read = (cols: string) => sb.from("notification_prefs").select(cols).eq("workspace_id", wsId).eq("user_id", userId).maybeSingle();
     // Older databases lack the later columns, so try the newest set first and fall back one migration at a time.
-    const tries = ["weekly, alerts, jobs, tips, milestones, monthly, updates", "weekly, alerts, jobs, tips", "weekly, alerts, jobs"];
+    const tries = [...(PLAYBOOK_ON ? ["weekly, alerts, jobs, tips, milestones, monthly, updates, playbook"] : []), "weekly, alerts, jobs, tips, milestones, monthly, updates", "weekly, alerts, jobs, tips", "weekly, alerts, jobs"];
     (async () => {
       for (const cols of tries) {
         const { data, error: err } = await read(cols);
