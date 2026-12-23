@@ -21,6 +21,7 @@ import { attachedLine, filesBlock, type ChatFile } from "./chatFiles";
 import type { WriterCard } from "./contentPicks";
 import { report } from "./errorsServer";
 import { visualAgentOn } from "./aiSettings";
+import { openConfig } from "./cmsSecrets";
 
 // Zippie: a chat that can read everything Arrowsterr knows about a brand
 // and propose fixes to its CMS. It never changes a site on its own: every edit waits in a change set
@@ -45,7 +46,7 @@ const str = (v: unknown, n = 300) => (typeof v === "string" ? v.trim().slice(0, 
 
 async function connections(ctx: AskCtx) {
   const { data } = await ctx.db.from("cms_connections").select("id, kind, name, config").eq("workspace_id", ctx.ws).order("created_at");
-  return (data ?? []) as { id: string; kind: CmsKind; name: string; config: Record<string, string> }[];
+  return (data ?? []).map((c) => ({ ...c, config: openConfig(c.config) })) as { id: string; kind: CmsKind; name: string; config: Record<string, string> }[];
 }
 
 async function pickConnection(ctx: AskCtx, arg: unknown) {

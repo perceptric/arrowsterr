@@ -68,7 +68,7 @@ These are all the settings the app reads. Copy the ones you have on Render.
 | Models | `CLAUDE_MODEL`, `CLAUDE_ENGINE_MODEL`, `EXTRACT_MODEL`, `PROMPTS_MODEL`, `OPENAI_MODEL`, `GEMINI_MODEL`, `PERPLEXITY_MODEL` |
 | Limits and prices | `WORKER_CONCURRENCY`, `SNAPSHOT_DAILY_CAP`, `RATE_ANTHROPIC`, `RATE_OPENAI`, `RATE_GEMINI`, `RATE_PERPLEXITY`, `RATE_DATAFORSEO`, `PRICE_OPENAI`, `PRICE_GEMINI`, `PRICE_PERPLEXITY` |
 
-`GOOGLE_TOKEN_KEY` and `SUPABASE_SECRET_KEY` must be exactly the same as on Render. Saved Google sign-ins are locked with them.
+`GOOGLE_TOKEN_KEY` and `SUPABASE_SECRET_KEY` must be exactly the same as on Render. Saved Google sign-ins and the keys of customers' publishing sites are locked with them, so changing one means everyone connects again.
 
 Skip `RENDER_SERVICE_NAME` and `NODE_ENV`. Render and the Dockerfile set those.
 
@@ -87,7 +87,11 @@ fly deploy --ha=false                    # the app
 fly deploy --ha=false --config fly.worker.toml # the worker
 ```
 
-Check `https://arrowsterr-web.fly.dev/api/health` answers `{"ok":true}`, and `https://arrowsterr-web.fly.dev/api/setup-check` shows every setting as OK.
+Check `https://arrowsterr-web.fly.dev/api/health` answers `{"ok":true}`, and that the settings check shows every setting as OK. It needs `CRON_SECRET`, so strangers can't see which services the server uses:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://arrowsterr-web.fly.dev/api/setup-check
+```
 
 Until step 5, the Fly worker still calls Render, since `app.arrowsterr.com` points there. That's safe: the Fly worker and Render's worker can run side by side, and each job is taken by one of them only.
 

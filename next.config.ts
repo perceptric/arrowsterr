@@ -7,10 +7,20 @@ const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
   // Composio's SDK (Apps for Zippie) loads its own Node modules at runtime, so it isn't bundled.
   serverExternalPackages: ["@composio/core"],
+  poweredByHeader: false,
+  // Every page: browsers stay on https for a year, never guess a file's type, and send other sites only our domain.
   // No other site can show the app in a frame, so nobody can trick a click on Allow or Delete.
   // Shared reports (/r) stay embeddable.
   async headers() {
     return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
       {
         source: "/((?!r/).*)",
         headers: [

@@ -59,7 +59,8 @@
     "typescript": "^5"
   },
   "overrides": {
-    "glob": "^14.0.2"
+    "glob": "^14.0.2",
+    "parse5": "^8.1.1"
   },
   "engines": {
     "node": ">=22"

@@ -1,3 +1,4 @@
+import { clientIp } from "@/lib/authGuard";
 import { checkPassword, unlockCookie, unlockValue } from "@/lib/reportServer";
 import { adminClient } from "@/lib/serverAuth";
 
@@ -11,7 +12,7 @@ export async function POST(request: Request) {
   const password = String(body.password ?? "");
   if (!/^[a-f0-9]{48,64}$/.test(token) || !password) return Response.json({ error: "Enter the password." }, { status: 400 });
 
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const ip = clientIp(request) || "unknown";
   const key = `${token}:${ip}`;
   const t = tries.get(key);
   const now = Date.now();

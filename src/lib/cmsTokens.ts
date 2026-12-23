@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { needsRefresh, pickBlog, refreshed } from "./cmsOauth";
+import { openConfig, sealConfig } from "./cmsSecrets";
 
 // One-click sign-in for Shopify and HubSpot (docs/drafts-plan.md, phase 3). Each needs its app's keys on the server:
 // SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET (redirect <app>/api/cms/shopify/callback, scopes read_content,
@@ -84,16 +85,16 @@ export async function oauthSetup(kind: OauthKind, t: Tokens, shop = ""): Promise
  * saved config back and uses the first one's token.
  */
 export async function freshConfig(db: SupabaseClient, conn: { id: string; kind: string; config: unknown }): Promise<Record<string, string>> {
-  const c = (conn.config ?? {}) as Record<string, string>;
+  const c = openConfig(conn.config);
   if ((conn.kind !== "shopify" && conn.kind !== "hubspot") || !needsRefresh(c, Date.now())) return c;
   try {
     const next = refreshed(c, await refreshCall(conn.kind, c), Date.now());
-    const { error } = await db.from("cms_connections").update({ config: next }).eq("id", conn.id);
+    const { error } = await db.from("cms_connections").update({ config: sealConfig(next) }).eq("id", conn.id);
     if (error) throw new Error(error.message);
     return next;
   } catch (e) {
     const { data } = await db.from("cms_connections").select("config").eq("id", conn.id).maybeSingle();
-    const saved = (data?.config ?? {}) as Record<string, string>;
+    const saved = openConfig(data?.config);
     if (saved.refreshToken && saved.refreshToken !== c.refreshToken && !needsRefresh(saved, Date.now())) return saved;
     const name = conn.kind === "shopify" ? "Shopify" : "HubSpot";
     throw new Error(`${name} needs you to connect again: ${e instanceof Error ? e.message : String(e)}`);

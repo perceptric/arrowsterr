@@ -12,9 +12,11 @@ import {
   firstLookEmail,
   freeAlarmEmail,
   helpEmail,
+  lessonPrompt,
   newDeviceEmail,
   noBrandEmail,
   planEmail,
+  playbookEmail,
   promptsEmail,
   researchEmail,
   researchToolEmail,
@@ -32,6 +34,7 @@ import {
 } from "../src/lib/emails.ts";
 import type { Email } from "../src/lib/emailKit.ts";
 import * as J from "../src/lib/journeyEmails.ts";
+import { askUrl, LESSONS } from "../src/lib/playbookPlan.ts";
 import { reportEmail } from "../src/lib/reportEmail.ts";
 
 const app = "https://app.arrowsterr.com";
@@ -39,6 +42,8 @@ const footer: Footer = { name: "Alex Morgan", text: "You get the weekly summary 
 const tips: Footer = { name: "Alex Morgan", text: "You get getting-started tips because you made this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
 const sign = { name: "Sam Reed", role: "Founder, Arrowsterr" };
 const admin: Footer = { name: "Alex Morgan", text: "You get this because you're an admin of this workspace.", links: [{ label: "Billing", url: `${app}/settings/billing` }] };
+const playbook: Footer = { name: "Alex Morgan", text: "You get playbook lessons for this workspace.", links: [{ label: "Unsubscribe", url: `${app}/api/notifications/unsubscribe` }, { label: "Choose your emails", url: `${app}/settings/notifications` }] };
+const lessonSample = { brand: "Northwind", site: "northwind.com", competitor: "Fabrikam", topic: "review management software", sign };
 
 const samples: Record<string, Email | { subject: string; html: string; text: string }> = {
   weekly: weeklyEmail(
@@ -283,6 +288,11 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
       url: `${app}/prompts`,
     },
     tips,
+  ),
+
+  // Playbook lessons (src/lib/playbook.ts), in the order they go out.
+  ...Object.fromEntries(
+    LESSONS.map((lesson, i) => [`playbook-${i + 1}-${lesson}`, playbookEmail({ ...lessonSample, lesson, url: askUrl(app, "brand-id", lessonPrompt({ ...lessonSample, lesson })) }, playbook)]),
   ),
 };
 

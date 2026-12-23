@@ -1,5 +1,5 @@
 // Which moving picture each of Zippie's skills gets. Most are Hairline's own figures (@lucasmarkes/hairline); the
-// sheet, chain, flags, stamp, mark and Zippie ones are ours (src/lib/hairline). A new system skill needs a line here:
+// sheet, chain, flags, stamp, mark, Visitors and Zippie ones are ours (src/lib/hairline). A new system skill needs a line here:
 // tests/skillFigures.test.ts checks that each has one.
 
 import type { Skill } from "./skills/format";
@@ -9,9 +9,10 @@ export const STOCK = [
   "riffle", "terrain", "exploded", "phosphor", "slow", "turntable", "keyboard", "elevator", "phone", "laptop", "terminal", "cabinet", "branches", "vault", "lockers", "padlock", "patch",
   "dish", "router", "loupe", "sieve", "rail", "plug", "query", "drawer", "basket", "plot", "hub", "relay", "settle", "format", "rebuild", "stack",
 ] as const;
-/** Our own. The last sixteen are one page of text, each doing what its skill does. */
+/** Our own. The second line sets up Visitors; the last sixteen are one page of text, each doing what its skill does. */
 export const OWN = [
   "zippie", "mark", "chain", "flags", "stamp",
+  "site", "build", "tag", "mail", "visits",
   "write", "lead", "vary", "scan", "repeat", "reorder", "check", "plain", "edit", "ring", "trim", "index", "brief", "columns", "picture", "chart",
 ] as const;
 export type FigureName = (typeof STOCK)[number] | (typeof OWN)[number];

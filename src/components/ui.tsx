@@ -5,6 +5,7 @@ import { Component, useEffect, useMemo, useRef, useState } from "react";
 import { errorText, splitRef } from "@/lib/errors";
 import { BrandLogo } from "./BrandLogo";
 import { NavIcon } from "./NavIcon";
+import { Zippie } from "./Zippie";
 
 export const favicon = (domain: string) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
 export const guessDomain = (name: string) => `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}.com`;
@@ -290,7 +291,10 @@ export function Tabs<T extends string>({ value, options, onChange, label, classN
   );
 }
 
-/** Something is loading: a spinner and one short line of text. When done, a check mark takes the spinner's place. */
+/** How wide Zippie is on a loading screen, in pixels. */
+const ZIPPIE_LOADING = 52;
+
+/** Something is loading: Zippie spins above one short line of text. When done, a check mark takes his place. */
 export function Thinking({ text, children, done }: { text: string; children?: React.ReactNode; done?: boolean }) {
   return (
     <div className="aw-frame aw-think" role="status" aria-live="polite">
@@ -302,7 +306,7 @@ export function Thinking({ text, children, done }: { text: string; children?: Re
             </svg>
           </span>
         ) : (
-          <span className="aw-spin" />
+          <Zippie size={ZIPPIE_LOADING} mood="spinning" />
         )}
       </span>
       <span className="aw-h4">{text}</span>

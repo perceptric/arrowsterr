@@ -15,6 +15,7 @@ import {
   noBrandEmail,
   planEmail,
   newDeviceEmail,
+  playbookEmail,
   promptsEmail,
   researchEmail,
   securityNoticeEmail,
@@ -31,6 +32,7 @@ import {
   type Footer,
 } from "../src/lib/emails.ts";
 import { promptMoves } from "../src/lib/metrics.ts";
+import { LESSONS } from "../src/lib/playbookPlan.ts";
 
 const footer: Footer = { text: "You get the weekly summary for this workspace.", links: [{ label: "Unsubscribe", url: "https://app.arrowsterr.com/api/notifications/unsubscribe?u=1" }] };
 const url = "https://app.arrowsterr.com/prompts";
@@ -79,6 +81,8 @@ const all: Record<string, Email> = {
   rBacklinks: researchToolEmail({ tool: "backlinks", brand: "Acme", site: "acme.com", competitor: null, taskCost: 10, app: "https://app.arrowsterr.com" }, footer),
   rGap: researchToolEmail({ tool: "gap", brand: "Acme", site: "acme.com", competitor: { name: "Fabrikam", domain: "fabrikam.com" }, taskCost: 25, app: "https://app.arrowsterr.com" }, footer),
   winBack: winBackEmail({ brand: "Acme", since: new Date("2026-10-19T12:00:00Z"), before: 22.5, now: 15.8, byEngine: [{ engine: "ChatGPT", visibility: 19 }], top: [{ name: "Fabrikam", visibility: 57 }], url }, footer),
+  ...Object.fromEntries(LESSONS.map((lesson) => [`playbook-${lesson}`, playbookEmail({ lesson, brand: "Acme", site: "acme.com", competitor: "Fabrikam", topic: "crm software", url, sign: { name: "Sam", role: "Founder" } }, footer)])),
+  ...Object.fromEntries(LESSONS.map((lesson) => [`playbook-${lesson}-bare`, playbookEmail({ lesson, brand: "Acme", url }, footer)])),
 };
 
 test("every email has a subject, a preview line, a plain-text copy, a footer, the logo and no '·'", () => {

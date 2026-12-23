@@ -6,10 +6,24 @@ Here's what you'll find on this page: how a visit is counted, where the company 
 
 ## How it works
 
-1. **The tag.** The Arrowsterr tag (`/t/script.js`) now has a small beacon at the end (`src/lib/visitsScript.ts`). It does nothing until the tag carries the site's key in `data-site`. The setup checklist on the Visitors page makes the key and gives you the full tag, so analytics and Visitors share one line.
+1. **The tag.** The Arrowsterr tag (`/t/script.js`) now has a small beacon at the end (`src/lib/visitsScript.ts`). It does nothing until the tag carries the site's key in `data-site`. The setup on the Visitors page makes the key and gives you the full tag, so analytics and Visitors share one line.
 2. **A page view.** The beacon sends each page view, including a single-page app's moves, to `/api/visits/<key>` as a tiny text message. It also sends the time the page was in front when someone leaves it. The route answers with an empty 204 straight away and does the work afterwards, so the site never waits.
 3. **One row a day.** The server keeps one row per visitor per site per day in `site_visits` (`supabase/116_site_visits.sql`). A visitor is a one-way hash of their address, browser, site and day, so the same person on another day counts as someone new. No cookies, no device IDs and no stitching across days.
 4. **What doesn't count.** Bots, link previews, prefetches, Do Not Track and Global Privacy Control are dropped. A page only counts when it comes from the site's own domain or one of its subdomains. Each key is capped at 600 views a minute and each address at 60.
+
+## Setup
+
+Visitors opens on its setup until the tag is live. It's a setup page beside the sidebar (`Wizard`), laid out like Claritia's, and it asks one thing a step so nobody has to take in the whole job at once:
+
+1. **Website.** The site is read as you type, so its name and what it's built with show before you continue.
+2. **Site builder.** The one we found is already picked. You can pick another, and the steps later on follow it.
+3. **Who adds the tag.** You, or a developer.
+4. **The tag.** The line to copy with the steps for your builder, or a developer's email address to send it to.
+5. **Live check.** We look for the tag on your home page. Once it's found, the page listens for the first visit.
+
+Each step has its own moving picture, drawn with Hairline: the site's blocks rise, its pieces come together, the tag drops into the page (or slides out of an envelope for a developer), and visitors hop onto the site for the live check. Your brand sits on a card under it.
+
+Back on the first step leaves setup for the page underneath, which holds a button to open it again and the AI crawler report. Where you got to is kept in your browser, so you can close the page while a developer works on it and come back to the check. If we find the tag on the site in step 1, setup ends there.
 
 ## The company
 
@@ -66,12 +80,14 @@ A touch counts in full on its day and half as much every 14 days after, so an ac
 - `src/lib/visitorAccounts.ts`: visits, accounts, the score and the journey (pure).
 - `src/lib/visitsScript.ts`: the beacon added to `/t/script.js`.
 - `src/app/api/visits/[key]/route.ts`: what the beacon posts to.
-- `src/app/api/visitors/route.ts`: the page's data, the site key, the live tag check and the email to a developer.
-- `src/components/VisitorsPage.tsx`: the setup checklist, Accounts, Visits and the panels.
+- `src/app/api/visitors/route.ts`: the page's data, the site key, reading the site for setup, the live tag check and the email to a developer.
+- `src/lib/siteLook.ts`: a site's name and builder, from its home page (pure).
+- `src/components/VisitorsSetup.tsx`: the setup, one question a step.
+- `src/lib/hairline/figures/visits.ts`: its five moving pictures.
+- `src/components/VisitorsPage.tsx`: Accounts, Visits and the panels.
 - `src/components/VisitorsOverview.tsx`: the pictures on top.
 - `src/components/Flag.tsx` and `public/flags/`: a country as its flag. The pictures are from country-flag-icons under the MIT license (`public/flags/LICENSE`), and load from our own server, so they look the same on Windows, Mac and phones.
 - `public/avatars/notionists-1.svg` to `notionists-24.svg`: the drawn faces for people. These are drawings from the Notionists set by Zoish, shared under CC0 (free to use with no credit needed), and made with DiceBear. Each person who fills in a form gets one picked from their email (`avatarOf` in `src/lib/visitorAccounts.ts`), so the same person always has the same face. Nothing is fetched from another site, and the drawing says nothing about what the real person looks like.
-- `public/logos/{google,perplexity,claude}.svg`: source logos for the setup example, from Simple Icons, also CC0.
 - `tests/visitors.test.ts`: the rules above, MoltSets with a fake fetch, the server with a fake database, and the beacon in a fake page.
 
 ## Before it's live

@@ -117,7 +117,7 @@ Figures are small line drawings that move, built with [Hairline](https://github.
 - **One part draws them all.** Use `<Figure name="chain" />`. It loads when it's near the screen, and it stays still for people who asked for less motion.
 - **Our own figures** live in `src/lib/hairline/figures`, next to a copy of Hairline's core. Its README explains how to draw a new one.
 
-Figures appear on skill cards, a skill's page, the `/` menu, a running skill, empty screens, locked pieces, sign-in and Home. Charts, tables and forms go without them, because there people are reading.
+Figures appear on skill cards, a skill's page, the `/` menu, a running skill, empty screens, locked pieces, sign-in, Home and the picture side of a setup page. Charts, tables and forms go without them, because there people are reading.
 
 ## Motion
 
@@ -145,7 +145,7 @@ Use the component, and change it in place when it falls short. A second version 
 | `Wizard` | `aw-wiz` | A setup page. See below. |
 | `Figure`, `EmptyScreen`, `EmptyNote` | `aw-fig`, `aw-empty` | A figure, alone or over an empty screen's title and first step. |
 | `LockedNote`, `LockedShowcase`, `PlanTag` | `aw-locked`, `aw-show` | What a higher plan adds. The note sits where the piece would be, and the showcase on Billing lists them all. Which ones show comes from the plan limits (`src/lib/locked.ts`). |
-| `Thinking`, `SkeletonRows`, `ErrorNote` | `aw-think`, `aw-skel`, `aw-error` | Loading and errors. |
+| `Thinking`, `SkeletonRows`, `ErrorNote` | `aw-think`, `aw-skel`, `aw-error` | Loading and errors. Zippie spins while a page or box loads. Inside a button or a line of text, the small ring (`aw-spin`) stays, since he can't be read that small. |
 
 ### Setup pages
 
@@ -155,6 +155,7 @@ The app has no pop-ups. Everything it asks is a page of its own beside the rail 
 - **On the left:** one question in large type, a short line under it, the fields or choices, then the one filled button.
 - **On the right:** a mist panel with a picture of what's being made. On narrow windows it sits above the question.
 - **The pictures** (`WizardPictures.tsx`) show the person's own brand, with its logo, name and domain, and change as they type. Parts still to come are gray bars.
+- **A moving figure** can stand in for the drawn window when a step is easier to grasp as something happening, such as a tag dropping into a page. Use `FigurePicture`: it plays the figure on its own and keeps the person's brand on a card under it.
 - **Never** a stand-in company, made-up names or made-up numbers in a picture.
 - A title may be a question ("Where should it go?"), and it stays the same while someone types.
 

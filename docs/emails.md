@@ -24,6 +24,7 @@ What each email says lives in `src/lib/emails.ts` (pure builders) and `src/lib/r
 | Content Plan ready or failed | `worker/handlers.ts` `plan` | The person who started it |
 | Trial ending, tasks at 80% | `nudges.ts` | Admins |
 | Getting started (11 emails, below) | `nurture.ts`, run from `nudges.ts` | The person who made the workspace, if they kept tips on |
+| Playbook lessons (8 emails, below). Off for now | `playbook.ts`, run from `nudges.ts` | Every member who kept playbook lessons on |
 | Scheduled report | `scheduleServer.ts` | The schedule's list |
 | Free tools paused | `freeTools.ts` | `FREE_ALERT_EMAIL` |
 | After the trial, the paying run, growing (below) | `nurture.ts` `pickJourney` | The person who made the workspace, if they kept tips on |
@@ -143,6 +144,38 @@ When no getting-started step is due, `nurture.ts` asks `pickJourney` (pure, in `
 `src/lib/billingEmails.ts` runs from the Stripe webhook and emails admins: card failed (once an invoice, with the amount and the retry date), before you go (when a cancel date is set) and welcome back (a read-only workspace that pays again). Turn off Stripe's own failed-payment emails, so nobody gets two.
 
 Turn on: run `supabase/112_email_journey.sql`. It adds the Milestones, Monthly recap and What's new switches to Settings, then Notifications, and the `skill_uses` table that tells the paying run whether a skill was used.
+
+## Playbook
+
+**These are off.** Nothing sends, and Settings doesn't show them, until `PLAYBOOK_ON` in `src/lib/playbookPlan.ts` is `true`.
+
+Once they're on, every workspace gets two short lessons a week after its first week. Each one teaches one idea and ends with a question for Zippie. The **Ask Zippie** button opens `/home?brand=ID&ask=QUESTION` with the question typed in, and the person sends it themselves. That way a link never uses anyone's tasks on its own.
+
+Which lesson goes out when is in `src/lib/playbookPlan.ts` (pure, tested in `tests/playbook.test.ts`). The words are `playbookEmail` in `src/lib/emails.ts`. `src/lib/playbook.ts` loads the data and sends.
+
+| # | Lesson | Subject | The question asks for |
+|---|---|---|---|
+| 1 | buyers | What buyers ask AI before they know [brand] | Weak prompts, and 10 better ones |
+| 2 | competitors | Find the AI answers that skip [brand] | The top 5 competitors, and the prompts where they show up alone |
+| 3 | sources | Where AI gets its facts about [brand] | The most cited sources, and a pitch for the ones that leave the brand out |
+| 4 | crawlers | Can AI read [site]? | AI crawler visits and robots.txt blocks. Skipped without a website |
+| 5 | engines | ChatGPT may know [brand]. Does Perplexity? | The AI that names the brand least, and its sources |
+| 6 | facts | Does AI have its facts right about [brand]? | Missing or wrong brand facts, and the page to update |
+| 7 | pages | How to write a page AI wants to quote | 5 prompts where competitors win, and a page for each |
+| 8 | monday | A 5-minute check for Monday mornings | Prompts won and lost this week |
+
+Lessons use the brand's own name, website, first topic and first competitor from its profile, and read fine without them.
+
+Rules: Tuesday and Thursday, 9:00 to 18:00 in the workspace's time zone, once the workspace is 7 days old and its first brand has AI answers. A lesson never goes out within 20 hours of any other email in `email_log`, and a getting-started or feature email waits 20 hours after a lesson. Read-only workspaces and partner brands get none. Each send is logged in `email_log` as `playbook:<lesson>`.
+
+Before you turn them on, keep two things in mind:
+
+- Every workspace older than 7 days gets the first lesson on the next Tuesday or Thursday, so existing customers hear from you right away.
+- Paying workspaces already get about one feature email a week from `nurture.ts`. With the lessons, that can reach three a week for their first months.
+
+To turn them on, set `PLAYBOOK_ON` to `true`, update its test in `tests/playbook.test.ts` and deploy. The app has already run `supabase/117_playbook.sql`, which adds the choice people use to unsubscribe. `NURTURE_SIGN_NAME` and `NURTURE_SIGN_ROLE` sign the lessons too.
+
+To add a lesson, add its id to `LESSONS` in `playbookPlan.ts` and its words to `lessonCopy` in `emails.ts`. Workspaces that finished the run get the new one next.
 
 ## Previews
 

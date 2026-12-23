@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { openConfig, sealConfig } from "./cmsSecrets";
 
 // The page a CMS sign-in window lands on (Webflow, Shopify, HubSpot): it tells the connect wizard how it went and
 // closes. Opened on its own (no wizard behind it), it goes back to Settings › Publishing sites.
@@ -32,7 +33,14 @@ export async function mayConnect(db: SupabaseClient, s: { workspaceId: string; u
 /** Save a signed-in site. Signing in again to the same store or blog refreshes that site instead of adding another. */
 export async function saveSite(db: SupabaseClient, s: { workspaceId: string; brandId: string }, kind: string, name: string, config: Record<string, string>, same: (old: Record<string, string>) => boolean) {
   const { data } = await db.from("cms_connections").select("id, config").eq("workspace_id", s.workspaceId).eq("brand_id", s.brandId).eq("kind", kind);
-  const old = (data ?? []).find((c) => same((c.config ?? {}) as Record<string, string>));
-  const res = old ? await db.from("cms_connections").update({ name, config }).eq("id", old.id) : await db.from("cms_connections").insert({ workspace_id: s.workspaceId, brand_id: s.brandId, kind, name, config });
+  const old = (data ?? []).find((c) => {
+    try {
+      return same(openConfig(c.config));
+    } catch {
+      return false; // Keys that can't be read anymore must not stop someone from connecting again.
+    }
+  });
+  const sealed = sealConfig(config);
+  const res = old ? await db.from("cms_connections").update({ name, config: sealed }).eq("id", old.id) : await db.from("cms_connections").insert({ workspace_id: s.workspaceId, brand_id: s.brandId, kind, name, config: sealed });
   if (res.error) throw new Error(res.error.message);
 }
