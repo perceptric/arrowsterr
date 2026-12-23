@@ -8,6 +8,7 @@ import { parseHTML } from "linkedom";
 import { AVATARS, avatarOf, buildAccounts, criteriaOf, relatedVisits, scoreOf, stageOf, storyOf, VISIT_CAP, visitCountries, visitDays, visitSources, visitsFrom, type Touch, type Visit } from "../src/lib/visitorAccounts.ts";
 import { cleanDomain, cleanPath, hasTag, isBot, isCompanyDomain, Limiter, publicIp, sourceOf, trackerTag } from "../src/lib/visits.ts";
 import { VISITS } from "../src/lib/visitsScript.ts";
+import { builderOf, siteLook } from "../src/lib/siteLook.ts";
 
 register(new URL("./fixtures/loader/hooks.mjs", import.meta.url));
 const server = await import("../src/lib/visitsServer.ts");
@@ -15,6 +16,35 @@ const server = await import("../src/lib/visitsServer.ts");
 const KEY = "0123456789abcdef0123456789abcdef";
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const DAY = 86_400_000;
+
+// ─────────────── the site, for setup ───────────────
+
+test("setup names the builder only from signs in the page it serves", () => {
+  assert.equal(builderOf(`<html data-wf-page="64f" data-wf-site="64e">`), "webflow");
+  assert.equal(builderOf(`<script src="https://cdn.shopify.com/s/files/1/theme.js"></script><img src="/wp-content/themes/old/a.png">`), "shopify");
+  assert.equal(builderOf(`<meta name="generator" content="Framer 2f1">`), "framer");
+  assert.equal(builderOf(`<link href="https://static.parastorage.com/a.css">`), "wix");
+  assert.equal(builderOf(`<!-- This is Squarespace. -->`), "squarespace");
+  assert.equal(builderOf(`<link rel="stylesheet" href="/wp-content/themes/acme/style.css">`), "wordpress");
+  assert.equal(builderOf(`<meta content="Wix.com Website Builder" name="generator">`), "wix");
+  // Framer's own site shows Shopify files; the maker it names wins.
+  assert.equal(builderOf(`<meta name="generator" content="Framer 2f1"><script src="https://cdn.shopify.com/a.js"></script>`), "framer");
+  assert.equal(builderOf(`<img src="https://cdn.shopify.com/logo.png">`), null);
+  // A page that only writes about a builder isn't built with it.
+  assert.equal(builderOf(`<p>Works with WordPress, Shopify, Webflow, Framer and Wix.</p>`), null);
+  // Tag Manager is the way in when the builder is unknown, and never beats a known one.
+  const gtm = `<script src="https://www.googletagmanager.com/gtm.js?id=GTM-ABCD123"></script>`;
+  assert.equal(builderOf(gtm), "gtm");
+  assert.equal(builderOf(`<html data-wf-site="64e">${gtm}`), "webflow");
+});
+
+test("setup reads the site's name, and leaves it out when the title is a sentence", () => {
+  const at = "https://acme.com/";
+  assert.equal(siteLook(`<head><title>Home</title><meta property="og:site_name" content="Acme"></head>`, at).name, "Acme");
+  assert.equal(siteLook(`<head><title>Acme | Invoices for small teams</title></head>`, at).name, "Acme");
+  assert.equal(siteLook(`<head><title>The invoicing tool that small teams everywhere love to use</title></head>`, at).name, "");
+  assert.deepEqual(siteLook("", at), { name: "", builder: null });
+});
 
 // ─────────────── what counts ───────────────
 

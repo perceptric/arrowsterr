@@ -63,11 +63,11 @@ export function snippetFor(origin: string, websiteId: string, domain: string, si
   return trackerTag(origin, { websiteId, domain, siteKey });
 }
 
-export function Copy({ text, label = "Copy code" }: { text: string; label?: string }) {
+export function Copy({ text, label = "Copy code", variant = "primary" }: { text: string; label?: string; variant?: "primary" | "secondary" }) {
   const [done, setDone] = useState(false);
   return (
     <Button
-      variant="primary" size="sm"
+      variant={variant} size="sm"
       onClick={() =>
         navigator.clipboard.writeText(text).then(() => {
           setDone(true);
