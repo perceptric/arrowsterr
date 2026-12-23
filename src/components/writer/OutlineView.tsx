@@ -152,7 +152,7 @@ export function OutlineView({
           </button>
         ) : null}
         {b ? null : <span className="min-w-0 text-read font-medium text-ink [overflow-wrap:anywhere]">{head}</span>}
-        {row ? <StateTag status={row.status} /> : null}
+        {row && frame === "page" ? <StateTag status={row.status} /> : null}
       </span>
       <span className="flex items-center gap-3">
         {b ? (
