@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { asPlanItem, type Activity, type PlanItem } from "./contentPlan";
 import { CAL_COLS, type CalendarItem } from "./db";
+import type { DraftParts } from "./planView";
 
 const PLAN_COLS =
   "task_status, assignee_id, assigned_zippie, reviewer_id, start_date, priority, labels, waits_on, rank, blocked_note, approved_at, approved_by, rev, task_at, cover, published_at, extra";
@@ -34,6 +35,41 @@ export async function listPlanClusters(sb: SupabaseClient, siteId: string): Prom
   const old = await sb.from("content_clusters").select("id, name, pillar").eq("site_id", siteId).is("archived_at", null).order("position");
   if (old.error) return [];
   return ((old.data ?? []) as Pick<PlanCluster, "id" | "name" | "pillar">[]).map((c) => ({ ...c, owner_id: null, launch_on: null, brief: null }));
+}
+
+/** Each piece's featured image, by piece id, without the articles themselves. */
+export async function listCovers(sb: SupabaseClient, siteId: string): Promise<Map<string, string>> {
+  const res = await sb.from("docs").select("calendar_item_id, image:meta->>image").eq("site_id", siteId).not("calendar_item_id", "is", null).not("meta->>image", "is", null);
+  fail(res.error);
+  const rows = (res.data ?? []) as unknown as { calendar_item_id: string; image: string }[];
+  return new Map(rows.filter((r) => r.image).map((r) => [r.calendar_item_id, r.image]));
+}
+
+/** The most H2s an outline can hold (MAX_H2S in writerBrief.ts), so a read can name each one. */
+const OUTLINE_PARTS = 30;
+/** Every article opens with an intro, which the outline doesn't list. */
+const INTRO = 1;
+const eachPart = (column: (i: number) => string, count: number) => Array.from({ length: count }, (_, i) => column(i)).join(", ");
+const filled = (row: Record<string, unknown>, prefix: string, count: number) => Array.from({ length: count }, (_, i) => row[`${prefix}${i}`]).filter((x) => x !== null && x !== undefined).length;
+
+/** How far each unfinished draft on the site is, by piece id. It reads section keys and headings, never the text. */
+export async function listParts(sb: SupabaseClient, siteId: string): Promise<Map<string, DraftParts>> {
+  const sections = OUTLINE_PARTS + INTRO + 1; // the FAQ comes last
+  const drafts = await sb
+    .from("writer_drafts")
+    .select(`item_id, brief_id, ${eachPart((i) => `s${i}:sections->${i}->>key`, sections)}`)
+    .eq("site_id", siteId)
+    .neq("status", "ready");
+  fail(drafts.error);
+  const rows = (drafts.data ?? []) as unknown as ({ item_id: string; brief_id: string } & Record<string, unknown>)[];
+  if (!rows.length) return new Map();
+  const briefs = await sb
+    .from("writer_briefs")
+    .select(`id, faq:brief->faqs->0->>question, ${eachPart((i) => `h${i}:brief->outline->${i}->>h2`, OUTLINE_PARTS)}`)
+    .in("id", rows.map((r) => r.brief_id));
+  fail(briefs.error);
+  const totals = new Map(((briefs.data ?? []) as unknown as ({ id: string; faq: string | null } & Record<string, unknown>)[]).map((b) => [b.id, INTRO + filled(b, "h", OUTLINE_PARTS) + Number(b.faq !== null)]));
+  return new Map(rows.map((r) => [r.item_id, { total: totals.get(r.brief_id) ?? 0, done: filled(r, "s", sections) }]));
 }
 
 export type PieceChange = Partial<

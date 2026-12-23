@@ -44,3 +44,11 @@ export function rankBetween(a: string | null, b: string | null): string {
   if (a !== null && b !== null && a >= b) throw new Error(`rank: "${a}" is not before "${b}"`);
   return mid(a ?? "", b);
 }
+
+/** `count` ranks in order, all before `first` (null: an empty board), for cards added together at the top. */
+export function ranksBefore(first: string | null, count: number): string[] {
+  // The stem is below `first` in one of its digits, so anything added to it stays below too. The last "1" is so no key ends in "0".
+  const stem = rankBetween(null, first);
+  const width = String(count).length;
+  return Array.from({ length: count }, (_, i) => `${stem}${String(i).padStart(width, "0")}1`);
+}

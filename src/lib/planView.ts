@@ -1,13 +1,17 @@
 // What the Content plan's Board, List and Calendar show (docs/content-plan-rebuild.md, section 2): columns, groups,
 // sorting, calendar days and auto dates. Pure.
 
-import { addDays, byDue, byRank, type PlanItem } from "./contentPlan.ts";
+import { addDays, byDue, byRank, daysBetween, shortDate, type PlanItem } from "./contentPlan.ts";
 import { attention, nextAction, PIECE_STATUSES, pieceStatus, type PieceAction, type PieceStatus } from "./piece.ts";
 import { slots } from "./research.ts";
 import type { WriteState } from "./writeFlow.ts";
 
-/** A piece with everything a card or a row draws: its shown status, why it needs attention and its next step. */
-export type PlanPiece = PlanItem & { shown: PieceStatus; needs: string | null; next: PieceAction | null; write: WriteState; image: string | null };
+/** How far a draft is: the sections it will have, and how many are written. */
+export type DraftParts = { total: number; done: number };
+
+/** A piece with everything a card or a row draws: its shown status, why it needs attention, its next step and, while
+ *  Zippie writes it, how far the draft is. */
+export type PlanPiece = PlanItem & { shown: PieceStatus; needs: string | null; next: PieceAction | null; write: WriteState; image: string | null; parts: DraftParts | null };
 
 export type ListSort = "rank" | "volume" | "due";
 
@@ -21,6 +25,8 @@ const MONTH_PREFIX = 8; // "2027-01-"
 const PAST_A_MONTH = 31;
 /** A missing volume sorts below a volume of 0. */
 const NO_VOLUME = -1;
+/** A date this close to today reads right without its year. */
+const NEAR_DAYS = 180;
 /** Pages closest to a sale get the first dates. */
 const STAGE_ORDER: PlanItem["stage"][] = ["bofu", "mofu", "tofu"];
 /** The volume at which each level above 1 starts. */
@@ -30,14 +36,41 @@ const MEDIUM_KD = 30;
 const HARD_KD = 50;
 const VERY_HARD_KD = 70;
 
-export const asPiece = (i: PlanItem, w: WriteState, image: string | null): PlanPiece => ({
+export const asPiece = (i: PlanItem, w: WriteState, image: string | null, parts: DraftParts | null = null): PlanPiece => ({
   ...i,
   shown: pieceStatus(i, w),
   needs: attention(i, w),
   next: nextAction(i, w),
   write: w,
   image,
+  parts,
 });
+
+/** The plan after a poll. A piece being saved, or saved after the poll read it, keeps the copy on screen. */
+export function mergePoll(fresh: PlanItem[], mine: PlanItem[], saving: Set<string>): PlanItem[] {
+  const shown = new Map(mine.map((p) => [p.id, p]));
+  return fresh.map((f) => {
+    const own = shown.get(f.id);
+    return own && (saving.has(f.id) || own.rev > f.rev) ? own : f;
+  });
+}
+
+// Any run of spaces, so "CRM  Tools" and "crm tools" compare the same: matches "  "; rejects "a". https://regex101.com/?regex=%5Cs%2B&testString=CRM%20%20Tools
+const SPACES = /\s+/g;
+
+/** The keywords in a box of text, one a line, without blanks or repeats. */
+export function keywordLines(text: string): string[] {
+  const words = text.split("\n").map((line) => line.replace(SPACES, " ").trim()).filter(Boolean);
+  const first = new Map<string, string>();
+  for (const word of words) if (!first.has(word.toLowerCase())) first.set(word.toLowerCase(), word);
+  return [...first.values()];
+}
+
+/** "Jan 5", with the year only when the day is far enough from today to be read as the wrong one. */
+export function dayLabel(day: string, today: string): string {
+  const near = Math.abs(daysBetween(today, day)) <= NEAR_DAYS;
+  return shortDate(day, near ? day : today);
+}
 
 export function matches(p: PlanPiece, f: { q: string; cluster: string }, clusterName: (id: string | null) => string): boolean {
   if (f.cluster && p.cluster_id !== f.cluster) return false;
