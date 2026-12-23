@@ -1,14 +1,14 @@
 // What the Content plan's Board, List and Calendar show (docs/content-plan-rebuild.md, section 2): columns, groups,
 // sorting, calendar days and auto dates. Pure.
 
-import { addDays, byDue, byRank, daysBetween, shortDate, type PlanItem } from "./contentPlan.ts";
-import { attention, nextAction, PIECE_STATUSES, pieceStatus, type PieceAction, type PieceStatus } from "./piece.ts";
+import { addDays, byRank, daysBetween, isoDay, shortDate, type PlanItem } from "./contentPlan.ts";
+import { attention, NEEDS_ATTENTION, nextAction, PIECE_STATUSES, pieceStatus, type PieceAction, type PieceStatus } from "./piece.ts";
 import { slots } from "./research.ts";
 import type { WriteState } from "./writeFlow.ts";
 
-/** How far a draft is: the sections it will have, and how many are written. */
 /** The most H2s an outline can hold: MAX_H2S in writerBrief.ts, which is too big to load in the browser for a number. */
 export const OUTLINE_PARTS = 30;
+/** How far a draft is: the sections it will have, and how many are written. */
 export type DraftParts = { total: number; done: number };
 
 /** A piece with everything a card or a row draws: its shown status, why it needs attention, its next step and, while
@@ -98,18 +98,32 @@ export function boardColumns(pieces: PlanPiece[]): { status: PieceStatus; pieces
 
 const byVolume = (a: PlanPiece, b: PlanPiece) => (b.volume ?? NO_VOLUME) - (a.volume ?? NO_VOLUME);
 
-const SORTS: Record<ListSort, (a: PlanPiece, b: PlanPiece) => number> = {
-  rank: byRank,
-  volume: (a, b) => byVolume(a, b) || byRank(a, b),
-  due: byDue,
-};
+/** The day a piece shows: when it went live, or else when it's due. */
+export const shownDay = (p: PlanPiece) => (p.shown === "published" && p.published_at ? isoDay(new Date(p.published_at)) : p.due_date);
+
+/** The first way each heading sorts: the most searched first, the soonest first. */
+export const sortsDown = (sort: ListSort) => sort === "volume";
+
+/** Pieces with no value go last both ways, and equal ones stay in board order. */
+function listOrder(sort: ListSort, desc: boolean): (a: PlanPiece, b: PlanPiece) => number {
+  if (sort === "rank") return byRank;
+  const value = sort === "volume" ? (p: PlanPiece) => p.volume : shownDay;
+  return (a, b) => {
+    const [x, y] = [value(a), value(b)];
+    if (x === y) return byRank(a, b);
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return x < y === desc ? 1 : -1;
+  };
+}
 
 /** The list's groups: clusters in the order given, then pieces in none of them. Empty groups are left out. */
-export function listGroups(pieces: PlanPiece[], clusters: { id: string; name: string }[], sort: ListSort): { id: string; name: string; pieces: PlanPiece[] }[] {
+export function listGroups(pieces: PlanPiece[], clusters: { id: string; name: string }[], sort: ListSort, desc = sortsDown(sort)): { id: string; name: string; pieces: PlanPiece[] }[] {
+  const order = listOrder(sort, desc);
   const known = new Set(clusters.map((c) => c.id));
   const groupOf = (p: PlanPiece) => (p.cluster_id && known.has(p.cluster_id) ? p.cluster_id : NO_CLUSTER_GROUP.id);
   return [...clusters, NO_CLUSTER_GROUP]
-    .map(({ id, name }) => ({ id, name, pieces: pieces.filter((p) => groupOf(p) === id).sort(SORTS[sort]) }))
+    .map(({ id, name }) => ({ id, name, pieces: pieces.filter((p) => groupOf(p) === id).sort(order) }))
     .filter((g) => g.pieces.length > 0);
 }
 
@@ -117,6 +131,54 @@ export function listGroups(pieces: PlanPiece[], clusters: { id: string; name: st
 export function clusterShare(pieces: PlanPiece[], id: string): { live: number; all: number } {
   const own = pieces.filter((p) => p.cluster_id === id);
   return { live: own.filter((p) => p.shown === "published").length, all: own.length };
+}
+
+/** Why bulk Write leaves a piece out, in the order the reasons are told. */
+const LEFT_OUT = ["already written", "being written", "with a teammate", "with an outline to review", "needing attention"] as const;
+
+function leftOut(p: PlanPiece): (typeof LEFT_OUT)[number] | null {
+  if (!p.assignee_id && (p.next?.id === "write" || p.next?.id === "retry")) return null;
+  if (p.shown === "published" || p.shown === "ready") return "already written";
+  if (p.write.kind === "busy") return "being written";
+  if (p.assignee_id) return "with a teammate";
+  return p.next?.id === "outline" ? "with an outline to review" : "needing attention";
+}
+
+/** The ticked pieces the writer can start, how many it can't, and why: "1 being written, 2 with a teammate". */
+export function bulkWrite(ticked: PlanPiece[]): { start: PlanPiece[]; left: number; why: string } {
+  const reasons = ticked.map(leftOut);
+  const counts = LEFT_OUT.map((why) => ({ why, n: reasons.filter((r) => r === why).length })).filter((c) => c.n);
+  return {
+    start: ticked.filter((_, i) => reasons[i] === null),
+    left: counts.reduce((sum, c) => sum + c.n, 0),
+    // One reason covers them all, so its count would only repeat `left`.
+    why: counts.length === 1 ? counts[0].why : counts.map((c) => `${c.n} ${c.why}`).join(", "),
+  };
+}
+
+const CSV_HEAD = ["keyword", "cluster", "job", "stage", "theme", "volume", "difficulty", "status", "due date", "owner", "page url", "now ranks", "also covers"];
+
+/** The plan as a table for a CSV file, with the status each piece shows. */
+export function planCsv(pieces: PlanPiece[], name: { cluster(id: string | null): string; owner(p: PlanPiece): string }): { head: string[]; rows: (string | number | null)[][] } {
+  const status = (p: PlanPiece) => (p.needs === null ? PIECE_STATUSES.find((s) => s.id === p.shown)!.label : NEEDS_ATTENTION);
+  return {
+    head: CSV_HEAD,
+    rows: pieces.map((p) => [
+      p.keyword,
+      name.cluster(p.cluster_id ?? null),
+      p.action,
+      p.stage,
+      p.theme,
+      p.volume,
+      p.difficulty,
+      status(p),
+      p.due_date,
+      name.owner(p),
+      p.url ?? p.current_url,
+      p.current_rank,
+      p.secondary.join("; "),
+    ]),
+  };
 }
 
 const mondayOf = (day: string) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + WEEK_DAYS - 1) % WEEK_DAYS));

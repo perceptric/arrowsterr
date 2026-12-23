@@ -1229,6 +1229,24 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-plan-sections i.is-stopped { background: var(--neg); }
 .aw-plan-mark { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .aw-plan-mark__line { stroke: var(--panel); }
+/* The List: one table, a group of rows for each cluster. */
+.aw-plan-list { --row: 48px; --row-y: 0px; width: 100%; }
+.aw-plan-list__col { border-bottom: 0; }
+.aw-plan-list__group { height: 54px; padding-top: 12px; border-bottom: 0; }
+.aw-plan-list__name { overflow: hidden; height: 24px; padding: 0 8px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--tone) 12%, var(--panel)); font-size: 12px; line-height: 24px; font-weight: var(--w-mid); color: color-mix(in srgb, var(--tone) 55%, var(--ink)); white-space: nowrap; text-overflow: ellipsis; }
+button.aw-plan-list__name:hover { background: color-mix(in srgb, var(--tone) 22%, var(--panel)); }
+.aw-plan-list__row { cursor: pointer; }
+.aw-plan-list__row:last-child > * { border-bottom: 1px solid var(--line-light); }
+.aw-plan-list__piece { height: 48px; border-color: var(--line-light); white-space: normal; }
+.aw-plan-list__row:hover .aw-plan-list__piece { background: var(--canvas); }
+.aw-plan-list__title { display: -webkit-box; overflow: hidden; font-size: 13px; line-height: 18px; font-weight: var(--w-mid); color: var(--ink); text-align: left; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* A row's tick shows once it's pointed at, or once anything is ticked. */
+.aw-plan-list__pick { display: flex; align-items: center; justify-content: center; width: 32px; height: 40px; }
+.aw-plan-list__pick--row { opacity: 0; transition: opacity var(--t-fast) var(--ease-ui); }
+.aw-plan-list.has-ticks .aw-plan-list__pick--row, .aw-plan-list__row:hover .aw-plan-list__pick--row, .aw-plan-list__group:hover .aw-plan-list__pick--row, .aw-plan-list__pick--row:focus-within { opacity: 1; }
+@media (hover: none) { .aw-plan-list__pick--row { opacity: 1; } }
+/* What to do with the ticked rows. It floats above Zippie's chat box. */
+.aw-plan-bulk { position: sticky; bottom: calc(var(--zp-dock, 0px) + 12px); z-index: 14; display: flex; align-items: center; align-self: center; gap: 8px; padding: 6px 8px 6px 16px; border-radius: var(--r-pill); background: var(--panel); box-shadow: var(--sh-pop); color: var(--ink); animation: aw-pop-in var(--t-fast) var(--ease-out) both; }
 .aw-plan-add { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); }
 .aw-plan-table__group th { height: auto; padding: 0; }
 .aw-plan-table__group button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 16px 16px 8px; font-size: 13px; font-weight: var(--w-strong); color: var(--ink); }
@@ -1285,6 +1303,7 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-tone--3 { --tone: var(--data-6); }
 .aw-tone--4 { --tone: var(--data-3); }
 .aw-tone--5 { --tone: var(--data-5); }
+.aw-cover--row { width: 34px; height: 32px; border-radius: var(--r-sm); }
 .aw-cover--thumb { width: 56px; height: 52px; border-radius: var(--r-md); }
 .aw-cover--card { width: 100%; height: 108px; }
 .aw-cover--page { width: 100%; height: 190px; border-radius: var(--r-lg); }

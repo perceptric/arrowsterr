@@ -5,11 +5,11 @@
 import { Fragment, useState } from "react";
 import { isoDay, rankAt } from "@/lib/contentPlan";
 import { canMove, PIECE_STATUSES, writerStopped, type PieceStatus } from "@/lib/piece";
-import { BOARD_PAGE, boardColumns, type PlanPiece } from "@/lib/planView";
+import { BOARD_PAGE, boardColumns, shownDay, type PlanPiece } from "@/lib/planView";
 import { Button, Spark } from "../ui";
 import { AddPiece } from "./AddPiece";
 import { Cover } from "./Cover";
-import { Due, OwnerMark, PlanIcon, Sections, StatusPill, StatusWord, Volume, type People } from "./parts";
+import { Due, NextStep, OwnerMark, PlanIcon, Sections, StatusPill, StatusWord, Volume, type People } from "./parts";
 import type { PlanData } from "./usePlanData";
 
 const HALF = 2;
@@ -170,8 +170,7 @@ function Card({
   // A planned piece keeps its next step out of sight until it's pointed at, unless it needs attention.
   const waits = small && p.needs === null;
   const live = p.shown === "published";
-  // A live piece shows the day it went out.
-  const date = live && p.published_at ? isoDay(new Date(p.published_at)) : p.due_date;
+  const date = shownDay(p);
   const numbers = (
     <>
       <Volume value={p.volume} />
@@ -179,9 +178,7 @@ function Card({
     </>
   );
   const action = p.next ? (
-    <Button size="sm" className={`aw-plan-card__act ${p.needs === null ? "" : "text-neg"}`} title={p.needs ?? undefined} aria-label={`${p.next.label}: ${p.keyword}`} onClick={onAct}>
-      {p.next.label}
-    </Button>
+    <NextStep piece={p} className="aw-plan-card__act" onAct={onAct} />
   ) : p.needs === null ? null : (
     <StatusPill piece={p} />
   );

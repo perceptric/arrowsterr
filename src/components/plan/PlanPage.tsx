@@ -2,30 +2,42 @@
 
 // The Content plan (docs/content-plan-rebuild.md): everything a brand plans, writes and publishes, on one page. The
 // title, search and Add piece sit on top, then the screens and the clusters, each a ring that fills as its pieces go live.
+// A cluster's page takes the plan's place, with the cluster in the address.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { clusterTone } from "@/lib/covers";
 import type { PlanCluster } from "@/lib/contentPlanDb";
 import type { Site } from "@/lib/db";
-import { clusterShare, matches, type PlanPiece } from "@/lib/planView";
+import { clusterShare, listGroups, matches, planCsv, type PlanPiece } from "@/lib/planView";
+import { setUrl, urlParams } from "@/lib/researchUrl";
 import type { RunAuth } from "@/lib/runner";
 import { useStash } from "@/lib/stash";
 import { currentSupabase } from "@/lib/supa";
 import type { View } from "@/lib/view";
 import { EmptyNote, EmptyScreen } from "../Figure";
-import { Dropdown } from "../Pickers";
+import { Dropdown, Pop, useAnchoredPop } from "../Pickers";
 import type { Refresh } from "../research/EditorialCalendar";
-import type { WriterAccess } from "../research/shared";
-import { Button, ErrorNote, Seg, Thinking } from "../ui";
+import { downloadCsv, type WriterAccess } from "../research/shared";
+import { Button, ErrorNote, IconButton, Seg, Thinking } from "../ui";
 import { useBrandSite } from "../writer/parts";
-import { OPEN_TASK_EVENT, TASK_PARAM } from "./ContentPlanPage";
-import { PlanIcon, type PlanIconName } from "./parts";
+import { ClusterPage } from "./ClusterPage";
+import { OPEN_TASK_EVENT, planViewKey, TASK_PARAM } from "./ContentPlanPage";
+import { PlanIcon, Ring, type PlanIconName } from "./parts";
 import { PlanBoard } from "./PlanBoard";
+import { PlanList } from "./PlanList";
 import { openPiece, PlanNotReady, usePlanData } from "./usePlanData";
 
 export type PlanScreen = "board" | "list" | "calendar";
 /** The screens there are so far, in order. */
-const SCREENS: { id: PlanScreen; label: string; icon: PlanIconName }[] = [{ id: "board", label: "Board", icon: "board" }];
+const SCREENS: { id: PlanScreen; label: string; icon: PlanIconName }[] = [
+  { id: "board", label: "Board", icon: "board" },
+  { id: "list", label: "List", icon: "list" },
+];
+/** The tabs of the old pages save their own names under the same key. One with no screen here opens the Board. */
+const screenOf = (saved: string): PlanScreen => SCREENS.find((s) => s.id === (saved === "table" ? "list" : saved))?.id ?? "board";
+
+/** The address part, and the mark on its history entry, for an open cluster: /content-plan?cluster=<id>. */
+const CLUSTER_PARAM = "cluster";
 
 /** How many clusters show as rings before the rest go in a menu. */
 const RINGS = 6;
@@ -73,18 +85,41 @@ function usePieceLinks() {
   }, [follow]);
 }
 
+/** The open cluster's id, or "". The browser's Back closes it. */
+function useOpenCluster() {
+  const [id, setId] = useState(() => urlParams().get(CLUSTER_PARAM) ?? "");
+  useEffect(() => {
+    const follow = () => setId(urlParams().get(CLUSTER_PARAM) ?? "");
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
+  const open = (next: string) => {
+    setUrl({ [CLUSTER_PARAM]: next }, true, CLUSTER_PARAM);
+    setId(next);
+  };
+  const close = () => {
+    if (window.history.state?.aw === CLUSTER_PARAM) return window.history.back();
+    // Opened from a link, so the page before it isn't the plan.
+    setUrl({}, false);
+    setId("");
+  };
+  return { id, open, close };
+}
+
 function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typeof currentSupabase>; auth: RunAuth; site: Site; brandId: string; canEdit: boolean; writer?: WriterAccess }) {
   const data = usePlanData({ sb, auth, site, brandId, canEdit, writer });
-  const [lastScreen, setScreen] = useStash<PlanScreen>(`plan:${brandId}:screen`, "board");
+  const [lastScreen, setScreen] = useStash<string>(planViewKey(brandId), "board");
   const [filter, setFilter] = useStash(`plan:${brandId}:find`, { q: "", cluster: "" });
   const [adding, setAdding] = useState(false);
+  const openCluster = useOpenCluster();
+  const [seenCluster, setSeenCluster] = useState("");
 
   if (!data.pieces) return data.error ? <ErrorNote error={data.error} onRetry={data.reload} /> : <Thinking text="Opening the content plan" />;
 
   const waiting = data.error instanceof PlanNotReady;
   const editable = canEdit && !waiting;
   if (adding && !editable) setAdding(false);
-  const screen = SCREENS.some((s) => s.id === lastScreen) ? lastScreen : SCREENS[0].id;
+  const screen = screenOf(lastScreen);
   const used = data.clusters.filter((c) => clusterShare(data.pieces!, c.id).all > 0);
   // A cluster that has gone since the last visit filters nothing.
   const cluster = used.some((c) => c.id === filter.cluster) ? filter.cluster : "";
@@ -92,11 +127,45 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
   const shown = data.pieces.filter((p) => matches(p, { q: filter.q, cluster }, nameOf));
   const empty = !data.pieces.length && !adding;
 
+  const clusterPage = data.clusters.find((c) => c.id === openCluster.id);
+  if (clusterPage && clusterPage.id !== seenCluster) setSeenCluster(clusterPage.id);
+  // One deleted while it's open says so. An address with a cluster of another brand shows the plan.
+  if (clusterPage || (openCluster.id && openCluster.id === seenCluster))
+    return (
+      <div className="flex flex-col gap-5">
+        {clusterPage ? (
+          <ClusterPage key={clusterPage.id} cluster={clusterPage} data={data} brandId={brandId} canEdit={editable} onBack={openCluster.close} onOpen={openPiece} />
+        ) : (
+          <EmptyNote
+            figure="lockers"
+            action={
+              <Button size="sm" onClick={openCluster.close}>
+                Open Content plan
+              </Button>
+            }
+          >
+            This cluster was deleted.
+          </EmptyNote>
+        )}
+        {data.overlays}
+      </div>
+    );
+
   const startAdding = () => {
     // A search would hide the new piece.
     setFilter({ q: "", cluster });
     setScreen("board");
     setAdding(true);
+  };
+  const pickScreen = (next: PlanScreen) => {
+    setScreen(next);
+    setAdding(false);
+  };
+  const exportCsv = () => {
+    // An owner is their email, as it's stored. A name stands in where there's none.
+    const owner = (p: PlanPiece) => (p.assigned_zippie ? "Zippie" : (p.owner ?? (p.assignee_id ? data.people.name(p.assignee_id) : "")));
+    const { head, rows } = planCsv(listGroups(shown, data.clusters, "rank").flatMap((g) => g.pieces), { cluster: nameOf, owner });
+    downloadCsv(`editorial-calendar-${site.domain}.csv`, head, rows);
   };
   const add = (text: string) => data.add(text, { cluster_id: cluster || null });
 
@@ -110,6 +179,7 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
               <PlanIcon name="search" />
               <input type="search" className="aw-bare w-full" aria-label="Search pieces" placeholder="Search" value={filter.q} onChange={(e) => setFilter({ q: e.target.value, cluster })} />
             </label>
+            <MoreMenu items={[{ label: "Export CSV", run: exportCsv, disabled: !shown.length }]} />
             {editable ? (
               <Button variant="primary" onClick={startAdding}>
                 <PlanIcon name="plus" />
@@ -142,7 +212,7 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
             <Seg
               label="Screen"
               value={screen}
-              onChange={setScreen}
+              onChange={pickScreen}
               options={SCREENS.map((s) => ({
                 id: s.id,
                 label: (
@@ -166,6 +236,8 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
             >
               No pieces match.
             </EmptyNote>
+          ) : screen === "list" ? (
+            <PlanList data={data} pieces={shown} brandId={brandId} canEdit={editable} onOpen={openPiece} onCluster={openCluster.open} />
           ) : (
             <PlanBoard data={data} pieces={shown} canEdit={editable} adding={adding} onAdding={(open) => (open ? startAdding() : setAdding(false))} onAdd={add} onOpen={openPiece} />
           )}
@@ -173,6 +245,45 @@ function Plan({ sb, auth, site, brandId, canEdit, writer }: { sb: ReturnType<typ
       )}
       {data.overlays}
     </div>
+  );
+}
+
+/** The page's less used actions, behind three dots. */
+function MoreMenu({ items }: { items: { label: string; run: () => void; disabled?: boolean }[] }) {
+  const { anchor, toggle, close } = useAnchoredPop();
+  const button = useRef<HTMLButtonElement>(null);
+  const leave = useCallback(() => {
+    close();
+    button.current?.focus();
+  }, [close]);
+  return (
+    <>
+      <IconButton ref={button} label="More" aria-haspopup="menu" aria-expanded={Boolean(anchor)} onClick={(e) => toggle(e.currentTarget)}>
+        <PlanIcon name="more" />
+      </IconButton>
+      {anchor ? (
+        <Pop anchor={anchor} onClose={leave} width={180} label="More" align="end">
+          <div className="aw-pop__list" role="menu">
+            {items.map((item, i) => (
+              <button
+                key={item.label}
+                type="button"
+                role="menuitem"
+                className="aw-pop__opt disabled:opacity-50"
+                autoFocus={i === 0}
+                disabled={item.disabled}
+                onClick={() => {
+                  leave();
+                  item.run();
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </Pop>
+      ) : null}
+    </>
   );
 }
 
@@ -195,16 +306,5 @@ function Clusters({ clusters, pieces, value, onPick }: { clusters: PlanCluster[]
       })}
       {rest.length ? <Dropdown label="More clusters" className="aw-dropdown--sm" value={picked ? value : "none"} placeholder={`${rest.length} more`} options={options} onChange={onPick} /> : null}
     </div>
-  );
-}
-
-const RING_LENGTH = 100;
-
-function Ring({ share, tone }: { share: number; tone: number }) {
-  return (
-    <svg className={`aw-plan-ring aw-tone--${tone}`} viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="7.5" />
-      {share ? <circle className="aw-plan-ring__live" cx="10" cy="10" r="7.5" pathLength={RING_LENGTH} strokeDasharray={`${share * RING_LENGTH} ${RING_LENGTH}`} transform="rotate(-90 10 10)" /> : null}
-    </svg>
   );
 }

@@ -4,10 +4,10 @@
 
 import { useState } from "react";
 import { STATUSES, PRIORITIES, ZIPPIE, assigneeKey, initials, isoDay, statusInfo, type PlanItem, type Priority, type TaskStatus } from "@/lib/contentPlan";
-import { PIECE_STATUSES, type PlanWord } from "@/lib/piece";
+import { NEEDS_ATTENTION, PIECE_STATUSES, type PlanWord } from "@/lib/piece";
 import { dayLabel, volumeLevel, type PlanPiece } from "@/lib/planView";
 import { Dropdown } from "../Pickers";
-import { Tag, type TagTone } from "../ui";
+import { Button, Tag, type TagTone } from "../ui";
 import { Zippie } from "../Zippie";
 
 export type Person = { id: string; name: string };
@@ -63,7 +63,7 @@ export function StatusWord({ word }: { word: PlanWord }) {
         {fill ? <path d={fill} fill="currentColor" stroke="none" /> : null}
         {line ? <path className="aw-plan-mark__line" d={line} /> : null}
       </svg>
-      {PIECE_STATUSES.find((s) => s.id === word)?.label ?? "Needs attention"}
+      {PIECE_STATUSES.find((s) => s.id === word)?.label ?? NEEDS_ATTENTION}
     </Tag>
   );
 }
@@ -106,6 +106,28 @@ export function Due({ date, late }: { date: string | null; late: boolean }) {
       {late ? <span className="sr-only">Late, </span> : null}
       {dayLabel(date, today)}
     </span>
+  );
+}
+
+/** The button for a piece's next step, in red when the piece needs attention. */
+export function NextStep({ piece: p, onAct, className = "" }: { piece: PlanPiece; onAct: () => void; className?: string }) {
+  if (!p.next) return null;
+  return (
+    <Button size="sm" className={`${className} ${p.needs === null ? "" : "text-neg"}`} title={p.needs ?? undefined} aria-label={`${p.next.label}: ${p.keyword}`} onClick={onAct}>
+      {p.next.label}
+    </Button>
+  );
+}
+
+const RING_LENGTH = 100;
+
+/** How much of a cluster is live, as a ring in its color. */
+export function Ring({ share, tone }: { share: number; tone: number }) {
+  return (
+    <svg className={`aw-plan-ring aw-tone--${tone}`} viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="7.5" />
+      {share ? <circle className="aw-plan-ring__live" cx="10" cy="10" r="7.5" pathLength={RING_LENGTH} strokeDasharray={`${share * RING_LENGTH} ${RING_LENGTH}`} transform="rotate(-90 10 10)" /> : null}
+    </svg>
   );
 }
 
@@ -161,6 +183,7 @@ export const PriorityTag = ({ value }: { value: Priority | null }) => (value ? <
 /** A small line icon for the Content plan's tabs and buttons, drawn on a 24 × 24 grid. */
 const PATHS = {
   board: "M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z",
+  list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   table: "M4 5h16v14H4zM4 10h16M4 15h16M10 5v14",
   timeline: "M4 7h9M8 12h10M6 17h7",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
@@ -168,6 +191,8 @@ const PATHS = {
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4",
   plus: "M12 5v14M5 12h14",
   back: "M15 6l-6 6 6 6",
+  close: "M6 6l12 12M18 6L6 18",
+  more: "M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
   comment: "M5 5h14v10H9l-4 4z",
   bell: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4",
 } as const;

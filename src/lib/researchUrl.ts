@@ -20,7 +20,8 @@ const CODES: Record<string, string> = {
   Mexico: "mx",
   Global: "global",
 };
-const OURS = ["q", "db", "scope", "view", "match", "mode", "bulk", "report"];
+/** What one page keeps in the address, so it stays behind when another opens. `cluster` is the Content plan's. */
+const OURS = ["q", "db", "scope", "view", "match", "mode", "bulk", "report", "cluster"];
 
 /** The short country code in a link, like us or uk. */
 export const dbOf = (country: string) => CODES[country] ?? "us";
@@ -29,7 +30,7 @@ export const countryOf = (db: string | null) => (db ? (Object.keys(CODES).find((
 
 export const urlParams = () => new URLSearchParams(window.location.search);
 
-/** The address's query without any research search, for moving to another page. */
+/** The address's query without any research search or open cluster, for moving to another page. */
 export function withoutResearch(search: string) {
   const p = new URLSearchParams(search);
   for (const k of OURS) p.delete(k);

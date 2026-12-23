@@ -336,18 +336,18 @@ export function sortRows<T>(rows: T[], sort: Sort, get: Record<string, (row: T) 
 
 /**
  * A column header you click to sort. One click sorts the column; the next click flips it.
- * Text columns start A to Z, number columns start high to low.
+ * Text columns start A to Z, number columns start high to low. `ways` says the two ways in other words, up then down.
  */
-export function SortTh({ id, sort, onSort, text = false, className = "", children }: { id: string; sort: Sort; onSort: (s: Sort) => void; text?: boolean; className?: string; children: React.ReactNode }) {
+export function SortTh({ id, sort, onSort, text = false, ways = text ? ["A to Z", "Z to A"] : ["low to high", "high to low"], className = "", children }: { id: string; sort: Sort; onSort: (s: Sort) => void; text?: boolean; ways?: [up: string, down: string]; className?: string; children: React.ReactNode }) {
   const on = sort.key === id;
-  const label = on ? (text ? (sort.desc ? "Z to A" : "A to Z") : sort.desc ? "high to low" : "low to high") : null;
+  const label = on ? ways[Number(sort.desc)] : null;
   return (
     <th className={className} aria-sort={on ? (sort.desc ? "descending" : "ascending") : "none"}>
       <button
         type="button"
         className={`aw-sort ${on ? "is-on" : ""}`}
         onClick={() => onSort(on ? { key: id, desc: !sort.desc } : { key: id, desc: !text })}
-        title={label ? `Sorted ${label}. Click to flip.` : "Click to sort"}
+        title={label ? `Sorted ${label}. Click to change.` : "Click to sort"}
       >
         {children}
         <span aria-hidden="true" className="aw-sort__arrow">

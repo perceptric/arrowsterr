@@ -12,6 +12,9 @@ export const PIECE_STATUSES: { id: PieceStatus; label: string }[] = [
   { id: "published", label: "Published" },
 ];
 
+/** The words for a piece that is blocked or whose draft stopped. */
+export const NEEDS_ATTENTION = "Needs attention";
+
 export type PieceLike = { status: string; url: string | null; task_status: string; assignee_id: string | null; assigned_zippie: boolean; blocked_note: string | null };
 
 /** A status as words alone can say it: the four a piece shows, plus a blocked one. */
@@ -115,6 +118,6 @@ export function planQuery(word: PlanWord): { statuses: string[]; blocked: boolea
 /** A task_status, as the piece's history stores it, in the words people read. */
 export function taskWord(task: string): string {
   const status = readStatus(task);
-  if (status === "attention") return "Needs attention";
+  if (status === "attention") return NEEDS_ATTENTION;
   return PIECE_STATUSES.find((s) => s.id === status)?.label ?? PIECE_STATUSES[0].label;
 }

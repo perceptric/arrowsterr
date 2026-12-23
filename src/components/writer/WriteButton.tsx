@@ -161,26 +161,31 @@ export function useWriteActions({
     }
   }
 
-  /** Write draft for several pieces from the bulk bar. Pieces already written or being written are left alone. */
-  async function actMany(list: { piece: Piece; state: WriteState }[]) {
+  /**
+   * Write draft for several pieces from the bulk bar, one after the other. Pieces already written or being written are
+   * left alone. `ready` runs just before each piece's turn, and a false one is passed over.
+   */
+  async function actMany(list: { piece: Piece; state: WriteState }[], ready?: (p: Piece) => Promise<boolean>) {
     if (!canEdit) return;
     if (onUpgrade) return onUpgrade();
     setError("");
     // Bulk Write skips the outline review: the person asked for these drafts.
     const todo = list.filter(({ state: s }) => s.kind === "outline" || s.kind === "draft" || s.kind === "review" || s.kind === "retry");
-    const errors: string[] = [];
+    const failed = new Map<string, string[]>();
     for (const { piece } of todo) mark(piece.id, true);
     for (const { piece, state: s } of todo) {
       try {
+        if (ready && !(await ready(piece))) continue;
         if (s.kind === "outline" || (s.kind === "retry" && s.target === "outline")) await writeOutline(piece);
         else if ((s.kind === "draft" || s.kind === "review" || s.kind === "retry") && s.briefId) await post(auth, "/api/agentic-writer", { action: "draft", briefId: s.briefId });
       } catch (e) {
-        errors.push(`${piece.keyword}: ${errorText(e)}`);
+        failed.set(errorText(e), [...(failed.get(errorText(e)) ?? []), piece.keyword]);
       } finally {
         mark(piece.id, false);
       }
     }
-    if (errors.length) setError(errors.join(" "));
+    // A full month stops every piece after it for the same reason, so each reason is said once.
+    if (failed.size) setError([...failed].map(([why, keywords]) => `${keywords.length === 1 ? keywords[0] : `${keywords.length} pieces`}: ${why}`).join(" "));
     onChanged();
   }
 

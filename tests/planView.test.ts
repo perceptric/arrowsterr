@@ -6,11 +6,14 @@ import {
   asPiece,
   autoDates,
   boardColumns,
+  bulkWrite,
   clusterShare,
   difficultyWord,
   gridDays,
   listGroups,
   matches,
+  planCsv,
+  shownDay,
   volumeLevel,
   type PlanPiece,
 } from "../src/lib/planView.ts";
@@ -175,4 +178,60 @@ test("volume and difficulty change at their limits", () => {
 test("rows read without the new columns get safe values", () => {
   const p = piece("old");
   assert.deepEqual([p.cover, p.published_at, p.extra], [null, null, {}]);
+});
+
+test("a second sort turns volume and due around, and pieces without either stay last", () => {
+  const ps = [piece("none", { rank: "a1" }), piece("low", { volume: 0, due_date: "2027-01-01", rank: "a2" }), piece("high", { volume: 900, due_date: "2027-02-01", rank: "a3" })];
+  const order = (sort: "volume" | "due", desc: boolean) => words(listGroups(ps, [], sort, desc)[0].pieces);
+  assert.deepEqual([order("volume", true), order("volume", false)], [["high", "low", "none"], ["low", "high", "none"]]);
+  assert.deepEqual([order("due", false), order("due", true)], [["low", "high", "none"], ["high", "low", "none"]]);
+});
+
+test("pieces that sort the same stay in board order, both ways", () => {
+  const ps = [piece("a", { volume: 10, rank: "a3" }), piece("b", { volume: 10, rank: "a1" }), piece("c", { volume: 10, rank: "a2" })];
+  for (const desc of [true, false]) assert.deepEqual(words(listGroups(ps, [], "volume", desc)[0].pieces), ["b", "c", "a"]);
+});
+
+test("a published piece shows and sorts by the day it went out", () => {
+  const live = piece("live", { status: "published", published_at: "2026-11-24T10:00:00+00:00", due_date: "2027-03-01" });
+  assert.equal(shownDay(live), "2026-11-24");
+  assert.equal(shownDay(piece("undated", { status: "published", due_date: "2026-10-01" })), "2026-10-01");
+  assert.deepEqual(words(listGroups([piece("soon", { due_date: "2027-01-01" }), live], [], "due")[0].pieces), ["live", "soon"]);
+});
+
+test("bulk Write starts only what the writer can start, and says why it leaves the rest", () => {
+  const stopped: WriteState = { kind: "retry", target: "draft", error: "It stopped.", briefId: "b" };
+  const ps = [
+    piece("new"),
+    piece("failed", { status: "writing" }, stopped),
+    piece("theirs", { assignee_id: "u" }),
+    piece("their stopped draft", { assignee_id: "u", status: "writing" }, stopped),
+    piece("busy", {}, { kind: "busy", label: "Writing" }),
+    piece("ready", { status: "review" }, { kind: "publish", docId: "d", draftId: null, briefId: null }),
+    piece("live", { status: "published" }),
+    piece("outline", {}, { kind: "review", briefId: "b" }),
+    piece("blocked", { task_status: "blocked" }),
+  ];
+  const { start, left, why } = bulkWrite(ps);
+  assert.deepEqual(words(start), ["new", "failed"]);
+  assert.equal(left, 7);
+  assert.equal(why, "2 already written, 1 being written, 2 with a teammate, 1 with an outline to review, 1 needing attention");
+  assert.deepEqual(bulkWrite([ps[2], ps[3]]), { start: [], left: 2, why: "with a teammate" });
+  assert.deepEqual(bulkWrite([]), { start: [], left: 0, why: "" });
+});
+
+test("the CSV keeps every column people export today", () => {
+  const { head, rows } = planCsv([piece("crm", { volume: null, status: "review" })], { cluster: () => "Reviews", owner: () => "Zippie" });
+  assert.deepEqual(head, ["keyword", "cluster", "job", "stage", "theme", "volume", "difficulty", "status", "due date", "owner", "page url", "now ranks", "also covers"]);
+  assert.equal(rows[0][5], null);
+  assert.equal(rows[0][7], "Ready");
+});
+
+test("each CSV cell sits under its heading, with the live page before the current one", () => {
+  const full = piece("crm", { cluster_id: "c1", action: "update", stage: "bofu", theme: "Sales", volume: 90, difficulty: 12, due_date: "2027-01-02", current_url: "https://a.com/old", current_rank: 7, secondary: ["crm tools", "crm app"] });
+  const name = { cluster: (id: string | null) => `cluster ${id}`, owner: () => "erin@example.com" };
+  const cells = (p: PlanPiece) => planCsv([p], name).rows[0];
+  assert.deepEqual(cells(full), ["crm", "cluster c1", "update", "bofu", "Sales", 90, 12, "Planned", "2027-01-02", "erin@example.com", "https://a.com/old", 7, "crm tools; crm app"]);
+  assert.equal(cells({ ...full, url: "https://a.com/new" })[10], "https://a.com/new");
+  assert.equal(cells(piece("stuck", { task_status: "blocked" }))[7], "Needs attention");
 });

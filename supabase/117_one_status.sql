@@ -6,8 +6,9 @@ alter table public.calendar_items add column if not exists cover smallint;
 do $$ begin
   alter table public.calendar_items add constraint calendar_items_cover_check check (cover is null or cover between 0 and 99);
 exception when duplicate_object then null; end $$;
--- A new piece goes after the ones before it: its rank is the time it was written, in microseconds. clock_timestamp()
--- moves on inside one statement, so pieces added together differ. The keys follow src/lib/rank.ts.
+-- A new piece goes after the ones added before it: its rank is the time it was written, in microseconds. A card someone
+-- dragged to the end of a column stays below it. clock_timestamp() moves on inside one statement, so pieces added
+-- together differ. The keys follow src/lib/rank.ts.
 alter table public.calendar_items alter column rank set default ('b' || lpad((extract(epoch from clock_timestamp()) * 1000000)::bigint::text, 16, '0') || '1');
 create or replace function public.task_of_status(s text) returns text language sql immutable as
 $$ select case s when 'published' then 'done' when 'review' then 'review' when 'writing' then 'doing' else 'todo' end $$;

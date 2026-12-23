@@ -6,11 +6,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { byRank, memberName, type PlanItem } from "@/lib/contentPlan";
-import { listCovers, listParts, listPlan, listPlanClusters, inBatches, savePiece, StaleError, type PieceChange, type PlanCluster } from "@/lib/contentPlanDb";
+import { listCovers, listParts, listPlan, listPlanClusters, inBatches, saveCluster as writeCluster, savePiece, StaleError, type PieceChange, type PlanCluster } from "@/lib/contentPlanDb";
 import { addCalendarItems, deleteCalendarItems, listMembers, restoreCalendarItems, type Member, type Site } from "@/lib/db";
 import { errorText } from "@/lib/errors";
 import { canMove, statusUpdate, type PieceStatus } from "@/lib/piece";
-import { asPiece, keywordLines, mergePoll, type DraftParts, type PlanPiece } from "@/lib/planView";
+import { asPiece, bulkWrite, keywordLines, mergePoll, type DraftParts, type PlanPiece } from "@/lib/planView";
 import { ranksBefore } from "@/lib/rank";
 import type { RunAuth } from "@/lib/runner";
 import { recordUndo } from "@/lib/undo";
@@ -36,6 +36,9 @@ const ACT_PAUSE_MS = 600;
 type Writer = Map<string, { brief: BriefLite | null; draft: DraftLite | null }>;
 /** `deleting` is the request once it's sent, true when the pieces are gone. `back` is the way back once someone asks. */
 type Deletion = { rows: PlanItem[]; timer: ReturnType<typeof setTimeout>; deleting: Promise<boolean> | null; back: Promise<void> | null };
+type ClusterChange = Partial<Pick<PlanCluster, "owner_id" | "launch_on" | "brief">>;
+/** A change to a cluster made here. Reads from `until` on started after it was saved, so they have it. */
+type ClusterEdit = { key: number; id: string; change: ClusterChange; until: number };
 type DateMove = { id: string; from: string | null; to: string | null };
 
 /** The plan can be read but not changed yet: supabase/117_one_status.sql hasn't run. */
@@ -68,7 +71,8 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   const { workspaceId, token } = auth;
   const [items, setItems] = useState<PlanItem[] | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
-  const [clusters, setClusters] = useState<PlanCluster[]>([]);
+  const [clusterRows, setClusterRows] = useState<PlanCluster[]>([]);
+  const [clusterEdits, setClusterEdits] = useState<ClusterEdit[]>([]);
   const [writer, setWriter] = useState<Writer>(new Map());
   const [docs, setDocs] = useState<Map<string, string>>(new Map());
   const [images, setImages] = useState<Map<string, string>>(new Map());
@@ -119,7 +123,8 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
           const held = new Set(saving.current.keys());
           setItems((mine) => mergePoll(plan.items, mine ?? [], held));
           setMembers(team);
-          setClusters(groups);
+          setClusterRows(groups);
+          setClusterEdits((edits) => (edits.length ? edits.filter((e) => turn < e.until) : edits));
           setWriter(states);
           if (progress) setParts(progress);
           if (covers) setImages(covers);
@@ -151,19 +156,36 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     };
   }, [workspaceId, token, brandId, liveIds]);
 
+  const stateOf = useCallback(
+    (i: PlanItem) => {
+      const w = writer.get(i.id);
+      return writeState({ item: i, brief: w?.brief ?? null, draft: w?.draft ?? null, docId: docs.get(i.id) });
+    },
+    [writer, docs],
+  );
   const pieces = useMemo(() => {
     if (!items) return null;
     return items
       .filter((i) => !removed.has(i.id))
       .map((i): PlanPiece => {
-        const w = writer.get(i.id);
-        const state = starting.has(i.id) ? STARTING : writeState({ item: i, brief: w?.brief ?? null, draft: w?.draft ?? null, docId: docs.get(i.id) });
-        const piece = asPiece(i, state, images.get(i.id) ?? null, parts.get(i.id) ?? null);
+        const piece = asPiece(i, starting.has(i.id) ? STARTING : stateOf(i), images.get(i.id) ?? null, parts.get(i.id) ?? null);
         if (!editable) return { ...piece, next: null };
         const asksZippie = piece.next?.id === "retry" || (piece.next?.id === "write" && !piece.assignee_id);
         return noWriter && piece.next && asksZippie ? { ...piece, next: { ...piece.next, label: "Upgrade" } } : piece;
       });
-  }, [items, removed, starting, writer, docs, images, parts, editable, noWriter]);
+  }, [items, removed, starting, stateOf, images, parts, editable, noWriter]);
+
+  // The pieces as they are now, for work that waits on a question or on other pieces.
+  const latest = useRef<{ pieces: PlanPiece[]; stateOf: (i: PlanItem) => WriteState }>({ pieces: [], stateOf });
+  useEffect(() => {
+    latest.current = { pieces: pieces ?? [], stateOf };
+  });
+
+  /** The clusters with the changes made here, which a read that started before their save doesn't have yet. */
+  const clusters = useMemo(
+    () => clusterRows.map((c) => clusterEdits.reduce((row, e) => (e.id === c.id ? { ...row, ...e.change } : row), c)),
+    [clusterRows, clusterEdits],
+  );
 
   const anyBusy = Boolean(pieces?.some((p) => p.write.kind === "busy"));
   usePoll(true, anyBusy ? BUSY_POLL_MS : IDLE_POLL_MS, () => void load(false));
@@ -208,6 +230,27 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     }
     if (stale) void load(false);
     return saved;
+  }
+
+  const clusterSaves = useRef<{ made: number; last: Promise<unknown> }>({ made: 0, last: Promise.resolve() });
+  /** Save a change to a cluster and show it at once. A refused one says why, goes back and gives false. */
+  async function saveCluster(c: PlanCluster, change: ClusterChange): Promise<boolean> {
+    if (!editable) return false;
+    const key = ++clusterSaves.current.made;
+    setClusterEdits((edits) => [...edits, { key, id: c.id, change, until: Infinity }]);
+    // One at a time, so the last change made is the last one saved.
+    const write = clusterSaves.current.last.then(() => writeCluster(sb, c.id, change));
+    clusterSaves.current.last = write.catch(() => {});
+    try {
+      await write;
+    } catch (e) {
+      setClusterEdits((edits) => edits.filter((x) => x.key !== key));
+      toast(`Your change to "${c.name}" wasn't saved. ${errorText(e)}`, "error");
+      return false;
+    }
+    const until = reads.current.started + 1;
+    setClusterEdits((edits) => edits.map((x) => (x.key === key ? { ...x, until } : x)));
+    return true;
   }
 
   // ─────────────── a piece's next step ───────────────
@@ -257,6 +300,50 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     if (!editable || !p.next || now - actedAt.current < ACT_PAUSE_MS) return;
     actedAt.current = now;
     await run(p);
+  }
+
+  /** Check a piece again just before its turn, and put Zippie on it. A save is refused when a teammate has taken it since. */
+  async function claim(id: string): Promise<boolean> {
+    const now = latest.current.pieces.find((p) => p.id === id);
+    // It shows as starting here, so read what the writer itself says.
+    const free = now && bulkWrite([asPiece(now, latest.current.stateOf(now), null)]).start.length > 0;
+    if (free && (await save(now, { assigned_zippie: true }))) return true;
+    setStarting((s) => without(s, [id]));
+    return false;
+  }
+
+  async function startMany(start: PlanPiece[]) {
+    const ids = start.map((p) => p.id);
+    setStarting((s) => new Set([...s, ...ids]));
+    try {
+      await actions.actMany(start.map((p) => ({ piece: p, state: p.write })), (p) => claim(p.id));
+      await newestRead.current;
+    } finally {
+      setStarting((s) => without(s, ids));
+    }
+  }
+
+  /** Start the drafts of the pieces the writer can take. It asks first. True once they're on their way. */
+  async function writeMany(ids: string[]): Promise<boolean> {
+    const now = Date.now();
+    if (!editable || now - actedAt.current < ACT_PAUSE_MS) return false;
+    actedAt.current = now;
+    const { start, left, why } = bulkWrite(latest.current.pieces.filter((p) => ids.includes(p.id)));
+    if (!start.length) return false;
+    if (noWriter) {
+      access?.onUpgrade?.();
+      return false;
+    }
+    const drafts = start.length === 1 ? "1 draft will start." : `${start.length} drafts will start.`;
+    const about = { icon: "board", kind: "Content plan", name: some(start.length) };
+    if (!(await askConfirm({ title: "Write drafts", text: left ? `${drafts} ${left} left out: ${why}.` : drafts, action: "Write", danger: false, about }))) return false;
+    actedAt.current = Date.now();
+    // A piece can change while the question is open, so only those that can still start do.
+    const agreed = new Set(start.map((p) => p.id));
+    const still = bulkWrite(latest.current.pieces.filter((p) => agreed.has(p.id))).start;
+    if (!still.length) toast("Those pieces changed, so no drafts started", "error");
+    else void startMany(still);
+    return true;
   }
 
   /** Drop a piece on a column, at a rank. In its own column only its place changes. */
@@ -367,6 +454,8 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     if (!gone.length) return;
     const about = { icon: "board", kind: "Content plan", name: some(gone.length) };
     if (gone.length > DELETE_FREELY && !(await askConfirm({ title: "Delete pieces", text: "They come off the Content plan.", action: "Delete", about }))) return;
+    // Rows move up into the place of the ones that go, so a double click on Delete would hit a next step.
+    actedAt.current = Date.now();
     finishDelete();
     const deletion: Deletion = { rows: gone, timer: setTimeout(finishDelete, UNDO_MS), deleting: null, back: null };
     waiting.current = deletion;
@@ -381,7 +470,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   };
   const overlays: ReactNode = createElement(Fragment, null, actions.overlays, note ? createElement(UndoBar, { text: note.text, onUndo: undoNote }) : null);
 
-  return { pieces, clusters, people, clicks, error, reload, save, act, move, remove, add, setDates, overlays };
+  return { pieces, clusters, people, clicks, error, noWriter, reload, save, saveCluster, act, writeMany, move, remove, add, setDates, overlays };
 }
 
 export type PlanData = ReturnType<typeof usePlanData>;
