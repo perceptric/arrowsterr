@@ -21,7 +21,7 @@ const PLAN: State = { kind: "plan" };
 const linkNow = () => pieceFromSearch(window.location.pathname, window.location.search);
 /** Changes the address in place and tells the page. */
 function replaceAddress(to: string) {
-  window.history.replaceState(window.history.state, "", to);
+  window.history.replaceState(null, "", to);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
@@ -32,7 +32,7 @@ function takeScreen(brandId: string) {
   if (!screen || window.location.pathname !== CONTENT_SLUGS.plan) return;
   putStash(planViewKey(brandId), screen);
   params.delete(SCREEN_PARAM);
-  window.history.replaceState(window.history.state, "", window.location.pathname + (params.size ? `?${params}` : ""));
+  window.history.replaceState(null, "", window.location.pathname + (params.size ? `?${params}` : ""));
 }
 
 type Props = {
