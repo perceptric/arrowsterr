@@ -18,7 +18,6 @@ import {
   sourceName,
   storyOf,
   VISIT_CAP,
-  visitDays,
   visitsFrom,
   type Account,
   type Milestone,
@@ -250,26 +249,9 @@ function Faces({ people, max = 3 }: { people: { name: string; email: string }[];
 /** Where someone is: the flag, with the country's name on hover, then the city. */
 function Place({ x }: { x: { city: string; country: string } }) {
   return (
-    <span className="inline-flex min-w-0 items-center gap-2">
+    <span className="flex min-w-0 items-center gap-2">
       <Flag code={x.country} />
       <span className="truncate">{x.city}</span>
-    </span>
-  );
-}
-
-/** An account's visits as one small bar a day over the last 30 days, then the count. */
-function Activity({ a, now }: { a: Account; now: number }) {
-  const days = visitDays(a.touches.filter((t) => t.kind === "visit").map((t) => ({ at: t.at, source: t.source ?? "Direct" })), now);
-  const top = Math.max(1, ...days.map((d) => d.visits));
-  return (
-    <span className="inline-flex items-center gap-3">
-      <span className="aw-num w-5 text-right">{a.visits}</span>
-      <svg width={90} height={18} viewBox={`0 0 ${days.length * 3} 18`} preserveAspectRatio="none" aria-hidden="true">
-        {days.map((d, i) => {
-          const h = d.visits ? Math.max(4, (d.visits / top) * 18) : 1;
-          return <rect key={d.day} x={i * 3} y={18 - h} width={2} height={h} fill={d.visits ? "var(--signal)" : "var(--line-strong)"} />;
-        })}
-      </svg>
     </span>
   );
 }
@@ -301,7 +283,7 @@ function SourceCell({ v }: { v: Pick<Visit, "source" | "referrer"> }) {
   return (
     <span className="inline-flex items-center gap-2">
       <SourceMark v={v} />
-      <span className={v.source === "AI" ? "font-medium text-ink" : "text-body"}>{sourceName(v)}</span>
+      <span className="text-body">{sourceName(v)}</span>
     </span>
   );
 }
@@ -358,27 +340,18 @@ function Radar({ domain }: { domain: string }) {
   );
 }
 
-/** Pages as names with chevrons between; buying pages (pricing, demo, compare) in ink with a target. */
+/** Pages as names with chevrons between; buying pages (pricing, demo, compare) in ink. A page reloaded shows once. */
 function PagePath({ paths, max = 5 }: { paths: string[]; max?: number }) {
-  const shown = paths.slice(0, max);
+  const steps = paths.filter((p, i) => p !== paths[i - 1]);
   return (
     <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-note" title={paths.map(pageName).join(" › ")}>
-      {shown.map((p, i) => (
+      {steps.slice(0, max).map((p, i) => (
         <span key={`${p}${i}`} className="inline-flex items-center gap-1">
           {i ? <Chevron dir="right" size={11} className="text-faint" /> : null}
-          {isIntent(p) ? (
-            <span className="inline-flex items-center gap-1 rounded-aw-xs bg-brand-pale px-1.5 font-medium text-brand">
-              <span className="[&_svg]:size-3" aria-hidden="true">
-                <NavIcon name="target" />
-              </span>
-              {pageName(p)}
-            </span>
-          ) : (
-            <span className="text-muted">{pageName(p)}</span>
-          )}
+          <span className={isIntent(p) ? "font-medium text-ink" : "text-muted"}>{pageName(p)}</span>
         </span>
       ))}
-      {paths.length > max ? <span className="text-faint">{`+${paths.length - max}`}</span> : null}
+      {steps.length > max ? <span className="text-faint">{`+${steps.length - max}`}</span> : null}
     </span>
   );
 }
@@ -914,7 +887,7 @@ function Visits({
               </a>
             </span>
             <span className="text-faint">·</span>
-            <span>Last 30 days</span>
+            <span>{visits.length >= VISIT_CAP ? `Newest ${num(VISIT_CAP)} visits` : "Last 30 days"}</span>
           </span>
         ) : null}
       </div>
@@ -964,29 +937,15 @@ function Visits({
       label: "Visitor",
       head: head("user", "Visitor"),
       type: "text",
-      value: nameOf,
-      width: 220,
+      value: (v) => [nameOf(v), v.person && v.company?.name].filter(Boolean).join(", "),
+      width: 260,
       cell: (v) => (
         <span className="flex min-w-0 items-center gap-2">
           <VisitorMark v={v} size={20} />
           <span className={`truncate font-medium ${v.company || v.person ? "text-ink" : "text-muted"}`}>{nameOf(v)}</span>
+          {v.person && v.company ? <span className="truncate text-muted">{v.company.name}</span> : null}
         </span>
       ),
-    },
-    {
-      id: "company",
-      label: "Company",
-      head: head("briefcase", "Company"),
-      type: "text",
-      value: (v) => v.company?.name ?? "",
-      width: 160,
-      cell: (v) =>
-        v.company ? (
-          <span className="flex min-w-0 items-center gap-2">
-            <Logo domain={v.company.domain} name={v.company.name} size={16} />
-            <span className="truncate">{v.company.name}</span>
-          </span>
-        ) : null,
     },
     { id: "place", label: "Place", head: head("pin", "Place"), type: "text", value: placeOf, cell: (v) => <Place x={v} /> },
     { id: "pages", label: "Pages", head: head("doc", "Pages"), type: "text", value: (v) => v.pages.map((p) => pageName(p.path)).join(", "), width: 300, cell: (v) => <PagePath paths={v.pages.map((p) => p.path)} max={4} /> },
@@ -1028,7 +987,7 @@ function Visits({
         ) : null,
     },
     { id: "country", label: "Country", head: head("pin", "Country"), type: "text", value: (a) => a.country && countryName(a.country), cell: (a) => <Flag code={a.country} width={24} /> },
-    { id: "visits", label: "Visits", head: head("eye", "Visits"), type: "number", value: (a) => a.visits, width: 160, cell: (a) => <Activity a={a} now={newest} /> },
+    { id: "visits", label: "Visits", head: head("eye", "Visits"), type: "number", value: (a) => a.visits, cell: (a) => <span className="aw-num">{a.visits}</span> },
     {
       id: "first",
       label: "First touch",
@@ -1081,12 +1040,12 @@ function Visits({
       {header}
       {error ? <ErrorNote error={error} /> : null}
 
-      <div className="flex flex-col gap-3">
+      <div className="aw-frame aw-vis-box">
         <StatStrip
           stats={[
-            { label: "Visits", value: num(visits.length), sub: visits.length >= VISIT_CAP ? "The newest ones" : "Last 30 days" },
+            { label: "Visits", value: num(visits.length) },
             { label: "Companies", value: num(accounts.length) },
-            { label: "Sent by AI", value: num(fromAi), sub: `${Math.round((fromAi / visits.length) * 100)}% of visits` },
+            { label: "Sent by AI", value: num(fromAi), delta: <span className="aw-num text-note text-muted">{`${Math.round((fromAi / visits.length) * 100)}%`}</span> },
             { label: "Filled a form", value: num(people) },
             { label: "Ready to buy", value: num(ready) },
           ]}

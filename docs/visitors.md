@@ -30,7 +30,7 @@ A person's name comes only from their own form fill on your site. When someone s
 
 ## The overview
 
-Above the views sit five key numbers and three pictures: visits by day with the part AI sent in blue, countries as flags sized by their visits, and sources as bars. Pointing at a flag shows the country's name, and pointing at a day shows its counts. Picking a flag or a source opens Visits with only those rows. The server sends the newest 2,000 visits (`VISIT_CAP`), so on a busier site the chart starts at the first whole day it has.
+Above the views sit five key numbers and three pictures: visits by day with the part AI sent in blue, countries as flags with a bar each, and sources the same way. Pointing at a flag shows the country's name, and pointing at a day shows its counts. Picking a flag or a source opens Visits with only those rows. The server sends the newest 2,000 visits (`VISIT_CAP`), so on a busier site the chart starts at the first whole day it has.
 
 ## Accounts, score and journey
 

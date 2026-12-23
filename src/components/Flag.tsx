@@ -25,7 +25,8 @@ export function countryName(code: string): string {
 export function Hint({ text, className = "inline-flex", children }: { text: string; className?: string; children: React.ReactNode }) {
   const [at, setAt] = useState<{ x: number; y: number; below: boolean } | null>(null);
   const show = (e: React.SyntheticEvent<HTMLElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
+    // On a whole row with a flag in it, the name sits over the flag.
+    const r = (e.currentTarget.querySelector(".aw-flag") ?? e.currentTarget).getBoundingClientRect();
     const below = r.top < 48;
     setAt({ x: Math.max(70, Math.min(r.left + r.width / 2, window.innerWidth - 70)), y: below ? r.bottom + 6 : r.top - 6, below });
   };
