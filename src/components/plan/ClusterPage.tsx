@@ -3,18 +3,16 @@
 // One cluster of the Content plan as a page: how much of it is live, its owner, launch date and brief, then its pieces.
 
 import { useEffect, useRef } from "react";
-import { storedText, type Kept } from "@/lib/keptText";
 import type { PlanCluster } from "@/lib/planClusters";
 import { clusterShare } from "@/lib/planView";
-import { useStash } from "@/lib/stash";
 import { DateField, Dropdown } from "../Pickers";
-import { Button, Prop, TextArea } from "../ui";
+import { Prop } from "../ui";
+import { KeptBox } from "./KeptBox";
 import { Avatar, PlanIcon } from "./parts";
 import { PlanList } from "./PlanList";
 import { useKeptText } from "./useKeptText";
 import type { PlanData } from "./usePlanData";
 
-const BRIEF_MAX = 20_000;
 const PERCENT = 100;
 
 export function ClusterPage({ cluster, data, brandId, canEdit, onBack, onOpen }: { cluster: PlanCluster; data: PlanData; brandId: string; canEdit: boolean; onBack: () => void; onOpen: (id: string) => void }) {
@@ -63,7 +61,7 @@ export function ClusterPage({ cluster, data, brandId, canEdit, onBack, onOpen }:
           <DateField label="Launch" className="aw-dropdown--sm" value={cluster.launch_on ?? ""} disabled={!canEdit} onChange={(v) => void data.saveCluster(cluster, { launch_on: v })} />
         </Prop>
       </div>
-      <Brief cluster={cluster} canEdit={canEdit} onSave={data.saveCluster} />
+      <Brief cluster={cluster} data={data} canEdit={canEdit} />
       <section className="flex flex-col gap-2">
         <h2 className="aw-label">Pieces</h2>
         {pieces.length ? <PlanList data={data} pieces={pieces} brandId={brandId} canEdit={canEdit} onOpen={onOpen} /> : <p className="text-muted">No pieces yet.</p>}
@@ -72,61 +70,9 @@ export function ClusterPage({ cluster, data, brandId, canEdit, onBack, onOpen }:
   );
 }
 
-const briefKey = (id: string) => `plan:cluster:${id}:brief`;
+export const briefKey = (id: string) => `plan:cluster:${id}:brief`;
 
-/** The brief saves when the person leaves the box or the page. If someone else changed it since these words were started,
- *  nothing saves by itself and the person picks which to keep. */
-function Brief({ cluster, canEdit, onSave }: { cluster: PlanCluster; canEdit: boolean; onSave: PlanData["saveCluster"] }) {
-  const brief = useKeptText(briefKey(cluster.id), cluster.brief ?? null, (text, from) => onSave(cluster, { brief: text }, from));
-  const box = useRef<HTMLTextAreaElement>(null);
-  const pick = (choose: () => void) => () => {
-    choose();
-    box.current?.focus();
-  };
-  return (
-    <section className="flex flex-col gap-2">
-      <label htmlFor="cluster-brief" className="aw-label">
-        Brief
-      </label>
-      <TextArea
-        ref={box}
-        id="cluster-brief"
-        rows={4}
-        maxLength={BRIEF_MAX}
-        disabled={!canEdit}
-        placeholder="What this cluster is for, who reads it and what each piece should lead to"
-        value={brief.text}
-        onChange={(e) => brief.type(e.target.value)}
-        onBlur={brief.leave}
-      />
-      {brief.state === "changed" ? (
-        <div className="flex flex-col items-start gap-2">
-          <p role="status">{brief.saved ? "Your words aren't saved. The brief changed to this since:" : "Your words aren't saved. The brief was emptied since."}</p>
-          {brief.saved ? <p className="aw-plan-theirs">{brief.saved}</p> : null}
-          {canEdit ? (
-            <div className="flex gap-2">
-              <Button size="sm" onClick={pick(brief.pickMine)}>
-                Save mine
-              </Button>
-              <Button size="sm" onClick={pick(brief.drop)}>
-                {brief.saved ? "Keep this one" : "Keep it empty"}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
-/** Words typed in the brief of a cluster that has gone, so they can still be copied. */
-export function UnsavedBrief({ id }: { id: string }) {
-  const [kept] = useStash<Kept | null>(briefKey(id), null);
-  if (!kept || !storedText(kept.text)) return null;
-  return (
-    <label className="flex flex-col gap-2">
-      <span className="aw-label">Your unsaved brief</span>
-      <TextArea rows={4} readOnly value={kept.text} />
-    </label>
-  );
+function Brief({ cluster, data, canEdit }: { cluster: PlanCluster; data: PlanData; canEdit: boolean }) {
+  const kept = useKeptText(briefKey(cluster.id), { text: cluster.brief ?? null, began: data.began.clusters }, (text, from) => data.saveCluster(cluster, { brief: text }, from), () => void data.reload());
+  return <KeptBox label="Brief" kept={kept} noun="brief" canEdit={canEdit} placeholder="What this cluster is for, who reads it and what each piece should lead to" />;
 }

@@ -12,7 +12,7 @@ import type { RunAuth } from "@/lib/runner";
 import { putStash } from "@/lib/stash";
 import { EmptyNote } from "../Figure";
 import { Button, ErrorNote, Thinking } from "../ui";
-import { ArticleView } from "../writer/LibraryPage";
+import { ArticleView } from "../writer/Article";
 import { useZippieRecord } from "../zippie/ZippieContext";
 
 type State = { kind: "plan" } | { kind: "finding" } | { kind: "failed"; link: PieceLink } | { kind: "gone" } | { kind: "doc"; id: string };

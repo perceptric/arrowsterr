@@ -2,16 +2,17 @@
 
 // The Content plan (docs/content-plan-rebuild.md): everything a brand plans, writes and publishes, on one page. The
 // title, search and Add piece sit on top, then the screens and the clusters, each a ring that fills as its pieces go live.
-// A cluster's page takes the plan's place, with the cluster in the address.
+// A cluster's or a piece's page takes the plan's place, with its id in the address.
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { CONTENT_SLUGS, planViewKey, type PlanScreen } from "@/lib/contentRoutes";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CONTENT_SLUGS, OPEN_TASK_EVENT, planViewKey, type PlanScreen } from "@/lib/contentRoutes";
 import { localIsoDay } from "@/lib/contentPlan";
 import { clusterTone } from "@/lib/covers";
 import type { Site } from "@/lib/db";
+import { whoAmI } from "@/lib/docCollab";
 import type { PlanCluster } from "@/lib/planClusters";
 import { clusterShare, dayLabel, listGroups, matches, planCsv, type PlanPiece } from "@/lib/planView";
-import { setUrl, urlParams } from "@/lib/researchUrl";
+import { planClosed, setUrl, urlParams } from "@/lib/researchUrl";
 import type { RunAuth } from "@/lib/runner";
 import { useStash } from "@/lib/stash";
 import type { Refresh } from "@/lib/planBuild";
@@ -26,14 +27,16 @@ import { useBrandSite } from "../writer/parts";
 import { goTo } from "../zippie/Cards";
 import { AddBox } from "./AddPiece";
 import { usePlanBuild, type PlanBuild } from "./BuildPlan";
-import { ClusterPage, UnsavedBrief } from "./ClusterPage";
+import { briefKey, ClusterPage } from "./ClusterPage";
+import { UnsavedText } from "./KeptBox";
 import { LinkedPiece } from "./LinkedPiece";
 import { PlanIcon, Ring, type PlanIconName } from "./parts";
+import { PiecePage } from "./PiecePage";
 import { PlanBoard } from "./PlanBoard";
 import { PlanCalendar } from "./PlanCalendar";
 import { PlanList } from "./PlanList";
 import { useDayDrafts } from "./useDayDrafts";
-import { openPiece, PlanNotReady, usePlanData } from "./usePlanData";
+import { openPiece, PIECE_PARAM, PlanNotReady, usePlanData } from "./usePlanData";
 
 /** The screens, in order. */
 const SCREENS: { id: PlanScreen; label: string; icon: PlanIconName }[] = [
@@ -81,7 +84,7 @@ export function PlanPage({ view, auth, canEdit, refresh, writer, onBrand }: Prop
     );
   return (
     <LinkedPiece sb={sb} auth={auth} site={site} brandId={view.brand.id} canEdit={canEdit} onBrand={onBrand}>
-      <Plan sb={sb} auth={auth} site={site} brandId={view.brand.id} canEdit={canEdit} refresh={refresh} writer={writer} />
+      <Plan sb={sb} auth={auth} site={site} view={view} canEdit={canEdit} refresh={refresh} writer={writer} />
     </LinkedPiece>
   );
 }
@@ -107,9 +110,63 @@ function useOpenCluster() {
   return { id, open, close };
 }
 
-type PlanProps = { sb: ReturnType<typeof currentSupabase>; auth: RunAuth; site: Site; brandId: string } & Pick<Props, "canEdit" | "refresh" | "writer">;
+/** The open piece's id, or "". The plan stays as it was behind it, so Back finds the same place on the page. */
+function useOpenPiece() {
+  const now = () => ({ id: urlParams().get(PIECE_PARAM) ?? "", details: Boolean(window.history.state?.details) });
+  const [open, setOpen] = useState(now);
+  /** Where the plan was scrolled to when a piece opened over it, and what had the focus. */
+  const left = useRef<{ y: number; focus: Element | null } | null>(null);
+  const shown = useRef(open.id);
+  useEffect(() => {
+    const follow = () => {
+      const next = now();
+      if (next.id && !shown.current) left.current = { y: window.scrollY, focus: document.activeElement };
+      shown.current = next.id;
+      setOpen(next);
+    };
+    window.addEventListener("popstate", follow);
+    // An Inbox alert changes the address on its own, then says so.
+    window.addEventListener(OPEN_TASK_EVENT, follow);
+    return () => {
+      window.removeEventListener("popstate", follow);
+      window.removeEventListener(OPEN_TASK_EVENT, follow);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (open.id || !left.current) return;
+    const { y, focus } = left.current;
+    left.current = null;
+    window.scrollTo(0, y);
+    if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true });
+  }, [open.id]);
+  const close = () => {
+    if (window.history.state?.aw === PIECE_PARAM) return window.history.back();
+    // Opened from a link, so the page before it isn't the plan.
+    window.history.replaceState(null, "", window.location.pathname + planClosed(window.location.search));
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  };
+  return { ...open, close };
+}
 
-function Plan({ sb, auth, site, brandId, canEdit, refresh, writer }: PlanProps) {
+/** The signed-in person's id, or null until it's known. */
+function useUserId(sb: ReturnType<typeof currentSupabase>) {
+  const [id, setId] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    whoAmI(sb)
+      .then((me) => live && setId(me?.id ?? null))
+      .catch(() => {}); // comments can be read, and sent once it's known
+    return () => {
+      live = false;
+    };
+  }, [sb]);
+  return id;
+}
+
+type PlanProps = { sb: ReturnType<typeof currentSupabase>; auth: RunAuth; site: Site; view: View } & Pick<Props, "canEdit" | "refresh" | "writer">;
+
+function Plan({ sb, auth, site, view, canEdit, refresh, writer }: PlanProps) {
+  const brandId = view.brand.id;
   const data = usePlanData({ sb, auth, site, brandId, canEdit, writer });
   const [lastScreen, setScreen] = useStash<string>(planViewKey(brandId), "board");
   const [filter, setFilter] = useStash(`plan:${brandId}:find`, { q: "", cluster: "" });
@@ -120,6 +177,8 @@ function Plan({ sb, auth, site, brandId, canEdit, refresh, writer }: PlanProps) 
   const waiting = data.error instanceof PlanNotReady;
   const editable = canEdit && !waiting && Boolean(data.pieces);
   const plan = usePlanBuild({ sb, auth, site, brandId, canEdit: editable, refresh, reload: data.reload, settle: data.settle });
+  const piece = useOpenPiece();
+  const userId = useUserId(sb);
   const [seenCluster, setSeenCluster] = useState("");
 
   if (!data.pieces) return data.error ? <ErrorNote error={data.error} onRetry={data.reload} /> : <Thinking text="Opening the content plan" />;
@@ -136,8 +195,7 @@ function Plan({ sb, auth, site, brandId, canEdit, refresh, writer }: PlanProps) 
   const clusterPage = data.clusters.find((c) => c.id === openCluster.id);
   if (clusterPage && clusterPage.id !== seenCluster) setSeenCluster(clusterPage.id);
   // One deleted while it's open says so. An address with a cluster of another brand shows the plan.
-  if (clusterPage || (openCluster.id && openCluster.id === seenCluster))
-    return (
+  const behind = clusterPage || (openCluster.id && openCluster.id === seenCluster) ? (
       <div className="flex flex-col gap-5">
         {clusterPage ? (
           <ClusterPage key={clusterPage.id} cluster={clusterPage} data={data} brandId={brandId} canEdit={editable} onBack={openCluster.close} onOpen={openPiece} />
@@ -153,12 +211,11 @@ function Plan({ sb, auth, site, brandId, canEdit, refresh, writer }: PlanProps) 
             >
               This cluster was deleted.
             </EmptyNote>
-            <UnsavedBrief id={openCluster.id} />
+            <UnsavedText textKey={briefKey(openCluster.id)} label="Your unsaved brief" />
           </>
         )}
-        {data.overlays}
       </div>
-    );
+    ) : null;
 
   const startAdding = () => {
     // A search would hide the new piece.
@@ -223,7 +280,7 @@ function Plan({ sb, auth, site, brandId, canEdit, refresh, writer }: PlanProps) 
     />
   );
 
-  return (
+  const planPage = behind ?? (
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="aw-h2">Content plan</h1>
@@ -307,8 +364,14 @@ function Plan({ sb, auth, site, brandId, canEdit, refresh, writer }: PlanProps) 
         </>
       )}
       {uploading ? <AddPanel auth={auth} brandId={brandId} siteId={site.id} onClose={() => setUploading(false)} onAdded={showUploads} onOpen={(id) => goTo(`${CONTENT_SLUGS.plan}?doc=${encodeURIComponent(id)}`)} /> : null}
-      {data.overlays}
     </div>
+  );
+  return (
+    <>
+      <div hidden={Boolean(piece.id)}>{planPage}</div>
+      {piece.id ? <PiecePage key={piece.id} id={piece.id} sb={sb} auth={auth} site={site} data={data} view={view} userId={userId} canEdit={editable} onBack={piece.close} detailsOpen={piece.details} /> : null}
+      {data.overlays}
+    </>
   );
 }
 

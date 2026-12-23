@@ -80,6 +80,15 @@ export async function savePiece(sb: SupabaseClient, item: Pick<PlanItem, "id" | 
   return asPlanItem(row);
 }
 
+/** Save a piece's notes, but only over `from`: never over notes someone else wrote since. Other changes don't matter. */
+export async function savePieceNotes(sb: SupabaseClient, id: string, notes: string | null, from: string | null): Promise<PlanItem> {
+  const now = await sb.from("calendar_items").select("rev, notes").eq("id", id).maybeSingle();
+  fail(now.error);
+  if (!now.data) throw new Error("This piece was deleted.");
+  if (now.data.notes !== from && now.data.notes !== notes) throw new StaleError();
+  return savePiece(sb, { id, rev: now.data.rev }, { notes });
+}
+
 // ─────────────── comments and history ───────────────
 
 export type Comment = { id: string; item_id: string; author_id: string | null; by_zippie: boolean; body: string; created_at: string };
