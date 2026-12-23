@@ -34,6 +34,19 @@ export function dailyClicks(rows: { key: string; day: string; clicks: number }[]
   return Array.from({ length: CLICK_DAYS }, (_, i) => byDay.get(addDays(to, i - CLICK_DAYS + 1)) ?? 0);
 }
 
+/** What the "clicks" action of /api/seo-analytics answers. `site` is false when no Search Console site is picked. `to` is
+ *  the last day read from Google, and is left out until something has been read. */
+export type ClicksAnswer = { connected: boolean; site?: boolean; clicks: Record<string, number[]>; to?: string };
+
+/** What an answer says about one piece. "missing" means the numbers don't know the piece as published yet. */
+export function readAnswer(a: ClicksAnswer, id: string): { state: "off" | "no-site" | "fetching" | "missing" } | { state: "read"; days: number[]; to: string } {
+  if (!a.connected) return { state: "off" };
+  if (a.site === false) return { state: "no-site" };
+  if (!a.to) return { state: "fetching" };
+  const days = a.clicks[id];
+  return days?.length ? { state: "read", days, to: a.to } : { state: "missing" };
+}
+
 /** How many AI answers link to this page, by AI model, most first. */
 export function citedBy(chats: Chat[], url: string): { engine: string; answers: number }[] {
   const page = pageKey(url);

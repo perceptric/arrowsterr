@@ -4,7 +4,8 @@
 // answers that cite it, and the days since it went live against the days before.
 
 import { useEffect, useMemo, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { citedBy, clickPage } from "@/lib/pieceResults";
+import { webAddress } from "@/lib/pieceDetails";
+import { citedBy, clickPage, readAnswer, type ClicksAnswer } from "@/lib/pieceResults";
 import { dayLabel, type PlanPiece } from "@/lib/planView";
 import type { RunAuth } from "@/lib/runner";
 import { addDays } from "@/lib/seoAnalytics";
@@ -16,8 +17,11 @@ import { Button, ErrorNote } from "../ui";
 import { goTo } from "../zippie/Cards";
 import { Zippie } from "../Zippie";
 
-/** Where Google is connected. */
-const CONNECT_GOOGLE = "/analytics";
+/** Where Google is connected and its site picked. */
+const GOOGLE_SETUP = "/analytics";
+/** A piece that has just gone live can be unknown to the numbers for a moment, so they're asked again this often. */
+const MISSING_WAIT_MS = 1500;
+const MISSING_TRIES = 4;
 /** A page with fewer days of data than this may just be too new for clicks. */
 const NEW_PAGE_DAYS = 7;
 const ZIPPIE_SIZE = 44;
@@ -33,15 +37,19 @@ const PIPS = 5;
 
 const plural = (n: number, word: string) => `${n.toLocaleString("en-US")} ${n === 1 ? word : `${word}s`}`;
 
-/** What the clicks read said. `to` is the last day it covers. */
-type Clicks = { state: "off" } | { state: "failed"; error: unknown } | { state: "read"; days: number[]; to: string };
+type Clicks = Exclude<ReturnType<typeof readAnswer>, { state: "missing" }> | { state: "failed"; error: unknown };
 
-async function readClicks(auth: RunAuth, brandId: string, id: string): Promise<Clicks> {
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** Read one piece's clicks. `wanted` turns false once nobody waits for them. */
+async function readClicks(auth: RunAuth, brandId: string, id: string, wanted: () => boolean): Promise<Clicks> {
   try {
-    const r = await post<{ connected: boolean; clicks?: Record<string, number[]>; to?: string }>(auth, "/api/seo-analytics", { action: "clicks", brandId, itemIds: [id] });
-    if (!r.connected) return { state: "off" };
-    const days = r.clicks?.[id];
-    return days?.length && r.to ? { state: "read", days, to: r.to } : { state: "failed", error: new Error("The clicks couldn't be read. Try again.") };
+    for (let tries = 1; ; tries++) {
+      const clicks = readAnswer(await post<ClicksAnswer>(auth, "/api/seo-analytics", { action: "clicks", brandId, itemIds: [id] }), id);
+      if (clicks.state !== "missing") return clicks;
+      if (tries === MISSING_TRIES || !wanted()) return { state: "failed", error: new Error("The clicks couldn't be read. Try again.") };
+      await pause(MISSING_WAIT_MS);
+    }
   } catch (error) {
     return { state: "failed", error };
   }
@@ -51,30 +59,41 @@ export function PieceResults({ piece, view, canEdit }: { piece: PlanPiece; view:
   const { brand } = view;
   const auth = useMemo<RunAuth>(() => ({ workspaceId: brand.workspace_id, token: async () => (await currentSupabase().auth.getSession()).data.session?.access_token ?? "" }), [brand.workspace_id]);
   const link = piece.url || piece.current_url;
-  const page = clickPage(link);
+  const live = piece.status === "published";
+  const page = link?.startsWith("/") || webAddress(link) ? clickPage(link) : null;
   const [read, setRead] = useState<{ page: string; clicks: Clicks } | null>(null);
   const [tries, setTries] = useState(0);
-  const live = piece.status === "published";
 
-  // A saved change moves `rev`, so a new live link is read again once the database has it.
+  // The hook shows a change before the database has it, and `rev` moves once it does. Until then the numbers would still
+  // be the old page's.
+  const [stored, setStored] = useState({ rev: piece.rev, link, live });
+  if (stored.rev !== piece.rev) setStored({ rev: piece.rev, link, live });
+  const saving = stored.rev === piece.rev && (stored.link !== link || stored.live !== live);
+
   useEffect(() => {
-    if (!live || !page) return;
+    if (!live || !page || saving) return;
     let current = true;
-    void readClicks(auth, brand.id, piece.id).then((clicks) => current && setRead({ page, clicks }));
+    void readClicks(auth, brand.id, piece.id, () => current).then((clicks) => current && setRead({ page, clicks }));
     return () => {
       current = false;
     };
-  }, [live, page, auth, brand.id, piece.id, piece.rev, tries]);
+  }, [live, page, saving, auth, brand.id, piece.id, piece.rev, tries]);
 
   if (!live) return null;
-  if (!link || !page)
+  if (!link || !page) {
+    const why = link ? "The live link isn't a full address, so its results can't be found." : "Results need the page's live link, and this piece has none yet.";
+    const fix = link ? " Fix it in Details." : " Add it in Details.";
     return (
       <section className="aw-frame aw-piece-tile" aria-label="Results">
-        <p className="m-auto text-muted">{canEdit ? "Add the page's live link in Details to see its results here." : "Results need the page's live link, and this piece has none yet."}</p>
+        <p className="m-auto text-muted">
+          {why}
+          {canEdit ? fix : null}
+        </p>
       </section>
     );
+  }
 
-  const clicks = read?.page === page ? read.clicks : null;
+  const clicks = !saving && read?.page === page ? read.clicks : null;
   const retry = () => {
     setRead(null);
     setTries((n) => n + 1);
@@ -85,7 +104,7 @@ export function PieceResults({ piece, view, canEdit }: { piece: PlanPiece; view:
         <ClicksTile clicks={clicks} publishedAt={piece.published_at} canEdit={canEdit} onRetry={retry} />
         <Citations view={view} address={link.startsWith("/") ? `https://${brand.domain}${link}` : link} />
       </div>
-      <ArticleResults key={page} itemId={piece.id} brandId={brand.id} auth={auth} />
+      {saving ? null : <ArticleResults key={page} itemId={piece.id} brandId={brand.id} auth={auth} />}
     </section>
   );
 }
@@ -100,17 +119,20 @@ function ClicksTile({ clicks, publishedAt, canEdit, onRetry }: { clicks: Clicks 
       </p>,
     );
   if (clicks.state === "failed") return tile(<ErrorNote className="my-auto" error={clicks.error} onRetry={onRetry} />);
-  if (clicks.state === "off")
+  if (clicks.state === "fetching") return tile(<p className="m-auto text-center text-muted">The first clicks from Google are still being fetched.</p>);
+  if (clicks.state !== "read") {
+    const [why, fix] = clicks.state === "off" ? ["Google isn't connected.", "Connect Google to see clicks"] : ["No Search Console site is picked for this brand.", "Pick a site to see clicks"];
     return tile(
       <div className="m-auto flex flex-col items-center gap-3 text-center">
-        <p className="text-muted">Google isn&apos;t connected.</p>
+        <p className="text-muted">{why}</p>
         {canEdit ? (
-          <Button size="sm" onClick={() => goTo(CONNECT_GOOGLE)}>
-            Connect Google to see clicks
+          <Button size="sm" onClick={() => goTo(GOOGLE_SETUP)}>
+            {fix}
           </Button>
         ) : null}
       </div>,
     );
+  }
 
   const { days, to } = clicks;
   const from = addDays(to, 1 - days.length);
@@ -184,9 +206,11 @@ function ClickChart({ days, from, to, total }: { days: number[]; from: string; t
             aria-valuetext={`${name(shown)}: ${plural(days[shown], "click")}`}
             onPointerDown={point}
             onPointerMove={point}
-            onPointerLeave={() => setAt(null)}
+            // A finger that lifts leaves too, and the day it picked stays.
+            onPointerLeave={(e) => e.pointerType !== "touch" && setAt(null)}
             onKeyDown={step}
-            onFocus={() => setAt((now) => now ?? last)}
+            // The keyboard starts on the last day. A click or a tap has picked its own.
+            onFocus={(e) => e.currentTarget.matches(":focus-visible") && setAt((now) => now ?? last)}
             onBlur={() => setAt(null)}
           />
         </div>
@@ -221,7 +245,7 @@ function Citations({ view, address }: { view: View; address: string }) {
           ))}
         </ul>
       ) : (
-        <p className="my-auto text-muted">{chats.length ? "No AI answer cites it yet." : "No AI answers to count yet."}</p>
+        <p className="my-auto text-muted">{chats.length ? "No AI answer cites it yet." : "There are no AI answers to show here."}</p>
       )}
     </div>
   );

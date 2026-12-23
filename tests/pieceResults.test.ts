@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { Chat } from "../src/lib/chats.ts";
-import { citedBy, CLICK_DAYS, clickIds, clickPage, dailyClicks, pageBatches } from "../src/lib/pieceResults.ts";
+import { citedBy, CLICK_DAYS, clickIds, clickPage, dailyClicks, pageBatches, readAnswer } from "../src/lib/pieceResults.ts";
 
 const chat = (engine: string, urls: string[], text = "t") => ({ engine, prompt: "p", text, error: text ? null : "failed", brands: [], sources: urls.map((url) => ({ url, title: null })) }) as unknown as Chat;
 
@@ -55,4 +55,12 @@ test("no list means every piece, but a list with nothing usable means none", () 
   assert.deepEqual(clickIds([]), []);
   assert.deepEqual(clickIds(["nope"]), []);
   assert.deepEqual(clickIds("00000000-0000-4000-8000-000000000001"), []);
+});
+
+test("each answer about clicks reads as what it is", () => {
+  assert.deepEqual(readAnswer({ connected: false, clicks: {} }, "p"), { state: "off" });
+  assert.deepEqual(readAnswer({ connected: true, site: false, clicks: {} }, "p"), { state: "no-site" });
+  assert.deepEqual(readAnswer({ connected: true, site: true, clicks: {} }, "p"), { state: "fetching" });
+  assert.deepEqual(readAnswer({ connected: true, site: true, clicks: {}, to: "2026-12-20" }, "p"), { state: "missing" });
+  assert.deepEqual(readAnswer({ connected: true, site: true, clicks: { p: [0, 2] }, to: "2026-12-20" }, "p"), { state: "read", days: [0, 2], to: "2026-12-20" });
 });
