@@ -6,7 +6,7 @@ import { asPlanItem, type Activity, type PlanItem } from "./contentPlan";
 import { CAL_COLS, type CalendarItem } from "./db";
 
 const PLAN_COLS =
-  "task_status, assignee_id, assigned_zippie, reviewer_id, start_date, priority, labels, waits_on, rank, blocked_note, approved_at, approved_by, rev, task_at";
+  "task_status, assignee_id, assigned_zippie, reviewer_id, start_date, priority, labels, waits_on, rank, blocked_note, approved_at, approved_by, rev, task_at, cover, published_at, extra";
 const CLUSTER_COLS = "cluster_id, cluster_role, score, level";
 
 function fail(error: { message: string } | null) {
@@ -37,7 +37,7 @@ export async function listPlanClusters(sb: SupabaseClient, siteId: string): Prom
 }
 
 export type PieceChange = Partial<
-  Pick<PlanItem, "task_status" | "assignee_id" | "assigned_zippie" | "reviewer_id" | "start_date" | "due_date" | "priority" | "labels" | "waits_on" | "rank" | "blocked_note" | "approved_at" | "approved_by" | "cluster_id" | "keyword" | "notes">
+  Pick<PlanItem, "task_status" | "assignee_id" | "assigned_zippie" | "reviewer_id" | "start_date" | "due_date" | "priority" | "labels" | "waits_on" | "rank" | "blocked_note" | "approved_at" | "approved_by" | "cluster_id" | "keyword" | "notes" | "cover" | "status" | "url" | "current_url" | "stage" | "secondary" | "extra">
 >;
 
 export class StaleError extends Error {

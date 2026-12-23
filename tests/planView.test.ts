@@ -1,0 +1,178 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { asPlanItem, type PlanItem } from "../src/lib/contentPlan.ts";
+import type { CalendarItem } from "../src/lib/db.ts";
+import {
+  asPiece,
+  autoDates,
+  boardColumns,
+  clusterShare,
+  difficultyWord,
+  gridDays,
+  listGroups,
+  matches,
+  volumeLevel,
+  type PlanPiece,
+} from "../src/lib/planView.ts";
+import type { WriteState } from "../src/lib/writeFlow.ts";
+
+const base = {
+  site_id: "s",
+  secondary: [],
+  stage: null,
+  theme: null,
+  volume: null,
+  difficulty: null,
+  intent: null,
+  cpc: null,
+  status: "planned",
+  due_date: null,
+  owner: null,
+  url: null,
+  notes: null,
+  source: null,
+  created_at: "2026-12-01T00:00:00Z",
+  action: "new",
+  current_url: null,
+  current_rank: null,
+  brief_status: null,
+  brief_error: null,
+  brief_at: null,
+} as const;
+const IDLE: WriteState = { kind: "outline" };
+const piece = (keyword: string, extra: Partial<PlanItem> = {}, write: WriteState = IDLE): PlanPiece =>
+  asPiece(asPlanItem({ ...base, id: keyword, keyword, ...extra } as CalendarItem & Partial<PlanItem>), write, null);
+const words = (ps: PlanPiece[]) => ps.map((p) => p.keyword);
+
+test("empty volume and dates sort last, and are never 0", () => {
+  const ps = [piece("none", { volume: null }), piece("low", { volume: 0 }), piece("high", { volume: 900 })];
+  assert.deepEqual(words(listGroups(ps, [], "volume")[0].pieces), ["high", "low", "none"]);
+  assert.equal(volumeLevel(null), 0);
+  assert.equal(volumeLevel(0), 1);
+});
+
+test("pieces with no cluster, or one that is archived, sit in No cluster at the end", () => {
+  const ps = [piece("a"), piece("b", { cluster_id: "c1" }), piece("c", { cluster_id: "gone" })];
+  assert.deepEqual(listGroups(ps, [{ id: "c1", name: "Reviews" }], "rank").map((g) => [g.name, g.pieces.length]), [["Reviews", 1], ["No cluster", 2]]);
+});
+
+test("clusters keep the order passed in, and empty ones are left out", () => {
+  const clusters = [{ id: "z", name: "Zebra" }, { id: "e", name: "Empty" }, { id: "a", name: "Apple" }];
+  const ps = [piece("one", { cluster_id: "a" }), piece("two", { cluster_id: "z" })];
+  assert.deepEqual(listGroups(ps, clusters, "rank").map((g) => g.id), ["z", "a"]);
+});
+
+test("sorting by due puts the earliest first and no date last; rank follows the board", () => {
+  const ps = [piece("none", { rank: "a1" }), piece("later", { due_date: "2027-02-01", rank: "a2" }), piece("soon", { due_date: "2027-01-01", rank: "a3" })];
+  assert.deepEqual(words(listGroups(ps, [], "due")[0].pieces), ["soon", "later", "none"]);
+  assert.deepEqual(words(listGroups(ps, [], "rank")[0].pieces), ["none", "later", "soon"]);
+});
+
+test("the board always has four columns in order", () => {
+  assert.deepEqual(boardColumns([]).map((c) => c.status), ["planned", "writing", "ready", "published"]);
+});
+
+test("columns are in rank order, and Published is newest first with undated ones last", () => {
+  const live = (keyword: string, published_at: string | null, rank: string) => piece(keyword, { status: "published", published_at, rank });
+  const cols = boardColumns([
+    piece("second", { rank: "a2" }),
+    piece("first", { rank: "a1" }),
+    live("undated-b", null, "a4"),
+    live("old", "2026-11-01T10:00:00+00:00", "a0"),
+    live("undated-a", null, "a3"),
+    live("new", "2026-12-01T10:00:00.5+00:00", "a9"),
+  ]);
+  assert.deepEqual(words(cols[0].pieces), ["first", "second"]);
+  assert.deepEqual(words(cols[3].pieces), ["new", "old", "undated-a", "undated-b"]);
+});
+
+test("a piece's shown status, attention and next step come from the piece rules", () => {
+  const busy = piece("a", {}, { kind: "busy", label: "Writing" });
+  assert.deepEqual([busy.shown, busy.needs, busy.action], ["writing", null, null]);
+  const failed = piece("b", { status: "writing" }, { kind: "retry", target: "draft", error: "It stopped.", briefId: null });
+  assert.deepEqual([failed.shown, failed.needs, failed.action?.id], ["writing", "It stopped.", "retry"]);
+});
+
+test("the next step keeps the name action, and new or update stays as job", () => {
+  const p = piece("refresh", { action: "update" });
+  assert.deepEqual([p.job, p.action?.id], ["update", "write"]);
+});
+
+test("search looks at the keyword, the cluster name and the other keywords, without case", () => {
+  const p = piece("CRM tools", { cluster_id: "c1", secondary: ["Sales Software"] });
+  const name = (id: string | null) => (id === "c1" ? "Reviews" : "");
+  const hit = (q: string, cluster = "") => matches(p, { q, cluster }, name);
+  assert.deepEqual([hit(""), hit("  crm "), hit("REVIEW"), hit("sales soft"), hit("invoices")], [true, true, true, true, false]);
+  assert.deepEqual([hit("crm", "c1"), hit("crm", "c2"), hit("", "c1")], [true, false, true]);
+  assert.equal(matches(piece("x"), { q: "", cluster: "" }, name), true);
+});
+
+test("a cluster's share is its published pieces of all of them", () => {
+  const ps = [piece("a", { cluster_id: "c1", status: "published" }), piece("b", { cluster_id: "c1" }), piece("c", { cluster_id: "c2", status: "published" })];
+  assert.deepEqual(clusterShare(ps, "c1"), { live: 1, all: 2 });
+  assert.deepEqual(clusterShare(ps, "none-here"), { live: 0, all: 0 });
+});
+
+test("a month is whole weeks from Monday", () => {
+  const d = gridDays("2027-01-12", "month");
+  assert.equal(d[0], "2026-12-28");
+  assert.equal(d.at(-1), "2027-01-31");
+  assert.deepEqual(gridDays("2026-12-23", "week"), ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"]);
+});
+
+test("a month or week across a year end stays whole", () => {
+  const d = gridDays("2026-12-31", "month");
+  assert.deepEqual([d[0], d.at(-1), d.length], ["2026-11-30", "2027-01-03", 35]);
+  assert.deepEqual(gridDays("2027-01-01", "week"), ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"]);
+});
+
+test("a month that starts on a Monday has no days before it", () => {
+  const d = gridDays("2027-02-20", "month");
+  assert.deepEqual([d[0], d.at(-1), d.length], ["2027-02-01", "2027-02-28", 28]);
+  assert.equal(new Set(gridDays("2027-03-15", "month")).size, 35);
+});
+
+test("auto dates skip taken days and start with pages closest to a sale, then volume", () => {
+  const ps = [piece("tofu", { stage: "tofu", volume: 900 }), piece("bofu", { stage: "bofu", volume: 10 }), piece("mofu", { stage: "mofu", volume: 50 })];
+  const out = autoDates(ps, ["2027-01-04"], "2027-01-04", 2);
+  assert.deepEqual(out.map((x) => x.id), ["bofu", "mofu", "tofu"]);
+  assert.equal(out.some((x) => x.due_date === "2027-01-04"), false);
+  assert.equal(new Set(out.map((x) => x.due_date)).size, 3);
+});
+
+test("auto dates put no stage last, higher volume first, no volume last, and keep ties in order", () => {
+  const ps = [
+    piece("other", { stage: "brand" as PlanItem["stage"], volume: 5000 }),
+    piece("unknown", { stage: "tofu", volume: null }),
+    piece("zero", { stage: "tofu", volume: 0 }),
+    piece("tie-b", { stage: "tofu", volume: 20 }),
+    piece("tie-a", { stage: "tofu", volume: 20 }),
+    piece("unstaged", { volume: 6000 }),
+  ];
+  assert.deepEqual(autoDates(ps, [], "2027-01-04", 5).map((x) => x.id), ["tie-b", "tie-a", "zero", "unknown", "unstaged", "other"]);
+});
+
+test("auto dates start on the start day, and a day taken twice costs one slot", () => {
+  const out = autoDates([piece("a"), piece("b")], ["2027-01-04", "2027-01-04", "2026-12-01"], "2027-01-04", 2);
+  assert.deepEqual(out.map((x) => x.due_date), ["2027-01-06", "2027-01-11"]);
+  assert.equal(autoDates([piece("a")], [], "2027-01-04", 2)[0].due_date, "2027-01-04");
+});
+
+test("auto dates give every piece a date, past what one run of slots holds", () => {
+  const many = Array.from({ length: 1100 }, (_, i) => piece(`k${i}`));
+  const dates = autoDates(many, ["2027-01-11"], "2027-01-04", 1).map((x) => x.due_date);
+  assert.equal(dates.length, many.length);
+  assert.equal(new Set(dates).size, many.length);
+  assert.equal(dates.includes("2027-01-11"), false);
+  assert.deepEqual([...dates].sort(), dates);
+});
+
+test("volume and difficulty change at their limits", () => {
+  assert.deepEqual([99, 100, 399, 400, 899, 900].map(volumeLevel), [1, 2, 2, 3, 3, 4]);
+  assert.deepEqual([29, 30, 49, 50, 69, 70].map(difficultyWord), ["Easy", "Medium", "Medium", "Hard", "Hard", "Very hard"]);
+});
+
+test("rows read without the new columns get safe values", () => {
+  const p = piece("old");
+  assert.deepEqual([p.cover, p.published_at, p.extra], [null, null, {}]);
+});

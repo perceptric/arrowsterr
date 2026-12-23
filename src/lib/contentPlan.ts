@@ -10,7 +10,7 @@ export type Priority = "high" | "medium" | "low";
 export type PlanView = "board" | "table" | "timeline";
 export type GroupBy = "status" | "cluster" | "assignee";
 
-/** The task fields 109 adds to a Calendar piece. */
+/** A Calendar piece with its task fields (109), and the cover, publish date and custom values the plan shows. */
 export type PlanItem = CalendarItem & {
   task_status: TaskStatus;
   assignee_id: string | null;
@@ -26,6 +26,9 @@ export type PlanItem = CalendarItem & {
   approved_by: string | null;
   rev: number;
   task_at: string | null;
+  cover: number | null;
+  published_at: string | null;
+  extra: Record<string, string | number | null>;
 };
 
 export const STATUSES: { id: TaskStatus; label: string; tone: "muted" | "brand" | "warn" | "neg" | "pos" }[] = [
@@ -70,7 +73,7 @@ export const initials = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join("") || "?";
 
-/** Fill the 109 fields with their defaults, for rows read before the migration ran. */
+/** Fill the fields a read can leave out, for rows read before their migrations ran. */
 export function asPlanItem(row: CalendarItem & Partial<PlanItem>): PlanItem {
   return {
     ...row,
@@ -88,6 +91,9 @@ export function asPlanItem(row: CalendarItem & Partial<PlanItem>): PlanItem {
     approved_by: row.approved_by ?? null,
     rev: row.rev ?? 0,
     task_at: row.task_at ?? null,
+    cover: row.cover ?? null,
+    published_at: row.published_at ?? null,
+    extra: row.extra ?? {},
   };
 }
 
@@ -112,13 +118,16 @@ export const filterCount = (f: PlanFilter) => [f.cluster, f.assignee, f.status].
 
 // ─────────────── order and groups ───────────────
 
+/** What the orders read, so a piece in any shape can be sorted. */
+type Ordered = Pick<PlanItem, "rank" | "due_date" | "keyword">;
+
 /** Board order: rank, then due date, then name. */
-export function byRank(a: PlanItem, b: PlanItem) {
+export function byRank(a: Ordered, b: Ordered) {
   if (a.rank === b.rank) return byDue(a, b);
   return a.rank < b.rank ? -1 : 1;
 }
 /** Soonest due first; pieces with no date last. */
-export function byDue(a: PlanItem, b: PlanItem) {
+export function byDue(a: Omit<Ordered, "rank">, b: Omit<Ordered, "rank">) {
   if (a.due_date !== b.due_date) {
     if (!a.due_date) return 1;
     if (!b.due_date) return -1;
@@ -150,7 +159,7 @@ export function groupItems(items: PlanItem[], by: GroupBy, names: { clusters: Ma
 }
 
 /** The rank for a card dropped at `index` in a column (the column's cards without the moved one, in board order). */
-export function rankAt(column: PlanItem[], index: number): string {
+export function rankAt(column: Pick<PlanItem, "rank">[], index: number): string {
   const before = column[index - 1]?.rank ?? null;
   const after = column[index]?.rank ?? null;
   try {
