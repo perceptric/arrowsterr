@@ -1,4 +1,4 @@
-import { articleResults, googleFor, gscSitesFor, hasGscScope, ownRanks, queueSyncNow } from "@/lib/seoAnalyticsServer";
+import { articleResults, clickTrends, googleFor, gscSitesFor, hasGscScope, lastDay, ownRanks, queueSyncNow } from "@/lib/seoAnalyticsServer";
 import { googleReady } from "@/lib/google";
 import { compareRange, GA4_DIMS, GSC_DIMS, GSC_TYPES, readFilters, readRange, type CompareMode, type GscType } from "@/lib/googleReports";
 import { ga4ByPath, ga4Now, ga4Report, gscByPath, gscDeclines, gscReport, gscTopPage } from "@/lib/googleReportsServer";
@@ -17,10 +17,12 @@ import { errorResponse, report } from "@/lib/errorsServer";
 //   "toppage"   { query, range } the page with the most impressions for one search. Viewers and up.
 //   "ranks"     { queries: string[] } where the brand ranks for each, from Search Console. Viewers and up.
 //   "results"   { itemId? } before and after for published articles and refreshes (all recent ones, or one). Viewers and up.
+//   "clicks"    { itemIds? } daily clicks over 28 days for published articles (all of them, or up to 200 by id). Viewers and up.
 //   "sites"     the Search Console properties the sign-in can read. Editors only.
 //   "site"      { property } use one for this brand and sync it. Editors only.
 //   "sync"      sync now. Editors only.
 const EDIT = new Set(["sites", "site", "sync"]);
+const MAX_CLICK_IDS = 200;
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
@@ -87,6 +89,12 @@ export async function POST(request: Request) {
     if (action === "results") {
       const itemId = typeof body.itemId === "string" ? body.itemId : undefined;
       return Response.json({ results: await articleResults(db, brand.id, state, { itemId, limit: itemId ? 1 : 20 }), connected: Boolean(conn && (brand.gsc_property || brand.ga4_property)) });
+    }
+
+    if (action === "clicks") {
+      if (!conn || !brand.gsc_property) return Response.json({ clicks: {}, connected: false });
+      const itemIds = Array.isArray(body.itemIds) ? body.itemIds.filter((x: unknown): x is string => typeof x === "string").slice(0, MAX_CLICK_IDS) : undefined;
+      return Response.json({ clicks: await clickTrends(db, brand.id, state, itemIds), to: lastDay(state), connected: true });
     }
 
     if (!conn) return Response.json({ error: "Connect Google first." }, { status: 400 });
