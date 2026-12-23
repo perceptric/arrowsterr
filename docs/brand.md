@@ -34,9 +34,9 @@ You can also change how tight a whole area feels. Put `data-density="compact"` o
 | Role | Token | Tailwind | Value |
 |---|---|---|---|
 | Headings, values | `--ink` | `ink` | #0F0F0F |
-| Body text | `--body` | `body` | #333333 |
-| Labels, captions | `--muted` | `muted` | #616161 |
-| Placeholders, quiet marks | `--faint` | `faint` | #767676 |
+| Body text | `--body` | `body` | #262626 |
+| Labels, captions | `--muted` | `muted` | #4D4D4D |
+| Placeholders, quiet marks | `--faint` | `faint` | #6B6B6B |
 | Filled buttons | `--act` | `act` | #333333 |
 | Data, picks, links, Zippie | `--signal` | `brand` | #0943B0 |
 | Blue text on a tint | `--signal-strong` | | #072F80 |
@@ -77,7 +77,17 @@ Inter for every word, and Geist Mono for code. There are eight sizes, and each o
 | `text-title` | 24/30 | Page titles |
 | `text-display` | 34/40 | One big number or a greeting |
 
-Titles are medium weight (500) with tight spacing, as on the website. Labels stay in sentence case. A size such as `text-[13px]` fails a test, since that's how the old app ended up with 26 sizes.
+There are three weights, set once as tokens in `globals.css`:
+
+| Token | Tailwind | Weight | Use |
+|---|---|---|---|
+| `--w-text` | `font-normal` | 480 | Reading text, menus and table cells |
+| `--w-mid` | `font-medium` | 600 | Titles, labels, buttons and the picked thing |
+| `--w-strong` | `font-semibold` | 700 | Bold words and big numbers |
+
+They sit a little above the usual 400, 500 and 600, because Inter looks thin at 13px on a Mac. Client reports and PDFs keep the usual weights, since they often use the client's own fonts. Longer reading, such as Zippie's answers, takes `text-body`, and `text-muted` is for captions and side notes.
+
+Titles have tight spacing, as on the website. Labels stay in sentence case. A size such as `text-[13px]` fails a test, since that's how the old app ended up with 26 sizes.
 
 ## Shape
 

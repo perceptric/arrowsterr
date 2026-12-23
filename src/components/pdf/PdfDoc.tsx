@@ -993,7 +993,7 @@ export function PdfDoc({ s }: { s: PdfSnapshot }) {
 }
 
 const PDF_CSS = `
-.pdf { font-family: var(--body); color: var(--text); background: var(--paper); font-size: 12.5px; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.pdf { --w-text: 400; --w-mid: 500; --w-strong: 600; font-weight: 400; font-family: var(--body); color: var(--text); background: var(--paper); font-size: 12.5px; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .pdf *, .pdf *::before, .pdf *::after { box-sizing: border-box; }
 .pdf h1, .pdf h2 { font-family: var(--heading); color: var(--ink); margin: 0; letter-spacing: -0.01em; }
 .pdf .num, .pdf-tile b { font-family: var(--numbers); font-variant-numeric: tabular-nums; }

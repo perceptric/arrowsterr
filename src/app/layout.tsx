@@ -4,11 +4,10 @@ import "./globals.css";
 import { DialogHost } from "@/components/Dialogs";
 import { Toasts } from "@/components/ui";
 
-// Every word in the app.
+// Every word in the app, as one variable font. The weights are --w-text, --w-mid and --w-strong in globals.css.
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
 });
 
 // Headings in the PDF reports (src/lib/pdf/design.ts).

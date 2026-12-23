@@ -20,7 +20,7 @@ export function reportCss(t: ReportTheme) {
           ? "background:color-mix(in srgb,var(--accent) 7%,var(--surface));"
           : "background:var(--surface);";
   return `
-.rp{--accent:${t.accent};--accent2:${t.accent2};--ink:${t.ink};--text:${t.text};--muted:${t.muted};--paper:${t.paper};--surface:${t.surface};--line:${t.line};--hero:${t.heroBg};--hero-text:${t.heroText};--r:${t.radius}px;
+.rp{--accent:${t.accent};--accent2:${t.accent2};--ink:${t.ink};--text:${t.text};--muted:${t.muted};--paper:${t.paper};--surface:${t.surface};--line:${t.line};--hero:${t.heroBg};--hero-text:${t.heroText};--r:${t.radius}px;--w-text:400;--w-mid:500;--w-strong:600;font-weight:400;
   font-family:${fontStack(t.body)};color:var(--text);background:var(--paper);max-width:1040px;margin:0 auto;padding:28px;display:flex;flex-direction:column;gap:22px;font-size:15px;line-height:1.55;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-variant-numeric:tabular-nums}
 .rp *{box-sizing:border-box;margin:0;padding:0}
 .rp h1,.rp h2,.rp h3{font-family:${fontStack(t.heading)};color:var(--ink);font-weight:${t.heading === "DM Serif Display" || t.heading === "Instrument Serif" ? 400 : 600};letter-spacing:-.02em;line-height:1.1}
