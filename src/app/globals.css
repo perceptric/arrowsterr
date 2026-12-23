@@ -739,6 +739,23 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .aw-fig-panel { --fig-on: var(--mist); display: grid; place-items: center; overflow: hidden; border-radius: var(--r-lg); background: var(--mist); }
 .aw-fig-panel > .aw-fig { width: min(100%, 300px); }
 
+/* ── Locked pieces (Locked.tsx): what a higher plan adds ── */
+.aw-locked { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px 14px; width: 100%; max-width: 672px; padding: 6px; }
+.aw-locked .aw-fig-panel { flex: 1 1 200px; padding: 4px 0; }
+.aw-locked .aw-fig { width: 200px; }
+.aw-locked__body { display: flex; flex: 2 1 240px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; padding: 14px 10px; }
+.aw-show { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px; }
+.aw-show__list { display: flex; flex-direction: column; gap: 14px; padding: 8px 4px; }
+.aw-show__plan { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 4px 8px 6px; }
+.aw-show__stage { --fig-on: var(--mist); order: -1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px 20px 28px; border-radius: var(--r-md); background: var(--mist); text-align: center; }
+.aw-show__stage .aw-fig { width: 240px; }
+.aw-show__words { display: flex; flex-direction: column; gap: 4px; max-width: 400px; }
+@media (min-width: 900px) { .aw-show { grid-template-columns: minmax(260px, 1fr) 2fr; } .aw-show__stage { order: 0; } .aw-show__stage .aw-fig { width: 360px; } }
+.aw-more { display: flex; flex: none; align-items: center; gap: 10px; width: 100%; margin-bottom: 6px; padding: 5px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); text-align: left; transition: border-color var(--t) var(--ease-ui); }
+.aw-more:hover { border-color: var(--line-strong); }
+.aw-more .aw-fig-panel { flex: none; width: 60px; height: 44px; border-radius: var(--r-sm); }
+.aw-more .aw-fig { width: 54px; }
+
 /* ── Waiting, failing, nothing yet ── */
 .aw-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 40px 24px; text-align: center; }
 .aw-empty--fill { min-height: calc(100dvh - 220px); }
@@ -1348,6 +1365,8 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-design__cover img { max-width: 70%; max-height: 20px; object-fit: contain; }
 .aw-design__cover b { font-size: 14px; }
 .aw-design__cover i { position: absolute; bottom: 12px; left: 12px; width: 40%; height: 6px; border-radius: 3px; }
+.aw-design__cover--locked { --fig-on: var(--mist); align-items: center; justify-content: center; padding: 0; background: var(--mist); }
+.aw-design__cover--locked .aw-fig { width: 116px; }
 .aw-design__cover--empty { align-items: center; justify-content: center; background: var(--soft); color: var(--muted); }
 .aw-tile-pick { position: relative; background: var(--panel); text-align: left; }
 .aw-tile-pick:hover { background: var(--canvas); }

@@ -10,6 +10,8 @@ import type { RunAuth } from "@/lib/runner";
 import type { PdfTarget } from "../research/pdfTarget";
 import { post } from "../reports/reportApi";
 import { errorText } from "@/lib/errors";
+import { Figure } from "../Figure";
+import { openPlans, PlanTag } from "../Locked";
 import { Button, ErrorNote } from "../ui";
 import { Wizard } from "../Wizard";
 import { CoverPicture } from "../WizardPictures";
@@ -140,7 +142,11 @@ export function DownloadPdf({
               className={`aw-design__card ${design === "brand" ? "is-on" : ""}`}
               onClick={() => setDesign("brand")}
             >
-              {kit ? (
+              {!whiteLabel ? (
+                <span className="aw-design__cover aw-design__cover--locked">
+                  <Figure name="stamp" />
+                </span>
+              ) : kit ? (
                 <span className="aw-design__cover" style={{ background: kit.logoOnDark ? kit.colors.ink : kit.colors.surface, boxShadow: "inset 0 0 0 1px var(--line)" }}>
                   {kit.logo ? <img src={kit.logo} alt="" /> : <b style={{ color: kit.colors.ink }}>{kit.name}</b>}
                   <i style={{ background: kit.colors.primary }} />
@@ -149,9 +155,21 @@ export function DownloadPdf({
                 <span className="aw-design__cover aw-design__cover--empty">Brand Kit</span>
               )}
               <b>{kit?.name ? `${kit.name} style` : "Your brand's style"}</b>
-              {!whiteLabel ? <span className="aw-tag aw-tag--muted">Agency</span> : null}
+              {!whiteLabel ? <PlanTag id="whitelabel" /> : null}
             </button>
           </div>
+          {!whiteLabel ? (
+            <button
+              type="button"
+              className="aw-text-link self-start"
+              onClick={() => {
+                close();
+                openPlans();
+              }}
+            >
+              See Agency
+            </button>
+          ) : null}
           {whiteLabel && kit === null ? (
             <button type="button" className="aw-text-link self-start" onClick={onBrandKit}>
               Set up your Brand Kit

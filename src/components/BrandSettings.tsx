@@ -7,6 +7,7 @@ import { ALERT_POINTS } from "@/lib/integrationTypes";
 import { useShowBrand } from "@/lib/shownBrand";
 import type { RunAuth } from "@/lib/runner";
 import { CmsSettings } from "./CmsSettings";
+import { LockedNote } from "./Locked";
 import { Dropdown } from "./Pickers";
 import { ConnectChannel } from "./ConnectChannel";
 import { Confirm } from "./Dialogs";
@@ -171,11 +172,10 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
   }
 
   if (!s) return error ? <ErrorNote error={error} className="max-w-2xl" /> : <Thinking text="Getting the brand settings..." />;
-  const off = !s.allowed;
-  const can = isAdmin && !off && !s.setup;
+  if (!s.allowed) return <LockedNote id="alerts" />;
+  const can = isAdmin && !s.setup;
   return (
     <section className="flex max-w-2xl flex-col gap-4">
-      {off ? <div className="aw-callout">Slack alerts are on Pro and up.</div> : null}
       {s.setup ? <div className="aw-callout">{s.setup}</div> : null}
       {error ? <ErrorNote error={error} /> : null}
       {notice ? <div className="aw-callout">{notice}</div> : null}

@@ -107,7 +107,7 @@ Figures are small line drawings that move, built with [Hairline](https://github.
 - **One part draws them all.** Use `<Figure name="chain" />`. It loads when it's near the screen, and it stays still for people who asked for less motion.
 - **Our own figures** live in `src/lib/hairline/figures`, next to a copy of Hairline's core. Its README explains how to draw a new one.
 
-Figures appear on skill cards, a skill's page, the `/` menu, a running skill, empty screens, sign-in and Home. Charts, tables and forms go without them, because there people are reading.
+Figures appear on skill cards, a skill's page, the `/` menu, a running skill, empty screens, locked pieces, sign-in and Home. Charts, tables and forms go without them, because there people are reading.
 
 ## Motion
 
@@ -133,6 +133,7 @@ Use the component, and change it in place when it falls short. A second version 
 | `SidePanel` | `aw-side-panel` | One thing in detail, beside its list. |
 | `Wizard` | `aw-wiz` | A setup page. See below. |
 | `Figure`, `EmptyScreen`, `EmptyNote` | `aw-fig`, `aw-empty` | A figure, alone or over an empty screen's title and first step. |
+| `LockedNote`, `LockedShowcase`, `PlanTag` | `aw-locked`, `aw-show` | What a higher plan adds. The note sits where the piece would be, and the showcase on Billing lists them all. Which ones show comes from the plan limits (`src/lib/locked.ts`). |
 | `Thinking`, `SkeletonRows`, `ErrorNote` | `aw-think`, `aw-skel`, `aw-error` | Loading and errors. |
 
 ### Setup pages

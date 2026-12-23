@@ -10,6 +10,7 @@ import type { RunAuth } from "@/lib/runner";
 import { Copy } from "./InstallGuide";
 import { Dropdown } from "./Pickers";
 import { EmptyScreen } from "./Figure";
+import { LockedNote } from "./Locked";
 import { Button, ErrorNote, Glyph, type GlyphName, SkeletonRows, Thinking } from "./ui";
 import { NOT_READY, errorText, httpError } from "@/lib/errors";
 
@@ -429,7 +430,9 @@ export function BrandKitSettings({ sb, auth, canEdit, website, brands, clientKit
             </table>
           </div>
         </section>
-      ) : null}
+      ) : clientKits ? null : (
+        <LockedNote id="clientKits" />
+      )}
     </div>
   );
 }

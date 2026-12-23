@@ -8,6 +8,7 @@ import { LADDER, mixOf, PLANS, TASK_COST, TASK_PACKS, TRACKS, type Interval, typ
 import { savedPlanPick, savePlanPick } from "@/lib/planPick";
 import type { RunAuth } from "@/lib/runner";
 import { IntervalSwitch, PlanGrid, type Choice } from "./PlanGrid";
+import { LockedShowcase, showPlans } from "./Locked";
 import { post } from "./research/shared";
 import { Button, buttonClass, ErrorNote, Meter } from "./ui";
 import { errorText } from "@/lib/errors";
@@ -79,6 +80,12 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
     }, 2000);
     return () => window.clearInterval(timer);
   }, [load, onPlan]);
+
+  // "See Pro" elsewhere in the app links to the plan cards, which sit below the usage.
+  const ready = Boolean(plan);
+  useEffect(() => {
+    if (ready && window.location.hash === "#plans") showPlans();
+  }, [ready]);
 
   async function act(key: string, fn: () => Promise<string | void>) {
     setBusy(key);
@@ -241,7 +248,9 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
         </details>
       </section>
 
-      <section className="flex flex-col gap-4">
+      {plan ? <LockedShowcase plan={plan} /> : null}
+
+      <section id="plans" className="flex scroll-mt-16 flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="aw-h4 mb-0">Plans</h2>
           <IntervalSwitch value={cycle} onChange={setCycle} />

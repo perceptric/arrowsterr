@@ -1,5 +1,6 @@
 "use client";
 
+import { LockedNote } from "./Locked";
 import { Dropdown } from "./Pickers";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ALERT_POINTS, EVENTS } from "@/lib/integrationTypes";
@@ -386,7 +387,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
         <h2 className="aw-h4">Integrations</h2>
         <p className="max-w-2xl text-lead text-muted">Use Arrowsterr from Claude, ChatGPT and Cursor, connect your apps to Zippie, get alerts in Slack, Teams or Discord, and connect Zapier or your own tools with the API.</p>
       </div>
-      {off ? <div className="aw-callout max-w-2xl">{s.mcp ? "Slack, Zapier and the API are on Pro and up." : "AI apps are on Starter and up. Slack, Zapier and the API are on Pro and up."}</div> : null}
+      {off && !s.mcp ? <div className="aw-callout max-w-2xl">AI apps are on Starter and up.</div> : null}
       {s.setup ? <div className="aw-callout max-w-2xl">{s.setup}</div> : null}
       {error ? <ErrorNote error={error} className="max-w-2xl" /> : null}
       {notice ? <div className="aw-callout max-w-2xl">{notice}</div> : null}
@@ -394,133 +395,142 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
       <McpCard off={!s.mcp && off} />
       <AppsCard auth={auth} isAdmin={isAdmin} />
 
-      {/* Slack */}
-      <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
-        <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-2 text-read font-medium text-ink">
-            <img src={CHANNELS.slack.logo} alt="" width={18} height={18} />
-            Slack
-          </span>
-          {s.slack ? <span className="aw-tag aw-tag--pos">Connected</span> : null}
-        </div>
-        <p className="text-ui text-muted">The workspace&apos;s channel and default alert size. A brand can have its own in Settings → Brand → Slack and alerts.</p>
-        {isAdmin && !off ? (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-2 text-ui text-muted">
-                Default alert size
-                <Dropdown label="Points" value={points} onChange={setPoints} className="aw-dropdown--sm" options={ALERT_POINTS.map((p) => ({ id: p, label: `${p} points` }))} />
-              </label>
-              {s.slack ? (
-                <>
-                  <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => act("points", { action: "points", points }, "Saved.")}>
-                    Save
-                  </Button>
-                  <button type="button" className="aw-text-link text-ui text-neg" onClick={() => setAsking({ title: "Disconnect Slack", text: "Stop Slack alerts for brands without their own channel?", action: "Disconnect", about: { icon: "bell", kind: "Alerts", name: "Slack", logo: CHANNELS.slack.logo }, run: () => act("off", { action: "slackOff" }) })}>
-                    Disconnect
-                  </button>
-                </>
-              ) : (
-                <Button variant="secondary" size="sm" onClick={() => setAdding("slack")}>
-                  Connect
-                </Button>
-              )}
+      {off ? (
+        <LockedNote id="alerts" />
+      ) : (
+        <>
+          {/* Slack */}
+          <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2 text-read font-medium text-ink">
+                <img src={CHANNELS.slack.logo} alt="" width={18} height={18} />
+                Slack
+              </span>
+              {s.slack ? <span className="aw-tag aw-tag--pos">Connected</span> : null}
             </div>
-          </>
-        ) : null}
-      </div>
+            <p className="text-ui text-muted">The workspace&apos;s channel and default alert size. A brand can have its own in Settings → Brand → Slack and alerts.</p>
+            {isAdmin ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-2 text-ui text-muted">
+                    Default alert size
+                    <Dropdown label="Points" value={points} onChange={setPoints} className="aw-dropdown--sm" options={ALERT_POINTS.map((p) => ({ id: p, label: `${p} points` }))} />
+                  </label>
+                  {s.slack ? (
+                    <>
+                      <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => act("points", { action: "points", points }, "Saved.")}>
+                        Save
+                      </Button>
+                      <button type="button" className="aw-text-link text-ui text-neg" onClick={() => setAsking({ title: "Disconnect Slack", text: "Stop Slack alerts for brands without their own channel?", action: "Disconnect", about: { icon: "bell", kind: "Alerts", name: "Slack", logo: CHANNELS.slack.logo }, run: () => act("off", { action: "slackOff" }) })}>
+                        Disconnect
+                      </button>
+                    </>
+                  ) : (
+                    <Button variant="secondary" size="sm" onClick={() => setAdding("slack")}>
+                      Connect
+                    </Button>
+                  )}
+                </div>
+              </>
+            ) : null}
+          </div>
 
-      <ChatHookCard kind="teams" on={Boolean(s.teams)} canEdit={isAdmin && !off} act={act} ask={setAsking} onConnect={() => setAdding("teams")} />
-      <ChatHookCard kind="discord" on={Boolean(s.discord)} canEdit={isAdmin && !off} act={act} ask={setAsking} onConnect={() => setAdding("discord")} />
+          <ChatHookCard kind="teams" on={Boolean(s.teams)} canEdit={isAdmin} act={act} ask={setAsking} onConnect={() => setAdding("teams")} />
+          <ChatHookCard kind="discord" on={Boolean(s.discord)} canEdit={isAdmin} act={act} ask={setAsking} onConnect={() => setAdding("discord")} />
+        </>
+      )}
 
-      {/* API keys */}
-      <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
-        <span className="flex items-center gap-2 text-read font-medium text-ink">
-          <img src="https://www.google.com/s2/favicons?domain=zapier.com&sz=64" alt="" width={18} height={18} />
-          API keys and Zapier
-        </span>
-        <p className="text-ui text-muted">
-          Use a key in Zapier, or call the API from your own tools. Send it in the <code>X-API-Key</code> header to <code>{typeof window === "undefined" ? "/api/v1" : api()}</code>.
-        </p>
-        {fresh ? (
-          <div className="flex flex-col gap-2 rounded-aw bg-brand-pale p-3">
-            <span className="text-ui font-medium text-ink">Copy your key now. It won&apos;t be shown again.</span>
-            <span className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-aw-sm bg-paper">{fresh}</code>
-              <Button variant="secondary" size="sm" onClick={() => navigator.clipboard.writeText(fresh)}>
-                Copy
+      {off ? <LockedNote id="api" /> : null}
+      {/* API keys. Old keys stay listed on a lower plan, so they can still be revoked. */}
+      {!off || s.keys?.length ? (
+        <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
+          <span className="flex items-center gap-2 text-read font-medium text-ink">
+            <img src="https://www.google.com/s2/favicons?domain=zapier.com&sz=64" alt="" width={18} height={18} />
+            API keys and Zapier
+          </span>
+          <p className="text-ui text-muted">
+            Use a key in Zapier, or call the API from your own tools. Send it in the <code>X-API-Key</code> header to <code>{typeof window === "undefined" ? "/api/v1" : api()}</code>.
+          </p>
+          {fresh ? (
+            <div className="flex flex-col gap-2 rounded-aw bg-brand-pale p-3">
+              <span className="text-ui font-medium text-ink">Copy your key now. It won&apos;t be shown again.</span>
+              <span className="flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded-aw-sm bg-paper">{fresh}</code>
+                <Button variant="secondary" size="sm" onClick={() => navigator.clipboard.writeText(fresh)}>
+                  Copy
+                </Button>
+              </span>
+            </div>
+          ) : null}
+          {s.keys?.length ? (
+            <ul className="flex flex-col divide-y divide-rule-faint border-y border-rule-faint">
+              {s.keys.map((k) => (
+                <li key={k.id} className="flex items-center justify-between gap-3 py-2.5 text-ui">
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-ink">
+                      {k.name}
+                      {k.partner ? <span className="aw-tag aw-tag--muted ml-2">Partner</span> : null}
+                    </span>
+                    <span className="text-muted">
+                      <code>{k.prefix}…</code> · last used {date(k.last_used_at)}
+                    </span>
+                  </span>
+                  {isAdmin ? (
+                    <button type="button" className="aw-text-link text-ui text-neg" onClick={() => setAsking({ title: "Revoke key", text: `Revoke "${k.name}"? Anything using it stops working.`, action: "Revoke", about: { icon: "key", kind: "API key", name: k.name }, run: () => act("revoke", { action: "revoke", id: k.id }) })}>
+                      Revoke
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {isAdmin && !off ? (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                act("key", { action: "key", name: keyName || "Zapier" });
+                setKeyName("");
+              }}
+            >
+              <input value={keyName} onChange={(e) => setKeyName(e.target.value)} placeholder="Key name, like Zapier" aria-label="Key name" className="aw-input py-2 text-lead" />
+              <Button type="submit" variant="primary" size="sm" className="shrink-0" disabled={Boolean(busy)}>
+                Create key
               </Button>
-            </span>
-          </div>
-        ) : null}
-        {s.keys?.length ? (
-          <ul className="flex flex-col divide-y divide-rule-faint border-y border-rule-faint">
-            {s.keys.map((k) => (
-              <li key={k.id} className="flex items-center justify-between gap-3 py-2.5 text-ui">
-                <span className="flex min-w-0 flex-col">
-                  <span className="text-ink">
-                    {k.name}
-                    {k.partner ? <span className="aw-tag aw-tag--muted ml-2">Partner</span> : null}
-                  </span>
-                  <span className="text-muted">
-                    <code>{k.prefix}…</code> · last used {date(k.last_used_at)}
-                  </span>
-                </span>
-                {isAdmin ? (
-                  <button type="button" className="aw-text-link text-ui text-neg" onClick={() => setAsking({ title: "Revoke key", text: `Revoke "${k.name}"? Anything using it stops working.`, action: "Revoke", about: { icon: "key", kind: "API key", name: k.name }, run: () => act("revoke", { action: "revoke", id: k.id }) })}>
-                    Revoke
-                  </button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {isAdmin && !off ? (
-          <form
-            className="flex items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              act("key", { action: "key", name: keyName || "Zapier" });
-              setKeyName("");
-            }}
-          >
-            <input value={keyName} onChange={(e) => setKeyName(e.target.value)} placeholder="Key name, like Zapier" aria-label="Key name" className="aw-input py-2 text-lead" />
-            <Button type="submit" variant="primary" size="sm" className="shrink-0" disabled={Boolean(busy)}>
-              Create key
-            </Button>
-          </form>
-        ) : null}
-        {isAdmin && !off && s.partner ? (
-          <div className="flex flex-col gap-2">
-            <span className="text-ui text-muted">A partner key makes a brand for each of your customers, and keys that see only that brand. Only the owner can make one.</span>
-            <Button variant="secondary" size="sm" className="self-start" disabled={Boolean(busy)} onClick={() => act("partnerKey", { action: "partnerKey", name: keyName || "Partner key" })}>
-              Create partner key
-            </Button>
-          </div>
-        ) : null}
-        <details className="text-ui">
-          <summary className="cursor-pointer font-medium text-ink">Endpoints and events</summary>
-          <ul className="mt-2 flex flex-col gap-1 font-mono text-note text-muted">
-            <li>GET /me</li>
-            <li>GET /brands</li>
-            <li>GET /visibility?brand_id=…&amp;days=30</li>
-            <li>GET /prompts?brand_id=…</li>
-            <li>GET /topic-bank?brand_id=…</li>
-            <li>GET /calendar?brand_id=…</li>
-            <li>POST /webhooks {"{ url, event }"} · DELETE /webhooks/{"{id}"}</li>
-          </ul>
-          <ul className="mt-3 flex flex-col gap-1.5">
-            {Object.entries(EVENTS).map(([k, v]) => (
-              <li key={k}>
-                <code className="text-ink">{k}</code> <span className="text-muted">{v}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      </div>
+            </form>
+          ) : null}
+          {isAdmin && !off && s.partner ? (
+            <div className="flex flex-col gap-2">
+              <span className="text-ui text-muted">A partner key makes a brand for each of your customers, and keys that see only that brand. Only the owner can make one.</span>
+              <Button variant="secondary" size="sm" className="self-start" disabled={Boolean(busy)} onClick={() => act("partnerKey", { action: "partnerKey", name: keyName || "Partner key" })}>
+                Create partner key
+              </Button>
+            </div>
+          ) : null}
+          <details className="text-ui">
+            <summary className="cursor-pointer font-medium text-ink">Endpoints and events</summary>
+            <ul className="mt-2 flex flex-col gap-1 font-mono text-note text-muted">
+              <li>GET /me</li>
+              <li>GET /brands</li>
+              <li>GET /visibility?brand_id=…&amp;days=30</li>
+              <li>GET /prompts?brand_id=…</li>
+              <li>GET /topic-bank?brand_id=…</li>
+              <li>GET /calendar?brand_id=…</li>
+              <li>POST /webhooks {"{ url, event }"} · DELETE /webhooks/{"{id}"}</li>
+            </ul>
+            <ul className="mt-3 flex flex-col gap-1.5">
+              {Object.entries(EVENTS).map(([k, v]) => (
+                <li key={k}>
+                  <code className="text-ink">{k}</code> <span className="text-muted">{v}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
+      ) : null}
 
       {/* Webhooks made by Zapier or the API */}
-      {s.hooks?.length ? (
+      {!off && s.hooks?.length ? (
         <div className="aw-frame flex max-w-2xl flex-col gap-2 p-5">
           <span className="text-read font-medium text-ink">Webhooks</span>
           <ul className="flex flex-col divide-y divide-rule-faint">

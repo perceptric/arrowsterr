@@ -53,6 +53,7 @@ import { NAVIGATE_EVENT } from "./wizardStack";
 import { BrandLogo } from "./BrandLogo";
 import { CompetitorsPage } from "./CompetitorsPage";
 import { MembersPage } from "./MembersPage";
+import { MorePlans } from "./Locked";
 import { NavIcon } from "./NavIcon";
 import { isBrandTab, SettingsPage, SettingsPages, SETTINGS_GROUPS, SETTINGS_TABS, type SettingsTab } from "./SettingsPage";
 import { BrandSettings } from "./BrandSettings";
@@ -1405,6 +1406,7 @@ function Rail(p: ShellProps) {
       <span className="flex-1" />
       <Inbox sb={p.sb} workspaceId={p.ws.id} onOpen={() => p.onPage("plan")} rail />
       <RailSection section={SETTINGS_SECTION} page={p.page} onPage={p.onPage} />
+      <MorePlans plan={p.plan} onOpen={() => p.onPage("billing")} />
       <TasksRing plan={p.plan} onOpen={() => p.onPage("billing")} />
       <WorkspaceMenu {...p} />
     </nav>
@@ -1481,6 +1483,7 @@ function Sidebar(p: ShellProps) {
           ))}
         </SectionTree>
       </div>
+      <MorePlans plan={p.plan} onOpen={() => p.onPage("billing")} wide />
       <TasksRing plan={p.plan} onOpen={() => p.onPage("billing")} wide />
     </nav>
   );
@@ -1531,6 +1534,7 @@ function PhoneBar(p: ShellProps) {
             <NavIcon name="gear" />
             Settings
           </button>
+          <MorePlans plan={p.plan} onOpen={() => pick("billing")} wide />
           {tasks ? (
             <button type="button" onClick={() => pick("billing")} className="aw-nav-link">
               <NavIcon name="gauge" />
