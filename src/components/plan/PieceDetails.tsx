@@ -3,12 +3,12 @@
 // The closed Details fold of a piece (docs/content-plan-rebuild.md, section 3): the fields with no room at the top of its
 // page, what the page adds, the history and Delete.
 
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { activityText, ago, type Activity, type PlanItem } from "@/lib/contentPlan";
 import { listActivity, type PieceChange } from "@/lib/contentPlanDb";
 import type { SheetColumn, Site } from "@/lib/db";
 import { storedText, type Kept } from "@/lib/keptText";
-import { detailRows, termsOf, webAddress } from "@/lib/pieceDetails";
+import { detailRows, fieldIds, termsOf, webAddress } from "@/lib/pieceDetails";
 import type { PlanPiece } from "@/lib/planView";
 import { peek, useStash } from "@/lib/stash";
 import { currentSupabase } from "@/lib/supa";
@@ -29,6 +29,20 @@ const NO_COLUMNS: SheetColumn[] = [];
 
 /** Where a typed field's words wait until they're saved. */
 const textKey = (pieceId: string, row: string) => `plan:piece:${pieceId}:${row}`;
+const hasWords = (pieceId: string, row: string) => Boolean(peek<Kept | null>(textKey(pieceId, row)));
+
+// Typed fields whose save is on its way, and what each held before. It outlives the fold, which can close and open meanwhile.
+const sends = new Map<string, { before: string | null }>();
+const sendListeners = new Set<() => void>();
+function setSend(key: string, send: { before: string | null } | null) {
+  if (send) sends.set(key, send);
+  else sends.delete(key);
+  sendListeners.forEach((draw) => draw());
+}
+function onSends(draw: () => void) {
+  sendListeners.add(draw);
+  return () => void sendListeners.delete(draw);
+}
 
 type Props = {
   piece: PlanPiece;
@@ -50,13 +64,15 @@ function Fold({ piece, data, view, canEdit, open = false, extra, onDeleted }: Pr
   // The plan page has read the site by the time a piece shows. Its custom columns are the ones the old calendar made.
   const [site] = useStash<Site | null | undefined>(`site:${view.brand.id}`, undefined);
   const custom = site?.profile.columns ?? NO_COLUMNS;
-  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set(detailRows(piece, custom)));
+  // Words that weren't saved keep their field, whatever happened to it since, and open the fold.
+  const [unsaved] = useState(() => (canEdit ? fieldIds(custom).filter((id) => hasWords(piece.id, id)) : []));
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set([...detailRows(piece, custom), ...unsaved]));
   // A piece that stops being blocked loses its note in the database too.
-  const rows = detailRows(piece, custom, kept).filter((id) => id !== "blocked" || piece.task_status === "blocked");
+  const rows = detailRows(piece, custom, kept).filter((id) => id !== "blocked" || piece.task_status === "blocked" || (canEdit && hasWords(piece.id, id)));
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
   if (rows.some((id) => !kept.has(id))) setKept(new Set([...kept, ...rows]));
 
-  // Words that weren't saved last time open the fold, so they're never out of sight.
-  const [isOpen, setIsOpen] = useState(() => open || (canEdit && rows.some((id) => peek<Kept | null>(textKey(piece.id, id)))));
+  const [isOpen, setIsOpen] = useState(open || unsaved.length > 0);
   const [asked, setAsked] = useState(open);
   if (asked !== open) {
     setAsked(open);
@@ -93,7 +109,7 @@ function Fold({ piece, data, view, canEdit, open = false, extra, onDeleted }: Pr
           <div className="flex flex-col gap-6 pt-2 pb-4">
             <div className="flex flex-col gap-1.5">
               {rows.map((id) => (
-                <Row key={id} id={id} piece={piece} data={data} column={custom.find((c) => c.id === id)} canEdit={canEdit} save={save} />
+                <Row key={id} id={id} piece={piece} data={data} column={custom.find((c) => c.id === id)} canEdit={canEdit} save={save} onDiscard={redraw} />
               ))}
             </div>
             {extra}
@@ -122,12 +138,12 @@ function Fold({ piece, data, view, canEdit, open = false, extra, onDeleted }: Pr
 type Save = (change: (p: PlanItem) => PieceChange) => Promise<boolean>;
 
 /** One field. */
-function Row({ id, piece: p, data, column, canEdit, save }: { id: string; piece: PlanPiece; data: PlanData; column: SheetColumn | undefined; canEdit: boolean; save: Save }) {
+function Row({ id, piece: p, data, column, canEdit, save, onDiscard }: { id: string; piece: PlanPiece; data: PlanData; column: SheetColumn | undefined; canEdit: boolean; save: Save; onDiscard: () => void }) {
   const disabled = !canEdit;
   /** A typed field. Someone who can't edit reads it as words. */
-  const typed = (name: string, field: Omit<TypedField, "name" | "keyName">, shown: ReactNode = field.saved) => (
+  const typed = (name: string, field: Omit<TypedField, "name" | "keyName" | "onDiscard">, shown: ReactNode = field.saved) => (
     <Prop name={name} top>
-      {canEdit ? <TypedInput name={name} keyName={textKey(p.id, id)} {...field} /> : <span className="aw-piece-value">{shown || "None"}</span>}
+      {canEdit ? <TypedInput name={name} keyName={textKey(p.id, id)} onDiscard={onDiscard} {...field} /> : <span className="aw-piece-value">{shown || "None"}</span>}
     </Prop>
   );
 
@@ -155,7 +171,10 @@ function Row({ id, piece: p, data, column, canEdit, save }: { id: string; piece:
         saved: storedText(p.url ?? ""),
         placeholder: "https://",
         type: "url",
-        hint: goesLive ? "Saving a live link marks the piece Published." : undefined,
+        hint: goesLive ? "Adding the live link marks the piece Published." : undefined,
+        // A published piece can't go back, so words left in the box never publish it by themselves.
+        ask: goesLive ? "Mark as published" : undefined,
+        stopped: goesLive && p.write.kind === "busy" ? "Zippie is still writing this piece. Add its live link when the draft is done." : undefined,
         clean: (text: string) => (webAddress(text) ? { text } : { problem: "Use the page's full address, starting with https://" }),
         // As the calendar does: a new piece with an address is live.
         onSave: (text: string | null) => save((now) => (text && now.action === "new" && now.status !== "published" ? { url: text, status: "published" } : { url: text })),
@@ -217,6 +236,7 @@ function Row({ id, piece: p, data, column, canEdit, save }: { id: string; piece:
         saved: storedText(p.blocked_note ?? ""),
         placeholder: "Say what has to happen first",
         lines: true,
+        stopped: p.task_status === "blocked" ? undefined : "This piece isn't blocked any more, so the note can't be saved.",
         clean: (text) => (text.length > NOTE_MAX ? { problem: `Keep it to ${NOTE_MAX} letters or fewer.` } : { text }),
         onSave: (text) => save(() => ({ blocked_note: text })),
       });
@@ -280,6 +300,11 @@ type TypedField = {
   lines?: boolean;
   hint?: string;
   after?: ReactNode;
+  /** The button for a save too big to happen by itself. With it, words save only on that button or Enter. */
+  ask?: string;
+  /** Why nothing can be saved here now. The words stay until the person discards them. */
+  stopped?: string;
+  onDiscard: () => void;
   /** The words as they'll be stored, or why they can't be. It isn't asked about an empty field. */
   clean: (text: string) => { text: string } | { problem: string };
   onSave: (text: string | null) => Promise<boolean>;
@@ -287,53 +312,81 @@ type TypedField = {
 
 /** A text field that saves when the person leaves it or presses Enter. What they typed stays until it's saved: through a
  *  poll, a refused save, and closing the page. When someone else changed the field meanwhile, the person picks. */
-function TypedInput({ name, keyName, saved, placeholder, type = "text", lines = false, hint, after, clean, onSave }: TypedField) {
-  const [sending, setSending] = useState(false);
+function TypedInput({ name, keyName, saved, placeholder, type = "text", lines = false, hint, after, ask, stopped, onDiscard, clean, onSave }: TypedField) {
+  const sending = useSyncExternalStore(onSends, () => sends.get(keyName), () => undefined);
   // The hook shows a change before the database has it, so the text counts as saved only once the save has ended.
-  const [confirmed, setConfirmed] = useState(saved);
+  const [confirmed, setConfirmed] = useState(sending ? sending.before : saved);
   if (!sending && confirmed !== saved) setConfirmed(saved);
-
   // Words already waiting when the field opens were refused on an earlier visit.
   const [failed, setFailed] = useState(() => Boolean(peek<Kept | null>(keyName)));
+  const [problem, setProblem] = useState("");
+  /** The words the person asked to save, for a field that asks first. */
+  const asked = useRef<string | null>(null);
 
   const field = useKeptText(keyName, confirmed, async (text) => {
+    const agreed = !ask || text === null || asked.current === text;
+    asked.current = null;
     const ready = text === null ? { text } : clean(text);
-    if ("problem" in ready) return false;
-    setSending(true);
-    const done = await onSave(ready.text);
-    setSending(false);
+    if (stopped || !agreed || "problem" in ready) return false;
+    setSend(keyName, { before: confirmed });
+    const done = await onSave(ready.text).catch(() => false);
+    setSend(keyName, null);
     setFailed(!done);
     return done;
   });
-  const [problem, setProblem] = useState("");
 
-  const commit = () => {
+  /** Check the words and show them as they'll be stored, such as a slug made from a title. Null when they can't be saved. */
+  const check = (): { text: string | null } | null => {
+    if (stopped) return null;
     const text = storedText(field.text);
+    const checked = text === null ? { text: "" } : clean(text);
+    if ("problem" in checked) {
+      setProblem(checked.problem);
+      return null;
+    }
+    field.type(checked.text);
+    return { text: storedText(checked.text) };
+  };
+  const commit = (agreed: boolean) => {
     if (field.state !== "unsaved") return field.leave();
-    const ready = text === null ? null : clean(text);
-    if (ready && "problem" in ready) return setProblem(ready.problem);
-    // Show what will be stored, such as a slug made from a title.
-    field.type(ready?.text ?? "");
+    const ready = check();
+    if (!ready || (ask && ready.text && !agreed)) return;
+    asked.current = ready.text;
     field.leave();
   };
+  const keepMine = () => {
+    const ready = check();
+    if (!ready) return;
+    asked.current = ready.text;
+    field.pickMine();
+  };
+  const discard = () => {
+    setProblem("");
+    field.drop();
+    onDiscard();
+  };
+
   const note = useId();
-  const says = problem || (field.state === "unsaved" && failed && !sending ? "Not saved." : "");
+  const waiting = field.state === "unsaved" && !sending;
+  const why = field.state !== "saved" && stopped ? stopped : problem;
+  const says = why || (waiting && (failed || ask) ? (failed && !ask ? "Not saved." : "Not saved yet.") : "");
   const shared = {
     "aria-label": name,
     "aria-invalid": Boolean(problem) || undefined,
     "aria-describedby": says || hint ? note : undefined,
     placeholder,
     value: field.text,
-    onBlur: commit,
+    onBlur: () => commit(false),
     onChange: (e: { target: { value: string } }) => {
       setProblem("");
       setFailed(false);
+      asked.current = null;
       field.type(e.target.value);
     },
     onKeyDown: (e: KeyboardEvent) => {
       if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
       e.preventDefault();
-      commit();
+      commit(true);
     },
   };
   return (
@@ -342,11 +395,22 @@ function TypedInput({ name, keyName, saved, placeholder, type = "text", lines = 
         {lines ? <TextArea rows={1} {...shared} className="aw-piece-lines" /> : <Input type={type} {...shared} className="min-w-0 flex-1" />}
         {after}
       </span>
+      {ask && waiting && !stopped && storedText(field.text) ? (
+        <span>
+          <Button size="sm" onClick={() => commit(true)}>
+            {ask}
+          </Button>
+        </span>
+      ) : null}
       {says ? (
-        <span id={note} role="status" className="flex items-center gap-2 text-note text-neg">
+        <span id={note} role="status" className={`flex items-center gap-2 text-note ${why || failed ? "text-neg" : "text-muted"}`}>
           {says}
-          {problem ? null : (
-            <button type="button" className="aw-text-link" onClick={commit}>
+          {stopped ? (
+            <button type="button" className="aw-text-link" onClick={discard}>
+              Discard
+            </button>
+          ) : why || ask ? null : (
+            <button type="button" className="aw-text-link" onClick={() => commit(true)}>
               Try again
             </button>
           )}
@@ -356,14 +420,14 @@ function TypedInput({ name, keyName, saved, placeholder, type = "text", lines = 
           {hint}
         </span>
       ) : null}
-      {field.state === "changed" ? (
+      {field.state === "changed" && !stopped ? (
         <span role="status" className="flex flex-col items-start gap-2 text-note">
           <span className="break-words">{field.saved ? `Your words aren't saved. Someone changed this to "${field.saved}" since.` : "Your words aren't saved. Someone emptied this since."}</span>
           <span className="flex gap-2">
-            <Button size="sm" onClick={field.pickMine}>
-              Save mine
+            <Button size="sm" onClick={keepMine}>
+              {(storedText(field.text) && ask) || "Save mine"}
             </Button>
-            <Button size="sm" onClick={field.drop}>
+            <Button size="sm" onClick={discard}>
               {field.saved ? "Keep theirs" : "Keep it empty"}
             </Button>
           </span>
