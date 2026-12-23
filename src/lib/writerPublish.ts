@@ -19,6 +19,7 @@ import { framedModules } from "./wpModules";
 import { holdReasons } from "./writerPolish";
 import { publishToWp, scheduleKey } from "./wpSync";
 import { pubStore, wpClient } from "./wpSyncServer";
+import { openConfig } from "./cmsSecrets";
 
 type Meta = DocPublishMeta & { published?: Published[] };
 const cut = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
@@ -47,7 +48,7 @@ export async function autoPublish(db: SupabaseClient, ws: string, docId: string,
   const now = live && !at;
 
   if (conn.kind === "wordpress") {
-    const { pub } = await publishToWp(wpClient(conn.config as Record<string, string>), pubStore(db), {
+    const { pub } = await publishToWp(wpClient(openConfig(conn.config)), pubStore(db), {
       workspaceId: ws,
       docId: doc.id,
       connectionId: conn.id,

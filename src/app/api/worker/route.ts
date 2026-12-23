@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { allowed } from "@/lib/cronAuth";
 import { claim, enqueue, prune, queueReady, retry, type Job, type WebJobKind } from "@/lib/jobs";
 import { metered } from "@/lib/meter";
+import { sealOldSites } from "@/lib/cmsSecrets";
 import { sendNudges } from "@/lib/nudges";
 import { sendWeekly } from "@/lib/notify";
 import { adminClient } from "@/lib/serverAuth";
@@ -44,8 +45,9 @@ export async function POST(request: Request) {
     const window = Math.floor(Date.now() / 600_000);
     await enqueue("schedule", {}, { key: `schedule:${window}`, maxAttempts: 2 });
     if (window % 36 === 0) await prune();
-    // About once an hour: emails for tasks running low and trials ending, and visuals runs that lost their job.
+    // About once an hour: emails for tasks running low and trials ending, site keys saved before they were encrypted, and visuals runs that lost their job.
     if (window % 6 === 0) {
+      await sealOldSites(db).catch((e) => console.error("Encrypting saved site keys failed:", e instanceof Error ? e.message : e));
       await sendNudges(db).catch((e) => console.error("Nudges failed:", e instanceof Error ? e.message : e));
       await sendWeekly(db).catch((e) => console.error("Weekly emails failed:", e instanceof Error ? e.message : e));
       await closeStaleRuns(db).catch((e) => console.error("Closing stale visuals runs failed:", e instanceof Error ? e.message : e));

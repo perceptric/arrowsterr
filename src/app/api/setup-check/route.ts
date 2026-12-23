@@ -1,8 +1,11 @@
 import { availableEngines, ENGINES, viaDfs } from "@/lib/engines";
+import { allowed } from "@/lib/cronAuth";
 import { supabaseUrl } from "@/lib/serverAuth";
 
-// Open /api/setup-check to test the server's settings. Secrets are never shown, only whether they work.
-export async function GET() {
+// /api/setup-check tests the server's settings, for whoever runs the server: it needs CRON_SECRET (docs/fly.md, step 4).
+// Secrets are never shown, only whether they work.
+export async function GET(request: Request) {
+  if (!allowed(request)) return Response.json({ error: "Wrong or missing CRON_SECRET." }, { status: 401 });
   const url = supabaseUrl();
   const key = (process.env.SUPABASE_PUBLISHABLE_KEY ?? "").trim();
   const secret = (process.env.SUPABASE_SECRET_KEY ?? "").trim();

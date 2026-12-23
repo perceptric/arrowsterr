@@ -7,6 +7,7 @@ import { finish, retry, type Job } from "./jobs";
 import { safeFetch } from "./safeFetch";
 import { editedInWp, mediaName, runScheduled, type Pub, type PubStore, type Wp, type WpRes } from "./wpSync";
 import { NOT_READY } from "@/lib/errors";
+import { openConfig } from "@/lib/cmsSecrets";
 
 // WordPress and the database behind wpSync.ts: the signed-in REST client, image uploads, the doc_publications
 // store (051_wp_sync.sql), the mirror in docs.meta.published the library reads, and the wp_publish job.
@@ -179,7 +180,7 @@ export async function wpPublishJob(db: SupabaseClient, job: Job) {
   if (!pub) return finish(job.id);
   const { data: conn } = await db.from("cms_connections").select("kind, config").eq("id", pub.connection_id).maybeSingle();
   if (!conn || conn.kind !== "wordpress") return finish(job.id); // the site was disconnected
-  const out = await runScheduled({ wp: wpClient(conn.config as Config), store, doc: () => savedDoc(db, pub.doc_id) }, p);
+  const out = await runScheduled({ wp: wpClient(openConfig(conn.config) as Config), store, doc: () => savedDoc(db, pub.doc_id) }, p);
   if (out === "busy") return retry(job.id, "publishing", 60, { count: false });
   await mirrorMeta(db, pub.doc_id).catch(() => {});
   if (out === "published" || out === "updated" || out === "unchanged") {
