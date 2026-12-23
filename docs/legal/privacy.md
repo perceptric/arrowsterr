@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: December 23, 2026
+Last updated: [DATE]
 
 This Privacy Policy (this "**Policy**") describes the manner in which [COMPANY LEGAL NAME], [COMPANY ADDRESS] ("**Arrowsterr**", "**we**", "**us**" or "**our**"), collects, uses, discloses, transfers, retains and otherwise processes Personal Data in connection with the Services, and sets out the rights available to individuals under applicable Data Protection Law.
 
@@ -220,7 +220,7 @@ We obtain Personal Data (a) directly from the individual; (b) automatically, thr
 
 | Category | Retention period |
 | --- | --- |
-| Account data and Customer Content, including conversations | While the Account or Workspace exists, including in read-only form, and then deleted within thirty (30) days after a verified deletion request or termination |
+| Account data and Customer Content, including conversations | While the Account or Workspace exists, including in read-only form, and then deleted within thirty (30) days after a verified deletion request or, following termination, after the end of the thirty-day export period |
 | Backups | Overwritten or deleted within a further thirty (30) days |
 | Billing and tax records | As required by applicable law, generally seven (7) to ten (10) years |
 | Records of failed sign-in attempts | Cleared periodically once more than twenty-four (24) hours old |

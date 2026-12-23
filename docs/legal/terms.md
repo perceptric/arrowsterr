@@ -1,8 +1,8 @@
 # Terms of Service
 
-Last updated: December 23, 2026
+Last updated: [DATE]
 
-**Effective date.** For any person who creates an Account, subscribes to a Plan or first uses the Services on or after December 23, 2026, these Terms take effect immediately. For every other Customer, these Terms take effect thirty (30) days after the date on which Arrowsterr gives notice of them, and the version previously in force continues to apply until then.
+**Effective date.** For any person who creates an Account, subscribes to a Plan or first uses the Services on or after [DATE], these Terms take effect immediately. For every other Customer, these Terms take effect thirty (30) days after the date on which Arrowsterr gives notice of them, and the version previously in force continues to apply until then.
 
 These Terms of Service, together with the documents incorporated by reference in Section 1.3 (collectively, the "**Terms**"), constitute a legally binding agreement between the Customer (as defined below) and [COMPANY LEGAL NAME], [COMPANY ADDRESS] ("**Arrowsterr**", "**we**", "**us**" or "**our**"), and govern all access to and use of the Services.
 
