@@ -1594,4 +1594,25 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 @keyframes zippie-hop { 40% { transform: translateY(-9%); } }
 @keyframes zippie-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
 @keyframes zippie-twinkle { 50% { transform: scale(0.8) rotate(20deg); opacity: 0.85; } }
+
+/* ── A piece's results and details (PieceResults.tsx, PieceDetails.tsx) ── */
+.aw-piece-tile { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px 18px; }
+.aw-piece-tile--clicks { flex: 3 1 340px; min-height: 236px; }
+.aw-piece-tile--ai { flex: 1 1 190px; }
+.aw-piece-pip { flex: none; width: 16px; height: 16px; border-radius: 5px; background: var(--signal-mid); }
+/* The number of the last day stands to the right of the line, so the plot leaves room for it. */
+.aw-piece-chart { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-right: 34px; }
+.aw-piece-chart__plot { position: relative; height: 150px; border-bottom: 1px solid var(--line-strong); }
+.aw-piece-chart__plot > svg { display: block; width: 100%; height: 100%; }
+.aw-piece-chart__area { fill: var(--signal-soft); }
+.aw-piece-chart__line { fill: none; stroke: var(--signal-mid); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.aw-piece-chart__day { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
+.aw-piece-chart__dot { position: absolute; width: 12px; height: 12px; margin: -6px; border: 2px solid var(--panel); border-radius: var(--r-pill); background: var(--signal-mid); }
+.aw-piece-chart__end { position: absolute; left: 100%; margin: -9px 0 0 10px; font-size: 12px; line-height: 18px; font-weight: var(--w-mid); color: var(--ink); }
+.aw-piece-chart__tip { position: absolute; border-radius: var(--r-md); background: var(--panel); font-size: 12px; line-height: 18px; white-space: nowrap; }
+.aw-piece-chart__scrub { position: absolute; inset: 0; border-radius: var(--r-xs); touch-action: pan-y; }
+.aw-piece-details { border-top: 1px solid var(--line); }
+.aw-piece-details__head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; font-size: 13px; font-weight: var(--w-mid); color: var(--ink); text-align: left; }
+.aw-piece-value { min-width: 0; padding: 7px 0; overflow-wrap: anywhere; }
+.aw-piece-lines { flex: 1; min-width: 0; min-height: 34px; resize: none; field-sizing: content; }
 }
