@@ -1236,6 +1236,21 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-cal-card__st { padding: 0 6px; border-radius: var(--r-xs); background: var(--soft); font-size: 11px; line-height: 16px; font-weight: var(--w-mid); color: var(--muted); }
 .aw-cal-card__st--brief, .aw-cal-card__st--writing { background: var(--signal-soft); color: var(--signal); }
 .aw-cal-card__st--published { background: var(--pos-soft); color: var(--pos); }
+/* A piece's picture: its featured image, or a hairline drawing tinted by its cluster (none is gray). */
+.aw-cover { --tone: var(--faint); display: block; flex: none; overflow: hidden; background: color-mix(in srgb, var(--tone) 6%, var(--panel)); }
+.aw-cover--t1 { --tone: var(--data-1); }
+.aw-cover--t2 { --tone: var(--data-2); }
+.aw-cover--t3 { --tone: var(--data-6); }
+.aw-cover--t4 { --tone: var(--data-3); }
+.aw-cover--t5 { --tone: var(--data-5); }
+.aw-cover--thumb { width: 56px; height: 52px; border-radius: var(--r-md); }
+.aw-cover--card { width: 100%; height: 108px; border-radius: var(--r-md); }
+.aw-cover--page { width: 100%; height: 190px; border-radius: var(--r-lg); }
+.aw-cover--pick { width: 106px; height: 44px; border-radius: var(--r-md); }
+.aw-cover__art { display: block; width: 100%; height: 100%; fill: none; }
+.aw-cover__lines { stroke: color-mix(in srgb, var(--tone) 42%, var(--panel)); stroke-width: 1; }
+.aw-cover__accent { stroke: var(--tone); stroke-width: 1.5; }
+.aw-cover__img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .aw-composer { display: flex; align-items: flex-end; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); }
 .aw-composer:focus-within { border-color: var(--signal); box-shadow: 0 0 0 3px rgb(var(--signal-rgb) / 0.14); }
 .aw-composer__input { flex: 1; min-width: 0; min-height: 32px; max-height: 200px; padding: 6px 0; resize: none; field-sizing: content; }

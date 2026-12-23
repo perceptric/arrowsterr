@@ -9,3 +9,5 @@ Most pictures in the app come straight from the `@lucasmarkes/hairline` package.
 `src/lib/skillFigures.ts` says which figure each skill gets, and `src/components/Figure.tsx` shows it.
 
 A few rules keep them looking like one family. They're drawn in a 400 by 320 box. One line at a time is bright. There are no fills, shadows or words. And each figure answers the pointer, then goes back to rest.
+
+The thin-line covers for content pieces with no image aren't figures, so they live in `src/lib/covers.ts`.
