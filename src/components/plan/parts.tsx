@@ -1,10 +1,13 @@
 "use client";
 
-// Small pieces the Content plan's views and side panel share: avatars, the status tag and the pickers.
+// Small pieces the Content plan's views and side panel share: avatars, the status tag, a card's numbers and the pickers.
 
-import { STATUSES, PRIORITIES, ZIPPIE, assigneeKey, initials, statusInfo, type PlanItem, type Priority, type TaskStatus } from "@/lib/contentPlan";
+import { useState } from "react";
+import { STATUSES, PRIORITIES, ZIPPIE, assigneeKey, initials, isoDay, statusInfo, type PlanItem, type Priority, type TaskStatus } from "@/lib/contentPlan";
+import { PIECE_STATUSES, type PlanWord } from "@/lib/piece";
+import { dayLabel, volumeLevel, type PlanPiece } from "@/lib/planView";
 import { Dropdown } from "../Pickers";
-import { Tag } from "../ui";
+import { Tag, type TagTone } from "../ui";
 import { Zippie } from "../Zippie";
 
 export type Person = { id: string; name: string };
@@ -41,6 +44,96 @@ export function StatusTag({ status }: { status: TaskStatus }) {
   );
 }
 
+/** Each status's color, and what its round mark holds: a dashed ring fills up as the piece moves on. */
+const WORDS: Record<PlanWord, { tone: TagTone; fill?: string; line?: string }> = {
+  planned: { tone: "muted" },
+  writing: { tone: "warn", fill: "M8 4.5a3.5 3.5 0 0 1 0 7z" },
+  ready: { tone: "brand", fill: "M8 4.5a3.5 3.5 0 1 1-3.5 3.5H8z" },
+  published: { tone: "pos", line: "M5.2 8.2l2 2 3.7-4" },
+  needs_attention: { tone: "neg", line: "M8 4.7v3.8M8 11.2v.01" },
+};
+
+/** A status as its mark and its word. */
+export function StatusWord({ word }: { word: PlanWord }) {
+  const { tone, fill, line } = WORDS[word];
+  return (
+    <Tag tone={tone}>
+      <svg className="aw-plan-mark" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.5" fill={line ? "currentColor" : "none"} strokeDasharray={word === "planned" ? "3 2.6" : undefined} />
+        {fill ? <path d={fill} fill="currentColor" stroke="none" /> : null}
+        {line ? <path className="aw-plan-mark__line" d={line} /> : null}
+      </svg>
+      {PIECE_STATUSES.find((s) => s.id === word)?.label ?? "Needs attention"}
+    </Tag>
+  );
+}
+
+export const StatusPill = ({ piece }: { piece: Pick<PlanPiece, "shown" | "needs"> }) => <StatusWord word={piece.needs === null ? piece.shown : "needs_attention"} />;
+
+/** Who has the piece. Nothing when nobody does. */
+export function OwnerMark({ piece, people }: { piece: Pick<PlanPiece, "assignee_id" | "assigned_zippie">; people: People }) {
+  const id = assigneeKey(piece);
+  return id ? <Avatar id={id} people={people} /> : null;
+}
+
+const VOLUME_BARS = [4, 7, 9, 12];
+
+/** Monthly searches, as a small meter and the number. Nothing when there's no number. */
+export function Volume({ value }: { value: number | null }) {
+  if (value === null) return null;
+  const n = value.toLocaleString("en-US");
+  const level = volumeLevel(value);
+  return (
+    <span className="aw-plan-meta" title={`${n} searches a month`}>
+      <span className="aw-plan-signal" aria-hidden="true">
+        {VOLUME_BARS.map((height, i) => (
+          <i key={height} className={i < level ? "is-on" : ""} style={{ height }} />
+        ))}
+      </span>
+      {n}
+      <span className="sr-only"> searches a month</span>
+    </span>
+  );
+}
+
+/** A day, in red once it's late. Nothing when there's no date. */
+export function Due({ date, late }: { date: string | null; late: boolean }) {
+  const [today] = useState(() => isoDay(new Date()));
+  if (!date) return null;
+  return (
+    <span className={`aw-plan-meta ${late ? "is-late" : ""}`} title={late ? "Late" : undefined}>
+      <PlanIcon name="calendar" />
+      {late ? <span className="sr-only">Late, </span> : null}
+      {dayLabel(date, today)}
+    </span>
+  );
+}
+
+/** A draft's progress: one bar for each section, the one being written lighter, or red where the draft stopped. */
+export function Sections({ total, done, stopped }: { total: number; done: number; stopped: boolean }) {
+  const now = stopped ? "is-stopped" : "is-now";
+  const at = Math.min(done + 1, total);
+  return (
+    <span className="aw-plan-sections" role="img" aria-label={stopped ? `Stopped at part ${at} of ${total}` : `Writing part ${at} of ${total}`}>
+      {Array.from({ length: total }, (_, i) => (
+        <i key={i} className={i < done ? "is-done" : i === done ? now : ""} />
+      ))}
+    </span>
+  );
+}
+
+/** The note after a change that can be taken back. */
+export function UndoBar({ text, onUndo }: { text: string; onUndo: () => void }) {
+  return (
+    <div className="aw-undo" role="status">
+      {text}
+      <button type="button" onClick={onUndo}>
+        Undo
+      </button>
+    </div>
+  );
+}
+
 const STATUS_OPTIONS = STATUSES.map((s) => ({ id: s.id, label: s.label }));
 export function StatusPicker({ value, onChange, disabled, bare }: { value: TaskStatus; onChange: (v: TaskStatus) => void; disabled?: boolean; bare?: boolean }) {
   return <Dropdown label="Status" value={value} options={STATUS_OPTIONS} onChange={onChange} disabled={disabled} className={bare ? "aw-dropdown--bare aw-dropdown--sm" : "aw-dropdown--field"} />;
@@ -72,6 +165,7 @@ const PATHS = {
   timeline: "M4 7h9M8 12h10M6 17h7",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
   drafts: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4",
   plus: "M12 5v14M5 12h14",
   back: "M15 6l-6 6 6 6",
   comment: "M5 5h14v10H9l-4 4z",

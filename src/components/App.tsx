@@ -83,7 +83,8 @@ import { SkillsPage } from "./zippie/SkillsPage";
 import { AutomationsPage } from "./zippie/AutomationsPage";
 import { ZippieProvider } from "./zippie/ZippieContext";
 import { LibraryPage } from "./writer/LibraryPage";
-import { ContentPlanPage, PlanTabs } from "./plan/ContentPlanPage";
+import { PlanTabs } from "./plan/ContentPlanPage";
+import { PlanPage } from "./plan/PlanPage";
 import { Inbox } from "./plan/Inbox";
 import { ShoppingPage } from "./ShoppingPage";
 import { shopOn, type ShopMode } from "@/lib/shopDetect";
@@ -720,6 +721,9 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
       : null;
 
   const auth: RunAuth = { workspaceId: ws.id, token };
+  // What the plan includes of the monthly content plan and the writer, for the Content plan and research pages.
+  const refresh = { paid: Boolean(plan && plan.plan !== "free" && plan.plan !== "trial"), onUpgrade: () => go("billing") };
+  const writer = { open: !plan || plan.limits.writer === "full", onUpgrade: () => go("billing") };
   if (onboarding) {
     // A brand-new account first says who they are and names its workspace. Adding more brands later skips this.
     const meta = (session.user.user_metadata ?? {}) as { first_name?: string; last_name?: string; role?: string; full_name?: string; name?: string; company_size?: string; company_type?: string };
@@ -1070,13 +1074,13 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           ) : page === "writer" ? (
             <WriterPage key={view.brand.id} sb={sb} brand={view.brand} canEdit={canEdit} userId={userId} workspaceId={ws.id} />
           ) : page === "plan" ? (
-            <ContentPlanPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} userId={userId} workspaceId={ws.id} onGo={(t) => go(t)} />
+            <PlanPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} refresh={refresh} writer={writer} />
           ) : page === "library" ? (
             <LibraryPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} tabs={<PlanTabs brandId={view.brand.id} value="library" onGo={(t) => go(t === "calendar" || t === "library" ? t : "plan")} />} />
           ) : RESEARCH.includes(page) ? (
             <ResearchPage key={view.brand.id} sb={sb} auth={auth} view={view} canEdit={canEdit} tool={page as Tool} onTool={(t) => go(t)} seoStart={seoStart}
-              refresh={{ paid: Boolean(plan && plan.plan !== "free" && plan.plan !== "trial"), onUpgrade: () => go("billing") }}
-              writer={{ open: !plan || plan.limits.writer === "full", onUpgrade: () => go("billing") }}
+              refresh={refresh}
+              writer={writer}
               onSeoStarted={() => setSeoStart(null)}
               onSeo={(target, scope) => {
                 setSeoStart({ target, scope });

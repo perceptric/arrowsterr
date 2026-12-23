@@ -14,7 +14,7 @@ export function Cover({ item, image, size }: { item: { id: string; cover: number
   // The address that failed to load, so a new one gets its own try.
   const [broken, setBroken] = useState<string | null>(null);
   const tone = clusterTone(item.cluster_id);
-  const box = `aw-cover aw-cover--${size}${tone ? ` aw-cover--t${tone}` : ""}`;
+  const box = `aw-cover aw-cover--${size}${tone ? ` aw-tone--${tone}` : ""}`;
 
   if (image && image !== broken)
     return (
