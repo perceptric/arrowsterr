@@ -28,6 +28,7 @@ import { wpPublishJob } from "../wpSyncServer";
 import { queueReportSends } from "../scheduleServer";
 import { runAutopilots } from "../zippieWriter";
 import { queueZippieTasks } from "../zippieTasksServer";
+import { queueGraph, queueGraphs } from "../graphServer";
 import { queueAnalyticsSyncs } from "../seoAnalyticsServer";
 import { queueDraftSyncs } from "../draftImport";
 import { runMigrations } from "../migrationsServer";
@@ -80,6 +81,8 @@ export async function schedule(db: SupabaseClient, job: Job) {
   await runAutopilots(db).catch((e) => console.error("Writer Autopilot failed:", e instanceof Error ? e.message : e));
   // Zippie's scheduled tasks (zippieTasksServer.ts): one job for each task due this tick.
   await queueZippieTasks(db).catch((e) => console.error("Zippie scheduled tasks failed:", e instanceof Error ? e.message : e));
+  // Each brand's knowledge graph (graphServer.ts), when it's missing or a day old.
+  await queueGraphs(db).catch((e) => console.error("Knowledge graphs failed:", e instanceof Error ? e.message : e));
   // The Content plan (109_content_projects.sql): a late alert for each piece past its due date, once a day, then
   // emails for alerts nobody read in the app.
   await lateCheck(db).catch((e) => console.error("Content plan late check failed:", e instanceof Error ? e.message : e));
@@ -257,6 +260,7 @@ export async function rollup(db: SupabaseClient, job: Job) {
   }
   // Slack alerts and webhooks (Zapier) for the day's result. Never blocks the numbers.
   await afterDaily(db, run.workspace_id, run.brand_id, day).catch((e) => console.error("Daily alerts failed:", e instanceof Error ? e.message : e));
+  await queueGraph(run.brand_id, run.workspace_id, runId).catch((e) => console.error("Knowledge graph not queued:", e instanceof Error ? e.message : e));
   await finish(job.id);
 }
 
