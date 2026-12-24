@@ -22,8 +22,8 @@ const CODES: Record<string, string> = {
   Mexico: "mx",
   Global: "global",
 };
-/** What one page keeps in the address, so it stays behind when another opens. `cluster` is the Content plan's. */
-const OURS = ["q", "db", "scope", "view", "match", "mode", "bulk", "report", "cluster"];
+/** What one page keeps in the address, so it stays behind when another opens. `cluster` is the Content plan's, `show` an open tab, `page` a Knowledge page and `automation` an open automation. */
+const OURS = ["q", "db", "scope", "view", "match", "mode", "bulk", "report", "cluster", "show", "page", "automation"];
 
 /** The short country code in a link, like us or uk. */
 export const dbOf = (country: string) => CODES[country] ?? "us";

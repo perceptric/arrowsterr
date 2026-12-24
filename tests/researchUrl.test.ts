@@ -31,3 +31,9 @@ test("a brand switch closes what the plan had open and keeps the rest", () => {
   assert.equal(planClosed("?cluster=c1"), "");
   assert.equal(planClosed("?note=a%20b"), "?note=a%20b");
 });
+
+test("an open tab, Knowledge page or automation stays behind when another page opens", () => {
+  assert.equal(addressFor(at("/settings/imports-exports?show=files"), "/competitors"), "/competitors");
+  assert.equal(addressFor(at("/knowledge?page=k1&brand=b"), "/analytics"), "/analytics?brand=b");
+  assert.equal(addressFor(at("/automations?automation=a1"), "/skills"), "/skills");
+});

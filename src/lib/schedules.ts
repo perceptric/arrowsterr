@@ -141,7 +141,7 @@ export function cleanSchedule(x: unknown, maxDays = 365): { value: ScheduleInput
 
 /** Why a schedule can't be added or turned on, or null when it can. limit is the plan's number of schedules. */
 export function scheduleProblem(activeOthers: number, limit: number): { error: string; limit: true } | null {
-  if (limit <= 0) return { error: "Emailed reports are on Starter and up.", limit: true };
+  if (limit <= 0) return { error: "Email reports are on Starter and up.", limit: true };
   if (activeOthers >= limit) return { error: `Your plan has ${limit} active ${limit === 1 ? "schedule" : "schedules"}. Pause one, or upgrade.`, limit: true };
   return null;
 }

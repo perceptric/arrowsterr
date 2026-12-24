@@ -16,7 +16,7 @@ import { NAVIGATE_EVENT } from "../wizardStack";
 export type Thread = { id: string; title: string; updated_at: string; project_id: string | null; created_by?: string | null; kind?: string | null; pinned_at?: string | null; archived_at?: string | null; task_id?: string | null };
 /** The Content writing folder and the Calendar pieces each writing chat worked on (writingChats.ts). */
 export type Writing = { projectId: string | null; pieces: Record<string, WritingPiece[]> };
-export type KnowledgeRow = { id: string; kind: "file" | "url" | "note"; name: string; source: string; chars: number; scope: "workspace" | "personal"; owner_id: string | null; created_at: string; updated_at: string };
+export type KnowledgeRow = { id: string; kind: "file" | "url" | "note"; name: string; source: string; chars: number; scope: "workspace" | "personal"; owner_id: string | null; created_at: string; updated_at: string; /** The brand whose site it was read from. */ brand_id?: string | null };
 export type Library = { skills: Skill[]; knowledge: KnowledgeRow[]; me: string; setup?: string };
 /** What Zippie can reach for the brand on screen: Google's Search Console and Analytics, and the sites it publishes to. */
 export type Links = { gsc: boolean; ga4: boolean; sites: CmsConnection[] };

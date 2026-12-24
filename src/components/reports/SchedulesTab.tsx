@@ -16,7 +16,7 @@ import { Confirm } from "../Dialogs";
 import { openFile, post, type ReportBrand } from "./reportApi";
 import { errorText } from "@/lib/errors";
 
-// Zippie › Automations › Emailed reports (docs/reports.md, section 32.4): a brand's pages emailed weekly or monthly as PDFs, one email
+// Zippie Training › Email reports (docs/reports.md, section 32.4): a brand's pages emailed weekly or monthly as PDFs, one email
 // per send. Editors add, change, pause and delete; everyone sees the history. Research pages are download-only.
 
 type Schedule = {
@@ -44,6 +44,15 @@ const AI_PAGES = PDF_PAGES.filter((p): p is { id: AiPage; title: string } => p.i
 const DAYS = [7, 30, 60, 90];
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 const at = (t: string, tz: string) => new Date(t).toLocaleString("en-US", { timeZone: tz, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** Email reports as a tab of Zippie Training. `mid`: with nothing to list, what's here sits in the middle. */
+const Page = ({ mid, children }: { mid: boolean; children: React.ReactNode }) => (
+  <div className="zp-split">
+    <section className="zp-pane">
+      <div className={`zp-pane__wide flex flex-col gap-6 ${mid ? "is-mid" : ""}`}>{children}</div>
+    </section>
+  </div>
+);
 
 export function SchedulesTab({
   sb,
@@ -112,7 +121,7 @@ export function SchedulesTab({
     }
   }
 
-  if (!list) return error ? <ErrorNote error={error} className="max-w-2xl" /> : <Thinking text="Loading your schedules..." />;
+  if (!list) return <Page mid>{error ? <ErrorNote error={error} className="max-w-2xl" /> : <Thinking text="Loading your email reports" />}</Page>;
   const max = limits?.schedules ?? 0;
   const brandName = (id: string) => brands.find((b) => b.id === id)?.name ?? "–";
   const pageTitle = (p: string) => AI_PAGES.find((x) => x.id === p)?.title ?? p;
@@ -124,12 +133,12 @@ export function SchedulesTab({
   const addButton =
     canEdit && max > 0 ? (
       <Button variant="primary" size="sm" className="self-start" onClick={() => setEditing("new")}>
-        New emailed report
+        New email report
       </Button>
     ) : null;
 
   return (
-    <>
+    <Page mid={!list.length}>
       {error ? (
         <div className="flex flex-wrap items-center gap-3">
           <ErrorNote error={error} />
@@ -137,12 +146,18 @@ export function SchedulesTab({
         </div>
       ) : null}
       {!list.length ? (
-        <EmptyScreen figure="slow" title="Emailed reports" fill={false} action={max > 0 ? addButton : canEdit ? upgrade : undefined}>
-          {max > 0 ? "Pick a brand, its pages and who gets them." : "Emailed reports are on Starter and up."}
+        <EmptyScreen figure="slow" title="Email reports" fill={false} action={max > 0 ? addButton : canEdit ? upgrade : undefined}>
+          {max > 0 ? "Your Prompts and Competitors pages as PDFs, emailed every week or month to anyone you pick." : "Email reports are on Starter and up."}
         </EmptyScreen>
       ) : (
         <>
-          {addButton}
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h1 className="aw-h2">Email reports</h1>
+              <p className="mt-1 text-lead text-muted">Your Prompts and Competitors pages as PDFs, emailed every week or month to anyone you pick.</p>
+            </div>
+            {addButton}
+          </div>
           <section className="aw-frame overflow-x-auto">
             <table className="aw-table aw-table--compact">
               <thead>
@@ -219,7 +234,7 @@ export function SchedulesTab({
       {deleting ? (
         <Confirm title="Delete this schedule?" text="No more emails go out from it. PDFs it already made stay in Settings, under Imports and exports." action="Delete" about={{ icon: "calendar", kind: "Schedule", name: deleting.name }} busy={busy === deleting.id} onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} />
       ) : null}
-    </>
+    </Page>
   );
 }
 
@@ -293,12 +308,12 @@ function Editor({
   ) : null;
   const saveButton = (last: boolean) => (
     <Button variant={last ? "primary" : "ghost"} disabled={busy || !ready} onClick={save}>
-      {busy ? "Saving…" : start || !last ? "Save" : "Add emailed report"}
+      {busy ? "Saving…" : start || !last ? "Save" : "Add email report"}
     </Button>
   );
   const page = {
     icon: "calendar",
-    name: start ? "Edit emailed report" : "New emailed report",
+    name: start ? "Edit email report" : "New email report",
     about: brand?.name,
     step,
     of: 3,

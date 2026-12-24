@@ -24,7 +24,7 @@ export const APP_PAGES: AppPage[] = [
   { path: "/skills", name: "Skills", icon: "box", holds: "The playbooks Zippie follows" },
   { path: "/knowledge", name: "Knowledge", icon: "book", holds: "What the team taught Zippie about the business" },
   { path: "/automations", name: "Automations", icon: "zap", holds: "Work Zippie does on a schedule" },
-  { path: "/automations?show=reports", name: "Emailed reports", icon: "report", holds: "PDF reports sent every week or month" },
+  { path: "/email-reports", name: "Email reports", icon: "report", holds: "PDF reports sent every week or month" },
   { path: "/settings/imports-exports", name: "Imports and exports", icon: "download", holds: "CSV files, past PDF downloads and shared links" },
   { path: "/settings/integrations", name: "Integrations", icon: "swap", holds: "The apps Zippie can use" },
   { path: "/settings/writing", name: "Writing settings", icon: "pen", holds: "How drafts are written, and Autopilot" },

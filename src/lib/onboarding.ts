@@ -1,5 +1,6 @@
 // Claude prompts for onboarding: research the brand, pick topics, write prompts.
-import type { BrandCard, BusinessType, Position, Profile, RivalCard } from "./db";
+import type { BrandCard, BrandFacts, BusinessType, Position, Profile, RivalCard } from "./db";
+import { capFirst } from "./names.ts";
 
 export const BUSINESS_TYPES: { id: BusinessType; label: string }[] = [
   { id: "saas", label: "SaaS / Software" },
@@ -76,7 +77,11 @@ Part 1: the business.
 - businessType: saas (software, apps, platforms), ecommerce (sells products online), service (agencies, firms, consultants), local (serves one city or area), marketplace (connects buyers and sellers), other.
 - country: the main market, one of: ${COUNTRIES.join(", ")}.
 - products, customers, features: short comma lists in the words customers use.
-- competitors: the top 3 to 5, with their domains.
+- about: one or two plain sentences on what it is, what it does and for whom.
+- offer: up to 8 products or services, each as "Name: what it does" in one line.
+- buyers: up to 5 lines, each on one kind of buyer and what they need.
+- proof: up to 6 facts the website states about itself (customers named, numbers, awards), word for word. Empty when it states none.
+- competitors: the top 3 to 5, with their domains. difference: one line on how it differs from this business, only when the notes say so, else empty.
 
 Part 2: exactly 5 topics, one of each kind, in this order:
 ${TOPIC_KINDS.map((k, i) => `${i + 1}. ${k.id}: ${k.hint}`).join("\n")}
@@ -92,7 +97,7 @@ Rules:
 export const PLAN_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["name", "businessType", "country", "products", "customers", "features", "competitors", "topics"],
+  required: ["name", "businessType", "country", "products", "customers", "features", "about", "offer", "buyers", "proof", "competitors", "topics"],
   properties: {
     name: { type: "string" },
     businessType: { type: "string", enum: ["saas", "ecommerce", "service", "local", "marketplace", "other"] },
@@ -100,9 +105,13 @@ export const PLAN_SCHEMA = {
     products: { type: "string" },
     customers: { type: "string" },
     features: { type: "string" },
+    about: { type: "string" },
+    offer: { type: "array", items: { type: "string" } },
+    buyers: { type: "array", items: { type: "string" } },
+    proof: { type: "array", items: { type: "string" } },
     competitors: {
       type: "array",
-      items: { type: "object", additionalProperties: false, required: ["name", "domain"], properties: { name: { type: "string" }, domain: { type: "string" } } },
+      items: { type: "object", additionalProperties: false, required: ["name", "domain", "difference"], properties: { name: { type: "string" }, domain: { type: "string" }, difference: { type: "string" } } },
     },
     topics: {
       type: "array",
@@ -127,7 +136,7 @@ export function cleanTopics(v: unknown, brand: string): PickedTopic[] {
     const topic = String(t?.topic ?? "").trim().replace(/\s+/g, " ").toLowerCase().slice(0, 80);
     if (!topic || seen.has(topic) || (brand && topic.includes(brand.toLowerCase())) || /\b(alternatives?|vs\.?|versus)\b/.test(topic)) continue;
     seen.add(topic);
-    out.push({ topic, kind: (TOPIC_KINDS.some((k) => k.id === t.kind) ? t.kind : "primary") as TopicKind });
+    out.push({ topic: capFirst(topic), kind: (TOPIC_KINDS.some((k) => k.id === t.kind) ? t.kind : "primary") as TopicKind });
   }
   return out.slice(0, TOPIC_COUNT);
 }
@@ -274,7 +283,12 @@ export function cleanProfile(v: unknown): Profile {
         summary: list(q.summary, 3),
       }
     : undefined;
+  // Kept through a round trip: the research has them at the top, a saved profile under facts.
+  const from = (o.facts && typeof o.facts === "object" ? o.facts : o) as Record<string, unknown>;
+  const lines = (x: unknown, n: number) => (Array.isArray(x) ? x.map((v) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 300)).filter(Boolean).slice(0, n) : []);
+  const facts: BrandFacts = { about: typeof from.about === "string" ? from.about.trim().slice(0, 800) : "", offer: lines(from.offer, 8), buyers: lines(from.buyers, 5), proof: lines(from.proof, 6) };
   return {
+    ...(facts.about ? { facts } : {}),
     ...(card ? { card } : {}),
     ...(competitors ? { competitors } : {}),
     ...(position ? { position } : {}),

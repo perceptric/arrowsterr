@@ -437,7 +437,7 @@ async function buildJourney(
     }
     case "preports":
       if (!brand) return null;
-      return (f) => reportScheduleEmail({ brand: brand.name, url: `${app}/automations?show=reports` }, f);
+      return (f) => reportScheduleEmail({ brand: brand.name, url: `${app}/email-reports` }, f);
     case "pskills":
       return (f) => skillsEmail({ url: `${app}/skills` }, f);
     case "pautopilot":

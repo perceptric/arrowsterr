@@ -324,7 +324,7 @@ export function WriterKnowledge({ api, canEdit }: { api: WriterSettingsApi; canE
   const add = useKnowledgeAdd(setOpen);
   const fileInput = useRef<HTMLInputElement>(null);
   const s = api.settings;
-  const pages = z.lib.knowledge.filter((d) => d.scope === "workspace");
+  const pages = z.lib.knowledge.filter((d) => d.scope === "workspace" && (!d.brand_id || d.brand_id === z.brandId));
   const doc = z.lib.knowledge.find((d) => d.id === open) ?? null;
   if (!s) return <Loading api={api} text="Loading Knowledge" />;
   const toggle = (id: string, on: boolean) => api.change({ ...s, knowledgeOff: on ? s.knowledgeOff.filter((x) => x !== id) : [...s.knowledgeOff, id] });

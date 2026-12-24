@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Chat, Run } from "./chats";
 import { cleanSources } from "./sources";
 import { cleanMentions } from "./brandNames";
+import { capFirst } from "./names";
 import type { AgentResult, PlanBrief } from "./research";
 import { access, cycleEnd, effectivePlan, limitsFor, METRICS, nextPlan, periodOf as periodFor, type Extras, type Metric, type PlanId, type Track, PROMPT_STEP } from "./plans";
 import type { Brief, Serp } from "./briefTypes";
@@ -37,7 +38,10 @@ export type BrandCard = { who: string[]; whereTo: string[]; howTo: string[]; why
 export type RivalCard = { name: string; domain: string; who: string; howTo: string; price: string; difference: string };
 /** Where the brand sits in its category. */
 export type Position = { price: "budget" | "mid" | "premium"; size: string; region: string; summary: string[] };
+/** What the brand's own site says about it, in short lines. Fills in Knowledge (brandKnowledge.ts). */
+export type BrandFacts = { about: string; offer: string[]; buyers: string[]; proof: string[] };
 export type Profile = {
+  facts?: BrandFacts;
   card?: BrandCard;
   competitors?: RivalCard[];
   position?: Position;
@@ -76,9 +80,9 @@ export type SheetColumn = { id: string; name: string; type: "text" | "number" | 
 /** A buying category the brand wants to win, and the prompts that track it. */
 export type Topic = { name: string; prompts: string[] };
 
-/** A brand's topics. Prompts saved before topics existed show under "Other prompts". */
+/** A brand's topics, each with a capital first letter. Prompts saved before topics existed show under "Other prompts". */
 export function topicsOf(b: Pick<Brand, "topics" | "prompts">): Topic[] {
-  const topics = (b.topics ?? []).filter((t) => t?.name);
+  const topics = (b.topics ?? []).filter((t) => t?.name).map((t) => ({ ...t, name: capFirst(t.name) }));
   const inTopic = new Set(topics.flatMap((t) => t.prompts));
   const loose = b.prompts.filter((p) => !inTopic.has(p));
   return loose.length ? [...topics, { name: "Other prompts", prompts: loose }] : topics;

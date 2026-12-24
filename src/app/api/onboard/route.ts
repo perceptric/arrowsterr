@@ -1,9 +1,8 @@
-import { askClaude, askJson } from "@/lib/claude";
-import { cleanProfile, cleanTopics, PLAN_PROMPT, PLAN_SCHEMA, RESEARCH_PROMPT } from "@/lib/onboarding";
+import { researchBrand } from "@/lib/brandResearch";
 import { requireRole, takeAnswer } from "@/lib/serverAuth";
 import { take } from "@/lib/entitlements";
 import { TASK_COST } from "@/lib/plans";
-import { fetchSitePages, logoFor, normalizeSite } from "@/lib/site";
+import { normalizeSite } from "@/lib/site";
 import { meteredRoute } from "@/lib/meter";
 import { errorResponse } from "@/lib/errorsServer";
 
@@ -22,25 +21,9 @@ async function handle(request: Request) {
   if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "ANTHROPIC_API_KEY is not set on the server." }, { status: 500 });
 
   try {
-    const page = await fetchSitePages(site.url);
-    // Pass 1 searches the web for the offering, buyers and competitors. Pass 2 writes the business and its topics as fixed JSON.
-    const { text: notes } = await askClaude(RESEARCH_PROMPT(site.url, page.title, page.desc, page.text || "Not available. Look the company up on the web."), {
-      searches: 3,
-      maxTokens: 5000,
-    });
-    const data = await askJson<Record<string, unknown>>(PLAN_PROMPT(site.url, notes, page.text), PLAN_SCHEMA, { maxTokens: 5000 });
-    const name = (typeof data.name === "string" && data.name.trim()) || page.siteName || site.domain;
-    const profile = cleanProfile(data);
-    const topics = cleanTopics(data.topics, name);
+    const { topics, ...brand } = await researchBrand(site);
     if (!topics.length) throw new Error("No topics came back. Try again.");
-    return Response.json({
-      url: site.url,
-      domain: site.domain,
-      name,
-      logo: page.icon || logoFor(site.domain),
-      profile,
-      topics,
-    });
+    return Response.json({ url: site.url, domain: site.domain, ...brand, topics });
   } catch (e) {
     return errorResponse(e, "api/onboard");
   }

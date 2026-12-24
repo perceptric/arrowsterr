@@ -1,3 +1,9 @@
+/** A phrase with a capital first letter. A first word with its own capitals, like iPhone or eBay, stays as it is. */
+export function capFirst(text: string): string {
+  const first = text.split(" ")[0];
+  return first === first.toLowerCase() ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+}
+
 // A fun, stable name for every website visitor, made from their visitor code.
 // 200 adjectives × 200 nouns = 40,000 names. The same code always gets the same name.
 

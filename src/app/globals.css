@@ -633,6 +633,8 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .aw-pop__group:first-child { padding-top: 6px; }
 .aw-pop__opt, .aw-pop__item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 5px 9px; border-radius: var(--r-sm); font-size: 13px; color: var(--body); text-align: left; transition: background-color var(--t-fast) var(--ease-ui); }
 .aw-pop__opt { justify-content: space-between; }
+.aw-pop__mark { display: flex; flex: none; color: var(--muted); }
+.aw-pop__mark svg { width: 16px; height: 16px; }
 .aw-pop__opt:is(:hover, .is-hot), .aw-pop__item:hover { background: var(--soft); color: var(--ink); }
 .aw-pop__item.is-on, .aw-pop__opt[aria-selected="true"] { font-weight: var(--w-mid); color: var(--ink); }
 .aw-pop__item.is-danger { color: var(--neg); }
@@ -1032,7 +1034,12 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .zp-tree__none { padding: 4px 34px; font-size: 12px; color: var(--muted); }
 .zp-pane { flex: 1; min-width: 0; overflow-y: auto; }
 .zp-pane__in { max-width: 800px; margin: 0 auto; padding: 28px 28px 96px; }
-.zp-pane__wide { max-width: 1160px; margin: 0 auto; padding: 28px 28px 120px; }
+.zp-pane__wide { max-width: 1160px; margin: 0 auto; padding: 28px 28px 40px; }
+/* An empty page fills its room and no more: its picture gets smaller before anything has to scroll. */
+.zp-pane > .is-mid { display: flex; flex-direction: column; justify-content: center; min-height: 100%; padding-top: 20px; padding-bottom: 20px; }
+.is-mid > .aw-empty { padding: 0 0 20px; }
+.is-mid > .aw-empty > .aw-fig { width: min(300px, 26dvh); }
+.zp-fill { display: flex; gap: 8px; width: 100%; max-width: 420px; margin: 0 auto; }
 /* Zippie Training: its three tabs sit over the page of each. */
 .zp-training { flex: none; }
 .zp-training > .aw-tabs { padding: 0 28px; }

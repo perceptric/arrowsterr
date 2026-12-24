@@ -158,7 +158,9 @@ That's 52 skills in all: 12 technical SEO, 6 internal linking, 7 on-page, 5 AI v
 
 ### 3.x Automations and the chats sidebar
 
-The chats sit in the app's own sidebar, under its pages: Pinned, Content writing, Automation runs and Recents (`ChatsList.tsx`). New chat and the search over the chats share the top row. Knowledge, Skills and Automations are the three tabs of Zippie Training (`ZippieTraining.tsx`); each keeps its own address.
+The chats sit in the app's own sidebar, under its pages: Pinned, Content writing, Automation runs and Recents (`ChatsList.tsx`). New chat and the search over the chats share the top row. Knowledge, Skills, Automations and Email reports are the four tabs of Zippie Training (`ZippieTraining.tsx`), and the pages in its menu; each keeps its own address.
+
+Onboarding fills in Knowledge from what its research learned: About, Who buys and Competitors pages for the brand (`brandKnowledge.ts`, `api/knowledge-fill`). Anyone with an empty Knowledge can type a website to get the same pages. A page that's already there is never changed. The writer skips pages read from another brand's site in the same workspace (`brandOfPage`).
 
 Automations (`/automations`, `AutomationsPage.tsx`; `/scheduled` still opens it) are small workflows Zippie runs for you. Each one is a trigger and a list of steps, built on a canvas the way you'd build an email flow. Open one and you get two tabs: Build, where the trigger sits on top and the steps run down below it, and Runs, where each run shows up step by step.
 

@@ -48,7 +48,8 @@ export function cleanParams(x: unknown, maxDays = 365): PdfParams {
 
 /** The page's view from saved runs: the same split and filters as the app's top bar (App.tsx). */
 export function viewOf(brand: PdfBrand, runs: Run[], allTopics: Topic[], planEngines: string[], p: PdfParams, now = Date.now()): PdfView {
-  const topics = p.topic ? allTopics.filter((t) => t.name === p.topic) : allTopics;
+  const wanted = p.topic?.toLowerCase();
+  const topics = wanted ? allTopics.filter((t) => t.name.toLowerCase() === wanted) : allTopics;
   const inTopic = new Set(topics.flatMap((t) => t.prompts));
   const runEngines = [...new Set(runs.flatMap((r) => r.chats.map((c) => c.engine)))];
   const filter: Filter = (c: Chat) => (!p.model || c.engine === p.model) && (!p.topic || inTopic.has(c.prompt));
