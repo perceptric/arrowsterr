@@ -1004,7 +1004,7 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .zp-new > .aw-nav-link { flex: 1; min-width: 0; }
 .zp-chats__list { flex: 1; min-height: 0; padding-bottom: 16px; overflow-y: auto; overscroll-behavior: contain; }
 .zp-chats__group { display: flex; flex-direction: column; gap: 1px; }
-/* A heading has an icon, in line with the pages' above. Its chats start under its words, and a writing chat's dot sits under the icon. */
+/* A heading has an icon, in line with the pages' above. Its chats hang from it on a thin line, as in a tree, and a writing chat's dot sits at the end of its row. */
 .zp-chats__label { display: flex; align-items: center; gap: 10px; width: 100%; padding: 16px 10px 4px; font-size: 12px; line-height: 16px; font-weight: var(--w-mid); color: var(--muted); }
 .zp-chats__toggle { text-align: left; }
 .zp-chats__toggle:hover { color: var(--ink); }
@@ -1013,8 +1013,12 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .zp-chat:hover { background: var(--soft); color: var(--ink); }
 .zp-chat.is-on { background: var(--signal-soft); font-weight: var(--w-mid); color: var(--signal-strong); }
 .zp-chat__open { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 32px; text-align: left; }
-.zp-chats__group .zp-chat { position: relative; padding-left: 36px; }
-.zp-chats__group .zp-chat__dot { position: absolute; left: 15px; }
+.zp-chats__group .zp-chat { position: relative; margin-left: 28px; padding-left: 8px; }
+/* The branch to this chat, then the trunk on to the next one. */
+.zp-chats__group .zp-chat::before, .zp-chats__group .zp-chat:not(:last-child)::after { content: ""; position: absolute; top: -1px; left: -10px; border-left: 1px solid var(--line-strong); pointer-events: none; }
+.zp-chats__group .zp-chat::before { width: 9px; height: calc(50% + 1px); border-bottom: 1px solid var(--line-strong); border-bottom-left-radius: 7px; }
+.zp-chats__group .zp-chat:not(:last-child)::after { bottom: 0; }
+.zp-chats__group .zp-chat__dot { order: 1; margin: 0 7px 0 auto; }
 .zp-chat__dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); }
 .zp-chat__act { display: grid; flex: none; place-items: center; width: 0; height: 26px; border-radius: var(--r-sm); color: var(--muted); opacity: 0; }
 .zp-chat__act:hover { background: rgb(0 0 0 / 0.06); color: var(--ink); }
