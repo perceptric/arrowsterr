@@ -216,7 +216,7 @@ export async function pagesIn(db: SupabaseClient, brandId: string, from: string,
     ai_sessions: N(r.ai_sessions),
   }));
 }
-async function queryPagesIn(db: SupabaseClient, brandId: string, from: string, to: string, limit = 4000): Promise<QueryPageAgg[]> {
+export async function queryPagesIn(db: SupabaseClient, brandId: string, from: string, to: string, limit = 4000): Promise<QueryPageAgg[]> {
   return (await rpc<Rpc>(db, "analytics_query_pages", { p_brand: brandId, p_from: from, p_to: to, p_limit: limit })).map((r) => ({ query: String(r.query), page: String(r.page), clicks: N(r.clicks), impressions: N(r.impressions), position: N(r.avg_position) }));
 }
 
@@ -229,7 +229,7 @@ export async function pageQueriesIn(db: SupabaseClient, brandId: string, page: s
 }
 
 /** Totals for a few pages over one date range. Pages with no data come back empty. */
-async function pageTotals(db: SupabaseClient, brandId: string, pages: string[], from: string, to: string): Promise<Map<string, Totals>> {
+export async function pageTotals(db: SupabaseClient, brandId: string, pages: string[], from: string, to: string): Promise<Map<string, Totals>> {
   const rows = await rpc<Rpc>(db, "analytics_page_totals", { p_brand: brandId, p_pages: pages, p_from: from, p_to: to });
   return new Map(rows.map((r) => [String(r.page), { clicks: N(r.clicks), impressions: N(r.impressions), position: r.avg_position === null ? null : N(r.avg_position), sessions: N(r.sessions), conversions: N(r.conversions), ai_sessions: N(r.ai_sessions) }]));
 }

@@ -3,7 +3,9 @@
 Every brand gets one knowledge graph: everything Arrowsterr knows about it, joined up. Zippie looks things up in it, follows
 the links and acts on what it finds. Nobody sees a graph in the app. They see better answers, and work that gets done.
 
-Status: a plan. Nothing here is built. Written December 24, 2026.
+Status (December 24, 2026): the graph itself is built: `supabase/119_brand_graph.sql`, `src/lib/graph.ts` (what goes in),
+`graphQuery.ts` (the questions), `graphServer.ts` (filling it and keeping it fresh) and `zippieGraph.ts` (Zippie's five
+tools). Still a plan: phase 0, the rest of phase 1's tools, and phases 2 to 4.
 
 ## 1. What changes for a person
 
@@ -58,10 +60,14 @@ an end date and is never deleted (Graphiti's idea). No matching words on the pag
 When two facts disagree, the winner is: what a person said, then the product catalog, then the brand's own site, then
 anything else. If that doesn't settle it, Zippie says so.
 
-### Tables (one migration)
+### Tables
 
-- `graph_things`: id, workspace_id, brand_id, kind, key, name, aliases, url, ref_table, ref_id, updated_at. Unique on brand, kind and key.
-- `graph_links`: brand_id, from_id, to_id, kind, how (`row`, `address`, `name` or `ai`), seen_first, seen_last, times.
+`graph_things` and `graph_links` are built, along with `graph_builds`: one row per brand with when it was built, its short
+brief, and the count of who and what its AI answers named. `graph_facts` comes with phase 3.
+
+
+- `graph_things`: workspace_id, brand_id, key, kind, name, aliases, url, ref, ref_id, data, added_at. Unique on brand and key.
+- `graph_links`: brand_id, from_key, to_key, kind, how (`row`, `address`, `name` or `ai`), times, seen_first, seen_last, data.
 - `graph_facts`: thing_id, field, value, source_kind, source_url, quote, said_by, checked_at, ended_at.
 
 Plain Postgres, with the same access rules as the rest of the app. No graph database. Two or three steps from a thing is a
@@ -75,22 +81,35 @@ small query in Postgres.
 4. **AI last**, for what code can't tell: which buyer a page speaks to, which product it covers. Those links are marked as
    Zippie's guess, and Zippie words them that way.
 
-It updates when something happens: a visibility run ends, Search Console syncs, a piece is published, the catalog syncs, a
-Knowledge page is saved. Each adds a small job to the existing queue. A nightly pass repairs anything missed. The first fill
-runs in the background for every brand, and during onboarding for new ones.
+### Names that overlap
+
+- **A company is its website, never its name.** Two companies called Mercury are two things. HubSpot and HubSpot Inc., both on
+  hubspot.com, are one. Two brands on one website (Google Sheets and Looker) are one only when their names say so.
+- A name with no website goes to the competitor the brand listed, else to the site that name comes with at least 80% of the
+  time. When neither settles it, it stays apart, marked unsure, and Zippie says so.
+- A name two companies share is never matched in the text of a prompt or a piece.
+- Not solved here: `isTracked` (parse.ts) already counts "Mercury Insurance" as Mercury when it reads an answer, so the scores
+  and the graph both have it as the brand. Zippie is told to check the answers when the brand's name is a common word.
+
+### Staying fresh
+
+Built in full after each day's AI answers, and at least daily (weekly for a brand that isn't checked daily). When Zippie asks
+and the graph is over 10 minutes old, everything but the AI answers is read again first, which takes under a second. This
+replaced a job for every kind of change: nobody sees the graph between questions. Every brand's first fill runs in the
+background, four a minute. A read that fails stops the build, so it can't wipe part of a graph.
 
 ## 4. How Zippie asks
 
 Before every answer it gets a short brief on the open brand, about a page long: what it is, what it sells, who buys, who it's
-up against, what changed this week. It replaces pasting every Knowledge page in. Then it has a few tools:
+up against, what changed this week. It will replace pasting every Knowledge page in (not yet). Then it has a few tools:
 
 | Tool | Does |
 |---|---|
-| `find` | Things by name, kind or meaning: "pages about small desks" |
-| `look` | One thing, its facts, its live numbers and what it links to |
-| `trace` | How two things connect, or everything that leads to a drop |
-| `missing` | What should be linked and isn't: a product with no page, a prompt with no answer that names us |
-| `changed` | What's new, lost or different since a date |
+| `graph_find` | Things by the words in their name, or by kind |
+| `graph_look` | One thing, its live numbers and what it links to |
+| `graph_trace` | How two things connect |
+| `graph_missing` | What should be linked and isn't: a product with no page, a prompt with no answer that names us |
+| `graph_changed` | Who and what AI answers started or stopped naming and citing |
 
 Existing tools stay for detail, such as the full text of an answer. Keyword research and domain research are switched on for
 Zippie, and backlinks, keyword gap, AI Shopping, Visitors and web search are added. What they find joins the graph.

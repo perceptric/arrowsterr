@@ -18,6 +18,7 @@ import { linkRules } from "./appPages";
 import { chatSkill, MAIN, skillCatalog, skillFromRow, skillPrompt, USE_SKILL, pickSkillResult, type Skill } from "./skills/format";
 import { SYSTEM_SKILLS } from "./skills/system";
 import { ZIPPIE_TOOLS, type Proposal } from "./zippieTools";
+import { openBrandBrief } from "./zippieGraph";
 import { attachedLine, filesBlock, type ChatFile } from "./chatFiles";
 import type { WriterCard } from "./contentPicks";
 import { report } from "./errorsServer";
@@ -374,6 +375,7 @@ How Zippie talks:
 Brands in this workspace: ${brands || "none yet"}.
 
 What you can do:
+- See how everything about a brand connects, with its knowledge graph: products, buyers, competitors, prompts, the pages AI cites, the brand's own pages, Google searches, Content plan pieces, Knowledge, automations and email reports. Start here when a question spans more than one of these, asks why something changed, or names a thing you don't know: graph_find to find it, graph_look for everything it links to with its live numbers, graph_trace for how two things connect, graph_missing for gaps, graph_changed for what's new or gone. Then use the other tools for detail, such as the full text of an answer.
 - Read Arrowsterr's data with the tools: AI visibility, trends, prompts and full AI answers, competitors, cited sources, the Content plan and topic bank.
 - Read their posts and pages from a connected CMS, and prepare fixes with propose_changes: alt text, SEO titles and meta descriptions, structured data, FAQ sections and internal links.
 - Check technical SEO on any site right now: crawl_site for a whole-site check, crawl_page for one page, check_urls for links and redirects, read_robots for robots.txt and AI bots, page_speed for Core Web Vitals. Nothing is saved between checks.
@@ -386,6 +388,7 @@ ${canEdit ? "- Write for the Editorial Calendar: write_outline starts the outlin
 ${linkRules()}
 
 How you work:
+- A link in the graph marked "the name is in the text" only says the words appear. One marked unsure means two companies share a name: say so, and never pick one. Answers that name the brand are matched by its name, so when its name is a common word or another company has it too, check the answers with get_prompt_answers before saying it was recommended.
 - Use the tools for facts. Never guess numbers. Say which period and AI a number covers.
 - Be direct and short. Lead with the answer, then the 2 to 4 things worth doing, most impact first. Use plain words.
 - Changes never go live on their own. propose_changes builds a change set that shows up as a review card in this chat, where the person approves, applies and can undo it. Never say you changed their site.
@@ -438,6 +441,8 @@ export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) =
   systemBlocks[systemBlocks.length - 1].cache_control = { type: "ephemeral" };
   // The brand and page the person asks from change often, so they go after the cached part.
   if (ctx.where?.page) systemBlocks.push({ type: "text", text: whereText(ctx.where) });
+  const brief = await openBrandBrief(ctx);
+  if (brief) systemBlocks.push({ type: "text", text: brief });
   // A skill picked with / goes after the cached part too, since it changes from message to message.
   if (picked) {
     systemBlocks.push({ type: "text", text: skillPrompt(picked) });
