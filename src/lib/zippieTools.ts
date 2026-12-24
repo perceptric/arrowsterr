@@ -11,6 +11,7 @@ import { findPages } from "./sitemap";
 import { filesProblems, MAIN } from "./skills/format";
 import { WRITER_TOOLS } from "./zippieWriter";
 import { PLAN_TOOLS } from "./zippiePlanTools";
+import { GRAPH_TOOLS } from "./zippieGraph";
 import type { WriterCard } from "./contentPicks";
 import { brandOf } from "./zippieBrand";
 import { siteSummary } from "./seoAnalyticsServer";
@@ -266,4 +267,4 @@ const BASE_TOOLS: ZippieTool[] = [
 ];
 
 /** Every Zippie tool: the checks and proposals above, the writer (zippieWriter.ts), then the Content plan (zippiePlanTools.ts). */
-export const ZIPPIE_TOOLS: ZippieTool[] = [...BASE_TOOLS, ...WRITER_TOOLS, ...PLAN_TOOLS];
+export const ZIPPIE_TOOLS: ZippieTool[] = [...GRAPH_TOOLS, ...BASE_TOOLS, ...WRITER_TOOLS, ...PLAN_TOOLS];
