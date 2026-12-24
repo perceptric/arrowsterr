@@ -38,7 +38,7 @@ import { Wizard } from "./Wizard";
 import { BrowserPicture } from "./WizardPictures";
 import { Button, Card, Chevron, Chip, ErrorNote, favicon, IconButton, Input, Prop, SidePanel, StatStrip, Tabs, Tag, Thinking, type TagTone } from "./ui";
 
-// Visibility › Visitors (docs/visitors.md): which companies visit the brand's site and what they read, the way
+// Visibility › Visitor Identification (docs/visitors.md): which companies visit the brand's site and what they read, the way
 // Claritia's Visitors works. Before the tag is in, the page opens on its setup, one question a step
 // (VisitorsSetup.tsx). After, the key numbers, the top accounts, then two views: Accounts (every company's visits in one
 // line, with a score out of 100 and a stage) and Visits (one visitor on one day). A person's name shows only when
@@ -151,19 +151,19 @@ export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAut
         ) : (
           <>
             <header className="flex flex-col gap-1">
-              <h1 className="aw-h2">Visitors</h1>
+              <h1 className="aw-h2">Visitor Identification</h1>
               <p className="aw-small">The companies on your site, what they read and who filled in your forms.</p>
             </header>
             {error ? <ErrorNote error={error} /> : null}
             <Card>
               <EmptyScreen
                 figure="visits"
-                title="Visitors"
+                title="Visitor Identification"
                 fill={false}
                 action={
                   canEdit ? (
                     <Button variant="primary" onClick={() => setSetup(true)}>
-                      Set up Visitors
+                      Set up Visitor Identification
                     </Button>
                   ) : undefined
                 }
@@ -373,10 +373,10 @@ function TagPanel({ feed, site, onClose }: { feed: Feed; site: Site; onClose: ()
   return (
     <Wizard
       icon="code"
-      name="Visitors"
+      name="Visitor Identification"
       about={site.domain}
       title="Arrowsterr tag"
-      sub="This one line runs analytics and Visitors. It goes in the head of every page."
+      sub="This one line runs Analytics and Visitor Identification. It goes in the head of every page."
       stage={<BrowserPicture url={site.domain} live />}
       onClose={onClose}
       footer={
@@ -451,7 +451,7 @@ function Visits({
   const header = (
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex max-w-[720px] flex-col gap-2">
-        <h1 className="aw-h2">Visitors</h1>
+        <h1 className="aw-h2">Visitor Identification</h1>
         {site ? (
           <span className="flex flex-wrap items-center gap-2 text-note text-muted">
             <span>

@@ -1246,11 +1246,11 @@ const NAV: { group: string; /** Its name on the rail, when the full one is too l
     group: "Visibility",
     icon: "radar",
     items: [
-      { id: "traffic", label: "Analytics", icon: "trend" },
-      { id: "visitors", label: "Visitors", icon: "eye" },
       { id: "prompts", label: "Prompts", icon: "prompts" },
+      { id: "traffic", label: "Analytics", icon: "trend" },
       { id: "competitors", label: "Competitors", icon: "competitors" },
       { id: "shopping", label: "AI Shopping", icon: "bag" },
+      { id: "visitors", label: "Visitor Identification", icon: "eye" },
     ],
   },
   {

@@ -7,7 +7,7 @@ import { VISIT_CAP } from "@/lib/visitorAccounts";
 import { cleanDomain, hasTag, Limiter, SHOWN_DAYS, trackerTag } from "@/lib/visits";
 import { forgetSites } from "@/lib/visitsServer";
 
-// Visibility › Visitors for one brand (docs/visitors.md):
+// Visibility › Visitor Identification for one brand (docs/visitors.md):
 //   feed: the brand's site and its visits from the last 30 days (members, through row security).
 //   site: make the site's key, or move it to a new domain (editors). The key goes in the tag's data-site.
 //   look: read a site's home page for its name, what it's built with and whether the tag is there (editors).
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       const domain = cleanDomain(body.domain ?? b.domain);
       if (!domain) return Response.json({ error: "Enter your site's domain, like acme.com." }, { status: 400 });
       const db = adminClient();
-      if (!db) return Response.json({ error: "Visitors isn't set up on this server yet." }, { status: 500 });
+      if (!db) return Response.json({ error: "Visitor Identification isn't set up on this server yet." }, { status: 500 });
       const { error: e } = await db.rpc("visitor_site_key", { p_brand: b.id, p_domain: domain });
       if (e) throw e;
       forgetSites();
