@@ -281,3 +281,5 @@ Claude Sonnet 5.5 at $2 in and $10 out per million tokens (check). Beta is 50 te
 The voice check, claim ledger, copyedit and proof passes are counted in `docs/draft-and-write-build.md` and are left out here.
 
 **Update, December 17, 2026 (later):** The chats left the sidebar. Every page header has Ask Zippie, which opens the panel on the right. The panel's header and Home's header have a Chats menu: search, the Content writing chats first, then the rest by day, with Delete on each row. The Writer's Recent writing list opens the same menu from All chats.
+
+**Update, December 24, 2026:** Zippie links to pages and pieces in his replies, and a click opens them beside the chat (`src/lib/appPages.ts` lists the pages he may link to). "Show my drafts" puts a live list of the drafts in the chat (`show_drafts`, and the Drafts to review skill). The / menu ends with the app's pages.

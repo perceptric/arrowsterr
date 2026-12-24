@@ -15,7 +15,7 @@ One page for everything a brand plans, writes and publishes, with three views: C
 
 - **Needs attention** is a flag on a piece, never a fifth status. It shows when `task_status` is `blocked` or the writer failed.
 - A written draft that Zippie or an upload brought in shows as Ready, even when its stored status is still `writing`.
-- The owner is Zippie, one teammate or nobody. The old `owner` email becomes the matching teammate. An email that matches nobody stays in the row and shows under Details.
+- The owner is Zippie, one teammate or nobody. The old `owner` email becomes the matching teammate. An email that matches nobody stays in the row and shows under More properties.
 - The public API and MCP keep the stored words (`review`), so nobody's integration breaks. MCP also accepts `ready`. Zippie speaks the four shown words and still accepts the old five.
 
 ## 2. The page
@@ -24,7 +24,7 @@ Title, search and one primary button, **Add piece**. Under it: Calendar (the fir
 
 **List.** Pieces grouped by cluster: keyword, status, volume, owner, due date, one action. The volume and due headings sort. Ticking rows offers Write and Delete. A cluster's name opens its page (owner, launch date, brief), as today. Export CSV sits in the More menu.
 
-**Drafts.** The same list, holding only the pieces that have been started and aren't live yet, also one with only an outline.
+**Drafts.** The List's table without its groups: each draft's own title, what it needs, cluster, owner, due date, words and one action, in the order they need someone: needs attention, outlines to review, ready to publish, being written. A dropdown shows one kind at a time. It holds only the pieces that have been started and aren't live yet, also one with only an outline.
 
 **Calendar.** Month or week. Pieces sit on their day. "No date" on the right holds the rest, with a pace (1, 2 or 3 a week) and Auto-schedule, which can be undone.
 
@@ -32,16 +32,16 @@ Title, search and one primary button, **Add piece**. Under it: Calendar (the fir
 
 ## 3. The piece page
 
-Opens at `/content-plan?item=<id>`, so the address can be shared and Back works. From the top: the way back, title, one row of properties (status, owner, due date, volume, cluster), Zippie's skills, comments, then what the status needs:
+Opens at `/content-plan?item=<id>`, so the address can be shared and Back works. It reads like a page in Notion, with nothing in a box. From the top: a bar with the way back, the article's or outline's tools, the primary button and the three-dot menu, always last; an icon and the title; the properties, a line each (status, owner, due date, searches with difficulty, page to update, cluster); **More properties**; comments; a thin line with the word count; then what the status needs:
 
-- **Planned:** monthly searches beside the cluster's other pieces, difficulty, the page to update, notes for the writer.
+- **Planned:** the notes for the writer as the page's own text, then what Zippie can start with.
 - **Writing:** "Zippie is writing part 4 of 6" and the outline filling in. A teammate's piece shows the editor.
 - **Ready:** the article in its editor, with Publish.
 - **Published:** clicks over 28 days, AI answers that cite it, the article.
 
-**Skills.** Research top 10 results, Write outline and Write draft each run a skill in the Zippie panel (`top-results`, `write-outline`, `write-article`). The research is there until the piece is live. The two writing ones show while nothing is written and no teammate has the piece, so nobody's work is replaced.
+**Skills.** Research top 10 results, Write outline and Write draft (the primary button while Zippie can write it) each run a skill in the Zippie panel (`top-results`, `write-outline`, `write-article`). The research is there until the piece is live, in the three-dot menu once something is written. The two writing ones show while nothing is written and no teammate has the piece, so nobody's work is replaced.
 
-The one primary button is the piece's next step. A closed **Details** fold holds what has no room above: stage, slug, live link, other keywords, reviewer, start, priority, labels, waits on, custom columns, history and Delete. An empty field from the old board stays hidden, so no saved information is lost.
+The one primary button is the piece's next step. The closed **More properties** fold holds the rest: the cluster's other pieces with their searches, slug, live link, stage, other keywords, reviewer, start, priority, labels, waits on, custom columns and history. Copy link and Delete are in the three-dot menu at the top. An empty field from the old board stays hidden, so no saved information is lost.
 
 ## 4. Cluster colors
 

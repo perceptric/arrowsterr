@@ -70,7 +70,7 @@ const CARET_ROOM = { top: 120, bottom: 160, left: 0, right: 0 };
 const SAVE_DELAY_MS = 1200;
 /** How often the editor asks how a visuals run is going. */
 const VISUALS_POLL_MS = 5000;
-const KEPT_NOTE = "What you typed meanwhile is in History.";
+const KEPT_NOTE = "What you typed meanwhile is in Versions.";
 
 /** The article's latest visual agent run (api/visuals). */
 type VisualsStatus = { status: "none" | "running" | "done" | "failed"; placed?: number; notes?: number };
@@ -219,6 +219,7 @@ export function PlainEditor({
     ],
     content: doc.content && Object.keys(doc.content).length ? doc.content : undefined,
     editorProps: {
+      attributes: { role: "textbox", "aria-multiline": "true", "aria-label": "Article text" },
       scrollThreshold: CARET_ROOM,
       scrollMargin: CARET_ROOM,
       // Paste or drop pictures straight into the article.

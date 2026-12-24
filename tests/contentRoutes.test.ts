@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CONTENT_ALIASES, CONTENT_SLUGS, contentPageFromPath, forwardOldPlan, pieceAddress, pieceFromSearch, pieceHref, planScreenFromPath } from "../src/lib/contentRoutes.ts";
+import { CONTENT_ALIASES, CONTENT_SLUGS, contentPageFromPath, forwardOldPlan, pieceAddress, pieceFromSearch, pieceHref, planScreenFromPath, SITES_SLUG } from "../src/lib/contentRoutes.ts";
 
 test("content: each page opens at its own address", () => {
   assert.equal(contentPageFromPath("/content-plan"), "plan");
@@ -48,4 +48,10 @@ test("a piece's address", () => {
 
 test("content: an alias never hides a page's own address", () => {
   for (const slug of Object.values(CONTENT_SLUGS)) assert.equal(CONTENT_ALIASES[slug], undefined, slug);
+});
+
+test("the sites page sits under the plan and isn't taken for the plan itself", () => {
+  assert.equal(SITES_SLUG, "/content-plan/sites");
+  assert.equal(contentPageFromPath(SITES_SLUG), null);
+  assert.equal(forwardOldPlan(SITES_SLUG, ""), null);
 });

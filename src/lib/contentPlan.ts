@@ -229,10 +229,12 @@ export function activityText(a: Activity, who: (id: string | null) => string): s
   if (a.kind === "status") return `${actor} moved it to ${taskWord(d.to ?? "todo")}`;
   if (a.kind === "assignee" && d.zippie) return `${actor} assigned it to Zippie`;
   if (a.kind === "assignee") return d.to ? `${actor} assigned it to ${who(d.to)}` : `${actor} removed the assignee`;
-  if (a.kind === "due") return d.to ? `${actor} set the due date to ${d.to}` : `${actor} removed the due date`;
+  if (a.kind === "due") return d.to ? `${actor} set the due date to ${dueText(d.to)}` : `${actor} removed the due date`;
   if (a.kind === "approved") return `${actor} approved it`;
   return `${actor} changed it`;
 }
+
+const dueText = (day: string) => new Date(`${day.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /** "3m", "2h", "4d" ago. */
 export function ago(at: string, now: number): string {

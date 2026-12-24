@@ -12,6 +12,8 @@ import { Markdown } from "../Markdown";
 import { Zippie } from "../Zippie";
 import { figureOf } from "@/lib/skillFigures";
 import { Figure } from "../Figure";
+import { DraftsCard } from "./DraftsCard";
+import { useOpenInApp } from "./ZippieContext";
 import { OutlineEditCard, PicksCard, PieceCard, ReviseCard } from "./WriterCards";
 import { errorText, httpError } from "@/lib/errors";
 import { Button, ErrorNote } from "../ui";
@@ -40,12 +42,12 @@ const TOOL_LABEL: Record<string, string> = {
   get_cited_sources: "Read cited sources",
   get_ai_crawlers: "Checked AI crawlers",
   get_brand_presence: "Checked where AI gets its facts",
-  get_content_plan: "Read the Content Plan",
+  get_content_plan: "Read the Content plan",
   get_topic_bank: "Read the topic bank",
   show_setup: "Opened a setup guide",
-  add_to_content_plan: "Added to the Content Plan",
-  update_content_plan: "Updated the Content Plan",
-  remove_from_content_plan: "Removed from the Content Plan",
+  add_to_content_plan: "Added to the Content plan",
+  update_content_plan: "Updated the Content plan",
+  remove_from_content_plan: "Removed from the Content plan",
   pick_content: "Picked from the Calendar",
   write_outline: "Started the outline",
   write_article: "Started the article",
@@ -54,6 +56,7 @@ const TOOL_LABEL: Record<string, string> = {
   revise_draft: "Prepared changes to the draft",
   edit_outline: "Prepared changes to the outline",
   read_draft: "Read the draft",
+  show_drafts: "Opened Drafts",
   COMPOSIO_SEARCH_TOOLS: "Looked in your apps",
   COMPOSIO_GET_TOOL_SCHEMAS: "Looked in your apps",
   COMPOSIO_MULTI_EXECUTE_TOOL: "Worked in your apps",
@@ -133,6 +136,7 @@ export const I = {
 export function Reply({ m, api, auth, canEdit, onSend }: { m: Msg; api: ReturnType<typeof useApi>; auth: RunAuth; canEdit: boolean; onSend: SendFn }) {
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState(false);
+  const openInApp = useOpenInApp();
   return (
     <div className="zp-reply">
       <Zippie size={30} mood={m.working ? "thinking" : "idle"} className="mt-0.5" />
@@ -161,14 +165,16 @@ export function Reply({ m, api, auth, canEdit, onSend }: { m: Msg; api: ReturnTy
             ) : null}
           </div>
         ) : null}
-        {m.text ? <Markdown text={m.text} /> : null}
+        {m.text ? <Markdown text={m.text} onOpen={openInApp} /> : null}
         {m.cards.map((c) =>
           c.kind === "changeset" ? (
             <ChangeSetCard key={c.id} id={c.id} api={api} canEdit={canEdit} />
           ) : c.kind === "proposal" ? (
             <ProposalCard key={c.id} proposal={c.proposal} api={api} canEdit={canEdit} />
           ) : c.kind === "writer" ? (
-            c.card.view === "picks" ? (
+            c.card.view === "drafts" ? (
+              <DraftsCard key={c.id} brand={c.card.brand} siteId={c.card.site_id} group={c.card.group} />
+            ) : c.card.view === "picks" ? (
               <PicksCard key={c.id} picks={c.card.picks} canEdit={canEdit} onSend={onSend} />
             ) : c.card.view === "revise" ? (
               <ReviseCard key={c.id} docId={c.card.doc_id} title={c.card.title} edits={c.card.edits} canEdit={canEdit} refresh={c.card.refresh} auth={auth} />

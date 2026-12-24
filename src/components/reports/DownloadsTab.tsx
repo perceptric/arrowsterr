@@ -3,72 +3,21 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { fileLine, PDF_PAGES } from "@/lib/pdf/pages";
-import type { ReportLimits } from "@/lib/plans";
 import type { RunAuth } from "@/lib/runner";
 import { EmptyScreen } from "../Figure";
-import { Button, ErrorNote, Seg, Thinking } from "../ui";
+import { Button, ErrorNote, Thinking } from "../ui";
 import { Confirm } from "../Dialogs";
-import { LinksTab } from "./LinksTab";
 import { openFile, post } from "./reportApi";
-import { SchedulesTab } from "./SchedulesTab";
 import { errorText } from "@/lib/errors";
 
-// Reports (docs/reports.md, section 32.4): every PDF made from a page's Download PDF or a schedule, newest first;
-// the schedules that email them; and the links shared from Prompts and Competitors.
+// PDF downloads (docs/reports.md, section 32.4): every PDF made from a page's Download PDF or a schedule, newest first.
 
 type FileRow = { id: string; brand_id: string | null; page: string; title: string; design: "arrowsterr" | "brand"; params: Record<string, unknown>; status: "making" | "ready" | "failed"; error: string | null; source: "download" | "schedule"; created_at: string };
 const COLS = "id, brand_id, page, title, design, params, status, error, source, created_at";
-export const when = (t: string) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
-type Tab = "files" | "schedules" | "links";
+const when = (t: string) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** A brand as the reports show it. */
-export type ReportBrand = { id: string; name: string; domain: string; logo: string };
-
-export function ReportsPage({
-  sb,
-  auth,
-  brands,
-  canEdit,
-  limits,
-  historyDays,
-  onUpgrade,
-}: {
-  sb: SupabaseClient;
-  auth: RunAuth;
-  brands: ReportBrand[];
-  canEdit: boolean;
-  limits: ReportLimits | null;
-  historyDays: number;
-  onUpgrade: () => void;
-}) {
-  const [tab, setTab] = useState<Tab>("files");
-  return (
-    <div className="flex flex-col gap-6">
-      <h1 className="aw-h2">Reports</h1>
-      <div className="flex">
-        <Seg
-          label="Reports"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { id: "files", label: "Downloads" },
-            { id: "schedules", label: "Schedules" },
-            { id: "links", label: "Links" },
-          ]}
-        />
-      </div>
-      {tab === "files" ? (
-        <Downloads sb={sb} auth={auth} brands={brands} canEdit={canEdit} />
-      ) : tab === "schedules" ? (
-        <SchedulesTab sb={sb} auth={auth} brands={brands} canEdit={canEdit} limits={limits} historyDays={historyDays} onUpgrade={onUpgrade} />
-      ) : (
-        <LinksTab sb={sb} auth={auth} brands={brands} canEdit={canEdit} secure={Boolean(limits?.secure)} />
-      )}
-    </div>
-  );
-}
-
-function Downloads({ sb, auth, brands, canEdit }: { sb: SupabaseClient; auth: RunAuth; brands: { id: string; name: string }[]; canEdit: boolean }) {
+/** Every PDF made from Download PDF or a schedule. A tab of Settings › Imports and exports. */
+export function DownloadsTab({ sb, auth, brands, canEdit }: { sb: SupabaseClient; auth: RunAuth; brands: { id: string; name: string }[]; canEdit: boolean }) {
   const [files, setFiles] = useState<FileRow[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -111,7 +60,7 @@ function Downloads({ sb, auth, brands, canEdit }: { sb: SupabaseClient; auth: Ru
     }
   }
 
-  if (!files) return error ? <ErrorNote error={error} className="max-w-2xl" /> : <Thinking text="Loading your reports..." />;
+  if (!files) return error ? <ErrorNote error={error} className="max-w-2xl" /> : <Thinking text="Loading your PDFs..." />;
   const brandName = (id: string | null) => brands.find((b) => b.id === id)?.name ?? "–";
 
   return (

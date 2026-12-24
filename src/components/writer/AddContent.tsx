@@ -16,7 +16,7 @@ import { SourceTag } from "./parts";
 
 // Add content to Drafts (docs/drafts-api.md, Import): a file, a Google Doc, a Google Drive folder that syncs every
 // day, a live page, or a draft pushed from the person's own AI through the MCP server. Each becomes a draft tied to a
-// Content Plan piece, and importing the same thing again updates its draft.
+// Content plan piece, and importing the same thing again updates its draft.
 
 type Mode = "file" | "gdoc" | "drive" | "url" | "ai";
 /** Where a draft can come from: a card on the first step, then a step of its own. */

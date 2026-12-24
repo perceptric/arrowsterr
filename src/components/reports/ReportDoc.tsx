@@ -160,7 +160,7 @@ const EMPTY: Partial<Record<BlockId, string>> = {
   competitors: "No AI answers in these dates yet.",
   traffic: "Connect Google Analytics or the tracking script to show website traffic.",
   visitors: "Connect the tracking script to show visitors and leads.",
-  content: "No Content Plan for this brand yet.",
+  content: "No Content plan for this brand yet.",
   seo: "Nothing saved for this block.",
 };
 

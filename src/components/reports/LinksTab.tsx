@@ -8,13 +8,12 @@ import { Button, ErrorNote, Field, Input, Thinking } from "../ui";
 import { shown } from "../ShareDialog";
 import { Wizard } from "../Wizard";
 import { BrowserPicture } from "../WizardPictures";
-import type { ReportBrand } from "./ReportsPage";
 import { Confirm } from "../Dialogs";
 import { LinkSettings, type LinkLock } from "./LinkSettings";
-import { ago, post } from "./reportApi";
+import { ago, post, type ReportBrand } from "./reportApi";
 import { errorText } from "@/lib/errors";
 
-// Reports → Links (docs/reports.md, section 32.7): every link shared from the app, with its views. Editors add a
+// Settings › Imports and exports › Shared links (docs/reports.md, section 32.7): every link shared from the app, with its views. Editors add a
 // password or an expiry date, or revoke a link so it stops opening at once.
 
 type LinkRow = LinkLock & { token: string; mode: "live" | "frozen"; brand_id: string | null; kind: string | null; revoked_at: string | null; views: number; last_viewed_at: string | null; created_at: string };

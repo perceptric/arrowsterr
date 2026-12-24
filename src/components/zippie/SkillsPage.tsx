@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { askConfirm } from "@/components/Dialogs";
 import { blankSkill, chatSkill, copyFiles, MAIN, matchSkills, parseSkill, type Skill } from "@/lib/skills/format";
 import { GROUPS } from "@/lib/skills/defs/shared";
 import { figureOf } from "@/lib/skillFigures";
 import { EmptyNote, Figure } from "../Figure";
 import { Markdown } from "../Markdown";
+import { NavIcon } from "../NavIcon";
+import { Dropdown } from "../Pickers";
 import { Button, ErrorNote, Seg, Tag, toast } from "../ui";
 import { I, Icon } from "./Cards";
 import { useZippie } from "./ZippieContext";
 import { errorText } from "@/lib/errors";
+import { useAutoSave } from "../useAutoSave";
 
-// Skills: every skill as a card with its moving picture (src/lib/skillFigures.ts), with search and the groups as tabs.
+// Skills: every skill as a card with its moving picture (src/lib/skillFigures.ts), with search and a dropdown for its groups.
 // A picture plays while its card is pointed at. Clicking a card opens the skill and its files; Use puts it in the chat box. Your own skills edit in
 // place and save a moment after you stop typing.
 
@@ -109,11 +112,11 @@ function SkillCard({ s, big, onOpen, onUse }: { s: Skill; big?: boolean; onOpen:
       <div className="zp-skill__art aw-fig-panel">
         <Figure name={figureOf(s)} play={big || on} />
       </div>
-      <h3 className="zp-skill__title">
+      <h2 className="zp-skill__title">
         <button type="button" onClick={() => onOpen(s.key)}>
           {s.title}
         </button>
-      </h3>
+      </h2>
       <p className="zp-skill__text">{blurb(s)}</p>
       <span className="zp-skill__meta">
         <Icon d={I.file} size={13} />
@@ -129,7 +132,7 @@ function SkillCard({ s, big, onOpen, onUse }: { s: Skill; big?: boolean; onOpen:
   );
 }
 
-/** Every skill as a card, with search and the groups as tabs. */
+/** Every skill as a card, with search and a dropdown for its groups. */
 function Explore({ list, onOpen, onUse, onNew }: { list: Skill[]; onOpen: (key: string) => void; onUse: (s: Skill) => void; onNew?: (scope: "workspace" | "personal") => void }) {
   const [q, setQ] = useState("");
   const [group, setGroup] = useState("all");
@@ -142,32 +145,33 @@ function Explore({ list, onOpen, onUse, onNew }: { list: Skill[]; onOpen: (key: 
     ...GROUPS.map((g) => ({ key: g.key as string, label: g.label as string, items: found.filter((x) => x.scope === "system" && x.group === g.key) })),
   ].filter((x) => x.items.length);
   const count = (v: string) => list.filter((x) => (v === "workspace" || v === "personal" ? x.scope === v : x.scope === "system" && x.group === v)).length;
-  const tabs = [{ v: "all", l: "All", n: list.length }, ...GROUPS.map((g) => ({ v: g.key as string, l: g.label as string, n: count(g.key) })), { v: "workspace", l: "Workspace", n: count("workspace") }, { v: "personal", l: "Personal", n: count("personal") }];
+  const groups = [
+    { id: "all", label: `All skills ${list.length}` },
+    { id: "workspace", label: `Workspace ${count("workspace")}` },
+    { id: "personal", label: `Personal ${count("personal")}` },
+    ...GROUPS.map((g) => ({ id: g.key as string, label: `${g.label} ${count(g.key)}` })),
+  ];
   const featured = group === "all" && !q.trim() ? FEATURED.map((k) => list.find((x) => x.key === k)).filter((x): x is Skill => !!x) : [];
   return (
     <div className="zp-pane__wide">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="aw-h2">Skills</h2>
+          <h1 className="aw-h2">Skills</h1>
           <p className="mt-1 text-lead text-muted">Pick a skill and Zippie runs it on your site. You can also type / in the chat.</p>
         </div>
         {onNew ? (
-          <Button variant="primary" size="sm" onClick={() => onNew(group === "workspace" ? "workspace" : "personal")}>
+          <Button variant="primary" onClick={() => onNew(group === "workspace" ? "workspace" : "personal")}>
             <Icon d={I.plus} size={13} /> New skill
           </Button>
         ) : null}
       </div>
-      <label className="mt-5 block">
-        <span className="sr-only">Find a skill</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a skill" className="aw-input w-full" />
-      </label>
-      <div className="aw-tabs" role="tablist" aria-label="Skill groups">
-        {tabs.map((t) => (
-          <button key={t.v} type="button" role="tab" className={`aw-tabs__tab ${t.v === "workspace" ? "aw-tabs__split" : ""}`} aria-selected={group === t.v} onClick={() => setGroup(t.v)}>
-            {t.l}
-            <span className="text-faint">{t.n}</span>
-          </button>
-        ))}
+      <div className="mt-5 mb-4 flex flex-wrap items-center gap-2">
+        <label className="aw-rep-search">
+          <NavIcon name="search" />
+          <span className="sr-only">Find a skill</span>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a skill" className="aw-input w-full" />
+        </label>
+        <Dropdown label="Skill group" className="aw-dropdown--bar" value={group} onChange={setGroup} options={groups} />
       </div>
       {featured.length ? (
         <div className="zp-skills zp-skills--big">
@@ -180,10 +184,10 @@ function Explore({ list, onOpen, onUse, onNew }: { list: Skill[]; onOpen: (key: 
         sections.map((sec) => (
           <div key={sec.key} className="mt-7">
             {mine ? null : (
-              <h3 className="zp-skills__head">
+              <h2 className="zp-skills__head">
                 {sec.label}
                 <span>{sec.items.length}</span>
-              </h3>
+              </h2>
             )}
             <div className="zp-skills">
               {sec.items.map((x) => (
@@ -210,14 +214,13 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
   const [mode, setMode] = useState<"read" | "edit">("read");
   const [state, setState] = useState<"" | "unsaved" | "saving" | "saved">("");
   const [error, setError] = useState("");
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saver = useAutoSave(900);
   const parsed = useMemo(() => parseSkill(files[MAIN] ?? ""), [files]);
   const text = files[file] ?? "";
 
   const save = (next: Record<string, string>) => {
     setState("unsaved");
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
+    saver.queue(async () => {
       setState("saving");
       try {
         await z.api("/api/ask/library", { action: "skill_save", id: skill.key, files: next });
@@ -227,10 +230,10 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
       } catch (e) {
         setError(errorText(e));
         setState("unsaved");
+        throw e;
       }
-    }, 900);
+    });
   };
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
 
   return (
     <div className="zp-pane__in">
@@ -259,6 +262,7 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
                 if (!(await askConfirm({ title: `Delete ${skill.title}?`, text: "Chats that used it stay.", action: "Delete", danger: true, about: { icon: "spark", kind: "Skill", name: skill.title } }))) return;
                 try {
                   await z.api("/api/ask/library", { action: "skill_delete", id: skill.key });
+                  saver.drop();
                   onDeleted();
                 } catch (e) {
                   setError(errorText(e));
@@ -272,7 +276,7 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
       </div>
       <header className="zp-shead">
         <div className="zp-shead__words">
-          <h2 className="aw-h2 wrap-break-word">{parsed.title || skill.title}</h2>
+          <h1 className="aw-h2 wrap-break-word">{parsed.title || skill.title}</h1>
           <p className="text-lead text-muted wrap-break-word">{parsed.head.description || "No description yet"}</p>
           <div className="flex flex-wrap items-center gap-2">
             {chatSkill(skill) ? (

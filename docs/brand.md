@@ -47,7 +47,7 @@ You can also change how tight a whole area feels. Put `data-density="compact"` o
 | Hover, tags, wells | `--soft` | `surface-2` | #F5F5F5 |
 | Line around a box | `--line` | `rule` | #E8E8E8 |
 | Line between rows | `--line-light` | `rule-faint` | #F1F1F1 |
-| Line around a field | `--line-strong` | `rule-strong` | #D4D4D4 |
+| Stronger line | `--line-strong` | `rule-strong` | #D4D4D4 |
 | Good / its fill | `--pos` / `--pos-soft` | `pos` / `pos-bg` | #086444 / #E3F4EC |
 | Careful / its fill | `--warn` / `--warn-soft` | `warn` / `warn-bg` | #8A4B00 / #FDF0DC |
 | Bad / its fill | `--neg` / `--neg-soft` | `neg` / `neg-bg` | #B42318 / #FDECEA |
@@ -91,7 +91,7 @@ Titles have tight spacing, as on the website. Labels stay in sentence case. A si
 
 ## Shape
 
-Corners grow with the thing: 4px marks (`rounded-aw-xs`), 6px tags (`rounded-aw-sm`), 8px fields and rows (`rounded-aw`), 10px boxes (`rounded-aw-lg`), 14px windows and large cards (`rounded-aw-xl`). Buttons, chips and switches are pills (`rounded-full`). Spacing sits on a 4px grid.
+Corners grow with the thing: 4px marks (`rounded-aw-xs`), 6px tags (`rounded-aw-sm`), 8px fields, dropdowns, chips and rows (`rounded-aw`), 10px boxes (`rounded-aw-lg`), 14px windows and large cards (`rounded-aw-xl`). Buttons and switches are pills (`rounded-full`). Spacing sits on a 4px grid.
 
 ## The frame
 
@@ -103,7 +103,7 @@ Corners grow with the thing: 4px marks (`rounded-aw-xs`), 6px tags (`rounded-aw-
 | Side list | 240px | Your chats on Zippie's pages, and Settings' pages in Settings |
 | Page | The rest | One title, its filters under it, then the work |
 
-Settings has many pages, so they get a second list beside the sidebar and are always in view. Every other section keeps its pages in the one sidebar. A button in the bar (or ⌘B) folds it to the rail when you'd like more room. On a phone it becomes one bar with a menu, and a side list becomes a row of pills that scrolls sideways. Tables keep their columns on a phone and scroll inside their card, so a number never loses its name.
+Settings has many pages, so they get a second list beside the sidebar and are always in view. Its text and forms share one reading width, and only wide tables and Brand Kits use the whole page. Every other section keeps its pages in the one sidebar. A button in the bar (or ⌘B) folds it to the rail when you'd like more room. On a phone it becomes one bar with a menu, and a side list becomes a row of pills that scrolls sideways. On a phone the calendar turns into a list of its days. Tables keep their columns on a phone and scroll inside their card, so a number never loses its name.
 
 A page's title comes first, then its tabs or filters. That order stays the same on every page, so people learn it once.
 
@@ -131,21 +131,35 @@ Use the component, and change it in place when it falls short. A second version 
 |---|---|---|
 | `Button` | `aw-btn` | A pill. `primary` is dark ink (one per screen), `secondary` is white with a ring, `ghost` is text, `danger` is red. Sizes `sm` 28px, `md` 34px, `lg` 40px. |
 | `IconButton` | `aw-iconbtn` | A 32px button with one icon and a name for screen readers. |
+| `Prop` | `aw-prop` | One property: an icon and its name, then the value. Inside `aw-piece-fields` a field reads as plain words, with a soft gray behind it when you point at it or type. |
+| `MoreMenu` | `aw-pop` | The three dots, always last in a row of buttons, after the main one: a page's less used actions, with anything that deletes last and in red. |
+| `Composer` | `zp-cbox` | The chat box. Floating over a page it's one line with icons, and its hint never wraps or gets cut off. It opens into the full box, with names on the buttons, when you type in it. |
+| Links to the app | `aw-applink` | A page of the app in Zippie's reply: its icon and its name. It opens beside the chat. |
 | `Tag` | `aw-tag` | A status, with a soft fill and deep text. |
-| `Chip` | `aw-chip` | A small white pill. With `onClick` it turns on and off, and the picked one goes soft blue. |
-| `Input`, `TextArea`, `Field` | `aw-input`, `aw-label` | White fields with one line that turns blue on focus. |
-| Pickers | `aw-dropdown` | Plain by default. `--field` in a form, `--bar` for the filters under a title. |
-| `Seg` | `aw-seg` | Two to five views of the same thing. |
+| `Chip` | `aw-chip` | A small soft gray tag. With `onClick` it turns on and off, and the picked one goes soft blue. Never a row of three or more to pick from: that is a `Dropdown`. |
+| `Input`, `TextArea`, `Field` | `aw-input`, `aw-label` | A soft gray fill (`--field`) with no line around it. It gets a little darker (`--field-on`) when you point at it or type. A search field has its icon inside. `Field` ties its label to the one control in it. |
+| `Switch` | `aw-switch` | On or off, saved as you flip it. |
+| Pickers | `aw-dropdown` | Any choice of three or more. Plain by default, `--field` in a form, `--bar` for the filters under a title. All are filled, none has a line around it. |
+| `Seg` | `aw-seg` | A choice of two, side by side. The type takes exactly two; three or more go in a `Dropdown`, or in `Tabs` when they are pages. |
 | `Tabs` | `aw-tabs` | Pages inside a page, with an ink line under the open one. |
 | `Card` | `aw-frame` | A white box with one line. Inside a card, use `aw-well`, a soft gray area. |
 | `Flag`, `Hint` | `aw-flag`, `aw-hint` | A country as its flag with the name on hover. `Hint` is the small dark label, for anything shown as a picture only. |
 | `StatStrip`, `Meter` | `aw-strip`, `aw-card-stat` | Key numbers, each with its name and change. |
 | Tables | `aw-table`, `aw-sheet` | A quiet head, thin lines between rows, gray on hover. |
-| `SidePanel` | `aw-side-panel` | One thing in detail, beside its list. |
+| `SidePanel` | `aw-side-panel` | One thing in detail, beside its list. The keyboard stays inside while it's open and goes back to where it was after (`usePanelFocus`). |
 | `Wizard` | `aw-wiz` | A setup page. See below. |
 | `Figure`, `EmptyScreen`, `EmptyNote` | `aw-fig`, `aw-empty` | A figure, alone or over an empty screen's title and first step. |
 | `LockedNote`, `LockedShowcase`, `PlanTag` | `aw-locked`, `aw-show` | What a higher plan adds. The note sits where the piece would be, and the showcase on Billing lists them all. Which ones show comes from the plan limits (`src/lib/locked.ts`). |
-| `Thinking`, `SkeletonRows`, `ErrorNote` | `aw-think`, `aw-skel`, `aw-error` | Loading and errors. Zippie spins while a page or box loads. Inside a button or a line of text, the small ring (`aw-spin`) stays, since he can't be read that small. |
+| `Thinking`, `SkeletonRows`, `ErrorNote` | `aw-think`, `aw-skel`, `aw-error` | Loading and errors. While a page or box loads, nine Hairline blocks lift in a wave (`src/lib/hairline/throbber.ts`). Inside a button or a line of text, the small ring (`aw-spin`) stays, since the blocks can't be read that small. |
+
+### Saving
+
+People trust a page that keeps their words, so every page follows the same four rules:
+
+- **Saves as you type:** `useAutoSave`. It saves after a pause and again on leaving, and a change waits until its save works. The page says "Saving…", "Saved" or "Not saved", and never "Saved" beside an error.
+- **Has a Save button:** what's typed goes in `useStash`, so it's still there after a look at another page.
+- **Didn't load:** show `ErrorNote` with Try again and no form. A blank form would save blanks over the real thing.
+- **Deletes something:** say everything that goes with it, or offer Undo.
 
 ### Setup pages
 
@@ -167,6 +181,7 @@ Write like the friend in the passenger seat with the map open: calm about the pr
 
 - Use 9th grade words and a warm tone. Mix short and longer sentences and give each tip its reason. "You" is the reader, and "we" is only for what Arrowsterr does.
 - **Nouns for names.** Page titles, tabs, menu items and field labels are short nouns: "Sources", "Competitors", "Fixes". The line under the heading explains it.
+- **One name for one thing.** A piece has the same title and status in the Calendar, List, Drafts and on its own page (`titleOf`, `PieceStatus`). A page goes by its name in the sidebar everywhere it's mentioned.
 - **Verbs for buttons.** "Run check", "Add prompts", "Publish". An action keeps its name through the flow, so "Publish" gives "Published".
 - Numbers over adjectives: "Named in 38% of answers". Digits for every number: "38%", "+6.1 pts", "#3", "$99/mo".
 - Sentence case. Product names keep their case: ChatGPT, Perplexity, Gemini, Claude, Google AI Overviews.
@@ -183,14 +198,14 @@ The **Climb and Spark**: an outer chevron in Signal Blue, an inner chevron in Sk
 
 ## Zippie
 
-Zippie is the AI assistant and the mascot. In a chat and on buttons, Zippie is the small blue character. On Home, empty screens and full-page messages such as the 404, Zippie is a figure: a drawn solid with eyes that follow the pointer. Zippie stays out of charts.
+Zippie is the AI assistant and the mascot. In a chat and on buttons, Zippie is the small blue character. On Home, empty screens and full-page messages such as the 404, he's the same character in 3D (`Zippie3d.tsx`): he turns to the pointer, blinks, and hops when pressed. He is never a line drawing, and he never stands in for a loading picture. `Figure name="zippie"` shows him, a small WebGL program draws him (`src/lib/zippie3d`), and `shape.ts` there holds his measures, so change both when the flat Zippie changes. Zippie stays out of charts.
 
 Emails have their own scenes with Zippie, described in `docs/emails.md`.
 
 ## Accessibility
 
 - Body text meets 4.5:1 and large text 3:1.
-- Every control shows focus: a blue line and halo on fields, a 2px blue outline elsewhere, for the keyboard only.
+- Every control shows focus: a darker fill on fields, a 2px blue outline elsewhere, for the keyboard only.
 - Icon buttons have a name and a tooltip. A chart has a summary line or a table. Color always comes with a number, a name or a place.
 - "Reduce motion" stops every figure and transition.
 

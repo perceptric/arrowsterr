@@ -13,11 +13,10 @@ import { Button, Chip, ErrorNote, Field, Input, Seg, TextArea, Thinking } from "
 import { Wizard } from "../Wizard";
 import { MailPicture } from "../WizardPictures";
 import { Confirm } from "../Dialogs";
-import { openFile, post } from "./reportApi";
+import { openFile, post, type ReportBrand } from "./reportApi";
 import { errorText } from "@/lib/errors";
-import type { ReportBrand } from "./ReportsPage";
 
-// Reports → Schedules (docs/reports.md, section 32.4): a brand's pages emailed weekly or monthly as PDFs, one email
+// Zippie › Automations › Emailed reports (docs/reports.md, section 32.4): a brand's pages emailed weekly or monthly as PDFs, one email
 // per send. Editors add, change, pause and delete; everyone sees the history. Research pages are download-only.
 
 type Schedule = {
@@ -125,7 +124,7 @@ export function SchedulesTab({
   const addButton =
     canEdit && max > 0 ? (
       <Button variant="primary" size="sm" className="self-start" onClick={() => setEditing("new")}>
-        New schedule
+        New emailed report
       </Button>
     ) : null;
 
@@ -138,8 +137,8 @@ export function SchedulesTab({
         </div>
       ) : null}
       {!list.length ? (
-        <EmptyScreen figure="slow" title="Scheduled reports" fill={false} action={max > 0 ? addButton : canEdit ? upgrade : undefined}>
-          {max > 0 ? "Pick a brand, its pages and who gets them." : "Scheduled reports are on Starter and up."}
+        <EmptyScreen figure="slow" title="Emailed reports" fill={false} action={max > 0 ? addButton : canEdit ? upgrade : undefined}>
+          {max > 0 ? "Pick a brand, its pages and who gets them." : "Emailed reports are on Starter and up."}
         </EmptyScreen>
       ) : (
         <>
@@ -218,7 +217,7 @@ export function SchedulesTab({
       ) : null}
       {history ? <History sb={sb} auth={auth} schedule={history} brand={brands.find((b) => b.id === history.brand_id)} onClose={() => setHistory(null)} /> : null}
       {deleting ? (
-        <Confirm title="Delete this schedule?" text="No more emails go out from it. PDFs it already made stay in Downloads." action="Delete" about={{ icon: "calendar", kind: "Schedule", name: deleting.name }} busy={busy === deleting.id} onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} />
+        <Confirm title="Delete this schedule?" text="No more emails go out from it. PDFs it already made stay in Settings, under Imports and exports." action="Delete" about={{ icon: "calendar", kind: "Schedule", name: deleting.name }} busy={busy === deleting.id} onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} />
       ) : null}
     </>
   );
@@ -294,12 +293,12 @@ function Editor({
   ) : null;
   const saveButton = (last: boolean) => (
     <Button variant={last ? "primary" : "ghost"} disabled={busy || !ready} onClick={save}>
-      {busy ? "Saving…" : start || !last ? "Save" : "Add schedule"}
+      {busy ? "Saving…" : start || !last ? "Save" : "Add emailed report"}
     </Button>
   );
   const page = {
     icon: "calendar",
-    name: start ? "Edit schedule" : "New schedule",
+    name: start ? "Edit emailed report" : "New emailed report",
     about: brand?.name,
     step,
     of: 3,

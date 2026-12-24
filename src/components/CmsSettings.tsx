@@ -10,11 +10,14 @@ import { Confirm } from "./Dialogs";
 import { post } from "./research/shared";
 import { errorText } from "@/lib/errors";
 import { Button, ErrorNote } from "./ui";
+import { useZippie } from "./zippie/ZippieContext";
 
 type BrandRef = { id: string; name: string };
 
 /** Connect the sites this brand publishes to, through the connect wizard (one click where the CMS allows it). Admins only; keys are tested, then kept on the server. */
 export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; isAdmin: boolean; brand: BrandRef; brands: BrandRef[] }) {
+  // The Content plan and Zippie show the same sites, so they hear about each change.
+  const { reloadLinks } = useZippie();
   const [list, setList] = useState<CmsConnection[] | null>(null);
   const [setup, setSetup] = useState("");
   const [notice, setNotice] = useState(false);
@@ -59,6 +62,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
       await post(auth, "/api/cms", { action: "remove", id: c.id });
       setList((l) => (l ?? []).filter((x) => x.id !== c.id));
       setRemoving(null);
+      reloadLinks();
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -73,6 +77,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
       await post(auth, "/api/cms", { action: "move", id: c.id, brandId: to });
       setList((l) => (l ?? []).filter((x) => x.id !== c.id));
       setDone(`${c.name} moved to ${brands.find((b) => b.id === to)?.name ?? "the other brand"}.`);
+      reloadLinks();
     } catch (e) {
       setError(errorText(e));
     }
@@ -138,7 +143,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
 
       {!setup ? (
         <section className="flex flex-col gap-3">
-          <h2 className="aw-int-head">{list?.length ? "More sites" : "Publishing sites"}</h2>
+          <h2 className="aw-int-head">{list?.length ? "More sites" : "Where is your site built?"}</h2>
           <ul className="aw-int-grid">
             {CMS.map((c) => {
               const count = list?.filter((x) => x.kind === c.id).length ?? 0;
@@ -168,6 +173,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
           onConnected={(c) => {
             setList((l) => [...(l ?? []).filter((x) => x.id !== c.id), c]);
             setDone("");
+            reloadLinks();
           }}
         />
       ) : null}

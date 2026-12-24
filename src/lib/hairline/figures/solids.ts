@@ -1,7 +1,7 @@
-// Two upright figures: Zippie himself, and the Arrowsterr mark. Both are flat outlines pushed out into plates that
-// stand on a disc and turn to face the pointer.
+// An upright figure: the Arrowsterr mark. Its flat outlines are pushed out into plates that stand on a disc and turn to
+// face the pointer.
 
-import { Cam, circ, clamp, facing, fillet, fit, open, poly, proj, type Camera, type Projector, type Vec2, type Vec3 } from "../core/iso.ts";
+import { Cam, circ, clamp, facing, fit, open, poly, proj, type Camera, type Projector, type Vec2, type Vec3 } from "../core/iso.ts";
 import { spring, stepS } from "../core/motion.ts";
 import { disposer, mk, pointer, put, register, solid, type FigureMount, type Tour } from "../core/stage.ts";
 import { slab } from "../core/slab.ts";
@@ -100,76 +100,5 @@ const markEngine: FigureMount = ({ stage, svg }) => {
   return { set() {}, destroy: bag.dispose };
 };
 
-// Zippie's outline, from src/components/Zippie.tsx: the arrowhead with a notch for legs, and the spark above him.
-const BODY = fillet([[0, 97], [51, 1], [17, 1], [0, 10], [-17, 1], [-51, 1]], [9, 9, 5, 4, 5, 9], 6);
-const SPARK = fillet(Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4, r = i % 2 ? 3.4 : 11; return [Math.sin(a) * r, 113 + Math.cos(a) * r] as Vec2; }), [0.8, 1.4, 0.8, 1.4, 0.8, 1.4, 0.8, 1.4], 3);
-const TIE = fillet([[-1.5, 24], [-11, 29], [-11, 19], [-1.5, 24], [1.5, 24], [11, 19], [11, 29], [1.5, 24]], [0, 1.6, 1.6, 0, 0, 1.6, 1.6, 0], 3);
-const oval = (cx: number, cz: number, rx: number, rz: number): Vec2[] => circ(1, 28).map((q) => [cx + q.u * rx, cz + q.v * rz]);
-
-/** Zippie: he turns to the pointer, his eyes get there first, and his spark goes round. A press makes him hop. */
-const zippieEngine: FigureMount = ({ stage, svg }) => {
-  const bag = disposer(), C = Cam(45, 0.5, 1.95);
-  fit(C, [[-54, 0, 0], [54, 0, 0], [0, 0, 126], [0, 40, -7]] as Vec3[], 200, 162);
-  const P = proj(C);
-  disc(svg, P, C, 50);
-  const g = mk("g", {}, svg);
-  const body = plate(g, BODY, 15), spark = plate(g, SPARK, 6, true);
-  const eyes = [-11, 11].map((x) => ({ x, white: mk("path", { class: "sil" }, g), pupil: mk("path", { class: "dot" }, g), shine: mk("path", { class: "fo" }, g) }));
-  const smile = mk("path", { class: "nf sil" }, g), tie = mk("path", { class: "sil" }, g);
-  const turn = spring(REST, { k: 60, c: 13, eps: 0.002 }), lookX = spring(0, { k: 170, c: 20 }), lookZ = spring(0, { k: 170, c: 20 });
-  const round = spring(0, { k: 22, c: 8, eps: 0.004 }), hop = spring(0, { k: 210, c: 13 });
-  // A blink now and then, only while he's moving anyway.
-  let blink = 1, next = 1600;
-  const loop = register(stage, (dt, now) => {
-    const live = [turn, lookX, lookZ, round, hop].map((s) => stepS(s, dt)).some(Boolean);
-    if (now > next) {
-      blink = Math.abs(Math.cos(Math.min(1, (now - next) / 190) * Math.PI));
-      if (now - next > 190) next = now + 2600;
-    } else blink = 1;
-    const up = Math.max(0, hop.x), stand = { turn: turn.x, lift: 1 + up };
-    body.draw(P, C, stand);
-    spark.draw(P, C, { ...stand, lift: 1 + up * 1.4, spin: round.x });
-    const on = (pts: Vec2[]) => poly(pts.map(([x, z]) => body.on(x, z)));
-    for (const e of eyes) {
-      const x = e.x + lookX.x, z = 46 + lookZ.x;
-      e.white.setAttribute("d", on(oval(e.x, 47, 8.5, Math.max(0.8, 9.5 * blink))));
-      e.pupil.setAttribute("d", blink > 0.5 ? on(oval(x, z, 4.6, 4.6 * blink)) : "");
-      e.shine.setAttribute("d", blink > 0.5 ? on(oval(x + 1.6, z + 1.8, 1.5, 1.5)) : "");
-    }
-    smile.setAttribute("d", open(Array.from({ length: 13 }, (_, i) => body.on(-5.5 + (i * 11) / 12, 35 - Math.sin((i / 12) * Math.PI) * 3.4))));
-    tie.setAttribute("d", on(TIE));
-    return live || now < next + 200 && now > next;
-  });
-  bag.add(loop.unregister);
-  let inside = false;
-  bag.add(
-    pointer(stage, {
-      move: ([x, y]) => {
-        if (!inside) round.t += Math.PI * 2;
-        inside = true;
-        const dx = clamp((x - 200) / 150, -1, 1), dy = clamp((y - 150) / 120, -1, 1);
-        turn.t = REST - dx * SWING;
-        lookX.t = dx * 3.2;
-        lookZ.t = -dy * 3.6;
-        loop.wake();
-      },
-      down: () => {
-        hop.v = 150;
-        round.t += Math.PI * 2;
-        loop.wake();
-      },
-      leave: () => {
-        inside = false;
-        turn.t = REST;
-        lookX.t = lookZ.t = 0;
-        loop.wake();
-      },
-    }),
-  );
-  bag.add(() => svg.replaceChildren());
-  return { set() {}, destroy: bag.dispose };
-};
-
 const LOOK: Tour = [[70, 120], [320, 90], [300, 230], null];
 export const mark = figure({ id: "mark", engine: markEngine, tour: LOOK });
-export const zippie = figure({ id: "zippie", engine: zippieEngine, tour: LOOK });

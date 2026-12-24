@@ -5,7 +5,7 @@ import type { CalendarItem } from "../src/lib/db.ts";
 import { detailRows, fieldIds, termsOf, webAddress } from "../src/lib/pieceDetails.ts";
 
 const item = (p: Partial<PlanItem>) => asPlanItem({ id: "p", keyword: "best crm", status: "planned", owner: null, ...p } as CalendarItem & Partial<PlanItem>);
-const basics = ["stage", "slug", "url", "secondary"];
+const basics = ["slug", "url", "stage", "secondary"];
 
 test("Details always has the basics, and an old field only when it holds something", () => {
   assert.deepEqual(detailRows(item({}), []), basics);

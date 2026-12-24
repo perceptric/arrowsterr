@@ -127,7 +127,7 @@ test("schedules are checked before saving: pages, days, hours, zones and address
 
 test("addresses, plan limits and the line that says when", () => {
   assert.deepEqual(recipientList(" x@a.io ;y@b.co  bad@ "), { emails: ["x@a.io", "y@b.co"], bad: ["bad@"] });
-  assert.equal(scheduleProblem(0, 0)?.error, "Scheduled reports are on Starter and up.");
+  assert.equal(scheduleProblem(0, 0)?.error, "Emailed reports are on Starter and up.");
   assert.equal(scheduleProblem(2, 2)?.error, "Your plan has 2 active schedules. Pause one, or upgrade.");
   assert.equal(scheduleProblem(1, 2), null);
   assert.equal(whenLine(weekly(1, 9, "UTC")), "Every Monday at 09:00");

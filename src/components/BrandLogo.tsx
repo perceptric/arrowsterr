@@ -6,7 +6,7 @@ import { useState } from "react";
 // The failure is tied to the src, so when the same spot shows another brand its logo loads again.
 export function BrandLogo({ src, name, size = 28 }: { src: string; name: string; size?: number }) {
   const [broken, setBroken] = useState<string | null>(null);
-  const failed = broken === src;
+  const failed = !src || broken === src;
   return (
     <span
       className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-aw-sm font-medium text-brand ${failed ? "bg-brand-pale" : ""}`}

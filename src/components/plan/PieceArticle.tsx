@@ -14,8 +14,12 @@ import { ArticleView } from "../writer/Article";
 export type ArticlePlaces = {
   /** The page's heading, which holds the title's box. */
   titleAt: HTMLElement | null;
-  /** The list in Details with the score, words and source. */
+  /** The list under More properties with the score, words and source. */
   factsAt: HTMLElement | null;
+  /** The place in the page's bar for what's saved, Versions and Export. */
+  toolsAt: HTMLElement | null;
+  /** The line over the text, which counts its words. */
+  countAt: HTMLElement | null;
   publishing: boolean;
   onPublishing: (open: boolean) => void;
 };

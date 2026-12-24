@@ -150,7 +150,7 @@ export function WriterPersonaSettings({ auth, brand, canEdit }: { auth: RunAuth;
 
   if (persona === undefined) return <Thinking text="Getting the writer persona..." />;
   return (
-    <section className="flex max-w-3xl flex-col gap-4">
+    <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="aw-h3 mb-0 flex-1">Writer persona</h2>
         {canEdit && persona ? (
@@ -169,6 +169,7 @@ export function WriterPersonaSettings({ auth, brand, canEdit }: { auth: RunAuth;
           </Button>
         ) : null}
       </div>
+      {persona ? null : <p className="text-ui text-muted">Who writes your articles: a name, a role and a way of explaining things, learned from the posts on your site. Every draft is written as this person.</p>}
       {setup ? <div className="aw-callout">{setup}</div> : null}
       {error ? <ErrorNote error={error} /> : null}
       {busy === "build" ? <Thinking text={`Reading ${brand.domain ?? "your site"} and its posts...`} /> : null}
@@ -183,7 +184,7 @@ export function WriterPersonaSettings({ auth, brand, canEdit }: { auth: RunAuth;
         />
       ) : canEdit && !busy ? (
         <Button variant="primary" className="self-start" disabled={!brand.domain || Boolean(setup)} onClick={() => void build()}>
-          Build the writer persona
+          Build writer persona
         </Button>
       ) : null}
       {persona && noBlog && canEdit ? <SharperBox busy={Boolean(busy)} onBuild={(u, t) => void build(u, t)} /> : null}

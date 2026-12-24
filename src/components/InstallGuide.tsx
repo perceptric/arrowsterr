@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Chip } from "@/components/ui";
+import { Dropdown } from "@/components/Pickers";
+import { Button } from "@/components/ui";
 import { trackerTag } from "@/lib/visits";
 
 export const PLATFORMS: { id: string; label: string; steps: string[] }[] = [
@@ -88,14 +89,12 @@ export function InstallGuide({ snippet, platform }: { snippet: string; platform:
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <span className="aw-label">Site builder</span>
-        <div className="flex flex-wrap gap-2">
-          {PLATFORMS.map((x) => (
-            <Chip key={x.id} on={pick === x.id} onClick={() => setPick(x.id)}>
-              {x.label}
-              {x.id === platform && x.id !== "other" ? <span className="text-muted">Found on your site</span> : null}
-            </Chip>
-          ))}
-        </div>
+        <Dropdown
+          label="Site builder"
+          value={pick}
+          onChange={setPick}
+          options={PLATFORMS.map((x) => ({ id: x.id, label: x.label, sub: x.id === platform && x.id !== "other" ? "Found on your site" : undefined }))}
+        />
       </div>
       <div className="flex flex-col gap-2">
         <span className="aw-label">1 · Copy this code</span>

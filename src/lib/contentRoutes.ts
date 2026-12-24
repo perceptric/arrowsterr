@@ -8,6 +8,8 @@ export type PlanScreen = "calendar" | "list" | "drafts";
 export const CONTENT_SLUGS: Record<ContentPage, string> = {
   plan: "/content-plan",
 };
+/** The sites a brand publishes to, a page of the Content plan. */
+export const SITES_SLUG = `${CONTENT_SLUGS.plan}/sites`;
 
 /** Older addresses of the Content plan, with the screen closest to the page each one was. Null keeps the one used last. */
 const OLD_PLAN: Record<string, PlanScreen | null> = {

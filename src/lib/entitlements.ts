@@ -72,11 +72,11 @@ export async function requireTrack(workspaceId: string, track: Track): Promise<R
   return Response.json({ error: `Your ${e.limits.name} plan has ${TRACKS[e.open.seo ? "seo" : "visibility"].label}. Add ${TRACKS[track].label} on the Billing page.`, limit: true, boost: null }, { status: 429 });
 }
 
-/** The Content Plan starts on Starter. Free gets the research tools only. */
+/** The Content plan starts on Starter. Free gets the research tools only. */
 export async function requireContentPlan(workspaceId: string): Promise<Response | null> {
   const e = await entitlement(workspaceId);
   if (e.limits.plansPerMonth > 0) return null;
-  return Response.json({ error: "The Content Plan starts on Starter.", limit: true, boost: "foundation" }, { status: 429 });
+  return Response.json({ error: "The Content plan starts on Starter.", limit: true, boost: "foundation" }, { status: 429 });
 }
 
 /** The Agentic Writer and publishing: on every plan with articles (Free gets 1 to try), except a v5 Starter. */

@@ -11,7 +11,8 @@ import { BrandLogo } from "../BrandLogo";
 import { EmptyScreen } from "../Figure";
 import { Sheet } from "../Sheet";
 import { TrendChart } from "../TrendChart";
-import { Button, Card, ErrorNote, favicon, Seg, StatStrip, Tag, Thinking } from "../ui";
+import { Dropdown } from "../Pickers";
+import { Button, Card, ErrorNote, favicon, StatStrip, Tag, Thinking } from "../ui";
 import { short } from "./KeywordOverview";
 import { BAR_BUTTON, BAR_INPUT, downloadCsv, post } from "./shared";
 
@@ -87,7 +88,7 @@ export function BacklinkResearch({ auth, site, canEdit }: { sb: SupabaseClient; 
   return (
     <div className="flex flex-col gap-6">
       <form
-        className="aw-frame flex flex-wrap items-center gap-3 p-3"
+        className="flex flex-wrap items-center gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           analyze(query);
@@ -150,8 +151,9 @@ function Report({ report, view, onView, onOpen }: { report: BacklinkReport; view
 
       <Card
         title={
-          <Seg
+          <Dropdown
             label="Backlink lists"
+            className="aw-dropdown--bar"
             value={view}
             onChange={onView}
             options={[

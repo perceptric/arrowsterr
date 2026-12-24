@@ -6,7 +6,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { askConfirm, askText } from "@/components/Dialogs";
-import { chatSkill } from "@/lib/skills/format";
 import { chatLine, isAutopilot, PROJECT_NAME, shortTitle, splitChats, STATE_DOT } from "@/lib/writingChats";
 import { Pop, useAnchoredPop } from "../Pickers";
 import { Input, toast } from "../ui";
@@ -102,7 +101,7 @@ export function ChatsSidebar({ page, onPage }: { page: ZippieSpot; onPage: (p: Z
           </button>
         )}
         <Spot icon={I.book} label="Knowledge" count={z.lib.knowledge.length} on={page === "knowledge"} onClick={() => onPage("knowledge")} />
-        <Spot icon={I.box} label="Skills" count={z.lib.skills.filter(chatSkill).length} on={page === "skills"} onClick={() => onPage("skills")} />
+        <Spot icon={I.box} label="Skills" count={z.lib.skills.length} on={page === "skills"} onClick={() => onPage("skills")} />
         <Spot icon={I.bolt} label="Automations" on={page === "automations"} onClick={() => onPage("automations")} />
       </div>
       <nav className="zp-chatsbar__list">

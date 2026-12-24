@@ -175,28 +175,18 @@ function useSavedRuns<R extends { id?: string | null }>(
   return { recent, refresh, open, error };
 }
 
-/** The latest saved runs, as links. */
-function RecentRuns({ runs, current, noun, path, onOpen }: { runs: Recent[] | null; current?: string | null; noun: string; path: string; onOpen: (id: string) => void }) {
+/** The latest saved runs, each opening again. */
+function RecentRuns({ runs, current, noun, onOpen }: { runs: Recent[] | null; current?: string | null; noun: string; onOpen: (id: string) => void }) {
   if (!runs?.length) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 text-note">
-      <span className="text-muted">Recent runs</span>
-      {runs.map((r) => (
-        <a
-          key={r.id}
-          href={`${path}?mode=bulk&bulk=${r.id}`}
-          className={`aw-chip aw-chip--btn ${r.id === current ? "is-on" : ""}`}
-          title={new Date(r.created_at).toLocaleString()}
-          onClick={(e) => {
-            if (!plainClick(e)) return;
-            e.preventDefault();
-            onOpen(r.id);
-          }}
-        >
-          {r.count.toLocaleString("en-US")} {noun} · {flag(r.country)} · {ago(r.created_at)}
-        </a>
-      ))}
-    </div>
+    <Dropdown
+      label="Recent runs"
+      className="aw-dropdown--bar self-start"
+      placeholder="Recent runs"
+      value={current ?? ""}
+      options={runs.map((r) => ({ id: r.id, label: `${r.count.toLocaleString("en-US")} ${noun} · ${flag(r.country)}`, sub: ago(r.created_at) }))}
+      onChange={onOpen}
+    />
   );
 }
 
@@ -261,7 +251,7 @@ export function BulkKeywords({
         auth.workspaceId,
         rows.map((r) => ({ site_id: site.id, keyword: r.keyword, secondary: [], stage: stageFromIntent(r.intent), theme: null, volume: r.volume, difficulty: r.kd, intent: r.intent, cpc: r.cpc, source: "bulk analysis" })),
       );
-      setNotice(`${n} added to the Content Plan.${n < rows.length ? ` ${rows.length - n} were already in it.` : ""}`);
+      setNotice(`${n} added to the Content plan.${n < rows.length ? ` ${rows.length - n} were already in it.` : ""}`);
       setPicked(new Set());
     } catch (e) {
       setError(errorText(e));
@@ -301,7 +291,7 @@ export function BulkKeywords({
             </Button>
           ) : null}
         </div>
-        <RecentRuns runs={saved.recent} current={result?.id} noun="keywords" path="/keywords" onOpen={(id) => saved.open(id, true)} />
+        <RecentRuns runs={saved.recent} current={result?.id} noun="keywords" onOpen={(id) => saved.open(id, true)} />
       </form>
 
       {error || saved.error ? <ErrorNote error={error || saved.error} /> : null}
@@ -335,7 +325,7 @@ export function BulkKeywords({
                 <span className="text-ui font-medium text-ink">{picked.size} selected</span>
                 <BusyButton className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => addToPlan(rows.filter((r) => picked.has(r.keyword)))} done={null}>
                   <CalendarIcon />
-                  Add to Content Plan
+                  Add to Content plan
                 </BusyButton>
                 <button type="button" className="aw-text-link text-ui" onClick={() => setPicked(new Set())}>
                   Clear
@@ -468,7 +458,7 @@ export function BulkDomains({ sb, auth, site, canEdit, onOpen }: { sb: SupabaseC
           </button>
           <span className="text-note text-muted">{costNote(list.length)}</span>
         </div>
-        <RecentRuns runs={saved.recent} current={result?.id} noun="sites" path="/domain-research" onOpen={(id) => saved.open(id, true)} />
+        <RecentRuns runs={saved.recent} current={result?.id} noun="sites" onOpen={(id) => saved.open(id, true)} />
       </form>
 
       {error || saved.error ? <ErrorNote error={error || saved.error} /> : null}

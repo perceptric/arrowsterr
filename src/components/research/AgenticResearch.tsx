@@ -11,7 +11,7 @@ import { errorText } from "@/lib/errors";
 import { ErrorNote } from "../ui";
 
 /**
- * A content plan in progress. When it finishes, its rows go into the Content Plan through onRows.
+ * A content plan in progress. When it finishes, its rows go into the Content plan through onRows.
  * `first` is true for the brand's first plan, which gets dates; a monthly refresh only adds ideas.
  */
 export function PlanProgress({
@@ -59,7 +59,7 @@ export function PlanProgress({
     return () => clearInterval(t);
   }, [running, load]);
 
-  // Finished plans that are not in the Content Plan yet go there, once.
+  // Finished plans that are not in the Content plan yet go there, once.
   useEffect(() => {
     const todo = (runs ?? []).filter((r) => r.status === "done" && !r.banked);
     if (!todo.length) return;

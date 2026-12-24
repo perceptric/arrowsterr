@@ -9,7 +9,8 @@ import type { RunAuth } from "@/lib/runner";
 import { useStash } from "@/lib/stash";
 import { writeState, type WriteState } from "@/lib/writeFlow";
 import { docsForItems, listTopics, type DocLite, type Topic } from "@/lib/writerLibrary";
-import { Button, Card, ErrorNote, Input, Seg, Tag, type TagTone } from "../ui";
+import { Dropdown } from "../Pickers";
+import { Button, Card, ErrorNote, Input, Tag, type TagTone } from "../ui";
 import { AddContent } from "./AddContent";
 import { NewDraft } from "./NewDraft";
 import { usePoll, type LibraryOpen } from "./parts";
@@ -109,17 +110,14 @@ export function DraftsList({ sb, auth, site, brandId, canEdit, onOpen, tabs }: {
       {tabs}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Seg
+        <Dropdown
           label="Status"
+          className="aw-dropdown--bar"
           value={filter}
           onChange={setFilter}
           options={FILTERS.map((f) => ({
             id: f.id,
-            label: (
-              <>
-                {f.label} <span className="aw-num text-faint">{counts[f.id]}</span>
-              </>
-            ),
+            label: `${f.id === "all" ? "All drafts" : f.label} ${counts[f.id]}`,
           }))}
         />
         {writing > 0 ? (

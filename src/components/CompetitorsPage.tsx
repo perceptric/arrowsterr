@@ -11,8 +11,9 @@ import { BrandLogo } from "./BrandLogo";
 import { B_COLOR, Bar, CompetitorPanel } from "./CompetitorPanel";
 import { EngineName } from "./Engines";
 import { NavIcon } from "./NavIcon";
+import { BrandButton } from "./BrandButton";
 import { TrendChart } from "./TrendChart";
-import { BrandName, Button, Card, Chevron, pct, Delta, favicon, guessDomain, pos, score, Seg, SidePanel, sortRows, SortTh, Tip, TIPS, useSort, YOU_COLOR } from "./ui";
+import { BrandName, Button, Card, Chevron, pct, Delta, favicon, guessDomain, pos, score, SidePanel, sortRows, SortTh, Tip, TIPS, useSort, YOU_COLOR } from "./ui";
 
 const MAX_BRANDS = 50;
 const SHOWN = 10; // brands on the chart at first
@@ -172,7 +173,7 @@ type Props = {
 export function CompetitorsPage(props: Props) {
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="aw-h2">Competitors</h1>
+      <h1 className="aw-h2 flex min-h-[34px] items-center">Competitors</h1>
       {props.filters}
       <AiCompetitors {...props} />
     </div>
@@ -252,8 +253,9 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
     { name: (s) => s.name, visibility: (s) => s.visibility, position: (s) => (s.position === null ? null : -s.position) },
   );
 
-  const brandTable = (rows: typeof listed, seoCol = false) => (
-    <table className="aw-table table-fixed">
+  // On a phone the short list drops its row numbers, so each brand's numbers fit beside its name.
+  const brandTable = (rows: typeof listed, seoCol = false, rankCell = seoCol ? "" : "max-md:hidden", numberCell = seoCol ? "w-28" : "w-28 max-md:w-21") => (
+    <table className={`aw-table table-fixed ${seoCol ? "" : "aw-table--fits"}`}>
       <thead className="sticky top-0 z-10">
         <tr>
           <th className="w-9">
@@ -265,17 +267,21 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
               className="h-4 w-4 accent-[var(--signal)]"
             />
           </th>
-          <th className="w-10">#</th>
+          <th className={`w-10 ${rankCell}`}>#</th>
           <SortTh id="name" sort={sort} onSort={setSort} text>
             Brand
           </SortTh>
-          <SortTh id="visibility" sort={sort} onSort={setSort} className="w-28">
+          <SortTh id="visibility" sort={sort} onSort={setSort} className={numberCell}>
             Visibility
-            <Tip text={TIPS.visibility} />
+            <span className={seoCol ? "" : "max-md:hidden"}>
+              <Tip text={TIPS.visibility} />
+            </span>
           </SortTh>
-          <SortTh id="position" sort={sort} onSort={setSort} className="w-28">
+          <SortTh id="position" sort={sort} onSort={setSort} className={numberCell}>
             Position
-            <Tip text={TIPS.position} />
+            <span className={seoCol ? "" : "max-md:hidden"}>
+              <Tip text={TIPS.position} />
+            </span>
           </SortTh>
           {seoCol ? <th className="w-36">SEO</th> : null}
         </tr>
@@ -289,16 +295,17 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
               onClick={() => !s.isYou && open(s.name)}
               onMouseEnter={() => setHover(s.name)}
               onMouseLeave={() => setHover(null)}
-              className={`${s.isYou ? "is-you" : "cursor-pointer"} ${B?.name === s.name || hover === s.name ? "bg-brand-pale" : ""}`}
-              aria-selected={B?.name === s.name}
+              className={`${s.isYou ? "is-you" : "cursor-pointer"} ${B?.name === s.name || hover === s.name ? "bg-surface-2" : ""}`}
             >
               <td onClick={(e) => e.stopPropagation()}>
                 <input type="checkbox" checked={on.has(s.name)} onChange={() => flip(s.name)} aria-label={`Show ${s.name} on the chart`} className="h-4 w-4 accent-[var(--signal)]" />
               </td>
-              <td className="aw-num text-muted">{i + 1}</td>
+              <td className={`aw-num text-muted ${rankCell}`}>{i + 1}</td>
               <td className="truncate">
                 <span className="flex items-center gap-1">
-                  <BrandName name={s.name} domain={s.domain} logo={s.isYou ? brand.logo : undefined} isYou={s.isYou} size={20} />
+                  <BrandButton open={!s.isYou}>
+                    <BrandName name={s.name} domain={s.domain} logo={s.isYou ? brand.logo : undefined} isYou={s.isYou} size={20} />
+                  </BrandButton>
                   {best === s.name ? (
                     <span className="ml-1 text-ink" role="img" aria-label="Best brand" title="Best brand">
                       <NavIcon name="crown" />
@@ -358,7 +365,10 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
           {/* Left: every brand, with search and a box to show it on the chart */}
           <div className="flex min-h-0 flex-col border-rule @3xl:border-r">
             <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint px-4 py-3">
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search brands" aria-label="Search brands" className="aw-input min-w-40 flex-1 py-1.5 text-lead" />
+              <span className="aw-rep-search min-w-40 flex-1">
+                <NavIcon name="search" />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search brands" aria-label="Search brands" className="aw-input w-full py-1.5 text-lead" />
+              </span>
               {listed.length > SHOWN_ROWS ? (
                 <Button variant="secondary" size="sm" onClick={() => setFull(true)}>
                   View all {listed.length}
@@ -375,7 +385,7 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
             {topics.length > 1 ? (
               <div className="flex flex-col gap-2 border-b border-rule-faint px-4 pt-3 pb-2.5">
                 <label className="flex min-w-0 items-center gap-2">
-                  <span className="aw-label shrink-0">Topic</span>
+                  <span className="aw-label shrink-0">Chart topic</span>
                   <Dropdown
                     label="Quadrant topic"
                     value={quadTopic ?? ""}
@@ -566,8 +576,9 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule px-6 py-4">
             <span className="aw-label">Visibility comparison</span>
-            <Seg
+            <Dropdown
               label="Compare by"
+              className="aw-dropdown--bar"
               value={split}
               onChange={setSplit}
               options={[

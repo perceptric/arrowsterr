@@ -15,10 +15,14 @@ import { openPlans, PlanTag } from "../Locked";
 import { NavIcon } from "../NavIcon";
 import { Button, ErrorNote } from "../ui";
 import { Wizard } from "../Wizard";
+import { goTo } from "../zippie/Cards";
 import { CoverPicture } from "../WizardPictures";
 
 // Download PDF on every page (docs/reports.md, section 32.2): pick a design, the server makes the file,
-// it downloads and is kept in Reports.
+// it downloads and is kept in Settings › Imports and exports.
+
+/** Every PDF made before, with a way to download it again. */
+const PAST_PDFS = "/settings/imports-exports?show=files";
 
 type State = { at: "pick" } | { at: "making" } | { at: "stalled" } | { at: "failed"; error: string };
 
@@ -177,6 +181,16 @@ export function DownloadPdf({
               Set up your Brand Kit
             </button>
           ) : null}
+          <button
+            type="button"
+            className="aw-text-link self-start"
+            onClick={() => {
+              close();
+              goTo(PAST_PDFS);
+            }}
+          >
+            Past downloads
+          </button>
           {state.at === "failed" ? <ErrorNote error={state.error} /> : null}
           {state.at === "stalled" ? (
             <p className="aw-callout flex flex-wrap items-center gap-3 text-ui">

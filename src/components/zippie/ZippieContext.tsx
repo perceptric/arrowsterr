@@ -7,6 +7,7 @@ import type { WritingPiece } from "@/lib/writingChats";
 import type { CmsConnection } from "@/lib/cmsTypes";
 import { useApi, type Msg } from "./Cards";
 import { errorText, httpError } from "@/lib/errors";
+import { NAVIGATE_EVENT } from "../wizardStack";
 
 // Zippie's chat, shared by everything that shows it (docs/zippie-skills-plan.md): the chat bar on every page, the panel
 // that opens on the right and stays open from page to page, the Zippie page, and the Chats menu. One
@@ -63,6 +64,8 @@ type Ctx = {
   /** The brand on screen, and what Zippie can reach for it. Null until loaded. */
   brandId: string | null;
   links: Links | null;
+  /** Read them again, after a site was connected or taken off. */
+  reloadLinks: () => void;
   /** The Knowledge panel, opened from the chat box. */
   knowledgeOpen: boolean;
   setKnowledgeOpen: (open: boolean) => void;
@@ -99,6 +102,8 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
   const [pending, setPending] = useState<Pick<Skill, "key" | "title"> | null>(null);
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   const [links, setLinks] = useState<{ brand: string; links: Links } | null>(null);
+  const [linkReads, setLinkReads] = useState(0);
+  const reloadLinks = useCallback(() => setLinkReads((n) => n + 1), []);
   useEffect(() => {
     if (!brandId) return;
     let live = true;
@@ -116,7 +121,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
     return () => {
       live = false;
     };
-  }, [api, brandId]);
+  }, [api, brandId, linkReads]);
   const [record, setRecord] = useState<ZippieRecord | null>(null);
   const stopRef = useRef<AbortController | null>(null);
   const here: ZippieWhere = useMemo(
@@ -334,6 +339,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
     setRecord,
     brandId,
     links: links && links.brand === brandId ? links.links : null,
+    reloadLinks,
     knowledgeOpen,
     setKnowledgeOpen,
   };
@@ -367,9 +373,23 @@ export function useZippieRecord(r: ZippieRecord | null) {
 }
 
 /** The words on the chip above the composer: the open record's title when there is one, else the page. */
-export function hereLabel(w: ZippieWhere): string | null {
+export function hereLabel(w: ZippieWhere): { label: string; name: string } | null {
   if (!w.page) return null;
   const brand = w.brand ? ` · ${w.brand}` : "";
-  if (w.id && w.title) return `${w.kind === "outline" ? "Outline" : w.kind === "piece" ? "Piece" : "Draft"}: ${w.title}${brand}`;
-  return `${w.page}${w.brand ? `: ${w.brand}` : ""}`;
+  if (w.id && w.title) return { label: `${w.kind === "outline" ? "Outline" : w.kind === "piece" ? "Piece" : "Draft"}: ${w.title}${brand}`, name: w.title };
+  return { label: `${w.page}${w.brand ? `: ${w.brand}` : ""}`, name: w.page };
+}
+
+/** From this width the panel sits beside the page. Under it, it covers the page. */
+const BESIDE_PX = 1100;
+
+/** Open a page of the app from the chat. The chat stays open beside it where there's room. */
+export function useOpenInApp(): (path: string) => void {
+  const setPanel = useZippieMaybe()?.setPanel;
+  return (path) => {
+    window.dispatchEvent(new Event(NAVIGATE_EVENT));
+    window.history.pushState(null, "", path);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    setPanel?.(window.innerWidth >= BESIDE_PX);
+  };
 }

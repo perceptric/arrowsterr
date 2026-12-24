@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { askConfirm } from "@/components/Dialogs";
 import { errorText } from "@/lib/errors";
 import { EVENTS, type EventName } from "@/lib/integrationTypes";
@@ -31,6 +31,10 @@ import { Dropdown, Pop, useAnchoredPop } from "../Pickers";
 import { Choice, Wizard } from "../Wizard";
 import { FlowPicture } from "../WizardPictures";
 import { Button, ErrorNote, Field, IconButton, Input, Tabs, Tag, TextArea, Thinking, toast } from "../ui";
+import { UndoBar } from "../plan/parts";
+import { useAutoSave } from "../useAutoSave";
+import { useShow } from "../useShow";
+import { NAVIGATE_EVENT } from "../wizardStack";
 import { I, Icon } from "./Cards";
 import { useZippie } from "./ZippieContext";
 
@@ -104,18 +108,31 @@ function StateTag({ a }: { a: ZippieTask }) {
 const TRIGGER_ICON = { manual: I.play, schedule: I.calendar, event: I.bolt } as const;
 const STEP_ICON: Record<StepType, string> = { ask: I.chat, wait: I.clock, email: I.mail, chat: I.send };
 
-export function AutomationsPage({ onChat, brands }: { onChat: () => void; brands: Brand[] }) {
+export function AutomationsPage({ onChat, brands, reports }: { onChat: () => void; brands: Brand[]; /** The PDFs emailed on a schedule, on their own tab. */ reports: ReactNode }) {
   const [openId, setOpenId] = useState(readOpen);
   const open = (id: string) => {
     setOpenId(id);
     writeOpen(id);
   };
-  return openId ? <Builder key={openId} id={openId} brands={brands} onBack={() => open("")} onChat={onChat} /> : <List onOpen={open} />;
+  // Automations in the sidebar leads back to the list, and a link to another one opens it. The address changes just after
+  // the event, and keeps the open one's id unless the link names another.
+  useEffect(() => {
+    const moved = () =>
+      setTimeout(() => {
+        const next = readOpen() === openId ? "" : readOpen();
+        setOpenId(next);
+        writeOpen(next);
+      }, 0);
+    window.addEventListener(NAVIGATE_EVENT, moved);
+    return () => window.removeEventListener(NAVIGATE_EVENT, moved);
+  }, [openId]);
+  return openId ? <Builder key={openId} id={openId} brands={brands} onBack={() => open("")} onChat={onChat} /> : <List onOpen={open} reports={reports} />;
 }
 
 // ─────────────── the list ───────────────
 
-function List({ onOpen }: { onOpen: (id: string) => void }) {
+function List({ onOpen, reports }: { onOpen: (id: string) => void; reports: ReactNode }) {
+  const [tab, setTab] = useShow(["automations", "reports"]);
   const z = useZippie();
   const { api } = z;
   const [list, setList] = useState<{ automations: ZippieTask[]; setup?: string } | null>(null);
@@ -166,85 +183,105 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
     </Button>
   );
 
+  const automations = (
+    <>
+      {error ? <ErrorNote error={error} onRetry={list ? undefined : retry} onClose={list ? () => setError("") : undefined} className="mt-4" /> : null}
+      {list?.setup ? <ErrorNote error={list.setup} className="mt-4" /> : null}
+      {!list && error ? null : !list ? (
+        <div className="mt-10 flex justify-center">
+          <Thinking text="Loading your automations" />
+        </div>
+      ) : !list.automations.length ? (
+        <>
+          <EmptyScreen figure="elevator" title="Your automations live here" fill={false} action={add}>
+            Start from one of these, or build your own from a blank one.
+          </EmptyScreen>
+          <div className="zp-starters">
+            {STARTERS.map((s) => (
+              <button key={s.name} type="button" className="zp-starter" disabled={Boolean(list.setup) || busy === "new"} onClick={() => void create({ name: s.name, ...s.automation })}>
+                <span className="zp-node__icon">
+                  <Icon d={TRIGGER_ICON[s.automation.trigger ?? "manual"]} size={15} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-ui font-medium text-ink">{s.name}</span>
+                  <span className="block text-note text-muted">{s.blurb}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <ul className="zp-tasks">
+          {list.automations.map((a) => (
+            <li key={a.id} className="zp-task">
+              <button type="button" className="zp-task__open" onClick={() => onOpen(a.id)} aria-label={`Open ${a.name}`} />
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="zp-task__name">{a.name}</h3>
+                <StateTag a={a} />
+                {a.last_status === "failed" ? <Tag tone="neg">Last run failed</Tag> : null}
+                <span className="flex-1" />
+                <Button variant="secondary" size="sm" className="relative" onClick={() => void run(a)} disabled={busy === a.id || Boolean(runProblem(a))} aria-label={`Run ${a.name} now`}>
+                  <Icon d={I.play} size={12} /> Run
+                </Button>
+              </div>
+              <div className="zp-task__flow">
+                <span className="zp-task__chip">
+                  <Icon d={TRIGGER_ICON[a.trigger]} size={12} />
+                  {triggerLine(a)}
+                </span>
+                {a.steps.map((s) => (
+                  <span key={s.id} className="contents">
+                    <span className="text-faint" aria-hidden="true">
+                      →
+                    </span>
+                    <span className="zp-task__chip">
+                      <Icon d={STEP_ICON[s.type]} size={12} />
+                      {s.type === "ask" ? "Ask Zippie" : stepLine(s)}
+                    </span>
+                  </span>
+                ))}
+              </div>
+              {a.last_run_at ? (
+                <p className="text-note text-muted">
+                  Last run {when(a.last_run_at)}
+                  {a.active && a.next_run_at ? ` · Next ${when(a.next_run_at, a.timezone)}` : ""}
+                </p>
+              ) : a.active && a.next_run_at ? (
+                <p className="text-note text-muted">First run {when(a.next_run_at, a.timezone)}</p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+
   return (
     <div className="zp-split">
       <section className="zp-pane">
         <div className="zp-pane__wide">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="aw-h2">Automations</h2>
-              <p className="mt-1 text-lead text-muted">Pick what starts it, then the steps Zippie takes. Run one whenever you like, or let a schedule or an event run it.</p>
+              <h1 className="aw-h2">Automations</h1>
+              <p className="mt-1 text-lead text-muted">
+                {tab === "reports"
+                  ? "Your Prompts and Competitors pages as PDFs, emailed every week or month to anyone you pick."
+                  : "Pick what starts it, then the steps Zippie takes. Run one whenever you like, or let a schedule or an event run it."}
+              </p>
             </div>
-            {list?.automations.length ? add : null}
+            {tab === "automations" && list?.automations.length ? add : null}
           </div>
-          {error ? <ErrorNote error={error} onRetry={list ? undefined : retry} onClose={list ? () => setError("") : undefined} className="mt-4" /> : null}
-          {list?.setup ? <ErrorNote error={list.setup} className="mt-4" /> : null}
-          {!list && error ? null : !list ? (
-            <div className="mt-10 flex justify-center">
-              <Thinking text="Loading your automations" />
-            </div>
-          ) : !list.automations.length ? (
-            <>
-              <EmptyScreen figure="elevator" title="Your automations live here" fill={false} action={add}>
-                Start from one of these, or build your own from a blank one.
-              </EmptyScreen>
-              <div className="zp-starters">
-                {STARTERS.map((s) => (
-                  <button key={s.name} type="button" className="zp-starter" disabled={Boolean(list.setup) || busy === "new"} onClick={() => void create({ name: s.name, ...s.automation })}>
-                    <span className="zp-node__icon">
-                      <Icon d={TRIGGER_ICON[s.automation.trigger ?? "manual"]} size={15} />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-ui font-medium text-ink">{s.name}</span>
-                      <span className="block text-note text-muted">{s.blurb}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <ul className="zp-tasks">
-              {list.automations.map((a) => (
-                <li key={a.id} className="zp-task">
-                  <button type="button" className="zp-task__open" onClick={() => onOpen(a.id)} aria-label={`Open ${a.name}`} />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="zp-task__name">{a.name}</h3>
-                    <StateTag a={a} />
-                    {a.last_status === "failed" ? <Tag tone="neg">Last run failed</Tag> : null}
-                    <span className="flex-1" />
-                    <Button variant="secondary" size="sm" className="relative" onClick={() => void run(a)} disabled={busy === a.id || Boolean(runProblem(a))} aria-label={`Run ${a.name} now`}>
-                      <Icon d={I.play} size={12} /> Run
-                    </Button>
-                  </div>
-                  <div className="zp-task__flow">
-                    <span className="zp-task__chip">
-                      <Icon d={TRIGGER_ICON[a.trigger]} size={12} />
-                      {triggerLine(a)}
-                    </span>
-                    {a.steps.map((s) => (
-                      <span key={s.id} className="contents">
-                        <span className="text-faint" aria-hidden="true">
-                          →
-                        </span>
-                        <span className="zp-task__chip">
-                          <Icon d={STEP_ICON[s.type]} size={12} />
-                          {s.type === "ask" ? "Ask Zippie" : stepLine(s)}
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                  {a.last_run_at ? (
-                    <p className="text-note text-muted">
-                      Last run {when(a.last_run_at)}
-                      {a.active && a.next_run_at ? ` · Next ${when(a.next_run_at, a.timezone)}` : ""}
-                    </p>
-                  ) : a.active && a.next_run_at ? (
-                    <p className="text-note text-muted">First run {when(a.next_run_at, a.timezone)}</p>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
+          <Tabs
+            className="mt-4"
+            label="Automations"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { id: "automations", label: "Automations" },
+              { id: "reports", label: "Emailed reports" },
+            ]}
+          />
+          {tab === "reports" ? <div className="mt-6 flex flex-col gap-6">{reports}</div> : automations}
         </div>
       </section>
     </div>
@@ -252,6 +289,9 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 // ─────────────── the builder ───────────────
+
+/** How long a deleted step can be put back. */
+const UNDO_MS = 8000;
 
 type Panel = { kind: "trigger" } | { kind: "step"; id: string } | null;
 
@@ -264,10 +304,11 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
   const [tab, setTab] = useState<"build" | "runs">("build");
   const [panel, setPanel] = useState<Panel>(null);
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState<"" | "saving" | "saved">("");
+  const [saving, setSaving] = useState<"" | "saving" | "saved" | "unsaved">("");
   const [busy, setBusy] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latest = useRef<ZippieTask | null>(null);
+  const [gone, setGone] = useState<{ step: Step; at: number } | null>(null);
+  // Run, Turn on and the way back save first (saver.flush), so they act on what's on screen.
+  const saver = useAutoSave(700);
 
   useEffect(() => {
     let live = true;
@@ -304,41 +345,38 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
     if (!a || !canEdit) return;
     const next = { ...a, ...patch };
     setA(next);
-    latest.current = next;
     setSaving("saving");
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
-      timer.current = null;
-      const cur = latest.current;
-      if (!cur) return;
+    saver.queue(async () => {
       try {
-        const r = await api<{ automation: ZippieTask }>("/api/zippie-tasks", { action: "save", id, automation: cur });
+        const r = await api<{ automation: ZippieTask }>("/api/zippie-tasks", { action: "save", id, automation: next });
         // Keep what's on screen (they may have typed more); take the server's state, such as being turned off.
         setA((x) => (x ? { ...x, active: r.automation.active, next_run_at: r.automation.next_run_at } : x));
         setSaving("saved");
+        setError("");
       } catch (e) {
         setError(errorText(e));
-        setSaving("");
+        setSaving("unsaved");
+        throw e;
       }
-    }, 700);
+    });
   };
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  const saveAgain = saving === "unsaved" ? () => void saver.flush().catch(() => {}) : undefined;
+  // A deleted step can be put back for a while.
+  useEffect(() => {
+    if (!gone) return;
+    const t = setTimeout(() => setGone(null), UNDO_MS);
+    return () => clearTimeout(t);
+  }, [gone]);
 
-  /** Save now, before Run, Turn on or leaving, so they act on what's on screen. */
-  const flush = async () => {
-    if (!timer.current || !latest.current) return;
-    clearTimeout(timer.current);
-    timer.current = null;
-    await api("/api/zippie-tasks", { action: "save", id, automation: latest.current });
-    setSaving("saved");
-  };
-
-  if (error && !a) return <ErrorNote error={error} className="m-6" />;
+  if (error && !a)
+    return (
+      <div className="m-6 flex flex-col items-start gap-3">
+        <ErrorNote error={error} />
+        <Button variant="secondary" size="sm" onClick={onBack}>
+          <Icon d={I.back} size={13} /> All automations
+        </Button>
+      </div>
+    );
   if (!a)
     return (
       <div className="mt-16 flex justify-center">
@@ -357,7 +395,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
   const run = async () => {
     setBusy(true);
     try {
-      await flush();
+      await saver.flush();
       const r = await api<{ run: AutomationRun }>("/api/zippie-tasks", { action: "run", id });
       setRuns((x) => [r.run, ...x]);
       setTab("runs");
@@ -371,7 +409,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
   const turn = async (on: boolean) => {
     setBusy(true);
     try {
-      await flush();
+      await saver.flush();
       const r = await api<{ automation: ZippieTask }>("/api/zippie-tasks", { action: "turn", id, on });
       setA((x) => (x ? { ...x, active: r.automation.active, next_run_at: r.automation.next_run_at, created_by: r.automation.created_by } : x));
       toast(on ? `On. ${a.trigger === "schedule" ? `Zippie runs it ${triggerLine(a).toLowerCase()}.` : "Zippie runs it each time that happens."}` : "Turned off");
@@ -385,6 +423,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
     if (!(await askConfirm({ title: "Delete this automation?", text: "It won't run again. Chats from earlier runs stay in Zippie Chats.", action: "Delete", danger: true, about: { icon: "zap", kind: "Automation", name: a?.name } }))) return;
     try {
       await api("/api/zippie-tasks", { action: "delete", id });
+      saver.drop();
       toast("Automation deleted");
       onBack();
     } catch (e) {
@@ -402,6 +441,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
     ...a.steps.map((s) => ({ icon: <Icon d={STEP_ICON[s.type]} size={20} />, name: STEP_TYPES.find((t) => t.id === s.type)?.label ?? "Step", line: s.type === "ask" ? s.prompt.trim().slice(0, 90) : stepLine(s) })),
   ];
   const page = { icon: "zap", name: "Automation", about: a.name, of: a.steps.length + 1, onClose: () => setPanel(null) };
+  const note = error ? <ErrorNote error={error} onRetry={saveAgain} onClose={() => setError("")} /> : null;
   const next = (s: Step | undefined) => (
     <>
       <Button variant="primary" onClick={() => setPanel(null)}>
@@ -420,7 +460,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
       <section className="zp-pane">
         <div className="zp-build">
           <div className="zp-build__bar">
-            <button type="button" className="aw-text-link inline-flex items-center gap-1 text-muted" onClick={() => void flush().then(onBack)}>
+            <button type="button" className="aw-text-link inline-flex items-center gap-1 text-muted" onClick={() => void saver.flush().then(onBack, () => {})}>
               <Icon d={I.back} size={14} />
               Automations
             </button>
@@ -430,7 +470,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
             <input className="zp-build__name aw-bare" value={a.name} maxLength={MAX_NAME} disabled={!canEdit} aria-label="Automation name" onChange={(e) => change({ name: e.target.value })} />
             <span className="flex-1" />
             <span className="text-note text-faint" aria-live="polite">
-              {saving === "saving" ? "Saving…" : saving === "saved" ? "Saved" : ""}
+              {saving === "saving" ? "Saving…" : saving === "saved" ? "Saved" : saving === "unsaved" ? "Not saved" : ""}
             </span>
             {canEdit ? (
               <IconButton label="Delete automation" onClick={() => void remove()}>
@@ -455,7 +495,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
               { id: "runs", label: runs.length ? `Runs ${runs.length}` : "Runs" },
             ]}
           />
-          {error ? <ErrorNote error={error} onClose={() => setError("")} /> : null}
+          {note}
           {tab === "build" ? (
             <div className="zp-flow">
               <div className="zp-flow__state">
@@ -492,6 +532,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
           stage={<FlowPicture steps={flow} now={0} brand={site} />}
           footer={next(a.steps[0])}
         >
+          {note}
           <TriggerForm a={a} brands={brands} disabled={!canEdit} onChange={change} />
         </Wizard>
       ) : step ? (
@@ -516,6 +557,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
                     label="Delete step"
                     onClick={() => {
                       setSteps(a.steps.filter((s) => s.id !== step.id));
+                      setGone({ step, at: index });
                       setPanel(null);
                     }}
                   >
@@ -526,8 +568,18 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
             </>
           }
         >
+          {note}
           <StepForm s={step} disabled={!canEdit} onChange={(s) => setSteps(a.steps.map((x) => (x.id === s.id ? s : x)))} />
         </Wizard>
+      ) : null}
+      {gone ? (
+        <UndoBar
+          text="Step deleted"
+          onUndo={() => {
+            setSteps([...a.steps.slice(0, gone.at), gone.step, ...a.steps.slice(gone.at)]);
+            setGone(null);
+          }}
+        />
       ) : null}
     </div>
   );

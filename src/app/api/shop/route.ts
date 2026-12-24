@@ -71,7 +71,7 @@ export async function POST(request: Request) {
       }
       case "shopify": {
         const { data: conn } = await db.from("cms_connections").select("id, name").eq("id", String(body.connectionId ?? "")).eq("workspace_id", ws).eq("kind", "shopify").maybeSingle();
-        if (!conn) return fail("Connect the Shopify store in Settings, Publishing sites first.");
+        if (!conn) return fail("Connect the Shopify store first. Open Content plan, then Publishing sites.");
         const { data, error } = await db
           .from("shop_sources")
           .upsert({ workspace_id: ws, brand_id: brand.id, kind: "shopify", cms_connection_id: conn.id, name: conn.name, status: "new", error: null }, { onConflict: "brand_id,kind" })

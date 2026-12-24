@@ -2,6 +2,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { cardsFrom, visualsOf, type SectionCard, type VisualChip } from "@/lib/articleNotes";
 import type { RunAuth } from "@/lib/runner";
 import type { WriterBrief } from "@/lib/writerBrief";
@@ -60,6 +61,7 @@ export function OutlineView({
   onBack,
   onDraft,
   frame = "page",
+  toolsAt,
 }: {
   sb: SupabaseClient;
   auth: RunAuth;
@@ -71,10 +73,15 @@ export function OutlineView({
   onDraft: (draftId: string) => void;
   /** "piece": inside its piece's page, which has the way back and the title. */
   frame?: "page" | "piece";
+  /** "piece": the page's bar, which holds the outline's tools. */
+  toolsAt?: HTMLElement | null;
 }) {
   const [row, setRow] = useState<FullBrief | null | undefined>(undefined);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  /** Changes whose save failed, for Try again. */
+  const [lost, setLost] = useState<Patch[]>([]);
+  const turn = useRef<Promise<void>>(Promise.resolve());
   const [writing, setWriting] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -113,8 +120,13 @@ export function OutlineView({
     return () => window.removeEventListener("keydown", keys);
   }, [cards, at, sel]);
 
-  async function save(patch: Patch) {
+  /** One save at a time, so an older answer never lands over a newer one. */
+  function save(patch: Patch) {
     if (!canEdit) return;
+    turn.current = turn.current.then(() => send(patch));
+    return turn.current;
+  }
+  async function send(patch: Patch) {
     setSaving(true);
     try {
       const out = await post<{ brief: WriterBrief }>(auth, "/api/agentic-writer", { action: "edit", briefId: id, patch });
@@ -122,10 +134,15 @@ export function OutlineView({
       setError("");
     } catch (e) {
       setError(errorText(e));
+      setLost((l) => [...l, patch]);
     } finally {
       setSaving(false);
     }
   }
+  const saveAgain = () => {
+    setLost([]);
+    lost.forEach((patch) => void save(patch));
+  };
 
   async function write() {
     setWriting(true);
@@ -143,7 +160,32 @@ export function OutlineView({
   if (row === undefined) return <Thinking text="Opening the outline" />;
   const head = b?.h1 || row?.keyword || "Outline";
   const canWrite = Boolean(b && canEdit && row && (row.status === "ready" || row.status === "approved"));
-  const top = (
+  const tools = (
+    <span className={frame === "page" ? "flex items-center gap-3" : "contents"}>
+      {b && canEdit ? (
+        <span className="flex items-center gap-1.5 text-note whitespace-nowrap text-muted" aria-live="polite">
+          <i className={`inline-block h-1.5 w-1.5 rounded-full ${saving ? "bg-warn" : lost.length ? "bg-neg" : "bg-pos"}`} aria-hidden="true" />
+          {saving ? "Saving" : lost.length ? "Not saved" : "Saved"}
+          {lost.length && !saving ? (
+            <button type="button" className="aw-text-link" onClick={saveAgain}>
+              Try again
+            </button>
+          ) : null}
+        </span>
+      ) : null}
+      {b ? (
+        <Button variant="ghost" size="sm" onClick={() => download(`${fileName(b.slug || row?.keyword || "brief")}-brief.md`, briefMarkdown(row?.keyword ?? "", b))}>
+          Export brief
+        </Button>
+      ) : null}
+      {canWrite ? (
+        <Button variant="primary" size={frame === "page" ? "sm" : undefined} disabled={writing || saving} onClick={() => setAsking(true)}>
+          {writing ? "Starting" : "Write draft"}
+        </Button>
+      ) : null}
+    </span>
+  );
+  const top = frame === "piece" ? (toolsAt ? createPortal(tools, toolsAt) : null) : (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="flex min-w-0 flex-wrap items-center gap-3">
         {frame === "page" ? (
@@ -154,24 +196,7 @@ export function OutlineView({
         {b ? null : <span className="min-w-0 text-read font-medium text-ink [overflow-wrap:anywhere]">{head}</span>}
         {row && frame === "page" ? <StateTag status={row.status} /> : null}
       </span>
-      <span className="flex items-center gap-3">
-        {b ? (
-          <Button variant="ghost" size="sm" onClick={() => download(`${fileName(b.slug || row?.keyword || "brief")}-brief.md`, briefMarkdown(row?.keyword ?? "", b))}>
-            Export brief
-          </Button>
-        ) : null}
-        {b && canEdit ? (
-          <span className="flex items-center gap-1.5 text-note whitespace-nowrap text-muted" aria-live="polite">
-            <i className={`inline-block h-1.5 w-1.5 rounded-full ${saving ? "bg-warn" : "bg-pos"}`} aria-hidden="true" />
-            {saving ? "Saving" : "Saved"}
-          </span>
-        ) : null}
-        {canWrite ? (
-          <Button variant="primary" size="sm" disabled={writing || saving} onClick={() => setAsking(true)}>
-            {writing ? "Starting" : "Write draft"}
-          </Button>
-        ) : null}
-      </span>
+      {frame === "page" ? tools : null}
     </div>
   );
   if (!row) return top;
@@ -195,7 +220,8 @@ export function OutlineView({
   const h3sOf = (c: SectionCard) => (partOf(c)?.h3 ?? []).map((h) => h.title).filter(Boolean);
   const monthly = [...new Set(b.outline.flatMap((p) => p.searches ?? []))].reduce((n, q) => n + (volumes.get(q) ?? 0), 0);
   const h2s = cards.filter((c) => c.key !== "intro").length;
-  const facts = [row.keyword, plural(h2s, "section"), `~${words.toLocaleString("en-US")} words`, ...(monthly ? [`${compact(monthly)} searches a month`] : [])].filter(Boolean);
+  // The piece page already shows the keyword and Length the words, so those two only show where neither is.
+  const facts = [...(frame === "piece" ? [] : [row.keyword]), plural(h2s, "section"), ...(monthly ? [`${compact(monthly)} searches a month across them`] : [])].filter(Boolean);
 
   // Sections for editSections: each kept by its index, with its H3 titles.
   const rows: SectionRow[] = b.outline.map((o, i) => ({ from: i, h2: o.h2, h3: o.h3.map((h) => h.title) }));
@@ -249,11 +275,11 @@ export function OutlineView({
       <Plan brief={b} words={words} />
       <Titles brief={b} disabled={!editable} onUse={(h1) => void save({ h1 })} />
 
-      <SearchListing key={`${b.h1}|${b.slug}|${b.metaDescription}`} brief={b} keyword={row.keyword} domain={domain} disabled={!editable} onSave={save} />
+      <SearchListing brief={b} keyword={row.keyword} domain={domain} disabled={!editable} onSave={save} />
 
       <section className="flex flex-col gap-3" aria-label="Outline">
         <h2 className="aw-micro">Outline</h2>
-        <ol className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-paper">
+        <ol className="flex flex-col border-y border-rule-faint">
           {cards.map((c, i) => (
             <Section
               key={c.key}
@@ -273,7 +299,7 @@ export function OutlineView({
             />
           ))}
           {editable ? (
-            <li className="border-t border-rule-faint px-6 py-4 pl-15">
+            <li className="border-t border-rule-faint py-4 pr-2 pl-11">
               <AddLine label="Add H2" placeholder="New section heading" onAdd={addH2} />
             </li>
           ) : null}
@@ -351,7 +377,7 @@ function Section({
     <li className={`border-rule-faint not-first:border-t ${open ? "bg-[var(--canvas)]" : ""}`}>
       {open && !intro ? (
         // Open: the heading itself is the field to rename it.
-        <div className="flex items-start gap-4 px-6 pt-5 pb-2">
+        <div className="flex items-start gap-4 px-2 pt-5 pb-2">
           {num}
           <input
             aria-label="Heading"
@@ -368,7 +394,7 @@ function Section({
           </button>
         </div>
       ) : (
-        <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-start gap-4 px-6 py-5 text-left hover:bg-[var(--canvas)]">
+        <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-start gap-4 px-2 py-5 text-left hover:bg-[var(--canvas)]">
           {num}
           <span className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className={`text-read leading-snug [overflow-wrap:anywhere] ${intro ? "text-muted" : "font-medium text-ink"}`}>{sectionName(card)}</span>
@@ -384,14 +410,29 @@ function Section({
 }
 
 /** How the page shows up on Google, with the keyword checks. Edit opens the title, URL and description; each saves on leaving. */
+const FIELDS = ["h1", "slug", "meta"] as const;
+
 function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: WriterBrief; keyword: string; domain?: string; disabled: boolean; onSave: (p: Patch) => void }) {
   const [v, setV] = useState<Live>({ h1: brief.h1, slug: brief.slug, meta: brief.metaDescription });
   const [editing, setEditing] = useState(false);
+  // A save coming back fills in the fields it saved. One you're still typing in keeps your words.
+  const saved: Live = { h1: brief.h1, slug: brief.slug, meta: brief.metaDescription };
+  const [was, setWas] = useState(saved);
+  const [sent, setSent] = useState<Partial<Live>>({});
+  if (FIELDS.some((k) => was[k] !== saved[k])) {
+    setWas(saved);
+    setV((x) => {
+      const mine = (k: keyof Live) => (x[k] === was[k] || x[k].trim() === sent[k] ? saved[k] : x[k]);
+      return { h1: mine("h1"), slug: mine("slug"), meta: mine("meta") };
+    });
+  }
   const kw = keyword.trim().toLowerCase();
   const done = (k: keyof Live, field: string, saved: string) => {
     const next = v[k].trim();
-    if (next && next !== saved) onSave({ [field]: next });
-    else setV((x) => ({ ...x, [k]: saved }));
+    if (next && next !== saved) {
+      setSent((x) => ({ ...x, [k]: next }));
+      onSave({ [field]: next });
+    } else setV((x) => ({ ...x, [k]: saved }));
   };
   const checks = kw
     ? [
@@ -402,7 +443,7 @@ function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: Wr
     : [];
   const host = (domain || "").replace(/^https?:\/\//, "").replace(/\/+$/, "");
   return (
-    <section className="flex flex-col rounded-aw-lg border border-rule bg-paper" aria-label="Google preview">
+    <section className="flex flex-col rounded-aw-lg bg-[var(--canvas)]" aria-label="Google preview">
       <div className="flex items-start gap-6 px-6 py-5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="truncate text-ui text-muted">{[host || "your-site.com", ...v.slug.split("/").filter(Boolean)].join(" › ")}</span>
@@ -433,7 +474,7 @@ function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: Wr
           </Field>
           <Field label="URL" id="ol-slug">
             <span className="flex min-w-0 items-stretch">
-              {host ? <span className="flex shrink-0 items-center rounded-l-aw border border-r-0 border-rule bg-[var(--canvas)] px-2.5 text-ui text-muted">{host}/</span> : null}
+              {host ? <span className="flex shrink-0 items-center rounded-l-aw bg-[var(--soft)] px-2.5 text-ui text-muted">{host}/</span> : null}
               <input
                 id="ol-slug"
                 value={v.slug}
@@ -518,7 +559,7 @@ function SectionDetail({
     </div>
   );
   return (
-    <div className="flex flex-col gap-7 pt-2 pr-6 pb-7 pl-15">
+    <div className="flex flex-col gap-7 pt-2 pr-2 pb-7 pl-11">
       {card.job ? <p className="text-read leading-relaxed text-muted">{card.job}</p> : null}
 
       {searches.length
@@ -526,7 +567,7 @@ function SectionDetail({
             "Searches",
             <span className="flex flex-wrap gap-2">
               {searches.map((q) => (
-                <span key={q.keyword} className="inline-flex items-center gap-2 rounded-full border border-rule bg-paper px-3 py-1 text-lead text-ink">
+                <span key={q.keyword} className="aw-tag gap-2">
                   {q.keyword}
                   {q.volume ? <span className="aw-num text-muted">{q.volume.toLocaleString("en-US")}</span> : null}
                 </span>
@@ -537,7 +578,7 @@ function SectionDetail({
 
       {h3s.length || onH3s ? block("Subheadings", <SubHeadings h3s={h3s} onChange={onH3s} />) : null}
 
-      <Points key={card.points.join("\n")} points={card.points} disabled={disabled} onSave={(points) => onSave({ points })} />
+      <Points points={card.points} disabled={disabled} onSave={(points) => onSave({ points })} />
 
       {visuals.length
         ? block(
@@ -560,6 +601,7 @@ function SectionDetail({
 }
 
 const MAX_POINTS = 8;
+const filled = (list: string[]) => list.map((p) => p.trim()).filter(Boolean);
 
 /** What the section covers, as plain lines. Enter adds a line below, Backspace on an empty line removes it. Saves on leaving. */
 function Points({ points, disabled, onSave }: { points: string[]; disabled: boolean; onSave: (points: string[]) => void }) {
@@ -569,9 +611,20 @@ function Points({ points, disabled, onSave }: { points: string[]; disabled: bool
     if (focus === null) return;
     document.getElementById(`pt-${focus}`)?.focus();
   }, [focus]);
+  // Points saved elsewhere show here, unless you're part way through typing your own.
+  const now = points.join("\n");
+  const [was, setWas] = useState(now);
+  const [sent, setSent] = useState("");
+  if (now !== was) {
+    setWas(now);
+    const mine = filled(list).join("\n");
+    if (mine !== now && (mine === was || mine === sent)) setList(points.length ? points : [""]);
+  }
   const commit = (next: string[]) => {
-    const clean = next.map((p) => p.trim()).filter(Boolean);
-    if (clean.join("\n") !== points.join("\n")) onSave(clean);
+    const clean = filled(next);
+    if (clean.join("\n") === now) return;
+    setSent(clean.join("\n"));
+    onSave(clean);
   };
   return (
     <div
@@ -781,7 +834,7 @@ function Plan({ brief, words }: { brief: WriterBrief; words: number }) {
   const shape = brief.shape;
   const typical = brief.bar?.words;
   return (
-    <section className="aw-props rounded-aw-lg border border-rule bg-paper" aria-label="Plan">
+    <section className="aw-props -mx-4" aria-label="Plan">
       {brief.searchIntent ? (
         <div className="aw-props__row py-2">
           <span className="aw-props__label self-start pt-0.5">Searcher intent</span>
@@ -829,9 +882,9 @@ function Titles({ brief, disabled, onUse }: { brief: WriterBrief; disabled: bool
   return (
     <section className="flex flex-col gap-3" aria-label="Titles">
       <h2 className="aw-micro">Titles</h2>
-      <ul className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-paper">
+      <ul className="flex flex-col border-y border-rule-faint">
         {titles.map((t) => (
-          <li key={t} className="flex items-center justify-between gap-3 px-6 py-3 not-first:border-t not-first:border-rule-faint">
+          <li key={t} className="flex items-center justify-between gap-3 py-3 not-first:border-t not-first:border-rule-faint">
             <span className="min-w-0 text-read text-ink [overflow-wrap:anywhere]">{t}</span>
             {t === brief.h1 ? <span className="aw-tag aw-tag--pos shrink-0">In use</span> : null}
             {t !== brief.h1 && !disabled ? (
@@ -923,9 +976,9 @@ function Coverage({ brief, cards, onAdd }: { brief: WriterBrief; cards: SectionC
   return (
     <section className="flex flex-col gap-3" aria-label="Coverage">
       <h2 className="aw-micro">Coverage</h2>
-      <div className="flex flex-col rounded-aw-lg border border-rule bg-paper">
+      <div className="flex flex-col">
         {terms.length ? (
-          <div className="flex flex-col gap-2.5 px-6 py-4">
+          <div className="flex flex-col gap-2.5 pb-4">
             <p className="text-lead text-ink">
               <span className="aw-num font-semibold">
                 {terms.length - missingTerms.length} of {terms.length}
@@ -935,7 +988,7 @@ function Coverage({ brief, cards, onAdd }: { brief: WriterBrief; cards: SectionC
             {missingTerms.length ? (
               <span className="flex flex-wrap gap-2">
                 {missingTerms.map((x) => (
-                  <span key={x.t} className="rounded-full border border-rule px-3 py-1 text-ui text-muted">
+                  <span key={x.t} className="aw-tag">
                     {x.t}
                   </span>
                 ))}
@@ -944,7 +997,7 @@ function Coverage({ brief, cards, onAdd }: { brief: WriterBrief; cards: SectionC
           </div>
         ) : null}
         {questions.length ? (
-          <div className="flex flex-col gap-2.5 border-t border-rule-faint px-6 py-4 first:border-t-0">
+          <div className="flex flex-col gap-2.5 border-t border-rule-faint py-4 first:border-t-0">
             <p className="text-lead text-ink">
               <span className="aw-num font-semibold">
                 {questions.length - missingQs.length} of {questions.length}

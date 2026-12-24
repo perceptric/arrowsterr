@@ -12,7 +12,7 @@ import { BrandLogo } from "../BrandLogo";
 import { Sheet } from "../Sheet";
 import { EmptyScreen } from "../Figure";
 import { NavIcon } from "../NavIcon";
-import { BusyButton, Button, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking } from "../ui";
+import { BusyButton, Button, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking, toast } from "../ui";
 import { BulkKeywords } from "./Bulk";
 import { OwnRank } from "../analytics/OwnRank";
 import { BAR_BUTTON, BAR_FIELD, BAR_INPUT, AnalyzeSeo, downloadCsv, fmtCpc, post, postLines, Sparkline } from "./shared";
@@ -59,7 +59,6 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   /** Show what the address bar asks for: a keyword (and its full list), or Bulk analysis. */
   async function sync(how: "load" | "pop") {
@@ -181,7 +180,6 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
     setQuery(input);
     top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     setError("");
-    setNotice("");
     setPicked(new Set());
     setInclude("");
     setExclude("");
@@ -258,10 +256,11 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
         auth.workspaceId,
         rows.map((r) => ({ site_id: site.id, keyword: r.keyword, secondary: [], stage: stageFromIntent(r.intent), theme: null, volume: r.volume, difficulty: r.kd, intent: r.intent, cpc: r.cpc, source: "keyword research" })),
       );
-      setNotice(`${n} added to the Content Plan.${n < rows.length ? ` ${rows.length - n} were already in it.` : ""}`);
+      toast(`${n} added to the Content plan.${n < rows.length ? ` ${rows.length - n} were already in it.` : ""}`);
       setPicked(new Set());
     } catch (e) {
-      setError(errorText(e));
+      // A toast, as the full list covers the page's own notes.
+      toast(errorText(e), "error");
     }
   }
 
@@ -273,7 +272,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
           <span className="text-ui font-medium text-ink">{picked.size} selected</span>
           <BusyButton className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => addToCalendar(rows.filter((r) => picked.has(r.keyword)))} done={null}>
             <CalendarIcon />
-            Add to Content Plan
+            Add to Content plan
           </BusyButton>
           <button type="button" className="aw-text-link text-ui" onClick={() => setPicked(new Set())}>
             Clear
@@ -383,7 +382,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Seg label="Match type" value={match} onChange={(m) => switchTo(m, a.questions)} options={MATCH_TYPES.map((m) => ({ id: m.id, label: m.label }))} />
+            <Dropdown label="Match type" className="aw-dropdown--bar" value={match} onChange={(m) => switchTo(m, a.questions)} options={MATCH_TYPES.map((m) => ({ id: m.id, label: m.label }))} />
             <Seg
               label="Questions"
               value={a.questions ? "questions" : "all"}
@@ -453,7 +452,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
     <div className="flex flex-col gap-5">
       <form
         ref={top}
-        className="aw-frame flex flex-wrap scroll-mt-6 items-center gap-3 p-3"
+        className="flex flex-wrap scroll-mt-6 items-center gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           analyze(query);
@@ -477,7 +476,6 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
       </form>
 
       {error ? <ErrorNote error={error} /> : null}
-      {notice ? <div className="aw-callout">{notice}</div> : null}
       {busy ? <Thinking text={busy} /> : null}
 
       {!busy && report ? (
@@ -494,7 +492,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
               <span className="flex flex-wrap gap-2">
                 <BusyButton className="aw-btn aw-btn--secondary aw-btn--sm" onClick={() => addToCalendar([o])} done={null}>
                   <CalendarIcon />
-                  Add to calendar
+                  Add to Content plan
                 </BusyButton>
               </span>
             ) : null}

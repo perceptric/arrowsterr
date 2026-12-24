@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CONTENT_SLUGS } from "./contentRoutes";
+import { CONTENT_SLUGS, SITES_SLUG } from "./contentRoutes";
 import type { Chat } from "./chats";
 import { flatPrompts, listRuns, topicsOf, type Brand } from "./db";
 import type { EmailExtra } from "./email";
@@ -433,11 +433,11 @@ async function buildJourney(
     case "ppublish": {
       const { data: d } = await db.from("writer_drafts").select("title").eq("workspace_id", w.id).order("created_at", { ascending: false }).limit(1);
       const piece = ((d ?? []) as { title?: string | null }[])[0]?.title ?? null;
-      return (f) => publishEmail({ brand: brand?.name ?? w.name, piece, url: `${app}/publish/integrations` }, f);
+      return (f) => publishEmail({ brand: brand?.name ?? w.name, piece, url: `${app}${SITES_SLUG}` }, f);
     }
     case "preports":
       if (!brand) return null;
-      return (f) => reportScheduleEmail({ brand: brand.name, url: `${app}/reports` }, f);
+      return (f) => reportScheduleEmail({ brand: brand.name, url: `${app}/automations?show=reports` }, f);
     case "pskills":
       return (f) => skillsEmail({ url: `${app}/skills` }, f);
     case "pautopilot":

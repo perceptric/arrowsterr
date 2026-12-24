@@ -94,7 +94,7 @@ export const SKILL_GROUPS = [
 /** Overlapping AI logos. */
 export function LogoStack({ size = 20 }: { size?: number }) {
   return (
-    <span className="inline-flex items-center gap-1.5" aria-label={AIS.map((a) => a.name).join(", ")}>
+    <span className="inline-flex items-center gap-1.5" role="img" aria-label={AIS.map((a) => a.name).join(", ")}>
       {AIS.filter((a, i) => AIS.findIndex((b) => b.logo === a.logo) === i).map((a) => (
         <BrandLogo key={a.name} src={a.logo} name={a.name} size={size} />
       ))}
@@ -105,7 +105,7 @@ export function LogoStack({ size = 20 }: { size?: number }) {
 /** A row of small logos, with "+N" for the ones left out. */
 export function LogoRow({ logos, more = 0 }: { logos: { name: string; logo: string }[]; more?: number }) {
   return (
-    <span className="flex items-center gap-1.5" aria-label={logos.map((l) => l.name).join(", ") + (more ? ` and ${more} more` : "")}>
+    <span className="flex items-center gap-1.5" role="img" aria-label={logos.map((l) => l.name).join(", ") + (more ? ` and ${more} more` : "")}>
       {logos.map((l) => (
         <BrandLogo key={l.name} src={l.logo} name={l.name} size={18} />
       ))}

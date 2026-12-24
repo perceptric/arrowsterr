@@ -10,7 +10,8 @@ import type { RunAuth } from "@/lib/runner";
 import type { DocPublishMeta } from "@/lib/writerAgent";
 import { ConnectWizard } from "../ConnectWizard";
 import { CmsLogo } from "../CmsLogo";
-import { Button, buttonClass, ErrorNote, Field, Seg, Thinking } from "../ui";
+import { peek, putStash } from "@/lib/stash";
+import { Button, buttonClass, ErrorNote, Field, Thinking } from "../ui";
 import { Choice, Wizard } from "../Wizard";
 import { BrowserPicture } from "../WizardPictures";
 import { useShownBrand } from "@/lib/shownBrand";
@@ -57,12 +58,16 @@ const STATE: Record<NonNullable<Publication["status"]>, { label: string; tone: s
   deleted: { label: "Deleted in WordPress", tone: "aw-tag--neg" },
 };
 
+type Fields = { title: string; slug: string; metaTitle: string; description: string; image: string; schema: string; tags: string };
+
 /** Send a draft to a connected CMS: where it goes and when, then its SEO details, then its address. WordPress posts stay in sync; other sites schedule with a cms_publish job. */
 export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }: { sb: SupabaseClient; auth: RunAuth; docId: string; brandId?: string; title: string; html: () => string; onClose: () => void }) {
   const [conns, setConns] = useState<CmsConnection[] | null>(null);
   const [pubs, setPubs] = useState<Publication[]>([]);
   const [meta, setMeta] = useState<(DocPublishMeta & { published?: Published[] }) | null>(null);
-  const [f, setF] = useState({ title, slug: slugify(title), metaTitle: "", description: "", image: "", schema: "", tags: "" });
+  // What's typed here stays until it's sent, so leaving to check something doesn't lose it.
+  const kept = `publish:${docId}`;
+  const [f, setF] = useState<Fields>({ title, slug: slugify(title), metaTitle: "", description: "", image: "", schema: "", tags: "" });
   const [to, setTo] = useState("");
   const [mode, setMode] = useState<Mode>("draft");
   const [day, setDay] = useState("");
@@ -111,7 +116,7 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
       const pm = m as DocPublishMeta & { published?: Published[] };
       setMeta(pm);
       const d: Defaults = c.defaults ?? {};
-      setF((x) => ({ ...x, title: pm.title || x.title, slug: pm.slug || d.slug || x.slug, metaTitle: pm.metaTitle || d.metaTitle || "", description: pm.description || d.metaDescription || "", image: pm.image ?? "", schema: pm.schema ?? "" }));
+      setF((x) => ({ ...x, title: pm.title || x.title, slug: pm.slug || d.slug || x.slug, metaTitle: pm.metaTitle || d.metaTitle || "", description: pm.description || d.metaDescription || "", image: pm.image ?? "", schema: pm.schema ?? "", ...peek<Partial<Fields>>(kept) }));
       if (d.dueDate) setDay(d.dueDate);
       applyPub(c.publications.find((p) => p.connectionId === first));
       applyRec(pm.published?.find((p) => p.connectionId === first && p.kind !== "wordpress"));
@@ -121,6 +126,8 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
     return () => {
       on = false;
     };
+    // applyPub reads what was typed from the stash, so it stays right without being listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth, sb, docId, sync, reload]);
 
   const conn = conns?.find((c) => c.id === to);
@@ -148,7 +155,7 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
     setCategory(p?.options?.categoryId ? String(p.options.categoryId) : "");
     if (!p) return;
     const o = p.options ?? {};
-    setF((x) => ({ ...x, slug: o.slug || x.slug, metaTitle: o.metaTitle || x.metaTitle, description: o.metaDescription || x.description, image: o.image || x.image, tags: o.tags?.length ? o.tags.join(", ") : x.tags }));
+    setF((x) => ({ ...x, slug: o.slug || x.slug, metaTitle: o.metaTitle || x.metaTitle, description: o.metaDescription || x.description, image: o.image || x.image, tags: o.tags?.length ? o.tags.join(", ") : x.tags, ...peek<Partial<Fields>>(kept) }));
     if (p.status === "future" && p.scheduledFor) {
       const d = new Date(p.scheduledFor);
       setMode("schedule");
@@ -202,6 +209,7 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
         html: html(),
       });
       setDone(r.published);
+      putStash(kept, {});
       setWarnings(r.warnings ?? []);
       track("article_published", { mode, kind: conns?.find((c) => c.id === to)?.kind ?? "" });
       const p = r.publication;
@@ -215,16 +223,20 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
     }
   }
 
-  const field = (id: keyof typeof f, label: string, hint: string, area = false) => (
+  const type = (id: keyof Fields, value: string) => {
+    setF({ ...f, [id]: value });
+    putStash(kept, { ...peek<Partial<Fields>>(kept), [id]: value });
+  };
+  const field = (id: keyof Fields, label: string, hint: string, area = false) => (
     <label className="flex flex-col gap-1.5">
       <span className="flex items-center justify-between">
         <span className="aw-label">{label}</span>
         <span className="text-tiny text-muted">{hint}</span>
       </span>
       {area ? (
-        <textarea value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} rows={id === "schema" ? 5 : 3} className="aw-textarea text-ui" />
+        <textarea value={f[id]} onChange={(e) => type(id, e.target.value)} rows={id === "schema" ? 5 : 3} className="aw-textarea text-ui" />
       ) : (
-        <input value={f[id]} onChange={(e) => setF({ ...f, [id]: e.target.value })} className="aw-input py-2 text-lead" />
+        <input value={f[id]} onChange={(e) => type(id, e.target.value)} className="aw-input py-2 text-lead" />
       )}
     </label>
   );
@@ -239,12 +251,15 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
         { id: "schedule", label: "Schedule" },
       ];
   const late = mode === "schedule" && scheduleAt && Date.parse(scheduleAt) < now;
+  const live = pub?.status === "publish" || Boolean(before?.live);
   const action = gone
     ? "Publish as new post"
     : pub?.remoteId || before
       ? mode === "schedule"
         ? `Schedule on ${conn?.name}`
-        : `Update on ${conn?.name}`
+        : mode === "publish" && !live
+          ? `Publish to ${conn?.name}`
+          : `Update on ${conn?.name}`
       : mode === "schedule"
         ? `Schedule on ${conn?.name}`
         : mode === "draft"
@@ -400,9 +415,7 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
         ) : null}
 
         <Field label="Publish as">
-          <div className="flex">
-            <Seg label="Publish as" value={mode} onChange={setMode} options={modes} />
-          </div>
+          <Dropdown label="Publish as" className="aw-dropdown--field w-full" value={mode} onChange={setMode} options={modes} />
         </Field>
         {mode === "schedule" ? (
           <div className="flex gap-2">

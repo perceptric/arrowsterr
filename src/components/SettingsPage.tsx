@@ -3,11 +3,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { NavIcon } from "./NavIcon";
 
-export type SettingsTab = "profile" | "security" | "notifications" | "settings" | "members" | "access" | "ai" | "brandkit" | "retention" | "integrations" | "publishing" | "billing" | "exports" | "jobs" | BrandTab;
+export type SettingsTab = "profile" | "security" | "notifications" | "settings" | "members" | "access" | "ai" | "brandkit" | "retention" | "integrations" | "billing" | "exports" | "jobs" | BrandTab;
 
 /** Settings each brand has of its own (docs/content-v2.md, Per brand and per workspace). Brand's own page moved here. */
-export type BrandTab = "voice" | "kit" | "guidelines" | "writing" | "publishing" | "google" | "shopsettings" | "alerts";
-/** Publishing sites moved to Publish › Sites (docs/content-v3-plan.md, section 1); the tab id stays for BrandSettings. */
+export type BrandTab = "voice" | "kit" | "guidelines" | "writing" | "google" | "shopsettings" | "alerts";
 export const BRAND_TABS: { id: BrandTab; label: string; icon: string }[] = [
   { id: "voice", label: "Tone of voice", icon: "voice" },
   { id: "kit", label: "Brand Kit", icon: "palette" },
@@ -42,7 +41,7 @@ export const SETTINGS_GROUPS: {
       { id: "ai", label: "AI", icon: "bot" },
       { id: "brandkit", label: "Workspace Brand Kit", icon: "palette" },
       { id: "retention", label: "Data retention", icon: "archive" },
-      { id: "integrations", label: "Slack, API and MCP", icon: "plug" },
+      { id: "integrations", label: "Integrations", icon: "plug" },
       { id: "billing", label: "Plans & billing", icon: "card" },
     ],
   },
@@ -81,12 +80,15 @@ export function SettingsPages({ tab, onTab }: { tab: SettingsTab; onTab: (t: Set
   );
 }
 
+/** Pages with a wide table or a preview beside the settings. Every other page has the same right edge. */
+const WIDE = new Set<SettingsTab>(["billing", "jobs", "brandkit", "kit"]);
+
 /** One page of Settings: its name, then what it holds. */
 export function SettingsPage({ tab, children }: { tab: SettingsTab; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-6">
-      <h2 className="aw-h2">{SETTINGS_TABS.find((t) => t.id === tab)?.label ?? "Settings"}</h2>
-      {children}
+      <h1 className="aw-h2">{SETTINGS_TABS.find((t) => t.id === tab)?.label ?? "Settings"}</h1>
+      <div className={`flex flex-col gap-6 ${WIDE.has(tab) ? "" : "max-w-3xl"}`}>{children}</div>
     </div>
   );
 }

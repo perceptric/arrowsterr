@@ -7,6 +7,7 @@ import { cleanGuidelines, cleanLinks, filePath, FILES_BUCKET, MAX_BODY, MAX_FILE
 import { Confirm } from "./Dialogs";
 import { Button, ErrorNote, Thinking, UploadIcon } from "./ui";
 import { NOT_READY, errorText } from "@/lib/errors";
+import { useStash } from "@/lib/stash";
 
 const COLS = "brand_id, body, links, files, updated_at";
 const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -15,8 +16,12 @@ const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}
 export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: SupabaseClient; workspaceId: string; brand: { id: string; name: string }; canEdit: boolean }) {
   const [row, setRow] = useState<GuidelinesRow | null | undefined>(undefined);
   const [setup, setSetup] = useState(false);
-  const [body, setBody] = useState("");
-  const [links, setLinks] = useState("");
+  // What's typed and not saved yet. It's still here after a look at another page.
+  const [typed, setTyped] = useStash<{ body: string; links: string } | null>(`guidelines:${brand.id}`, null);
+  const body = typed?.body ?? row?.body ?? "";
+  const links = typed?.links ?? row?.links.join("\n") ?? "";
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState<"" | "save" | "upload" | "delete">("");
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -32,19 +37,20 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
         if (!live) return;
         if (e) {
           if (/brand_guidelines/.test(e.message)) setSetup(true);
-          else setError(errorText(e));
-          setRow(null);
+          else {
+            // No form without the saved guidelines, or Save would write over what didn't load.
+            setFailed(true);
+            setError(errorText(e));
+          }
           return;
         }
         const r = cleanGuidelines(data);
         setRow(r);
-        setBody(r?.body ?? "");
-        setLinks(r?.links.join("\n") ?? "");
       });
     return () => {
       live = false;
     };
-  }, [sb, brand.id]);
+  }, [sb, brand.id, tries]);
 
   /** Write the given columns, making the row when there is none yet. */
   async function write(fields: Partial<Pick<GuidelinesRow, "body" | "links" | "files">>) {
@@ -66,8 +72,8 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
     setError("");
     setSaved(false);
     try {
-      const r = await write({ body: body.slice(0, MAX_BODY), links: list });
-      setLinks(r?.links.join("\n") ?? "");
+      await write({ body: body.slice(0, MAX_BODY), links: list });
+      setTyped(null);
       setSaved(true);
     } catch (e) {
       setError(errorText(e));
@@ -129,28 +135,39 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
     if (tab) tab.location.href = data.signedUrl;
   }
 
-  if (row === undefined) return <Thinking text="Getting the brand guidelines..." />;
+  if (failed)
+    return (
+      <ErrorNote
+        error={error}
+        onRetry={() => {
+          setFailed(false);
+          setError("");
+          setTries((n) => n + 1);
+        }}
+      />
+    );
   if (setup) return <div className="aw-callout max-w-xl">{NOT_READY}</div>;
+  if (row === undefined) return <Thinking text="Getting the brand guidelines..." />;
   const files = row?.files ?? [];
   const changed = body !== (row?.body ?? "") || links !== (row?.links.join("\n") ?? "");
 
   return (
-    <section className="flex max-w-3xl flex-col gap-5">
+    <section className="flex flex-col gap-5">
       {error ? <ErrorNote error={error} /> : null}
 
-      <div className="aw-frame flex flex-col gap-4 p-5">
+      <div className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5">
-          <span className="aw-label">Guidelines</span>
+          <span className="sr-only">Guidelines</span>
           <textarea
             value={body}
             disabled={!canEdit}
             maxLength={MAX_BODY}
             onChange={(e) => {
-              setBody(e.target.value);
+              setTyped({ body: e.target.value, links });
               setSaved(false);
             }}
             rows={16}
-            placeholder="Markdown"
+            placeholder="Rules for how your brand writes and looks. Markdown works too."
             className="aw-textarea text-ui"
           />
         </label>
@@ -160,7 +177,7 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
             value={links}
             disabled={!canEdit}
             onChange={(e) => {
-              setLinks(e.target.value);
+              setTyped({ body, links: e.target.value });
               setSaved(false);
             }}
             rows={3}
@@ -180,7 +197,7 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
 
       <div className="aw-frame flex flex-col">
         <div className="aw-frame__head justify-between">
-          <h3 className="aw-h4">Reference files</h3>
+          <h2 className="aw-h4">Reference files</h2>
           {canEdit ? (
             <label className={`aw-btn aw-btn--secondary aw-btn--sm ${busy || files.length >= MAX_FILES ? "pointer-events-none opacity-50" : "cursor-pointer"}`}>
               <UploadIcon />
@@ -188,7 +205,7 @@ export function BrandGuidelines({ sb, workspaceId, brand, canEdit }: { sb: Supab
               <input
                 type="file"
                 multiple
-                className="hidden"
+                className="sr-only"
                 disabled={Boolean(busy) || files.length >= MAX_FILES}
                 onChange={(e) => {
                   const picked = [...(e.target.files ?? [])];

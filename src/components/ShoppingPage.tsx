@@ -11,7 +11,7 @@ import { post } from "./research/shared";
 import { NavIcon } from "./NavIcon";
 import { Wizard } from "./Wizard";
 import { appMark, ListPicture } from "./WizardPictures";
-import { Button, buttonClass, ErrorNote, favicon, Seg, Thinking } from "./ui";
+import { Button, buttonClass, ErrorNote, favicon, Thinking } from "./ui";
 import { ShoppingReport } from "./ShoppingReport";
 import { FeedHealth } from "./FeedHealth";
 import { errorText } from "@/lib/errors";
@@ -67,7 +67,7 @@ export function ShoppingSwitch({ auth, brand, canEdit }: { auth: RunAuth; brand:
   const { state, error, reload, act } = useShop(auth, brand.id);
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState("");
-  if (!state) return error ? <ErrorNote error={error} className="max-w-2xl" /> : <Thinking text="Getting your shopping data..." />;
+  if (!state) return error ? <ErrorNote error={error} /> : <Thinking text="Getting your shopping data..." />;
   const pick = async (mode: ShopMode) => {
     setBusy(true);
     setFail("");
@@ -81,18 +81,19 @@ export function ShoppingSwitch({ auth, brand, canEdit }: { auth: RunAuth; brand:
     }
   };
   return (
-    <section className="flex max-w-2xl flex-col gap-4">
+    <section className="flex flex-col gap-4">
       {fail ? <ErrorNote error={fail} /> : null}
-      <div className="aw-frame flex flex-col gap-3 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-read font-medium text-ink">AI Shopping</span>
-          <span className={`aw-tag ${state.on ? "aw-tag--pos" : ""}`}>{state.on ? "On" : "Off"}</span>
-        </div>
-        <p className="aw-small">Product cards in ChatGPT and Google AI Mode.</p>
-        <div className={busy || !canEdit ? "pointer-events-none opacity-60" : ""}>
-          <Seg label="AI Shopping" value={state.mode} onChange={pick} options={[{ id: "auto", label: "Auto" }, { id: "on", label: "On" }, { id: "off", label: "Off" }]} />
-        </div>
-        {state.mode === "auto" ? <span className="aw-small">{state.auto.on && state.auto.reason ? REASON[state.auto.reason] : state.auto.checkedAt ? "No products found" : "Checking"}</span> : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="flex flex-col gap-1">
+          <span className="text-read text-ink">Track product cards in ChatGPT and Google AI Mode</span>
+          {state.mode === "auto" ? (
+            <span className="aw-small">
+              {state.on ? "On now. " : "Off now. "}
+              {state.auto.on && state.auto.reason ? REASON[state.auto.reason] : state.auto.checkedAt ? "No products found" : "Checking"}
+            </span>
+          ) : null}
+        </span>
+        <Dropdown label="AI Shopping" className="aw-dropdown--bar" value={state.mode} disabled={busy || !canEdit} onChange={pick} options={[{ id: "auto", label: "Auto" }, { id: "on", label: "On" }, { id: "off", label: "Off" }]} />
       </div>
       <Aliases key={(state.aliases ?? []).join("|")} saved={state.aliases ?? []} canEdit={canEdit} onSave={async (aliases) => (await act("aliases", { aliases }), await reload())} />
     </section>
@@ -107,8 +108,8 @@ function Aliases({ saved, canEdit, onSave }: { saved: string[]; canEdit: boolean
   const list = text.split(",").map((x) => x.trim()).filter(Boolean);
   const changed = list.join("|") !== saved.join("|");
   return (
-    <div className="aw-frame flex flex-col gap-3 p-5">
-      <span className="text-read font-medium text-ink">Other names</span>
+    <div className="flex flex-col gap-3 border-t border-rule-faint pt-5">
+      <h2 className="aw-h4">Other names</h2>
       <p className="aw-small">Names your brand goes by on product cards, separated by commas.</p>
       {error ? <ErrorNote error={error} /> : null}
       <div className="flex flex-wrap items-center gap-2">
@@ -532,6 +533,7 @@ export function ShoppingPage({ auth, brand, canEdit, onPublishing }: { auth: Run
     const reading = state.sources.some((s) => s.status === "syncing" || s.status === "new");
     return (
       <div className="flex flex-col gap-5">
+        <h1 className="sr-only">AI Shopping</h1>
         {panel}
         <EmptyScreen
           figure="basket"

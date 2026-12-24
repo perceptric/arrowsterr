@@ -2,19 +2,32 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chatSkill, matchSkills, type Skill } from "@/lib/skills/format";
+import { APP_PAGES } from "@/lib/appPages";
 import { GROUPS } from "@/lib/skills/defs/shared";
 import { figureOf } from "@/lib/skillFigures";
 import { Figure } from "../Figure";
+import { NavIcon } from "../NavIcon";
 import { Chip } from "../ui";
 import { FILE_TYPES, goTo, I, Icon, readFile } from "./Cards";
 import { ConnectionsButton } from "./Connections";
 import { CHAT_FILES } from "@/lib/chatFiles";
-import { useZippieMaybe, type PickedFile } from "./ZippieContext";
+import { useOpenInApp, useZippieMaybe, type PickedFile } from "./ZippieContext";
 
 // The box people type to Zippie in, on every page and in the panel. Typing / or the Skills button opens the skills
 // menu: the team's own skills first, then the system groups, with the highlighted skill's description beside the list.
 // A skill picked shows as a chip and goes with the message. The Knowledge button opens the Knowledge panel. Skills and
-// Knowledge have no place in the sidebar: the chat box is the way in. The page chip says what's on screen; ✕ asks without it.
+// Knowledge have no place in the sidebar: the chat box is the way in. The page chip says what's on screen; ✕ asks without
+// it. The menu ends with the app's pages, so /drafts is also a quick way there.
+
+/** A page of the app in the / menu. */
+type PageOption = { key: string; title: string; description: string; icon: string; path: string };
+const PAGES: PageOption[] = APP_PAGES.map((p) => ({ key: `page:${p.path}`, title: p.name, description: p.holds, icon: p.icon, path: p.path }));
+
+// The "/word" being typed at the end: matches "/dra" in "show /dra"; rejects "a/b". https://regex101.com/?regex=%28%5E%7C%5Cs%29%5C%2F%5B%5Cw-%5D*%24&testString=show%20%2Fdra
+const TYPED_SLASH = /(^|\s)\/[\w-]*$/;
+
+/** The hint in the bar at rest: short enough to fit in full on a phone. */
+const AT_REST = "Ask Zippie anything";
 
 const SPEED = { quick: "Quick", deep: "Deep" } as const;
 
@@ -26,9 +39,9 @@ export function Composer({
   here,
   pending,
   onPending,
-  placeholder = "Ask Zippie, or type / for skills",
+  placeholder = "Ask Zippie, or type / for skills and pages",
   big = false,
-  slim = false,
+  dock = false,
   autoFocus = false,
   initial = "",
 }: {
@@ -36,13 +49,14 @@ export function Composer({
   busy: boolean;
   onSend: (text: string, skillKey: string | null, withHere: boolean, files: PickedFile[]) => void;
   onStop: () => void;
-  here?: string | null;
+  /** What's on screen: `label` in full, `name` for the chip, where there's little room. */
+  here?: { label: string; name: string } | null;
   pending?: Pick<Skill, "key" | "title"> | null;
   onPending?: (s: Pick<Skill, "key" | "title"> | null) => void;
   placeholder?: string;
   big?: boolean;
-  /** One row: the chips, the text and the buttons side by side. The chat bar floating on every page uses it. */
-  slim?: boolean;
+  /** The chat bar floating on every page: one quiet line at rest, the whole box once the person types in it. */
+  dock?: boolean;
   autoFocus?: boolean;
   /** Words already typed in when the box first shows, such as a question an email link carried. */
   initial?: string;
@@ -53,10 +67,15 @@ export function Composer({
   const [menu, setMenu] = useState<{ q: string; i: number } | null>(null);
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [fileError, setFileError] = useState("");
+  /** The person is in the box. Only typing opens it, so a button never moves away from under a press. */
+  const [inUse, setInUse] = useState(false);
+  const slim = dock && !inUse && !text && !skill && !files.length && !fileError;
+  const frame = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const ready = useMemo(() => skills.filter(chatSkill), [skills]);
   const z = useZippieMaybe();
+  const openInApp = useOpenInApp();
 
   // A skill picked on the Skills page lands here.
   const [seenPending, setSeenPending] = useState(pending);
@@ -72,13 +91,28 @@ export function Composer({
   useEffect(() => {
     const t = box.current;
     if (!t) return;
+    if (slim) return void t.style.removeProperty("height");
     t.style.height = "auto";
     t.style.height = `${Math.min(t.scrollHeight, 200)}px`;
-  }, [text]);
+  }, [text, slim]);
+  // A press elsewhere on the page puts an empty bar back to one line. One in its own menus doesn't.
+  useEffect(() => {
+    if (!dock || !inUse) return;
+    const leave = (e: Event) => {
+      const at = e.target as Element;
+      if (!frame.current?.contains(at) && !at.closest?.(".aw-pop")) setInUse(false);
+    };
+    document.addEventListener("pointerdown", leave);
+    document.addEventListener("focusin", leave);
+    return () => {
+      document.removeEventListener("pointerdown", leave);
+      document.removeEventListener("focusin", leave);
+    };
+  }, [dock, inUse]);
   // A new page brings its chip back.
-  const [seenHere, setSeenHere] = useState(here);
-  if (here !== seenHere) {
-    setSeenHere(here);
+  const [seenHere, setSeenHere] = useState(here?.label);
+  if (here?.label !== seenHere) {
+    setSeenHere(here?.label);
     setWithHere(true);
   }
 
@@ -86,7 +120,9 @@ export function Composer({
   const sections = menu
     ? [{ key: "yours", label: "Your skills", items: hits.filter((s) => s.scope !== "system") }, ...GROUPS.map((g) => ({ key: g.key as string, label: g.label as string, items: hits.filter((s) => s.scope === "system" && s.group === g.key) }))].filter((x) => x.items.length)
     : [];
-  const ordered = sections.flatMap((x) => x.items);
+  // Pages come after the skills, and open instead of going with the message.
+  const pages = menu && z ? matchSkills(PAGES, menu.q) : [];
+  const ordered: (Skill | PageOption)[] = [...sections.flatMap((x) => x.items), ...pages];
   const at = menu ? Math.min(menu.i, Math.max(0, ordered.length - 1)) : 0;
   // The skill picked with the arrow keys stays in view as the list scrolls.
   const list = useRef<HTMLDivElement>(null);
@@ -95,9 +131,14 @@ export function Composer({
   }, [at, menu?.q]);
   const sel = ordered[at];
 
-  const pick = (s: Skill) => {
+  const pick = (s: Skill | PageOption) => {
+    if ("path" in s) {
+      setText((t) => t.replace(TYPED_SLASH, "$1").trimEnd());
+      setMenu(null);
+      return openInApp(s.path);
+    }
     setSkill({ key: s.key, title: s.title });
-    setText((t) => t.replace(/(^|\s)\/[\w-]*$/, "$1").trimStart());
+    setText((t) => t.replace(TYPED_SLASH, "$1").trimStart());
     setMenu(null);
     box.current?.focus();
   };
@@ -123,36 +164,52 @@ export function Composer({
     box.current?.focus();
   };
 
+  const option = (s: Skill | PageOption) => (
+    <button
+      key={s.key}
+      type="button"
+      role="option"
+      aria-selected={s === sel}
+      className="zp-slash__opt"
+      onMouseDown={(e) => e.preventDefault()}
+      onMouseEnter={() => setMenu((m) => (m ? { ...m, i: ordered.indexOf(s) } : m))}
+      onClick={() => pick(s)}
+    >
+      {"path" in s ? <NavIcon name={s.icon} /> : <Icon d={I.box} size={14} />}
+      <span className="min-w-0 flex-1 wrap-break-word">{s.title}</span>
+    </button>
+  );
+
   return (
-    <div className="relative">
+    <div ref={frame} className="relative">
       {menu ? (
         // Pressing inside the menu (its scroll bar too) keeps the text box focused, so the menu stays open.
         <div className="zp-slash" onMouseDown={(e) => e.preventDefault()}>
           {ordered.length ? (
             <>
-              <div className="zp-slash__list" ref={list} role="listbox" aria-label="Skills">
+              <div className="zp-slash__list" ref={list} role="listbox" aria-label="Skills and pages">
                 {sections.map((sec) => (
                   <div key={sec.key}>
                     <div className="zp-slash__group">{sec.label}</div>
-                    {sec.items.map((s) => (
-                      <button
-                        key={s.key}
-                        type="button"
-                        role="option"
-                        aria-selected={s === sel}
-                        className="zp-slash__opt"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onMouseEnter={() => setMenu((m) => (m ? { ...m, i: ordered.indexOf(s) } : m))}
-                        onClick={() => pick(s)}
-                      >
-                        <Icon d={I.box} size={14} />
-                        <span className="min-w-0 flex-1 wrap-break-word">{s.title}</span>
-                      </button>
-                    ))}
+                    {sec.items.map(option)}
                   </div>
                 ))}
+                {pages.length ? (
+                  <div>
+                    <div className="zp-slash__group">Pages</div>
+                    {pages.map(option)}
+                  </div>
+                ) : null}
               </div>
-              {sel ? (
+              {sel && "path" in sel ? (
+                <div className="zp-slash__prev">
+                  <b>{sel.title}</b>
+                  <span className="wrap-break-word">{sel.description}</span>
+                  <span className="aw-text-link">
+                    Open page <Icon d={I.chev} size={13} />
+                  </span>
+                </div>
+              ) : sel ? (
                 <div className="zp-slash__prev">
                   <div className="aw-fig-panel">
                     <Figure name={figureOf(sel)} play />
@@ -200,10 +257,10 @@ export function Composer({
               </span>
             ) : null}
             {here && withHere ? (
-              <span className="zp-chip" title="Zippie starts from this page">
+              <span className="zp-chip zp-chip--here" title={`Zippie starts from ${here.label}`}>
                 <Icon d={I.doc} size={12} />
-                <span className="wrap-anywhere">{here}</span>
-                <button type="button" onClick={() => setWithHere(false)} aria-label={`Ask without ${here}`}>
+                <span>{here.name}</span>
+                <button type="button" onClick={() => setWithHere(false)} aria-label={`Ask without ${here.label}`}>
                   <Icon d={I.x} size={11} />
                 </button>
               </span>
@@ -216,7 +273,7 @@ export function Composer({
           value={text}
           autoFocus={autoFocus}
           aria-label="Ask Zippie"
-          placeholder={skill ? `Ask with ${skill.title}` : placeholder}
+          placeholder={skill ? `Ask with ${skill.title}` : slim ? AT_REST : placeholder}
           onChange={(e) => {
             const v = e.target.value;
             setText(v);
@@ -230,11 +287,13 @@ export function Composer({
               if (e.key === "Enter" || e.key === "Tab") return (e.preventDefault(), sel && pick(sel));
             }
             if (menu && e.key === "Escape") return (e.preventDefault(), setMenu(null));
+            if (dock && e.key === "Escape" && !text) return (e.currentTarget.blur(), setInUse(false));
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               go();
             }
           }}
+          onFocus={() => setInUse(true)}
           onBlur={() => setTimeout(() => setMenu(null), 150)}
           className="zp-cbox__input aw-bare"
         />
@@ -248,15 +307,14 @@ export function Composer({
           <span className="contents" onMouseDown={(e) => e.preventDefault()}>
             <Chip on={Boolean(menu)} onClick={() => setMenu(menu ? null : { q: "", i: 0 })} title="Skills (/)">
               <Icon d={I.box} size={14} />
-              Skills
-              {!slim && ready.length ? <span className="font-normal text-faint tabular-nums">{ready.length}</span> : null}
+              <span className="zp-cbox__word">Skills</span>
             </Chip>
           </span>
           {z ? (
-            <Chip on={z.knowledgeOpen} onClick={() => (setMenu(null), z.setKnowledgeOpen(!z.knowledgeOpen))}>
+            <Chip on={z.knowledgeOpen} title="Knowledge" onClick={() => (setMenu(null), z.setKnowledgeOpen(!z.knowledgeOpen))}>
               <Icon d={I.book} size={14} />
-              Knowledge
-              {!slim && z.lib.knowledge.length ? <span className="font-normal text-faint tabular-nums">{z.lib.knowledge.length}</span> : null}
+              <span className="zp-cbox__word">Knowledge</span>
+              {!dock && z.lib.knowledge.length ? <span className="font-normal text-faint tabular-nums">{z.lib.knowledge.length}</span> : null}
             </Chip>
           ) : null}
           <span className="flex-1" />

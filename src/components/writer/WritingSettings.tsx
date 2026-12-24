@@ -60,7 +60,7 @@ function AutopilotRow({ sb, brand, canEdit, workspaceId }: { sb: SupabaseClient;
   return (
     <>
       {error ? <ErrorNote error={error} /> : null}
-      <div className="aw-frame flex max-w-2xl items-center justify-between gap-3 px-5 py-3">
+      <div className="aw-frame flex items-center justify-between gap-3 px-5 py-3">
         <span className="flex flex-col">
           <span className="text-read text-ink">Autopilot</span>
           <span className="text-note text-muted">{auto.on ? `${cadenceLabel(auto)} at ${hourLabel(auto.hour)}` : "Off"}</span>

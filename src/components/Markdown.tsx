@@ -1,6 +1,11 @@
 // Shows an AI answer the way the model wrote it: headings, lists, tables, bold and links.
 // Builds React elements only, so nothing in the answer runs as HTML.
 import type { ReactNode } from "react";
+import { appPageOf, appPath } from "@/lib/appPages";
+import { NavIcon } from "./NavIcon";
+
+/** Opens a page of the app in place. Only Zippie's own words get it: a link in anyone else's text stays as it's written. */
+type OpenPage = (path: string) => void;
 
 const CITE = /\[((?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+)\]\((https?:\/\/[^)\s]+)\)/gi;
 
@@ -18,9 +23,9 @@ function Cite({ run }: { run: string }) {
 
 /** Bold, italic, links and cited sites inside one line. A backslash before punctuation ("\\[Category\\]", "\\$3.7M")
  * shows the character itself, never the backslash. */
-function inline(text: string, key: string): ReactNode[] {
+function inline(text: string, key: string, open?: OpenPage): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /\\([\\`*_{}[\]()#+\-.!|$<>~"'])|((?:\s*\[(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+\]\(https?:\/\/[^)\s]+\))+)|\*\*((?:\\\*|[^*])+)\*\*|\[((?:\\\]|[^\]])+)\]\((https?:\/\/[^)\s]+)\)|\*([^*]+)\*|`([^`]+)`/gi;
+  const re = /\\([\\`*_{}[\]()#+\-.!|$<>~"'])|((?:\s*\[(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+\]\(https?:\/\/[^)\s]+\))+)|\*\*((?:\\\*|[^*])+)\*\*|\[((?:\\\]|[^\]])+)\]\((https?:\/\/[^)\s]+|\/[^)\s]*)\)|\*([^*]+)\*|`([^`]+)`/gi;
   let last = 0;
   let i = 0;
   for (const m of text.matchAll(re)) {
@@ -28,7 +33,9 @@ function inline(text: string, key: string): ReactNode[] {
     const k = `${key}-${i++}`;
     if (m[1]) out.push(m[1]);
     else if (m[2]) out.push(" ", <Cite key={k} run={m[2]} />);
-    else if (m[3]) out.push(<strong key={k} className="font-semibold text-ink">{inline(m[3], k)}</strong>);
+    else if (m[3]) out.push(<strong key={k} className="font-semibold text-ink">{inline(m[3], k, open)}</strong>);
+    else if (m[4] && open && appPath(m[5])) out.push(<AppLink key={k} path={appPath(m[5])!} onOpen={open}>{inline(m[4], k)}</AppLink>);
+    else if (m[4] && m[5].startsWith("/")) out.push(...(open ? inline(m[4], k) : [m[0]]));
     else if (m[4])
       out.push(
         <a key={k} href={m[5]} target="_blank" rel="noopener noreferrer nofollow">
@@ -36,11 +43,29 @@ function inline(text: string, key: string): ReactNode[] {
         </a>,
       );
     else if (m[7]) out.push(<code key={k} className="aw-md-inline">{m[7]}</code>);
-    else out.push(<em key={k}>{inline(m[6], k)}</em>);
+    else out.push(<em key={k}>{inline(m[6], k, open)}</em>);
     last = m.index! + m[0].length;
   }
   if (last < text.length) out.push(text.slice(last));
   return out;
+}
+
+/** A page of the app, with its icon. A press opens it here; with ⌘ or Ctrl it opens in a new tab, as any link does. */
+function AppLink({ path, onOpen, children }: { path: string; onOpen: OpenPage; children: ReactNode }) {
+  return (
+    <a
+      className="aw-applink"
+      href={path}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        onOpen(path);
+      }}
+    >
+      <NavIcon name={path.includes("item=") ? "doc" : (appPageOf(path)?.icon ?? "doc")} />
+      <span>{children}</span>
+    </a>
+  );
 }
 
 const cells = (line: string) =>
@@ -50,7 +75,8 @@ const cells = (line: string) =>
     .split(/(?<!\\)\|/)
     .map((c) => c.trim());
 
-export function Markdown({ text }: { text: string }) {
+export function Markdown({ text, onOpen }: { text: string; onOpen?: OpenPage }) {
+  const say = (words: string, key: string) => inline(words, key, onOpen);
   const lines = text.replace(/\r/g, "").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
@@ -88,7 +114,7 @@ export function Markdown({ text }: { text: string }) {
       const level = h[1].length || 4;
       blocks.push(
         <p key={k} role="heading" aria-level={Math.min(level + 1, 6)} className={`font-semibold tracking-[-0.01em] text-ink first:mt-0 ${level <= 2 ? "mt-4 text-read leading-6" : level === 3 ? "mt-3 text-read leading-6" : "mt-1 text-lead"}`}>
-          {inline(h[2].replace(/\*\*/g, ""), k)}
+          {say(h[2].replace(/\*\*/g, ""), k)}
         </p>,
       );
       i++;
@@ -107,7 +133,7 @@ export function Markdown({ text }: { text: string }) {
             <thead>
               <tr>
                 {head.map((c, j) => (
-                  <th key={j}>{inline(c, `${k}h${j}`)}</th>
+                  <th key={j}>{say(c, `${k}h${j}`)}</th>
                 ))}
               </tr>
             </thead>
@@ -115,7 +141,7 @@ export function Markdown({ text }: { text: string }) {
               {body.map((r, ri) => (
                 <tr key={ri}>
                   {r.map((c, j) => (
-                    <td key={j}>{inline(c, `${k}r${ri}c${j}`)}</td>
+                    <td key={j}>{say(c, `${k}r${ri}c${j}`)}</td>
                   ))}
                 </tr>
               ))}
@@ -133,13 +159,13 @@ export function Markdown({ text }: { text: string }) {
       blocks.push(
         <List key={k} className={`flex flex-col gap-1.5 pl-5 marker:text-muted ${ordered ? "list-decimal" : "list-disc"}`}>
           {items.map((it, j) => (
-            <li key={j}>{inline(it, `${k}i${j}`)}</li>
+            <li key={j}>{say(it, `${k}i${j}`)}</li>
           ))}
         </List>,
       );
       continue;
     }
-    blocks.push(<p key={k}>{inline(line.replace(/^>\s?/, ""), k)}</p>);
+    blocks.push(<p key={k}>{say(line.replace(/^>\s?/, ""), k)}</p>);
     i++;
   }
   return <div className="flex flex-col gap-3 text-lead leading-relaxed text-body">{blocks}</div>;

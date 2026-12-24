@@ -1,3 +1,4 @@
+import { SITES_SLUG } from "@/lib/contentRoutes";
 import { CMS_API } from "@/lib/cms";
 import { CMS, mayPublish, showMoveNotice, type CmsKind, type Published, type PublishInput } from "@/lib/cmsTypes";
 import { adminClient, requireRole } from "@/lib/serverAuth";
@@ -113,7 +114,7 @@ export async function POST(request: Request) {
     if (!me.user) return err("Sign in again.", 401);
     const host = request.headers.get("x-forwarded-host");
     const base = host ? `https://${host}` : new URL(request.url).origin;
-    const state = signState({ brandId, workspaceId: ws, userId: me.user.id, back: "/settings/publishing", kind, ...(shop ? { shop } : {}) });
+    const state = signState({ brandId, workspaceId: ws, userId: me.user.id, back: SITES_SLUG, kind, ...(shop ? { shop } : {}) });
     return Response.json({ url: kind === "webflow" ? webflowAuthUrl(base, state) : oauthUrl(kind, base, state, shop ?? "") });
   }
 

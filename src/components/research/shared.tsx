@@ -13,7 +13,7 @@ export const STAGE_COLORS: Record<Stage, string> = { bofu: "var(--data-1)", mofu
 export const STAGE_LABEL: Record<Stage, string> = { bofu: "Pipeline generation", mofu: "Solution awareness", tofu: "Brand awareness" };
 
 const STAGE_RANK: Record<string, number> = { bofu: 0, mofu: 1, tofu: 2 };
-/** Content Plan order: BOFU, then MOFU, then TOFU. Within a stage, by date (ideas last), then by volume. */
+/** Content plan order: BOFU, then MOFU, then TOFU. Within a stage, by date (ideas last), then by volume. */
 export function byStage<T extends { stage: Stage | null; due_date?: string | null; volume?: number | null }>(a: T, b: T) {
   return (
     (STAGE_RANK[a.stage ?? ""] ?? 3) - (STAGE_RANK[b.stage ?? ""] ?? 3) ||

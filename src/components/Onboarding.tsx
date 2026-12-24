@@ -664,7 +664,7 @@ function WorkspaceStep({ at, init, onBack, onNext }: { at: At; init: string; onB
       icon="layers"
       name="Welcome"
       title="What's your workspace called?"
-      sub="Your team shares one workspace: brands, prompts, research and the Content Plan."
+      sub="Your team shares one workspace: brands, prompts, research and the Content plan."
       stage={<ListPicture title={name.trim()} count="Workspace" rows={[]} />}
       onBack={onBack}
       onSubmit={() => name.trim() && onNext(name.trim())}
@@ -873,15 +873,15 @@ function DoneStep({ name, domain, seo, engines, prompts, checking, onExit }: { n
       title={seo ? `${name || "Your brand"} is ready` : left ? "Your first check is running" : "Your dashboard is ready"}
       sub={
         seo
-          ? "Open the Content Plan and click Build to plan 12 weeks of revenue-driven content."
+          ? "Open the Content plan and click Build to plan 12 weeks of revenue-driven content."
           : left
             ? `We are asking ${prompts} prompts on ${engines.length} AI models right now. Results fill in as each one answers, in about 10 minutes. You can leave this page while it runs.`
             : `Every AI model answered your ${prompts} prompts.`
       }
-      stage={<BrowserPicture url={domain} title={seo ? "Content Plan" : "AI visibility"} shows="report" live={!left} />}
+      stage={<BrowserPicture url={domain} title={seo ? "Content plan" : "AI visibility"} shows="report" live={!left} />}
       footer={
         <Button variant="primary" onClick={onExit}>
-          {seo ? "Open the Content Plan" : "Go to my dashboard"}
+          {seo ? "Open the Content plan" : "Go to my dashboard"}
         </Button>
       }
     >

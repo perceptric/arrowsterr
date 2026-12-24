@@ -39,7 +39,7 @@ export function LockedNote({ id }: { id: FeatureId }) {
       </div>
       <div className="aw-locked__body">
         <PlanTag id={id} />
-        <h3 className="text-read font-medium text-ink">{f.title}</h3>
+        <h2 className="text-read font-medium text-ink">{f.title}</h2>
         <p className="text-ui text-muted">{f.line}</p>
         <Button variant="secondary" size="sm" className="mt-2" onClick={openPlans}>
           See {PLANS[f.plan].name}

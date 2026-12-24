@@ -89,6 +89,8 @@ export function ArticleView({
   frame = "page",
   titleAt,
   factsAt,
+  toolsAt,
+  countAt,
   publishing: publishAsked,
   onPublishing,
 }: {
@@ -109,6 +111,10 @@ export function ArticleView({
   titleAt?: HTMLElement | null;
   /** In a piece: the list that shows the score, words, page and source. */
   factsAt?: HTMLElement | null;
+  /** In a piece: the page's bar, which holds the tools. */
+  toolsAt?: HTMLElement | null;
+  /** In a piece: the line over the text, which counts its words. */
+  countAt?: HTMLElement | null;
   /** In a piece: whether Publish is open. The page's own button opens it. */
   publishing?: boolean;
   onPublishing?: (open: boolean) => void;
@@ -295,6 +301,7 @@ export function ArticleView({
       </Button>
     </>
   );
+  const minutes = Math.max(1, Math.round(words / 230));
   const facts = (
     <>
       {keyword ? <Prop name="Keyword" icon="search">{keyword}</Prop> : null}
@@ -304,10 +311,12 @@ export function ArticleView({
           {bar?.average != null ? <span className="aw-micro">Top pages average {Math.round(bar.average)}</span> : null}
         </Prop>
       ) : null}
-      <Prop name="Words" icon="doc">
-        <span className="aw-num">{words.toLocaleString("en-US")}</span>
-        <span className="aw-micro">{Math.max(1, Math.round(words / 230))} min read</span>
-      </Prop>
+      {inPiece ? null : (
+        <Prop name="Words" icon="doc">
+          <span className="aw-num">{words.toLocaleString("en-US")}</span>
+          <span className="aw-micro">{minutes} min read</span>
+        </Prop>
+      )}
       <Prop name="Page" icon="link">
         <span className="truncate">{page}</span>
       </Prop>
@@ -336,14 +345,19 @@ export function ArticleView({
         ]}
       />
       {inPiece ? (
-        <div className="-mb-2 flex flex-wrap items-center justify-end gap-1.5" role="group" aria-label="Article tools">
-          {tools}
-          {canEdit && live ? (
-            <Button size="sm" disabled={!editor} onClick={() => setPublishing(true)}>
-              Update
-            </Button>
-          ) : null}
-        </div>
+        toolsAt ? (
+          createPortal(
+            <>
+              {tools}
+              {canEdit && live ? (
+                <Button variant="ghost" size="sm" disabled={!editor} onClick={() => setPublishing(true)}>
+                  Update
+                </Button>
+              ) : null}
+            </>,
+            toolsAt,
+          )
+        ) : null
       ) : (
         <Back onBack={onBack} title={title || "Untitled"}>
           {tools}
@@ -398,6 +412,7 @@ export function ArticleView({
             factsAt,
           )
         : null}
+      {inPiece && countAt ? createPortal(`${words.toLocaleString("en-US")} ${words === 1 ? "word" : "words"} · ${minutes} min read`, countAt) : null}
       {versions ? (
         <SidePanel title="Versions" onClose={() => setVersions(false)}>
           <DocHistory sb={sb} workspaceId={auth.workspaceId} docId={doc.id} editor={editor} title={title} words={words} me={me} canEdit={canEdit} stamp={versionStamp} />

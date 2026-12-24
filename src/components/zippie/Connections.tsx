@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CMS } from "@/lib/cmsTypes";
+import { SITES_SLUG } from "@/lib/contentRoutes";
 import { GA4_LOGO, GSC_LOGO } from "../analytics/google";
 import { CmsLogo } from "../CmsLogo";
 import { Pop, useAnchoredPop } from "../Pickers";
@@ -14,7 +15,7 @@ import { useZippie } from "./ZippieContext";
 // asks for the first one missing, until it's connected or closed on this device.
 
 const GOOGLE = "/analytics";
-const SITES = "/publish/integrations";
+const SITES = SITES_SLUG;
 
 /** One line in the list: a logo, a name, and Connected or a Connect link. */
 function Row({ logo, name, on, onConnect }: { logo: React.ReactNode; name: string; on: boolean; onConnect: () => void }) {
@@ -80,7 +81,7 @@ export function ConnectionsButton() {
               )}
               <div className="mt-1 border-t border-rule px-2 pt-2">
                 <button type="button" className="aw-text-link text-note" onClick={() => go(SITES)}>
-                  All integrations
+                  Publishing sites
                 </button>
               </div>
             </div>

@@ -1,6 +1,8 @@
 // The Writer (Plan & Create › Writer): which Calendar pieces to write next, and when Autopilot runs. Pure, so tests
 // cover the ranking and the schedule. zippieWriter.ts and the worker read the database and call these.
 
+import type { DraftGroupId } from "./draftList.ts";
+
 export type PickInput = {
   id: string;
   keyword: string;
@@ -100,6 +102,8 @@ export const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 
 export type WriterCard =
   | { view: "picks"; brand: string; picks: Pick[] }
   | { view: "piece"; item_id: string; keyword: string }
+  /** The brand's drafts as they stand now, or one group of them (draftList.ts). */
+  | { view: "drafts"; brand: string; site_id: string; group: DraftGroupId | null }
   /** A finished piece ready to send out: Publish opens the Publish panel, where the person picks the site, draft or live and the date. */
   | { view: "publish"; item_id: string; keyword: string }
   /** Changes to a saved draft's text, applied only when the person presses Apply (draftEdits.ts). A refresh adds `refresh`. */

@@ -74,6 +74,22 @@ export const PAGE: Def[] = [
     output: ["One line on what started and when it should be ready. Once ready: the title, the word count and where to open it."],
   }),
   def({
+    slug: "drafts-to-review",
+    title: "Drafts to review",
+    group: "page",
+    speed: "quick",
+    result: "Your drafts, with what to do first",
+    tools: ["show_drafts"],
+    description:
+      'Shows every draft in progress in the chat: outlines to review, articles ready to publish, the ones being written and any that are stuck. Use it when someone says "show my drafts", "what\'s ready to publish", "what\'s waiting on me" or types /drafts.',
+    intro: "Puts your drafts in front of you, so you can clear what waits on you without leaving the chat.",
+    use: ["Someone wants to see their drafts, or what needs them today."],
+    notFor: ["What to write next: use pick_content.", "Where one piece stands: use writing_status."],
+    steps: ["Call show_drafts once, for the brand on screen or the one they named. Pass a group only when they asked for one kind.", "Pick the one or two that matter most: stuck first, then late, then ready to publish."],
+    hard: ["The card already lists the drafts. Never write the list out again."],
+    output: ["One or two short lines above the card: how many wait on them, and which to open first, with its title as a link."],
+  }),
+  def({
     slug: "meta-writer",
     title: "Meta titles and descriptions",
     group: "page",

@@ -224,8 +224,7 @@ export function GscReport({ status, call, view, auth, sb, canEdit, title, onSetu
       {head}
       <div className="aw-rep-bar">
         <RangePicker
-          main={noHourly ? ["7d", "28d", "3m"] : ["24h", "7d", "28d", "3m"]}
-          more={["6m", "12m", "16m"]}
+          ranges={[...(noHourly ? [] : ["24h" as const]), "7d", "28d", "3m", "6m", "12m", "16m"]}
           value={rangeId}
           custom={custom}
           onChange={(id, c) => {

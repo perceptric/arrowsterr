@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { figureOf } from "@/lib/skillFigures";
 import { Figure } from "../Figure";
+import { NavIcon } from "../NavIcon";
 import { Zippie } from "../Zippie";
 import { I, Icon, Reply } from "./Cards";
 import { Composer } from "./Composer";
@@ -155,7 +156,7 @@ export function ZippieDock({ offset = 0 }: { offset?: number }) {
           onPending={z.setPending}
           onStop={z.stop}
           onSend={(t, k, withHere, files) => z.send(t, k, { here: withHere, files })}
-          slim
+          dock
         />
       </div>
     </div>
@@ -215,11 +216,12 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
         ) : (
           <div className="zp-panel__empty">
             <h3 className="text-read font-semibold text-ink">Suggestions</h3>
-            <div className="zp-sugg zp-sugg--left">
+            <div className="zp-sugg">
               {(SUGGEST[z.where.page] ?? START).map((s) => {
                 const { text, skill } = typeof s === "string" ? { text: s, skill: null } : s;
                 return (
                   <button key={text} type="button" onClick={() => z.send(text, skill)}>
+                    <NavIcon name="chat" />
                     {text}
                   </button>
                 );
@@ -265,6 +267,7 @@ function Starters({ list, onPick }: { list: Suggestion[]; onPick: (text: string,
         <div className="zp-sugg">
           {words.map((s) => (
             <button key={s} type="button" onClick={() => onPick(s)}>
+              <NavIcon name="chat" />
               {s}
             </button>
           ))}
@@ -309,7 +312,7 @@ export function ZippieHome({
   if (!z.messages.length)
     return (
       <div className="zp-home">
-        <Figure name="zippie" className="w-64" label="Zippie" />
+        <Figure name="zippie" play className="w-72" label="Zippie" />
         <h1 className="zp-hello">{hello}</h1>
         <p className="max-w-md text-center text-lead text-muted">{intro}</p>
         <div className="w-full max-w-2xl">

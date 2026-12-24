@@ -73,7 +73,9 @@ import { PromptsPage } from "./PromptsPage";
 import { ResearchPage, type Tool } from "./research/ResearchPage";
 import type { SeoStart } from "./research/DomainResearch";
 import { AnalyticsPage } from "./AnalyticsPage";
-import { ReportsPage } from "./reports/ReportsPage";
+import { DownloadsTab } from "./reports/DownloadsTab";
+import { LinksTab } from "./reports/LinksTab";
+import { SchedulesTab } from "./reports/SchedulesTab";
 import { VisitorsPage } from "./VisitorsPage";
 import { AskZippie, ZippieDock, ZippieHome, ZippiePanel } from "./zippie/Chat";
 import { ChatsSidebar } from "./zippie/ChatsSidebar";
@@ -81,16 +83,17 @@ import { KnowledgePage, KnowledgePanel, TREE_W } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
 import { AutomationsPage } from "./zippie/AutomationsPage";
 import { ZippieProvider } from "./zippie/ZippieContext";
+import { PlanIcon } from "./plan/parts";
 import { PlanPage } from "./plan/PlanPage";
 import { Inbox } from "./plan/Inbox";
 import { ShoppingPage } from "./ShoppingPage";
 import { shopOn, type ShopMode } from "@/lib/shopDetect";
-import { CONTENT_ALIASES, CONTENT_SLUGS, forwardOldPlan, type ContentPage } from "@/lib/contentRoutes";
-import { errorText } from "@/lib/errors";
+import { CONTENT_ALIASES, CONTENT_SLUGS, forwardOldPlan, SITES_SLUG, type ContentPage } from "@/lib/contentRoutes";
+import { errorText, rawText, readable } from "@/lib/errors";
 import { Button, Chevron, ErrorBoundary, ErrorNote, IconButton, Tag } from "./ui";
 
 export type { Brand } from "@/lib/db";
-type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "backlinks" | "gap" | ContentPage | "summary" | ZippiePageId | SettingsTab;
+type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "backlinks" | "gap" | ContentPage | "publishing" | ZippiePageId | SettingsTab;
 type ZippiePageId = "zippie" | "skills" | "knowledge" | "automations";
 /** Zippie's own pages: Home is the chat; Knowledge, Skills and Automations open from the chats sidebar (docs/zippie-skills-plan.md). */
 const ZIPPIE_PAGES: Page[] = ["zippie", "skills", "knowledge", "automations"];
@@ -99,7 +102,7 @@ const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
 const RESEARCH: Page[] = ["keywords", "domain", "backlinks", "gap"];
 /** Pages with their own PDF (docs/reports.md, section 32.3). */
 /** Pages where a PDF of the screen means nothing. */
-const NO_PDF: Page[] = ["plan"];
+const NO_PDF: Page[] = ["plan", "publishing"];
 const PDF_OF: Partial<Record<Page, PdfPage>> = { prompts: "prompts", competitors: "competitors", keywords: "keywords", domain: "domain", gap: "gap" };
 /** Pages with Share, a frozen link anyone can open (docs/reports.md, section 32.7). */
 const SHARE_OF: Partial<Record<Page, "prompts" | "competitors">> = { prompts: "prompts", competitors: "competitors" };
@@ -116,7 +119,7 @@ const SLUGS: Record<Page, string> = {
   backlinks: "/research/backlinks",
   gap: "/research/competitors",
   ...CONTENT_SLUGS,
-  summary: "/reports",
+  publishing: SITES_SLUG,
   zippie: "/home",
   skills: "/skills",
   knowledge: "/knowledge",
@@ -135,7 +138,6 @@ const SLUGS: Record<Page, string> = {
   writing: "/settings/writing",
   retention: "/settings/data-retention",
   integrations: "/settings/integrations",
-  publishing: "/publish/integrations",
   google: "/settings/google-analytics",
   shopsettings: "/settings/ai-shopping",
   alerts: "/settings/alerts",
@@ -168,6 +170,8 @@ const ALIASES: Record<string, Page> = {
   "/competitive-analysis": "gap",
   "/settings/publishing": "publishing",
   "/publish/sites": "publishing",
+  "/publish/integrations": "publishing",
+  "/reports": "exports",
   "/keyword-gap": "gap",
   "/industry-research": "gap",
   "/ai-gap": "gap",
@@ -178,10 +182,11 @@ const ALIASES: Record<string, Page> = {
   "/billing": "billing",
 };
 const isSettings = (p: Page): p is SettingsTab => SETTINGS_TABS.some((t) => t.id === p);
-const pageFromPath = (path: string): Page => {
-  const p = path.replace(/\/+$/, "") || "/";
-  return (Object.entries(SLUGS).find(([, slug]) => slug === p)?.[0] as Page | undefined) ?? ALIASES[p] ?? "traffic";
-};
+const trimmed = (path: string) => path.replace(/\/+$/, "") || "/";
+const knownPage = (path: string) => (Object.entries(SLUGS).find(([, slug]) => slug === trimmed(path))?.[0] as Page | undefined) ?? ALIASES[trimmed(path)];
+const pageFromPath = (path: string): Page => knownPage(path) ?? "traffic";
+/** An address with no page, like a mistyped link. It opens Analytics, and says why. */
+const isLost = (path: string) => trimmed(path) !== "/" && !knownPage(path) && !onOnboarding();
 /** An older address of the Content plan becomes the plan's own in place, so Back never stops on it. */
 function replaceOldAddress() {
   const to = forwardOldPlan(window.location.pathname, window.location.search);
@@ -390,7 +395,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const [running, setRunning] = useState<string | null>(null);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [engines, setEngines] = useState<string[] | null>(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(() => (typeof window !== "undefined" && isLost(window.location.pathname) ? "That page isn't here, so this is Analytics. The link may be old or mistyped." : ""));
   const [days, setDays] = useState(30);
   const [model, setModel] = useState("All");
   const [topic, setTopic] = useState("All");
@@ -439,17 +444,24 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const loadWorkspaces = useCallback(async () => {
     try {
       const invite = readLocal(INVITE_KEY);
+      let stuck: unknown = null;
       if (invite) {
-        writeLocal(INVITE_KEY, null);
         try {
           const joined = await acceptInvite(sb, invite);
+          writeLocal(INVITE_KEY, null);
           setWsId(joined);
           setNotice("You joined the workspace.");
         } catch (e) {
           setError(errorText(e));
+          // A refusal is written for a person: used already, or for another email. Anything else, like no connection, keeps
+          // the invite for the next try.
+          if (readable(rawText(e))) writeLocal(INVITE_KEY, null);
+          else stuck = e;
         }
       }
       let list = await listWorkspaces(sb, userId);
+      // Someone new waits for their invite, or they'd get an empty workspace of their own.
+      if (stuck && !list.length) throw stuck;
       // A company email can join its team's workspace on its own (Settings → Identity and access).
       if (!list.length) {
         const joined = await joinByDomain(sb);
@@ -675,7 +687,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
     }).catch(() => {});
     // The first check runs right away. After that the daily job keeps it fresh.
     void runBrand(brand);
-    // Make the brand's site now. The Content Plan waits until someone clicks Build.
+    // Make the brand's site now. The Content plan waits until someone clicks Build.
     void siteForBrand(sb, brand, true).catch(() => {});
     return brand.id;
   }
@@ -744,7 +756,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   if (!workspaces || !ws || brands === null) {
     return (
       <main className="flex min-h-screen items-center justify-center p-6">
-        {error ? <ErrorNote error={error} className="max-w-lg" /> : <p className="aw-small">Loading your workspace...</p>}
+        {error ? <ErrorNote error={error} onRetry={() => window.location.reload()} className="max-w-lg" /> : <p className="aw-small">Loading your workspace...</p>}
       </main>
     );
   }
@@ -891,7 +903,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           }}
           onAdd={() => setAdding(true)}
           onRemove={async (b) => {
-            if (await askConfirm({ title: `Stop tracking ${b.name}?`, text: "Its results will be deleted.", action: "Stop tracking", about: { icon: "trend", kind: "Results", name: `Answers about ${b.name}` } })) remove(b.id);
+            if (await askConfirm({ title: `Stop tracking ${b.name}?`, text: "This deletes its results, its Content plan with every outline and article, its voice and guidelines, and its publishing sites. Articles already on your site stay there. You can't undo this.", action: "Stop tracking", danger: true, about: { icon: "trend", kind: "Brand", name: b.name } })) remove(b.id);
           }}
           sidebar={{ hidden: navHidden, onToggle: toggleNav }}
           trial={plan && (plan.plan === "trial" || plan.status !== "active") ? { label: trialLabel(plan), onOpen: () => go("billing") } : undefined}
@@ -1010,7 +1022,22 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
             ) : page === "knowledge" ? (
               <KnowledgePage />
             ) : page === "automations" ? (
-              <AutomationsPage onChat={() => go("zippie")} brands={brands.map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))} />
+              <AutomationsPage
+                onChat={() => go("zippie")}
+                brands={brands.map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))}
+                reports={
+                  <SchedulesTab
+                    key={ws.id}
+                    sb={sb}
+                    auth={auth}
+                    brands={brands.map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))}
+                    canEdit={canEdit}
+                    limits={plan ? reportLimits(plan.plan) : null}
+                    historyDays={plan?.limits.historyDays ?? 30}
+                    onUpgrade={() => go("billing")}
+                  />
+                }
+              />
             ) : (
               <ZippieHome
                 nudge
@@ -1046,7 +1073,15 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               ) : page === "retention" ? (
                 <RetentionSettings plan={plan} />
               ) : page === "exports" ? (
-                <ExportsSettings key={ws.id} sb={sb} ws={ws} brands={brands ?? []} onBrand={update} />
+                <ExportsSettings
+                  key={ws.id}
+                  sb={sb}
+                  ws={ws}
+                  brands={brands ?? []}
+                  onBrand={update}
+                  files={<DownloadsTab sb={sb} auth={auth} brands={brands ?? []} canEdit={canEdit} />}
+                  links={<LinksTab sb={sb} auth={auth} brands={brands ?? []} canEdit={canEdit} secure={plan ? reportLimits(plan.plan).secure : false} />}
+                />
               ) : page === "jobs" ? (
                 <JobsSettings key={ws.id} sb={sb} ws={ws} brands={brands ?? []} />
               ) : isBrandTab(page) ? (
@@ -1102,13 +1137,21 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               }}
               onPlans={() => go("billing")}
             />
-          ) : (page as string) === "publishing" ? (
+          ) : page === "publishing" ? (
             <div className="flex flex-col gap-6">
-              <h1 className="aw-h2 mb-0">Integrations</h1>
+              <header className="flex flex-col gap-2">
+                <div className="aw-page-title">
+                  <button type="button" className="aw-page-title__group flex items-center gap-1 hover:text-ink" onClick={() => go("plan")}>
+                    <PlanIcon name="back" />
+                    Content plan
+                  </button>
+                </div>
+                <h1 className="aw-h2 mb-0">Publishing sites</h1>
+              </header>
               <CmsSettings key={view.brand.id} auth={auth} isAdmin={atLeast(ws.role, "admin")} brand={{ id: view.brand.id, name: view.brand.name }} brands={(brands ?? []).map((b) => ({ id: b.id, name: b.name }))} />
             </div>
           ) : page === "plan" ? (
-            <PlanPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} refresh={refresh} writer={writer} onBrand={openLinkedBrand} />
+            <PlanPage key={view.brand.id} onSites={() => go("publishing")} view={view} auth={auth} canEdit={canEdit} refresh={refresh} writer={writer} onBrand={openLinkedBrand} />
           ) : RESEARCH.includes(page) ? (
             <ResearchPage key={view.brand.id} sb={sb} auth={auth} view={view} canEdit={canEdit} tool={page as Tool} onTool={(t) => go(t)} seoStart={seoStart}
               onSeoStarted={() => setSeoStart(null)}
@@ -1129,17 +1172,6 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                 setFocusTopic(t);
                 go("prompts");
               }}
-            />
-          ) : page === "summary" ? (
-            <ReportsPage
-              key={ws.id}
-              sb={sb}
-              auth={auth}
-              brands={(brands ?? []).map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))}
-              canEdit={canEdit}
-              limits={plan ? reportLimits(plan.plan) : null}
-              historyDays={plan?.limits.historyDays ?? 30}
-              onUpgrade={() => go("billing")}
             />
           ) : page === "visitors" ? (
             <VisitorsPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} />
@@ -1217,20 +1249,8 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
     icon: "pen",
     items: [
       { id: "keywords", label: "Research", icon: "search", also: ["domain", "backlinks", "gap"] },
-      { id: "plan", label: "Content plan", icon: "board" },
+      { id: "plan", label: "Content plan", icon: "board", also: ["publishing"] },
     ],
-  },
-  {
-    group: "Publishing",
-    icon: "send",
-    items: [
-      { id: "publishing", label: "Integrations", icon: "plug" },
-    ],
-  },
-  {
-    group: "Reports",
-    icon: "report",
-    items: [{ id: "summary", label: "Reports", icon: "report" }],
   },
 ];
 type Section = (typeof NAV)[number];
@@ -1577,7 +1597,7 @@ function pageTitle(page: Page): { group: string; label: string } {
 
 function PageTitle({ group, label }: { group: string; label: string }) {
   return (
-    <h1 className="aw-page-title">
+    <div className="aw-page-title">
       {group && group !== label ? (
         <>
           <span className="aw-page-title__group max-sm:hidden">{group}</span>
@@ -1587,7 +1607,7 @@ function PageTitle({ group, label }: { group: string; label: string }) {
         </>
       ) : null}
       <span className="truncate">{label}</span>
-    </h1>
+    </div>
   );
 }
 

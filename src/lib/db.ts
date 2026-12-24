@@ -131,6 +131,8 @@ export type WorkspaceSettings = { timezone: string | null; ai_settings: AiSettin
 /** The workspace's settings page values. Null until supabase/034_settings.sql has been run. */
 export async function getWorkspaceSettings(sb: SupabaseClient, id: string): Promise<WorkspaceSettings | null> {
   const { data, error } = await sb.from("workspaces").select("timezone, ai_settings, allowed_domain, join_role").eq("id", id).maybeSingle();
+  // Any other error is thrown, so it's never taken for the update that hasn't run.
+  if (error && !/timezone|ai_settings|allowed_domain|join_role/.test(error.message)) throw new Error(error.message);
   if (error || !data) return null;
   return { ...(data as WorkspaceSettings), ai_settings: (data.ai_settings ?? {}) as AiSettings };
 }
@@ -149,6 +151,7 @@ export type UserProfile = { full_name: string | null; avatar: string | null };
 
 export async function getProfile(sb: SupabaseClient, userId: string): Promise<UserProfile | null> {
   const { data, error } = await sb.from("profiles").select("full_name, avatar").eq("id", userId).maybeSingle();
+  if (error && !/profiles/.test(error.message)) throw new Error(error.message);
   if (error) return null;
   return (data as UserProfile | null) ?? { full_name: null, avatar: null };
 }

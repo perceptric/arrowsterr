@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- logos come from any site, like BrandLogo */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { useStash } from "@/lib/stash";
 import { useEffect, useRef, useState } from "react";
 import { preinit } from "react-dom";
 import { cleanKit, contrast, DEFAULT_KIT, kitCss, kitToTheme, readKitStream, type BrandKit, type KitColors, type KitPart, type KitRow } from "@/lib/brandKit";
@@ -396,7 +397,7 @@ export function BrandKitSettings({ sb, auth, canEdit, website, brands, clientKit
       <WorkspaceKitPanel sb={sb} auth={auth} canEdit={canEdit} website={website} name={name} />
       {clientKits && brands.length && rows ? (
         <section className="flex flex-col gap-3">
-          <h3 className="aw-h4 mb-0">Client brands</h3>
+          <h2 className="aw-h4 mb-0">Client brands</h2>
           <div className="aw-frame overflow-x-auto">
             <table className="aw-table aw-table--compact">
               <tbody>
@@ -599,13 +600,15 @@ export function KitSpecimen({ kit }: { kit: BrandKit }) {
 
 /** Every field of a kit, grouped, with a live page and report next to it. Saves on the button. */
 function KitEditor({ sb, workspaceId, row, canEdit, onLearn }: { sb: SupabaseClient; workspaceId: string; row: KitRow; canEdit: boolean; onLearn: () => void }) {
-  const [kit, setKit] = useState<BrandKit>(row.kit);
+  // Changes not saved yet stay while you look at another page.
+  const [draft, setKit] = useStash<BrandKit | null>(`kit:${workspaceId}:${row.key}`, null);
   const [saved, setSaved] = useState<BrandKit>(row.kit);
+  const kit = draft ?? saved;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const changed = JSON.stringify(kit) !== JSON.stringify(saved);
   const off = !canEdit;
-  const set = (patch: Partial<BrandKit>) => setKit((k) => ({ ...k, ...patch }));
+  const set = (patch: Partial<BrandKit>) => setKit((k) => ({ ...(k ?? saved), ...patch }));
   const setColor = (id: keyof KitColors, v: string) => set({ colors: { ...kit.colors, [id]: v } });
   const setType = (id: keyof BrandKit["type"], patch: Partial<BrandKit["type"]["h1"]>) => set({ type: { ...kit.type, [id]: { ...kit.type[id], ...patch } } });
   const setButton = (id: keyof BrandKit["buttons"], patch: Partial<BrandKit["buttons"]["primary"]>) => set({ buttons: { ...kit.buttons, [id]: { ...kit.buttons[id], ...patch } } });
@@ -621,7 +624,7 @@ function KitEditor({ sb, workspaceId, row, canEdit, onLearn }: { sb: SupabaseCli
     const { error: e } = await sb.from("brand_kits").update({ kit: clean, confirmed_at: now, updated_at: now }).eq("workspace_id", workspaceId).eq("key", row.key);
     if (e) setError(errorText(e));
     else {
-      setKit(clean);
+      setKit(null);
       setSaved(clean);
     }
     setBusy(false);
@@ -817,11 +820,11 @@ function KitEditor({ sb, workspaceId, row, canEdit, onLearn }: { sb: SupabaseCli
               Save
             </Button>
             {changed ? (
-              <Button variant="secondary" onClick={() => setKit(saved)}>
+              <Button variant="secondary" onClick={() => setKit(null)}>
                 Discard changes
               </Button>
             ) : null}
-            <button type="button" className="aw-text-link ml-auto" onClick={onLearn}>
+            <button type="button" className="aw-text-link ml-auto" onClick={() => (setKit(null), onLearn())}>
               Learn again{row.website ? ` from ${row.website}` : ""}
             </button>
           </div>

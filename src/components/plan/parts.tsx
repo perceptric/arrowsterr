@@ -4,7 +4,9 @@
 
 import { STATUSES, PRIORITIES, ZIPPIE, assigneeKey, initials, statusInfo, type PlanItem, type Priority, type TaskStatus } from "@/lib/contentPlan";
 import { NEEDS_ATTENTION, PIECE_STATUSES, type PlanWord } from "@/lib/piece";
+import { draftGroup } from "@/lib/draftList";
 import { dayLabel, volumeLevel, type PlanPiece } from "@/lib/planView";
+import { NavIcon } from "../NavIcon";
 import { Dropdown } from "../Pickers";
 import { Button, Tag, type TagTone } from "../ui";
 import { Zippie } from "../Zippie";
@@ -86,6 +88,25 @@ export const StatusMark = ({ word }: { word: PlanWord }) => (
 
 export const StatusPill = ({ piece }: { piece: Pick<PlanPiece, "shown" | "needs"> }) => <StatusWord word={piece.needs === null ? piece.shown : "needs_attention"} />;
 
+/** Where a piece stands, with the step Zippie is on and an outline that waits for a person (DRAFT_GROUPS). */
+export function PieceStatus({ piece: p }: { piece: PlanPiece }) {
+  if (p.needs === null && p.write.kind === "busy")
+    return (
+      <Tag tone="warn">
+        <span className="aw-spin" aria-hidden="true" />
+        {p.write.label}
+      </Tag>
+    );
+  if (p.shown !== "published" && draftGroup(p) === "outline")
+    return (
+      <Tag>
+        <NavIcon name="list" />
+        Outline to review
+      </Tag>
+    );
+  return <StatusPill piece={p} />;
+}
+
 /** Who has the piece. Nothing when nobody does. */
 export function OwnerMark({ piece, people }: { piece: Pick<PlanPiece, "assignee_id" | "assigned_zippie">; people: People }) {
   const id = assigneeKey(piece);
@@ -128,7 +149,7 @@ export function Due({ date, today, late }: { date: string | null; today: string;
 export function NextStep({ piece: p, onAct, className = "" }: { piece: PlanPiece; onAct: () => void; className?: string }) {
   if (!p.next) return null;
   return (
-    <Button size="sm" className={`${className} ${p.needs === null ? "" : "text-neg"}`} title={p.needs ?? undefined} aria-label={`${p.next.label}: ${p.keyword}`} onClick={onAct}>
+    <Button variant="ghost" size="sm" className={`${className} ${p.needs === null ? "" : "text-neg"}`} title={p.needs ?? undefined} aria-label={`${p.next.label}: ${p.keyword}`} onClick={onAct}>
       {p.next.label}
     </Button>
   );

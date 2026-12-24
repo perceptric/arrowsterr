@@ -1,10 +1,11 @@
 "use client";
 
 // Every picture in the app: a line drawing that moves when you point at it, from Hairline and our own set
-// (src/lib/hairline). It shows a skill, an empty screen, or work going on.
+// (src/lib/hairline), or Zippie in 3D (Zippie3d.tsx). It shows a skill, an empty screen, or work going on.
 
 import { useEffect, useRef, useState } from "react";
-import type { FigureName } from "@/lib/skillFigures";
+import { Zippie3d } from "./Zippie3d";
+import type { DrawingName, FigureName } from "@/lib/skillFigures";
 import type { Figure as Draw, Mounted } from "@/lib/hairline/mount";
 
 /** The drawings load once, the first time one is about to be seen. */
@@ -17,9 +18,16 @@ const load = () =>
 /**
  * One moving picture. It fills the width it's given, five wide by four tall. It answers the pointer, and `play` walks
  * it through its answer on its own: for work going on, or while its card is pointed at. It stays still for people who
- * ask for less motion. Give it a `label` when the picture says something the words beside it don't.
+ * ask for less motion. Give it a `label` when the picture says something the words beside it don't. Zippie is the one
+ * picture that isn't a line drawing: he's himself, in 3D.
  */
-export function Figure({ name, play = false, label, className = "" }: { name: FigureName; play?: boolean; label?: string; className?: string }) {
+export function Figure({ name, ...rest }: FigureProps & { name: FigureName }) {
+  return name === "zippie" ? <Zippie3d {...rest} /> : <Drawing name={name} {...rest} />;
+}
+
+type FigureProps = { play?: boolean; label?: string; className?: string };
+
+function Drawing({ name, play = false, label, className = "" }: FigureProps & { name: DrawingName }) {
   const box = useRef<HTMLDivElement>(null);
   const drawn = useRef<Mounted | null>(null);
   const playing = useRef(play);
@@ -38,6 +46,9 @@ export function Figure({ name, play = false, label, className = "" }: { name: Fi
       .then((all) => {
         if (!live || !box.current) return;
         drawn.current = all[name](box.current, { play: playing.current, label });
+        // Some drawings take the keyboard. One that only decorates is hidden from screen readers, so Tab skips it too.
+        if (!label) box.current.querySelectorAll("[tabindex]").forEach((e) => e.removeAttribute("tabindex"));
+        if (!label) box.current.removeAttribute("tabindex");
       })
       // No picture is better than a broken page.
       .catch(() => {});

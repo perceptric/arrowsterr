@@ -10,7 +10,8 @@ import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { BrandLogo } from "../BrandLogo";
 import { DateField, Dropdown, Pop, useAnchoredPop } from "../Pickers";
-import { Button, Chevron, ErrorNote, Seg, type Sort, sortRows, SortTh, Switch as UiSwitch, Tip, useSort } from "../ui";
+import { NavIcon } from "../NavIcon";
+import { Button, Chevron, ErrorNote, type Sort, sortRows, SortTh, Switch as UiSwitch, Tip, useSort } from "../ui";
 import { useZippieMaybe } from "../zippie/ZippieContext";
 import type { CalendarPick, CalendarResult } from "./ResearchPanel";
 import { errorText } from "@/lib/errors";
@@ -328,30 +329,21 @@ export function GranPick({ weeks, onChange }: { weeks: boolean; onChange: (w: bo
 
 // ─────────────── Range, filters, switches ───────────────
 
-/** The range picker: the main ranges in a row, and More for longer ones or exact dates. */
-export function RangePicker({ main, more, value, custom, onChange }: { main: RangeId[]; more: RangeId[]; value: RangeId; custom: DateRange | null; onChange: (id: RangeId, custom?: DateRange) => void }) {
+/** The date range: one button that opens every range, with exact dates under them. */
+export function RangePicker({ ranges, value, custom, onChange }: { ranges: RangeId[]; value: RangeId; custom: DateRange | null; onChange: (id: RangeId, custom?: DateRange) => void }) {
   const pop = useAnchoredPop();
   const [from, setFrom] = useState(custom?.from ?? "");
   const [to, setTo] = useState(custom?.to ?? "");
-  const inMore = !main.includes(value);
-  const moreLabel = value === "custom" && custom ? `${shortKey(custom.from)} – ${shortKey(custom.to)}` : inMore ? RANGE_LABEL[value] : "More";
   return (
     <>
-      <Seg
-        label="Date range"
-        value={inMore ? ("" as RangeId) : value}
-        onChange={(id) => onChange(id)}
-        options={main.map((id) => ({ id, label: RANGE_LABEL[id] }))}
-        extra={
-          <button type="button" role="tab" aria-selected={inMore} aria-haspopup="dialog" onClick={(e) => pop.toggle(e.currentTarget)}>
-            {moreLabel} <Chevron size={12} />
-          </button>
-        }
-      />
+      <button type="button" className="aw-dropdown aw-dropdown--bar" aria-label="Date range" aria-haspopup="dialog" aria-expanded={Boolean(pop.anchor)} onClick={(e) => pop.toggle(e.currentTarget)}>
+        {value === "custom" && custom ? `${shortKey(custom.from)} – ${shortKey(custom.to)}` : RANGE_LABEL[value]}
+        <Chevron className="aw-dropdown__chev" />
+      </button>
       {pop.anchor ? (
-        <Pop anchor={pop.anchor} onClose={pop.close} label="More date ranges" width={280}>
+        <Pop anchor={pop.anchor} onClose={pop.close} label="Date range" width={280}>
           <div className="aw-pop__list">
-            {more.map((id) => (
+            {ranges.map((id) => (
               <button
                 key={id}
                 type="button"
@@ -393,7 +385,7 @@ export type DimDef<D extends string, O extends FilterOp | TableOp = FilterOp> = 
  * "+ Add filter": pick a dimension or metric, a condition and the value. Lists (`choices`) show as a dropdown; the rest
  * is typed. The report bar filters what Google sends; each table filters its own rows the same way.
  */
-export function AddFilter<D extends string, O extends FilterOp | TableOp = FilterOp>({ dims, choices, onAdd }: { dims: DimDef<D, O>[]; choices: (d: D) => string[] | null; onAdd: (f: Filter<D, O>) => void }) {
+export function AddFilter<D extends string, O extends FilterOp | TableOp = FilterOp>({ dims, choices, onAdd, label = "Add filter" }: { label?: string; dims: DimDef<D, O>[]; choices: (d: D) => string[] | null; onAdd: (f: Filter<D, O>) => void }) {
   const pop = useAnchoredPop();
   const [dim, setDim] = useState<DimDef<D, O> | null>(null);
   const [op, setOp] = useState<O>("contains" as O);
@@ -418,10 +410,10 @@ export function AddFilter<D extends string, O extends FilterOp | TableOp = Filte
   return (
     <>
       <button type="button" className="aw-ctl" aria-haspopup="dialog" onClick={(e) => (pop.anchor ? close() : pop.toggle(e.currentTarget))}>
-        + Add filter
+        + {label}
       </button>
       {pop.anchor ? (
-        <Pop anchor={pop.anchor} onClose={close} label="Add filter" width={dim ? 300 : 260}>
+        <Pop anchor={pop.anchor} onClose={close} label={label} width={dim ? 300 : 260}>
           {!dim ? (
             <div className="aw-pop__list">
               {[
@@ -573,7 +565,7 @@ export function ReportTable<R extends { children?: R[] }>({ cols, rows, rowKey, 
           <span className="sr-only">{search}</span>
           <input className="aw-input" value={q} onChange={(e) => toPage0(setQ)(e.target.value)} placeholder={search} />
         </label>
-        <AddFilter<string, TableOp> dims={dims} choices={() => null} onAdd={(f) => toPage0(setFilters)([...filters, f])} />
+        <AddFilter<string, TableOp> label="Filter table" dims={dims} choices={() => null} onAdd={(f) => toPage0(setFilters)([...filters, f])} />
         <FilterChips<string, TableOp> filters={filters} dims={dims} onRemove={(i) => toPage0(setFilters)(filters.filter((_, k) => k !== i))} />
         <span className="aw-rep-tools__count aw-num">{q.trim() || filters.length ? `${kept.length.toLocaleString("en-US")} of ${rows.length.toLocaleString("en-US")} rows` : `${rows.length.toLocaleString("en-US")} ${rows.length === 1 ? "row" : "rows"}`}</span>
       </div>
@@ -696,9 +688,10 @@ export function HeadTools({ csvRef, file }: { csvRef: CsvRef; file: string }) {
   }
   return createPortal(
     <>
-      <button type="button" className="aw-ctl" aria-haspopup="menu" onClick={(e) => pop.toggle(e.currentTarget)}>
-        Export <Chevron size={12} />
-      </button>
+      <Button variant="secondary" size="sm" aria-haspopup="menu" aria-label="Export" onClick={(e) => pop.toggle(e.currentTarget)}>
+        <NavIcon name="download" />
+        <span className="max-sm:hidden">Export</span>
+      </Button>
       {pop.anchor ? (
         <Pop anchor={pop.anchor} onClose={pop.close} label="Export" width={240}>
           <div className="aw-pop__list">
@@ -708,7 +701,6 @@ export function HeadTools({ csvRef, file }: { csvRef: CsvRef; file: string }) {
           </div>
         </Pop>
       ) : null}
-      <span className="aw-live">Updates daily</span>
     </>,
     slot,
   );

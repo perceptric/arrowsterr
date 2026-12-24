@@ -11,6 +11,7 @@ import type { RunAuth } from "@/lib/runner";
 import { useStash } from "@/lib/stash";
 import { BrandLogo } from "../BrandLogo";
 import { Sheet, type Col } from "../Sheet";
+import { Dropdown } from "../Pickers";
 import { BusyButton, Button, CalendarIcon, Card, ErrorNote, favicon, RIVAL_COLOR, Thinking, YOU_COLOR } from "../ui";
 import { BAR_BUTTON, BAR_INPUT, Difficulty, downloadCsv, fmtNum, KeywordLink, post } from "./shared";
 import { errorText } from "@/lib/errors";
@@ -101,6 +102,14 @@ export function KeywordGap({
   const themLogo = result ? favicon(bare(result.them)) : "";
   const myLogo = me.logo || favicon(bare(site.domain));
   const labels = LABEL(themName);
+  // The brands AI names beside this one, then the ones Google shows for the same searches.
+  const known = [
+    ...aiRivals.map((r) => ({ id: bare(r.domain), label: r.name, icon: favicon(bare(r.domain)), sub: `In ${Math.round(r.visibility)}% of AI answers` })),
+    ...(rivals ?? [])
+      .filter((d) => !aiRivals.some((r) => bare(r.domain) === bare(d)))
+      .slice(0, 6)
+      .map((d) => ({ id: bare(d), label: nameOf(d), icon: favicon(bare(d)), sub: "On Google" })),
+  ];
 
   const cols: Col<GapRow>[] = [
     { id: "keyword", label: "Keyword", type: "text", value: (r) => r.keyword, cell: (r) => <KeywordLink keyword={r.keyword} />, width: 220 },
@@ -135,7 +144,7 @@ export function KeywordGap({
         list.map((r) => ({ site_id: site.id, keyword: r.keyword, secondary: [], stage: stageFromIntent(r.intent), theme: null, volume: r.volume, difficulty: r.kd, intent: r.intent, cpc: null, source: `keyword gap: ${themName}` })),
       );
       setPicked(new Set());
-      setNotice(n ? `${n} added to the Content Plan.` : "Already in the Content Plan.");
+      setNotice(n ? `${n} added to the Content plan.` : "Already in the Content plan.");
     } catch (e) {
       setNotice(errorText(e));
     }
@@ -144,7 +153,7 @@ export function KeywordGap({
   return (
     <div className="flex flex-col gap-5">
       <form
-        className="aw-frame flex flex-wrap items-center gap-3 p-3"
+        className="flex flex-wrap items-center gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           run(query);
@@ -158,31 +167,16 @@ export function KeywordGap({
         <button type="submit" className={BAR_BUTTON} disabled={!canEdit || busy || !query.trim()}>
           Compare
         </button>
-        {aiRivals.length ? (
-          <div className="flex w-full flex-wrap items-center gap-2 px-1">
-            <span className="aw-label w-24 shrink-0">In AI answers</span>
-            {aiRivals.map((r) => (
-              <button key={r.name} type="button" className={`aw-chip ${bare(result?.them) === bare(r.domain) ? "aw-chip--brand" : ""}`} onClick={() => run(r.domain!)} disabled={!canEdit || busy}>
-                <BrandLogo src={favicon(bare(r.domain))} name={r.name} size={14} />
-                {r.name}
-                <span className="text-muted">{Math.round(r.visibility)}%</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {rivals?.length ? (
-          <div className="flex w-full flex-wrap items-center gap-2 px-1">
-            <span className="aw-label w-24 shrink-0">On Google</span>
-            {rivals
-              .filter((d) => !aiRivals.some((r) => bare(r.domain) === bare(d)))
-              .slice(0, 6)
-              .map((d) => (
-                <button key={d} type="button" title={d} className={`aw-chip ${bare(result?.them) === bare(d) ? "aw-chip--brand" : ""}`} onClick={() => run(d)} disabled={!canEdit || busy}>
-                  <BrandLogo src={favicon(bare(d))} name={nameOf(d)} size={14} />
-                  {nameOf(d)}
-                </button>
-              ))}
-          </div>
+        {known.length ? (
+          <Dropdown
+            label="Competitors you know"
+            className="aw-dropdown--bar"
+            placeholder="Pick a competitor"
+            disabled={!canEdit || busy}
+            value={known.find((k) => k.id === bare(result?.them))?.id ?? ""}
+            options={known}
+            onChange={(d) => run(d)}
+          />
         ) : null}
       </form>
 
@@ -191,7 +185,7 @@ export function KeywordGap({
       {busy ? <Thinking text={`Comparing ${me.name} with ${nameOf(query)}...`} /> : null}
 
       {!busy && !gap && !error ? (
-        <EmptyScreen figure="sieve" title="Keyword gap" fill={false}>
+        <EmptyScreen figure="sieve" title="Competitor keywords" fill={false}>
           Type a competitor&apos;s domain, or pick one above, to compare keywords with yours.
         </EmptyScreen>
       ) : null}
@@ -228,7 +222,7 @@ export function KeywordGap({
                 <span className="text-ui font-medium text-ink">{picked.size} selected</span>
                 <BusyButton className="aw-btn aw-btn--primary aw-btn--sm" onClick={bank} done={null}>
                   <CalendarIcon />
-                  Add to Content Plan
+                  Add to Content plan
                 </BusyButton>
               </div>
             ) : null}

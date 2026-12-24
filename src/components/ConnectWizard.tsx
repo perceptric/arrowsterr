@@ -158,7 +158,7 @@ export function ConnectWizard({
         const r = await call<{ connections: CmsConnection[] }>(auth, { action: "list", brandId });
         setList(r.connections);
         const c = [...r.connections].reverse().find((x) => x.kind === kind);
-        if (!c) return setError(`${SIGN_IN[kind].name} connected, but the site didn't show up. Reload and check Settings.`);
+        if (!c) return setError(`${SIGN_IN[kind].name} connected, but the site didn't show up. Reload, then look in Content plan → Publishing sites.`);
         setDone({ c, check: String(e.data.check ?? "Connected") });
         track("cms_connected", { kind, one_click: true });
         onConnected(c);
@@ -284,8 +284,8 @@ export function ConnectWizard({
         sub="Approve Arrowsterr in WordPress. It takes one click, and you can remove it any time under Users, then Profile in WordPress."
         footer={
           <>
-            <Button type="submit" form={FORM} variant="primary" disabled={busy || waiting || !(form.siteUrl ?? "").trim()}>
-              {busy ? "Connecting..." : waiting ? "Waiting for WordPress..." : "Connect with WordPress"}
+            <Button type="submit" form={FORM} variant="primary" disabled={busy || !(form.siteUrl ?? "").trim()}>
+              {busy ? "Connecting..." : waiting ? "Open WordPress again" : "Connect with WordPress"}
             </Button>
             <Button variant="ghost" onClick={() => setManual(true)}>
               Use an application password
@@ -316,8 +316,8 @@ export function ConnectWizard({
         sub={at.blurb}
         footer={
           <>
-            <Button variant="primary" disabled={signing === spec.id} onClick={() => void signIn(spec.id as SignIn)}>
-              {signing === spec.id ? `Waiting for ${at.name}...` : at.action}
+            <Button variant="primary" onClick={() => void signIn(spec.id as SignIn)}>
+              {signing === spec.id ? `Open ${at.name} again` : at.action}
             </Button>
             <Button variant="ghost" onClick={() => setManual(true)}>
               {at.manual}

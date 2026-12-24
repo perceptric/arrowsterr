@@ -15,7 +15,7 @@ import type { DayDrafts } from "./useDayDrafts";
 import type { PlanData } from "./usePlanData";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const MODES: { id: CalendarMode; label: string }[] = [
+const MODES: [{ id: CalendarMode; label: string }, { id: CalendarMode; label: string }] = [
   { id: "month", label: "Month" },
   { id: "week", label: "Week" },
 ];
@@ -23,6 +23,8 @@ const PACES = [1, 2, 3].map((n) => ({ id: n, label: `${n} a week` }));
 /** How many pieces a day of the month shows before "2 more". */
 const DAY_PIECES = 3;
 const ADD_WIDTH = 240;
+/** How much of the day before today stays in sight on a phone, in pixels. */
+const TODAY_ROOM = 24;
 /** How many pieces with no date show before "Show more". */
 const NO_DATE_PAGE = 30;
 
@@ -69,6 +71,7 @@ export function PlanCalendar({
   const { mode } = place;
   const cursor = place.day || today;
   const days = gridDays(cursor, mode);
+  const cells = dayCells(days, pieces, cursor, today);
   const go = (next: Partial<Place>) => setPlace((p) => ({ ...p, ...next }));
   const turn = (by: 1 | -1) => {
     const day = turnPage(cursor, mode, by, today);
@@ -130,6 +133,13 @@ export function PlanCalendar({
   useEffect(() => {
     openDay.current = anchor ? addDay : "";
   });
+  // Opens at today, which on a phone can be off to the right.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = scroller.current;
+    const day = box?.querySelector("[aria-current=date]");
+    if (box) box.scrollLeft = day ? box.scrollLeft + day.getBoundingClientRect().left - box.getBoundingClientRect().left - TODAY_ROOM : 0;
+  }, [mode, cursor]);
   const addPieces = async (day: string) => {
     const done = await drafts.add(day, (text) => onAdd(text, day));
     if (done && openDay.current === day) closeAdd();
@@ -150,18 +160,23 @@ export function PlanCalendar({
           </IconButton>
           <Seg label="Range" value={mode} options={MODES} onChange={(next) => go({ mode: next })} />
         </header>
-        {/* On a phone the days scroll inside this box, never the page. */}
-        <div className="overflow-x-auto">
-          <div className="grid min-w-[840px] grid-cols-7">
+        {/* On a phone the days are a list: in a month, only today and the days with a piece. A tablet scrolls them in this box. */}
+        <div ref={scroller} className="overflow-x-auto">
+          <div className={`aw-cal ${mode === "week" ? "aw-cal--week" : ""}`}>
             {WEEKDAYS.map((d) => (
-              <span key={d} aria-hidden="true" className="border-b border-rule p-[7px] text-note text-muted">
+              <span key={d} aria-hidden="true" className="border-b border-rule p-[7px] text-note text-muted max-md:hidden">
                 {d}
               </span>
             ))}
-            {dayCells(days, pieces, cursor, today).map((c) => {
+            {cells.map((c) => {
               const shown = mode === "week" ? c.pieces : c.pieces.slice(0, DAY_PIECES);
               const more = c.pieces.length - shown.length;
-              const number = c.day.endsWith("-01") ? shortDate(c.day, c.day) : String(Number(c.day.slice(-2)));
+              const number = (
+                <>
+                  <span className="max-md:hidden">{c.day.endsWith("-01") ? shortDate(c.day, c.day) : String(Number(c.day.slice(-2)))}</span>
+                  <span className="md:hidden">{written(c.day, { weekday: "short", month: "short", day: "numeric" })}</span>
+                </>
+              );
               const numberClass = `aw-cal-day__n ${c.today ? "is-today" : ""}`;
               return (
                 <div
@@ -169,7 +184,7 @@ export function PlanCalendar({
                   role="group"
                   aria-label={written(c.day, { weekday: "long", month: "long", day: "numeric" })}
                   aria-current={c.today ? "date" : undefined}
-                  className={`aw-cal-day ${mode === "week" ? "aw-cal-day--week" : ""} ${c.out ? "is-out" : ""} ${canEdit ? "can-add" : ""} ${over === c.day ? "is-over" : ""}`}
+                  className={`aw-cal-day ${mode === "week" ? "aw-cal-day--week" : ""} ${c.out ? "is-out" : ""} ${c.pieces.length || c.today ? "" : "is-empty"} ${canEdit ? "can-add" : ""} ${over === c.day ? "is-over" : ""}`}
                   {...target(c.day)}
                 >
                   {canEdit ? (
@@ -180,7 +195,7 @@ export function PlanCalendar({
                     <span className={numberClass}>{number}</span>
                   )}
                   {shown.map((p) => (
-                    <Dated key={p.id} piece={p} source={source(p)} onOpen={() => onOpen(p.id)} />
+                    <Dated key={p.id} piece={p} title={data.titleOf(p)} source={source(p)} onOpen={() => onOpen(p.id)} />
                   ))}
                   {more ? (
                     <Button variant="ghost" size="sm" className="relative self-start px-1.5" aria-label={`${more} more on ${monthDay(c.day)}`} onClick={() => openWeek(c.day)}>
@@ -191,6 +206,7 @@ export function PlanCalendar({
               );
             })}
           </div>
+          {mode === "month" && !cells.some((c) => c.pieces.length || c.today) ? <p className="px-3 py-6 text-center text-ui text-muted md:hidden">{filtered ? "No matches this month." : "Nothing planned this month."}</p> : null}
         </div>
       </section>
       <NoDate data={data} pieces={pieces} canEdit={canEdit} filtered={filtered} pace={place.pace} onPace={(pace) => go({ pace })} over={over === ""} target={target("")} source={source} onOpen={onOpen} />
@@ -234,23 +250,23 @@ function DragCard({ piece: p, source, className, children }: { piece: PlanPiece;
   );
 }
 
-function Title({ piece: p, onOpen, hint = p.keyword, className = "" }: { piece: PlanPiece; onOpen: () => void; hint?: string; className?: string }) {
+function Title({ title, onOpen, hint = title, className = "" }: { title: string; onOpen: () => void; hint?: string; className?: string }) {
   return (
     // The second click of a double click can land here once cards have moved. It opens nothing.
     <button type="button" className={`aw-plan-card__title ${className}`} title={hint} onClick={(e) => e.detail <= 1 && onOpen()}>
-      {p.keyword}
+      {title}
     </button>
   );
 }
 
 /** A piece on its day. */
-function Dated({ piece: p, source, onOpen }: { piece: PlanPiece; source: Source; onOpen: () => void }) {
+function Dated({ piece: p, title, source, onOpen }: { piece: PlanPiece; title: string; source: Source; onOpen: () => void }) {
   const word = p.needs === null ? p.shown : "needs_attention";
   return (
     <DragCard piece={p} source={source} className="">
       <div className="flex gap-1 px-1.5 pt-[5px] pb-1.5">
         <StatusMark word={word} />
-        <Title piece={p} onOpen={onOpen} hint={`${p.keyword}\n${p.needs ?? wordOf(word)}`} className="line-clamp-4 text-note leading-4" />
+        <Title title={title} onOpen={onOpen} hint={`${title}\n${p.needs ?? wordOf(word)}`} className="line-clamp-4 text-note leading-4" />
       </div>
     </DragCard>
   );
@@ -304,7 +320,7 @@ function NoDate({
       {undated.slice(0, limit).map((p) => (
         <DragCard key={p.id} piece={p} source={source(p)} className="aw-plan-card--row">
           <div className="aw-plan-card__body">
-            <Title piece={p} onOpen={() => onOpen(p.id)} />
+            <Title title={data.titleOf(p)} onOpen={() => onOpen(p.id)} />
             <span className="aw-plan-card__foot">
               <Volume value={p.volume} />
               {p.shown === "planned" && p.needs === null ? null : <StatusPill piece={p} />}

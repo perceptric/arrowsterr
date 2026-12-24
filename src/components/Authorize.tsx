@@ -147,8 +147,8 @@ export function Authorize({ config }: { config: SupaConfig }) {
         <span className="font-medium text-ink">It will be able to:</span>
         <ul className="aw-list aw-list--tight aw-list--dots">
           <li>Read your AI visibility, competitors, prompts and cited sources</li>
-          <li>Read your Content Plan and Topic Bank, and run keyword research with your plan&apos;s tasks</li>
-          <li>Add prompts and Content Plan pieces when you ask it to</li>
+          <li>Read your Content plan and Topic Bank, and run keyword research with your plan&apos;s tasks</li>
+          <li>Add prompts and Content plan pieces when you ask it to</li>
         </ul>
       </div>
       {spaces === null ? (

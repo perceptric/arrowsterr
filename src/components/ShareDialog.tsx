@@ -10,9 +10,13 @@ import { errorText } from "@/lib/errors";
 import { Button, buttonClass, ErrorNote, Field, Input } from "./ui";
 import { Wizard } from "./Wizard";
 import { BrowserPicture } from "./WizardPictures";
+import { goTo } from "./zippie/Cards";
 
 // Share on Prompts and Competitors (docs/reports.md, section 32.7): the setup page opens at once, the page is frozen
 // into a link, and the link is copied as soon as it is ready.
+
+/** Every link shared before, to change or turn off. */
+const ALL_LINKS = "/settings/imports-exports?show=links";
 
 type State = { busy: boolean; url: string; copied: boolean; error: string; link: LinkLock | null } | null;
 
@@ -115,6 +119,16 @@ export function ShareButton({
               <Input id="aw-share-link" readOnly value={state.busy ? "Creating link…" : state.url} onFocus={(e) => e.target.select()} />
             </Field>
           )}
+          <button
+            type="button"
+            className="aw-text-link self-start"
+            onClick={() => {
+              setState(null);
+              goTo(ALL_LINKS);
+            }}
+          >
+            All shared links
+          </button>
           {state.link ? <LinkSettings auth={auth} link={state.link} secure={secure} onSaved={(link) => setState((s) => s && { ...s, link })} /> : null}
         </Wizard>
       ) : null}
