@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chatDays, chatLine, isAutopilot, kindOf, pieceState, piecesByThread, shortTitle, splitChats, STATE_LABEL } from "../src/lib/writingChats.ts";
+import { chatDays, chatLine, isAutopilot, pieceState, piecesByThread, shortTitle, splitChats, STATE_LABEL } from "../src/lib/writingChats.ts";
 
 test("a piece shows the furthest step it reached", () => {
   assert.equal(pieceState({ item: "published", brief: "approved", draft: "ready" }), "published");
@@ -57,12 +57,6 @@ test("writing chats are the folder's, the Writer's, Autopilot's and any that wor
   assert.deepEqual(other.map((t) => t.id), ["c"]);
   assert.equal(isAutopilot({ kind: "autopilot", title: "Renamed" }), true);
   assert.equal(isAutopilot({ kind: "writer", title: "Autopilot · Nov 25" }), false, "a kind wins over the title");
-});
-
-test("a chat started on the Writer page is a writer chat; others have no kind", () => {
-  assert.equal(kindOf({ page: "Writer" }), "writer");
-  assert.equal(kindOf({ page: "Zippie" }), null);
-  assert.equal(kindOf(null), null);
 });
 
 test("the sidebar line is the first piece's status and how many more", () => {

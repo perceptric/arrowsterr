@@ -1,4 +1,4 @@
-// What the Content plan's Board, List and Calendar show (docs/content-plan-rebuild.md, section 2): columns, groups,
+// What the Content plan's Calendar, List and Drafts show (docs/content-plan-rebuild.md, section 2): groups,
 // sorting, calendar days and auto dates. Pure.
 
 import { addDays, byRank, daysBetween, localIsoDay, shortDate, type PlanItem } from "./contentPlan.ts";
@@ -6,19 +6,10 @@ import { attention, NEEDS_ATTENTION, nextAction, PIECE_STATUSES, pieceStatus, ty
 import { slots } from "./research.ts";
 import type { WriteState } from "./writeFlow.ts";
 
-/** The most H2s an outline can hold: MAX_H2S in writerBrief.ts, which is too big to load in the browser for a number. */
-export const OUTLINE_PARTS = 30;
-/** How far a draft is: the sections it will have, and how many are written. */
-export type DraftParts = { total: number; done: number };
-
-/** A piece with everything a card or a row draws: its shown status, why it needs attention, its next step and, while
- *  Zippie writes it, how far the draft is. */
-export type PlanPiece = PlanItem & { shown: PieceStatus; needs: string | null; next: PieceAction | null; write: WriteState; image: string | null; parts: DraftParts | null };
+/** A piece with everything a card or a row draws: its shown status, why it needs attention and its next step. */
+export type PlanPiece = PlanItem & { shown: PieceStatus; needs: string | null; next: PieceAction | null; write: WriteState };
 
 export type ListSort = "rank" | "volume" | "due";
-
-/** How many cards a board column shows before "Show more". */
-export const BOARD_PAGE = 30;
 
 const NO_CLUSTER_GROUP = { id: "", name: "No cluster" };
 const WEEK_DAYS = 7;
@@ -38,14 +29,12 @@ const MEDIUM_KD = 30;
 const HARD_KD = 50;
 const VERY_HARD_KD = 70;
 
-export const asPiece = (i: PlanItem, w: WriteState, image: string | null, parts: DraftParts | null = null): PlanPiece => ({
+export const asPiece = (i: PlanItem, w: WriteState): PlanPiece => ({
   ...i,
   shown: pieceStatus(i, w),
   needs: attention(i, w),
   next: nextAction(i, w),
   write: w,
-  image,
-  parts,
 });
 
 /** The plan after a poll. A piece being saved, or saved after the poll read it, keeps the copy on screen. */
@@ -85,29 +74,16 @@ export function dayLabel(day: string, today: string): string {
   return shortDate(day, near ? day : today);
 }
 
-export function matches(p: PlanPiece, f: { q: string; cluster: string }, clusterName: (id: string | null) => string): boolean {
-  if (f.cluster && p.cluster_id !== f.cluster) return false;
-  const q = f.q.trim().toLowerCase();
+export function matches(p: PlanPiece, search: string, clusterName: (id: string | null) => string): boolean {
+  const q = search.trim().toLowerCase();
   if (!q) return true;
   return [p.keyword, clusterName(p.cluster_id ?? null), ...p.secondary].some((s) => s.toLowerCase().includes(q));
 }
 
-const publishedTime = (p: PlanPiece) => (p.published_at ? Date.parse(p.published_at) : null);
-
-/** Newest first; a published piece with no date goes after the dated ones, in board order. */
-function byPublished(a: PlanPiece, b: PlanPiece) {
-  const [x, y] = [publishedTime(a), publishedTime(b)];
-  if (x === y) return byRank(a, b);
-  if (x === null) return 1;
-  if (y === null) return -1;
-  return y - x;
-}
-
-export function boardColumns(pieces: PlanPiece[]): { status: PieceStatus; pieces: PlanPiece[] }[] {
-  return PIECE_STATUSES.map(({ id }) => ({ status: id, pieces: pieces.filter((p) => p.shown === id).sort(id === "published" ? byPublished : byRank) }));
-}
-
 const byVolume = (a: PlanPiece, b: PlanPiece) => (b.volume ?? NO_VOLUME) - (a.volume ?? NO_VOLUME);
+
+/** Whether a piece is in Drafts: work on it has begun, even if it's only an outline, and it isn't live yet. */
+export const inDrafts = (p: PlanPiece) => p.shown !== "published" && (p.shown !== "planned" || p.write.kind !== "outline");
 
 /** The day a piece shows: the person's own day when it went live, or else when it's due. */
 export const shownDay = (p: PlanPiece) => (p.shown === "published" && p.published_at ? localIsoDay(new Date(p.published_at)) : p.due_date);
@@ -274,4 +250,15 @@ export function volumePeers(p: PlanPiece, pieces: PlanPiece[]): PlanPiece[] {
   if (p.volume === null) return [];
   const others = pieces.filter((x) => x.id !== p.id && x.volume !== null && p.cluster_id && x.cluster_id === p.cluster_id).sort(byVolume);
   return [p, ...others.slice(0, PEERS - 1)].sort(byVolume);
+}
+
+/** How many tints a cluster can have. */
+const TONES = 5;
+
+/** A cluster's tint, from its id so a new order never repaints it. 0 is no cluster. */
+export function clusterTone(clusterId: string | null): 0 | 1 | 2 | 3 | 4 | 5 {
+  if (!clusterId) return 0;
+  let h = 0;
+  for (let i = 0; i < clusterId.length; i++) h = (h * 31 + clusterId.charCodeAt(i)) >>> 0;
+  return ((h % TONES) + 1) as 1 | 2 | 3 | 4 | 5;
 }

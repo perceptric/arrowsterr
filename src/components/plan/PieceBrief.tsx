@@ -5,8 +5,6 @@
 
 import { webAddress } from "@/lib/pieceDetails";
 import { difficultyWord, volumePeers, type PlanPiece } from "@/lib/planView";
-import { Cover } from "./Cover";
-import { coverItem } from "./parts";
 
 /** The tallest bar, in pixels, and the shortest, so a small number can still be seen. */
 const BAR_MAX = 80;
@@ -60,10 +58,10 @@ function Difficulty({ value }: { value: number | null }) {
   );
 }
 
-function PageToUpdate({ piece, address }: { piece: PlanPiece; address: string }) {
+function PageToUpdate({ address }: { address: string }) {
   const link = webAddress(address);
   return (
-    <section className="aw-frame flex items-center overflow-hidden">
+    <section className="aw-frame flex items-center">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-4 py-3">
         <h2 className="font-medium text-ink">Page to update</h2>
         {link ? (
@@ -74,7 +72,6 @@ function PageToUpdate({ piece, address }: { piece: PlanPiece; address: string })
           <span className="truncate text-note text-muted">{address}</span>
         )}
       </div>
-      <Cover item={coverItem(piece)} image={piece.image} size="mark" />
     </section>
   );
 }
@@ -86,7 +83,7 @@ export function PieceBrief({ piece, pieces }: { piece: PlanPiece; pieces: PlanPi
         <Searches piece={piece} pieces={pieces} />
         <Difficulty value={piece.difficulty} />
       </div>
-      {piece.current_url ? <PageToUpdate piece={piece} address={piece.current_url} /> : null}
+      {piece.current_url ? <PageToUpdate address={piece.current_url} /> : null}
     </>
   );
 }

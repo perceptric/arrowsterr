@@ -1,11 +1,11 @@
 // Writing chats: Zippie's "Content writing" folder and the Calendar pieces each chat worked on (supabase/103_writing_chats.sql).
-// Chats started on the Writer page and Autopilot's daily chats go into the folder; each writer tool records the piece it
+// Chats once started on the Writer page and Autopilot's daily chats go into the folder; each writer tool records the piece it
 // touched on the chat (writingChatsServer.ts). This file is the pure part, shared by the server and the screens.
 
 /** Where a piece stands, from its Calendar row, its outline (writer_briefs) and its draft (writer_drafts). */
 export type PieceState = "published" | "draft_ready" | "writing" | "outline_ready" | "failed" | "not_started";
 export type WritingPiece = { item_id: string; keyword: string; state: PieceState };
-/** Where a chat came from: the Writer page, Autopilot, or anywhere else (null). */
+/** Where a chat came from: the Writer page (gone now), Autopilot, or anywhere else (null). */
 export type ChatKind = "writer" | "autopilot" | null;
 
 export const PROJECT_NAME = "Content writing";
@@ -71,11 +71,6 @@ export function piecesByThread(links: Link[], items: ItemRow[], briefs: StatusRo
 /** Autopilot's chats, by their kind, or by their title for chats saved before kind existed. */
 export function isAutopilot(t: { kind?: string | null; title: string }): boolean {
   return t.kind === "autopilot" || (!t.kind && /^Autopilot · /.test(t.title));
-}
-
-/** The kind a new chat gets from the page it starts on. */
-export function kindOf(where: { page?: string | null } | null | undefined): ChatKind {
-  return where?.page === "Writer" ? "writer" : null;
 }
 
 /** A writing chat sits in the Content writing folder, came from the Writer or Autopilot, or worked on a piece. */

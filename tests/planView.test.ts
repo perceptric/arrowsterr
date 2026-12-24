@@ -5,7 +5,8 @@ import type { CalendarItem } from "../src/lib/db.ts";
 import {
   asPiece,
   autoDates,
-  boardColumns,
+  clusterTone,
+  inDrafts,
   bulkWrite,
   clusterShare,
   dayCells,
@@ -48,7 +49,7 @@ const base = {
 } as const;
 const IDLE: WriteState = { kind: "outline" };
 const piece = (keyword: string, extra: Partial<PlanItem> = {}, write: WriteState = IDLE): PlanPiece =>
-  asPiece(asPlanItem({ ...base, id: keyword, keyword, ...extra } as CalendarItem & Partial<PlanItem>), write, null);
+  asPiece(asPlanItem({ ...base, id: keyword, keyword, ...extra } as CalendarItem & Partial<PlanItem>), write);
 const words = (ps: PlanPiece[]) => ps.map((p) => p.keyword);
 
 test("empty volume and dates sort last, and are never 0", () => {
@@ -75,22 +76,19 @@ test("sorting by due puts the earliest first and no date last; rank follows the 
   assert.deepEqual(words(listGroups(ps, [], "rank")[0].pieces), ["none", "later", "soon"]);
 });
 
-test("the board always has four columns in order", () => {
-  assert.deepEqual(boardColumns([]).map((c) => c.status), ["planned", "writing", "ready", "published"]);
+test("Drafts holds what has been started and isn't live", () => {
+  assert.equal(inDrafts(piece("idea")), false);
+  assert.equal(inDrafts(piece("outlined", {}, { kind: "review", briefId: "b" })), true);
+  assert.equal(inDrafts(piece("being written", {}, { kind: "busy", label: "Writing" })), true);
+  assert.equal(inDrafts(piece("a teammate's", { status: "writing", assignee_id: "u" })), true);
+  assert.equal(inDrafts(piece("done", {}, { kind: "publish", docId: "d", draftId: null, briefId: null })), true);
+  assert.equal(inDrafts(piece("live", { status: "published" }, { kind: "view", url: "https://a.com", docId: "d" })), false);
 });
 
-test("columns are in rank order, and Published is newest first with undated ones last", () => {
-  const live = (keyword: string, published_at: string | null, rank: string) => piece(keyword, { status: "published", published_at, rank });
-  const cols = boardColumns([
-    piece("second", { rank: "a2" }),
-    piece("first", { rank: "a1" }),
-    live("undated-b", null, "a4"),
-    live("old", "2026-11-01T10:00:00+00:00", "a0"),
-    live("undated-a", null, "a3"),
-    live("new", "2026-12-01T10:00:00.5+00:00", "a9"),
-  ]);
-  assert.deepEqual(words(cols[0].pieces), ["first", "second"]);
-  assert.deepEqual(words(cols[3].pieces), ["new", "old", "undated-a", "undated-b"]);
+test("a cluster's tone comes from its id, never its order", () => {
+  assert.equal(clusterTone(null), 0);
+  assert.equal(clusterTone("3f2504e0-4f89-41d3-9a0c-0305e82c3301"), 2);
+  assert.equal(clusterTone("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), 3);
 });
 
 test("a piece's shown status, attention and next step come from the piece rules", () => {
@@ -108,10 +106,8 @@ test("the stored action stays, and the next step is next", () => {
 test("search looks at the keyword, the cluster name and the other keywords, without case", () => {
   const p = piece("CRM tools", { cluster_id: "c1", secondary: ["Sales Software"] });
   const name = (id: string | null) => (id === "c1" ? "Reviews" : "");
-  const hit = (q: string, cluster = "") => matches(p, { q, cluster }, name);
+  const hit = (q: string) => matches(p, q, name);
   assert.deepEqual([hit(""), hit("  crm "), hit("REVIEW"), hit("sales soft"), hit("invoices")], [true, true, true, true, false]);
-  assert.deepEqual([hit("crm", "c1"), hit("crm", "c2"), hit("", "c1")], [true, false, true]);
-  assert.equal(matches(piece("x"), { q: "", cluster: "" }, name), true);
 });
 
 test("a cluster's share is its published pieces of all of them", () => {
@@ -211,7 +207,7 @@ test("volume and difficulty change at their limits", () => {
 
 test("rows read without the new columns get safe values", () => {
   const p = piece("old");
-  assert.deepEqual([p.cover, p.published_at, p.extra], [null, null, {}]);
+  assert.deepEqual([p.published_at, p.extra], [null, {}]);
 });
 
 test("a second sort turns volume and due around, and pieces without either stay last", () => {

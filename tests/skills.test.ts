@@ -1,4 +1,4 @@
-// Zippie's system skills (docs/zippie-skills-plan.md, section 3): 53 skills in 7 groups, each a valid SKILL.md that names
+// Zippie's system skills (docs/zippie-skills-plan.md, section 3): 54 skills in 7 groups, each a valid SKILL.md that names
 // only tools Zippie has, says when to use it, and passes the same checks a person's own skill must pass to save.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,11 +6,11 @@ import { chatSkill, filesProblems, MAIN, matchSkills, parseSkill, skillCatalog, 
 import { AGENT_TOOLS, GROUPS, SKILL_TOOLS, SYSTEM_SKILLS } from "../src/lib/skills/system.ts";
 import { readFileSync } from "node:fs";
 
-test("53 system skills in 7 groups, with unique slugs", () => {
-  assert.equal(SYSTEM_SKILLS.length, 53);
-  assert.equal(new Set(SYSTEM_SKILLS.map((s) => s.slug)).size, 53);
+test("54 system skills in 7 groups, with unique slugs", () => {
+  assert.equal(SYSTEM_SKILLS.length, 54);
+  assert.equal(new Set(SYSTEM_SKILLS.map((s) => s.slug)).size, 54);
   const count = (g: string) => SYSTEM_SKILLS.filter((s) => s.group === g).length;
-  assert.deepEqual(Object.fromEntries(GROUPS.map((g) => [g.key, count(g.key)])), { tech: 12, links: 6, page: 7, ai: 5, research: 4, writing: 17, helpers: 2 });
+  assert.deepEqual(Object.fromEntries(GROUPS.map((g) => [g.key, count(g.key)])), { tech: 12, links: 6, page: 8, ai: 5, research: 4, writing: 17, helpers: 2 });
 });
 
 test("every system skill is a valid SKILL.md that says when to use it", () => {

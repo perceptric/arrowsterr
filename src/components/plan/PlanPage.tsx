@@ -1,17 +1,15 @@
 "use client";
 
 // The Content plan (docs/content-plan-rebuild.md): everything a brand plans, writes and publishes, on one page. The
-// title, search and Add piece sit on top, then the screens and the clusters, each a ring that fills as its pieces go live.
+// title, search and Add piece sit on top, then the three views: Calendar, List and Drafts.
 // A cluster's or a piece's page takes the plan's place, with its id in the address.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CONTENT_SLUGS, OPEN_TASK_EVENT, planViewKey, type PlanScreen } from "@/lib/contentRoutes";
 import { localIsoDay } from "@/lib/contentPlan";
-import { clusterTone } from "@/lib/covers";
 import type { Site } from "@/lib/db";
 import { whoAmI } from "@/lib/docCollab";
-import type { PlanCluster } from "@/lib/planClusters";
-import { clusterShare, dayLabel, listGroups, matches, planCsv, type PlanPiece } from "@/lib/planView";
+import { dayLabel, inDrafts, listGroups, matches, planCsv, type PlanPiece } from "@/lib/planView";
 import { planClosed, setUrl, urlParams } from "@/lib/researchUrl";
 import type { RunAuth } from "@/lib/runner";
 import { useStash } from "@/lib/stash";
@@ -19,7 +17,7 @@ import type { Refresh } from "@/lib/planBuild";
 import { currentSupabase } from "@/lib/supa";
 import type { View } from "@/lib/view";
 import { EmptyNote, EmptyScreen } from "../Figure";
-import { Dropdown, Pop, useAnchoredPop } from "../Pickers";
+import { Pop, useAnchoredPop } from "../Pickers";
 import { downloadCsv, type WriterAccess } from "../research/shared";
 import { Button, ErrorNote, IconButton, Seg, Thinking } from "../ui";
 import { AddPanel } from "../writer/AddContent";
@@ -30,9 +28,8 @@ import { usePlanBuild, type PlanBuild } from "./BuildPlan";
 import { briefKey, ClusterPage } from "./ClusterPage";
 import { UnsavedText } from "./KeptBox";
 import { LinkedPiece } from "./LinkedPiece";
-import { PlanIcon, Ring, type PlanIconName } from "./parts";
+import { PlanIcon, type PlanIconName } from "./parts";
 import { PiecePage } from "./PiecePage";
-import { PlanBoard } from "./PlanBoard";
 import { PlanCalendar } from "./PlanCalendar";
 import { PlanList } from "./PlanList";
 import { useDayDrafts } from "./useDayDrafts";
@@ -40,25 +37,18 @@ import { openPiece, PIECE_PARAM, PlanNotReady, usePlanData } from "./usePlanData
 
 /** The screens, in order. */
 const SCREENS: { id: PlanScreen; label: string; icon: PlanIconName }[] = [
-  { id: "board", label: "Board", icon: "board" },
-  { id: "list", label: "List", icon: "list" },
   { id: "calendar", label: "Calendar", icon: "calendar" },
+  { id: "list", label: "List", icon: "list" },
+  { id: "drafts", label: "Drafts", icon: "drafts" },
 ];
-/** The old pages save their own tabs under the same key. These two have a new name, and one with no screen here opens the Board. */
-const RENAMED = new Map<string, PlanScreen>([
-  ["table", "list"],
-  ["timeline", "calendar"],
-]);
-const screenOf = (saved: string): PlanScreen => SCREENS.find((s) => s.id === (RENAMED.get(saved) ?? saved))?.id ?? "board";
+/** The old pages save their own tabs under the same key. A table is the List now, and one with no screen here opens the Calendar. */
+const screenOf = (saved: string): PlanScreen => SCREENS.find((s) => s.id === (saved === "table" ? "list" : saved))?.id ?? "calendar";
 
 /** The address part, and the mark on its history entry, for an open cluster: /content-plan?cluster=<id>. */
 const CLUSTER_PARAM = "cluster";
 
-/** The Board's add box, among the words typed for the Calendar's days. */
-const BOARD = "board";
-
-/** How many clusters show as rings before the rest go in a menu. */
-const RINGS = 6;
+/** Add piece's own box, among the words typed for the Calendar's days. The name is the one its kept words have. */
+const ADD_BOX = "board";
 
 type Props = {
   view: View;
@@ -170,8 +160,8 @@ type PlanProps = { sb: ReturnType<typeof currentSupabase>; auth: RunAuth; site: 
 function Plan({ sb, auth, site, view, canEdit, refresh, writer }: PlanProps) {
   const brandId = view.brand.id;
   const data = usePlanData({ sb, auth, site, brandId, canEdit, writer });
-  const [lastScreen, setScreen] = useStash<string>(planViewKey(brandId), "board");
-  const [filter, setFilter] = useStash(`plan:${brandId}:find`, { q: "", cluster: "" });
+  const [lastScreen, setScreen] = useStash<string>(planViewKey(brandId), "calendar");
+  const [filter, setFilter] = useStash(`plan:${brandId}:find`, { q: "" });
   const [adding, setAdding] = useState(false);
   const [uploading, setUploading] = useState(false);
   const drafts = useDayDrafts(brandId);
@@ -187,11 +177,9 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer }: PlanProps) {
 
   if (adding && !editable) setAdding(false);
   const screen = screenOf(lastScreen);
-  const used = data.clusters.filter((c) => clusterShare(data.pieces!, c.id).all > 0);
-  // A cluster that has gone since the last visit filters nothing.
-  const cluster = used.some((c) => c.id === filter.cluster) ? filter.cluster : "";
   const nameOf = (id: string | null) => data.clusters.find((c) => c.id === id)?.name ?? "";
-  const shown = data.pieces.filter((p) => matches(p, { q: filter.q, cluster }, nameOf));
+  const found = data.pieces.filter((p) => matches(p, filter.q, nameOf));
+  const shown = screen === "drafts" ? found.filter(inDrafts) : found;
   const empty = !data.pieces.length && !adding;
 
   const clusterPage = data.clusters.find((c) => c.id === openCluster.id);
@@ -221,8 +209,7 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer }: PlanProps) {
 
   const startAdding = () => {
     // A search would hide the new piece.
-    setFilter({ q: "", cluster });
-    setScreen("board");
+    setFilter({ q: "" });
     setAdding(true);
   };
   const pickScreen = (next: PlanScreen) => {
@@ -236,22 +223,26 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer }: PlanProps) {
     downloadCsv(`editorial-calendar-${site.domain}.csv`, head, rows);
   };
   const cancelAdding = () => {
-    drafts.type(BOARD, "");
+    drafts.type(ADD_BOX, "");
     setAdding(false);
   };
-  const addToBoard = async () => {
-    if (await drafts.add(BOARD, (text) => data.add(text, { cluster_id: cluster || null }))) setAdding(false);
+  const addPieces = async () => {
+    if (!(await drafts.add(ADD_BOX, (text) => data.add(text)))) return;
+    setAdding(false);
+    // Drafts would hide a piece that hasn't started.
+    if (screen === "drafts") setScreen("list");
   };
   const addOn = async (text: string, due_date: string) => {
-    const added = await data.add(text, { cluster_id: cluster || null, due_date });
-    if (added) setFilter({ q: "", cluster }); // a search would hide the new piece
+    const added = await data.add(text, { due_date });
+    if (added) setFilter({ q: "" }); // a search would hide the new piece
     return added;
   };
 
-  /** An upload shows on the Board, where a search or a cluster would hide it. */
+  /** An upload shows in Drafts, where a search would hide it. */
   const showUploads = () => {
-    setFilter({ q: "", cluster: "" });
-    setScreen("board");
+    setFilter({ q: "" });
+    setScreen("drafts");
+    setAdding(false);
     data.reload();
   };
   const otherWays = (
@@ -267,10 +258,11 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer }: PlanProps) {
 
   const addBox = (
     <AddBox
-      text={drafts.text(BOARD)}
-      onText={(text) => drafts.type(BOARD, text)}
-      saving={drafts.sending(BOARD)}
-      onSubmit={() => void addToBoard()}
+      className="max-w-xl"
+      text={drafts.text(ADD_BOX)}
+      onText={(text) => drafts.type(ADD_BOX, text)}
+      saving={drafts.sending(ADD_BOX)}
+      onSubmit={() => void addPieces()}
       onClose={() => setAdding(false)}
       onCancel={cancelAdding}
       more={
@@ -290,7 +282,7 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer }: PlanProps) {
           <div className="flex items-center gap-2 max-md:w-full">
             <label className="aw-plan-search max-md:flex-1">
               <PlanIcon name="search" />
-              <input type="search" className="aw-bare w-full" aria-label="Search pieces" placeholder="Search" value={filter.q} onChange={(e) => setFilter({ q: e.target.value, cluster })} />
+              <input type="search" className="aw-bare w-full" aria-label="Search pieces" placeholder="Search" value={filter.q} onChange={(e) => setFilter({ q: e.target.value })} />
             </label>
             <MoreMenu items={[{ label: "Export CSV", run: exportCsv, disabled: !shown.length }]} />
             {editable ? (
@@ -328,40 +320,38 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer }: PlanProps) {
         </EmptyScreen>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <Seg
-              label="Screen"
-              value={screen}
-              onChange={pickScreen}
-              options={SCREENS.map((s) => ({
-                id: s.id,
-                label: (
-                  <>
-                    <PlanIcon name={s.icon} />
-                    {s.label}
-                  </>
-                ),
-              }))}
-            />
-            <Clusters clusters={used} pieces={data.pieces} value={cluster} onPick={(id) => setFilter({ q: filter.q, cluster: id })} />
-          </div>
-          {!shown.length && !adding ? (
+          <Seg
+            label="View"
+            value={screen}
+            onChange={pickScreen}
+            options={SCREENS.map((s) => ({
+              id: s.id,
+              label: (
+                <>
+                  <PlanIcon name={s.icon} />
+                  {s.label}
+                </>
+              ),
+            }))}
+          />
+          {adding ? addBox : null}
+          {!shown.length && !filter.q.trim() ? (
+            <EmptyNote figure="lockers">{screen === "drafts" ? "No drafts yet. Open a piece in the List and pick Write draft." : "No pieces yet."}</EmptyNote>
+          ) : !shown.length ? (
             <EmptyNote
               figure="loupe"
               action={
-                <Button size="sm" onClick={() => setFilter({ q: "", cluster: "" })}>
+                <Button size="sm" onClick={() => setFilter({ q: "" })}>
                   Clear search
                 </Button>
               }
             >
               No pieces match.
             </EmptyNote>
-          ) : screen === "list" ? (
-            <PlanList data={data} pieces={shown} brandId={brandId} canEdit={editable} onOpen={openPiece} onCluster={openCluster.open} />
           ) : screen === "calendar" ? (
-            <PlanCalendar data={data} pieces={shown} brandId={brandId} canEdit={editable} filtered={Boolean(filter.q.trim() || cluster)} drafts={drafts} onAdd={addOn} onOpen={openPiece} />
+            <PlanCalendar data={data} pieces={shown} brandId={brandId} canEdit={editable} filtered={Boolean(filter.q.trim())} drafts={drafts} onAdd={addOn} onOpen={openPiece} />
           ) : (
-            <PlanBoard data={data} pieces={shown} canEdit={editable} adding={adding} onAdding={(open) => (open ? startAdding() : setAdding(false))} onOpen={openPiece} addBox={addBox} />
+            <PlanList data={data} pieces={shown} brandId={brandId} canEdit={editable} onOpen={openPiece} onCluster={openCluster.open} />
           )}
         </>
       )}
@@ -457,27 +447,5 @@ function MoreMenu({ items }: { items: { label: string; run: () => void; disabled
         </Pop>
       ) : null}
     </>
-  );
-}
-
-/** The clusters as rings that filter the page. A second click on the picked one shows everything again. */
-function Clusters({ clusters, pieces, value, onPick }: { clusters: PlanCluster[]; pieces: PlanPiece[]; value: string; onPick: (id: string) => void }) {
-  if (!clusters.length) return null;
-  const rest = clusters.slice(RINGS);
-  const picked = rest.some((c) => c.id === value);
-  const options = [...(picked ? [{ id: "", label: "All clusters" }] : []), ...rest.map((c) => ({ id: c.id, label: c.name }))];
-  return (
-    <div role="group" aria-label="Clusters" className="flex min-w-0 flex-wrap items-center gap-1">
-      {clusters.slice(0, RINGS).map((c) => {
-        const { live, all } = clusterShare(pieces, c.id);
-        return (
-          <button key={c.id} type="button" className="aw-plan-cluster" title={`${live} of ${all} live`} aria-pressed={value === c.id} onClick={() => onPick(value === c.id ? "" : c.id)}>
-            <Ring share={live / all} tone={clusterTone(c.id)} />
-            <span className="truncate">{c.name}</span>
-          </button>
-        );
-      })}
-      {rest.length ? <Dropdown label="More clusters" className="aw-dropdown--sm" value={picked ? value : "none"} placeholder={`${rest.length} more`} options={options} onChange={onPick} /> : null}
-    </div>
   );
 }

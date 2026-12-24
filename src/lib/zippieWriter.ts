@@ -1,6 +1,6 @@
 import "server-only";
 
-// The Writer (Plan & Create › Writer): Zippie's tools to pick the next Calendar pieces, write an outline or a whole
+// Zippie's writing tools: pick the next Calendar pieces, research Google's top 10, write an outline or a whole
 // article, and check how it's going, plus Autopilot, which does the same on a schedule. They start the same background
 // jobs as the Write button (writerServer.ts), so the outline, the draft and the quota work the same way.
 // ctx.db is the admin client: every query is scoped to ctx.ws by hand.
@@ -8,7 +8,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { autopilotDue, cleanAutopilot, rankPicks, type Autopilot, type OutlineSection, type PieceStatus, type Pick, type WriterCard } from "./contentPicks";
 import { dfsReady } from "./dataforseo";
-import { entitlement, requireActive, requireWriter } from "./entitlements";
+import { runSerp } from "./brief";
+import { entitlement, requireActive, requireTrack, requireWriter, take } from "./entitlements";
 import { ToolError } from "./mcp/protocol";
 import { kindLabel } from "./moduleCatalog";
 import { draftQuota, periodOf, TASK_COST } from "./plans";
@@ -45,6 +46,9 @@ async function findItem(ctx: ToolCtx, args: Record<string, unknown>): Promise<It
   await linkPiece(ctx.db, ctx.ws, ctx.threadId, pick[0].id, ctx.userId);
   return pick[0];
 }
+
+/** Why a check turned the request down, in its own words. */
+const refusal = async (res: Response, otherwise: string) => ((await res.json().catch(() => ({}))) as { error?: string }).error ?? otherwise;
 
 /** Writing spends: the plan must have the writer, the workspace must be active and the server set up. */
 async function writable(ws: string): Promise<string | null> {
@@ -183,6 +187,29 @@ export const WRITER_TOOLS: ZippieTool[] = [
       const picks = await loadPicks(ctx.db, ctx.ws, site.id, Number(args.count) || 3);
       if (!picks.length) return { brand: brand.name, picks: [], note: "Nothing left to write on the Calendar. Build or refresh the plan in Calendar, or add a keyword." };
       return { brand: brand.name, picks, writer_card: card(emit, { view: "picks", brand: brand.name, picks }) };
+    },
+  },
+  {
+    name: "top_results",
+    label: "Reading Google's top 10 results",
+    description:
+      "Google's top 10 results now for one piece from the Editorial Calendar, in the brand's market, with every page read: its headings, length and what it uses, plus the questions people ask, related searches and the AI Overview. Saved on the piece. Pass the piece's keyword or item_id. Uses 20 tasks.",
+    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" } } },
+    async run(ctx, args) {
+      if (!ctx.canEdit) throw new ToolError("Only editors and admins can research a piece.");
+      if (!dfsReady()) throw new ToolError("DataForSEO is not set up on the server, so Google's results can't be read.");
+      const denied = await requireTrack(ctx.ws, "seo");
+      if (denied) throw new ToolError(await refusal(denied, "Research isn't available on this plan."));
+      const item = await findItem(ctx, args);
+      const took = await take(ctx.ws, "tasks", TASK_COST.serp, { refundIfFree: false });
+      if (!took.ok) throw new ToolError(await refusal(took.response, "There aren't enough tasks left for this research."));
+      try {
+        const { serp } = await runSerp(ctx.db, item.id);
+        return { keyword: item.keyword, item_id: item.id, ...serp };
+      } catch (e) {
+        await took.giveBack();
+        throw e;
+      }
     },
   },
   {

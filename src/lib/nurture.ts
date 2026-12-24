@@ -441,7 +441,7 @@ async function buildJourney(
     case "pskills":
       return (f) => skillsEmail({ url: `${app}/skills` }, f);
     case "pautopilot":
-      return (f) => autopilotEmail({ brand: brand?.name ?? w.name, published: sig.published, url: `${app}${CONTENT_SLUGS.plan}` }, f);
+      return (f) => autopilotEmail({ brand: brand?.name ?? w.name, published: sig.published, url: `${app}/settings/writing` }, f);
     case "pchat":
       return (f) => chatAlertsEmail({ url: `${app}/settings/alerts` }, f);
     case "pshopping":

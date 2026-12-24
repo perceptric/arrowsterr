@@ -383,9 +383,9 @@ export async function siteForBrand(sb: SupabaseClient, brand: Brand, canEdit: bo
     site = await find();
   }
   if (!site) return null;
-  // The brand's answers win, but settings that only live on the website (calendar columns, plan answers, Topic Bank) are kept.
-  const { columns, planBrief, bank } = site.profile ?? {};
-  const profile: Profile = { ...(brand.profile ?? {}), ...(columns ? { columns } : {}), ...(planBrief ? { planBrief } : {}), ...(bank ? { bank } : {}) };
+  // The brand's answers win, but settings that only live on the website (calendar columns, plan answers, Topic Bank, Autopilot) are kept.
+  const { columns, planBrief, bank, autopilot } = site.profile ?? {};
+  const profile: Profile = { ...(brand.profile ?? {}), ...(columns ? { columns } : {}), ...(planBrief ? { planBrief } : {}), ...(bank ? { bank } : {}), ...(autopilot ? { autopilot } : {}) };
   if (canEdit && (site.brand_id !== brand.id || JSON.stringify(site.profile) !== JSON.stringify(profile) || site.name !== brand.name)) {
     check(await sb.from("sites").update({ brand_id: brand.id, profile, name: brand.name }).eq("id", site.id));
     site = { ...site, brand_id: brand.id, profile, name: brand.name };

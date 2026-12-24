@@ -1,15 +1,14 @@
 "use client";
 
-// Writing chats on screen (writingChats.ts): the Writer's Recent writing list, the Working on bar at the top of an open
+// Writing chats on screen (writingChats.ts): the Working on bar at the top of an open
 // writing chat, and the link from an article back to the chats about it. Every chat, writing first, is in
 // ChatsMenu.tsx.
 
 import { useEffect, useState } from "react";
 import { pieceHref } from "@/lib/contentRoutes";
 import { ago } from "@/lib/docCollab";
-import { isAutopilot, splitChats, STATE_DOT, STATE_LABEL, type WritingPiece } from "@/lib/writingChats";
+import { STATE_DOT, STATE_LABEL, type WritingPiece } from "@/lib/writingChats";
 import { Pop } from "../Pickers";
-import { ChatsMenu } from "./ChatsMenu";
 import { goTo, I, Icon } from "./Cards";
 import { useZippie, useZippieMaybe } from "./ZippieContext";
 import { Button } from "@/components/ui";
@@ -47,51 +46,6 @@ export function StateDot({ piece, label }: { piece: Pick<WritingPiece, "state">;
 /** Autopilot's tag on its chats. */
 export function AutopilotTag() {
   return <span className="flex-none rounded-aw-xs bg-surface-2 px-1.5 text-tiny font-semibold text-muted">Autopilot</span>;
-}
-
-/** The Writer's last five writing chats, under its suggestions. */
-export function RecentWriting() {
-  const z = useZippie();
-  const { writing } = splitChats(z.threads, z.writing.projectId, z.writing.pieces);
-  if (!writing.length) return null;
-  return (
-    <section aria-label="Recent writing" className="mt-6 flex w-full max-w-2xl flex-col gap-2.5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-read font-semibold text-ink">Recent writing</h2>
-        <ChatsMenu link="All chats" />
-      </div>
-      <ul className="flex flex-col overflow-hidden rounded-aw-lg border border-rule bg-paper">
-        {writing.slice(0, 5).map((t) => {
-          const auto = isAutopilot(t);
-          const pieces = z.writing.pieces[t.id] ?? [];
-          return (
-            <li key={t.id} className="not-first:border-t not-first:border-rule-faint">
-              <button type="button" className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left hover:bg-surface-2" onClick={() => z.openThread(t.id)}>
-                <span className={`grid h-8 w-8 flex-none place-items-center rounded-aw ${auto ? "bg-surface-2 text-muted" : "bg-brand-pale text-brand"}`}>
-                  <Icon d={auto ? I.clock : I.chat} size={16} />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="flex min-w-0 items-center gap-2 text-read font-medium text-ink">
-                    <span className="min-w-0 truncate">{t.title}</span>
-                    {auto ? <AutopilotTag /> : null}
-                  </span>
-                  {pieces.length ? (
-                    <span className="flex flex-wrap gap-1.5">
-                      {pieces.slice(0, 4).map((p) => (
-                        <PieceChip key={p.item_id} piece={p} />
-                      ))}
-                      {pieces.length > 4 ? <span className="text-note text-muted">+{pieces.length - 4} more</span> : null}
-                    </span>
-                  ) : null}
-                </span>
-                <span className="flex-none text-note text-faint">{ago(t.updated_at)}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
 }
 
 /** At the top of an open writing chat: the pieces it worked on, each opening on the Content plan. */

@@ -22,7 +22,7 @@ export type Links = { gsc: boolean; ga4: boolean; sites: CmsConnection[] };
 /** A file picked in the chat box, read in the browser: text as text, a PDF as base64 (Cards.tsx readFile). */
 export type PickedFile = { name: string; content?: string; pdf?: string };
 /** The record on screen: a written draft (a doc) or an outline with no draft yet, with its Calendar piece and title. */
-export type ZippieRecord = { id: string; kind: "draft" | "outline"; item?: string | null; title?: string | null };
+export type ZippieRecord = { id: string; kind: "draft" | "outline" | "piece"; item?: string | null; title?: string | null };
 /** Where the person is: the brand picked, the page, and the record on screen when there is one. */
 export type ZippieWhere = { brand: string | null; page: string; id?: string | null; kind?: ZippieRecord["kind"] | null; item?: string | null; title?: string | null };
 
@@ -248,7 +248,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
           method: "POST",
           signal: ctrl.signal,
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.token()}` },
-          body: JSON.stringify({ action: "send", workspaceId: auth.workspaceId, threadId, message, files, skill: skillKey, retry: opts.retry === true, where: at && !onZippiePage ? at : at ? { brand: at.brand, page: at.page === "Writer" ? "Writer" : "Zippie" } : null }),
+          body: JSON.stringify({ action: "send", workspaceId: auth.workspaceId, threadId, message, files, skill: skillKey, retry: opts.retry === true, where: at && !onZippiePage ? at : at ? { brand: at.brand, page: "Zippie" } : null }),
         });
         if (!res.ok || !res.body) {
           throw httpError(res.status, await res.json().catch(() => ({})));
@@ -370,6 +370,6 @@ export function useZippieRecord(r: ZippieRecord | null) {
 export function hereLabel(w: ZippieWhere): string | null {
   if (!w.page) return null;
   const brand = w.brand ? ` · ${w.brand}` : "";
-  if (w.id && w.title) return `${w.kind === "outline" ? "Outline" : "Draft"}: ${w.title}${brand}`;
+  if (w.id && w.title) return `${w.kind === "outline" ? "Outline" : w.kind === "piece" ? "Piece" : "Draft"}: ${w.title}${brand}`;
   return `${w.page}${w.brand ? `: ${w.brand}` : ""}`;
 }

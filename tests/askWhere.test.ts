@@ -22,3 +22,10 @@ test("with nothing open, only the page and brand", () => {
   const t = whereText({ brand: null, page: "Prompts" });
   assert.equal(t, "The person is on the Prompts page. Start from that brand and page unless they say otherwise.");
 });
+
+test("a piece with nothing written yet gives its Content Plan id", () => {
+  const t = whereText({ brand: "Momos", page: "Content plan", id: "i1", kind: "piece", item: "i1", title: "crm tools" });
+  assert.match(t, /"crm tools" on the Content plan, with nothing written yet/);
+  assert.match(t, /item_id is i1/);
+  assert.doesNotMatch(t, /the draft "crm tools"/);
+});

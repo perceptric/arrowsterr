@@ -26,7 +26,6 @@ export type PlanItem = CalendarItem & {
   approved_by: string | null;
   rev: number;
   task_at: string | null;
-  cover: number | null;
   published_at: string | null;
   extra: Record<string, string | number | null>;
 };
@@ -91,7 +90,6 @@ export function asPlanItem(row: CalendarItem & Partial<PlanItem>): PlanItem {
     approved_by: row.approved_by ?? null,
     rev: row.rev ?? 0,
     task_at: row.task_at ?? null,
-    cover: row.cover ?? null,
     published_at: row.published_at ?? null,
     extra: row.extra ?? {},
   };

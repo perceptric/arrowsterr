@@ -21,7 +21,7 @@ const ASK_PARAM = "ask";
 const readAsk = () => (typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get(ASK_PARAM) ?? "").slice(0, 500));
 
 /** What to suggest on each page, by the page's name in the sidebar. */
-const SUGGEST: Record<string, string[]> = {
+const SUGGEST: Record<string, Suggestion[]> = {
   "Content plan": ["What should we write next?", "Plan internal links for my top cluster", "Find pages fighting for one keyword"],
   Research: ["Find content gaps against my competitors", "Write a brief for this keyword"],
   Traffic: ["Why did my rankings drop?", "Run a site health check"],
@@ -44,7 +44,7 @@ const NEAR = 100; // px from the bottom that still counts as "at the bottom"
  * Stick to the bottom, the way Claude's chat does: while the person is at the bottom, the chat stays there as anything
  * grows (the reply's words, its steps, cards that fill in as the writer works). Scrolling up stops following and shows
  * Jump to latest; sending a message always goes back down. `box` is the element that scrolls (the side panel's body),
- * or null for the page itself (the Zippie and Writer pages).
+ * or null for the page itself (the Zippie page).
  */
 function useStickToBottom(box: React.RefObject<HTMLElement | null>, content: React.RefObject<HTMLElement | null>, count: number, lastIsMine: boolean, live: boolean, chat: string | null) {
   const pinned = useRef(true);
@@ -216,11 +216,14 @@ export function ZippiePanel({ onOpenFull }: { onOpenFull: () => void }) {
           <div className="zp-panel__empty">
             <h3 className="text-read font-semibold text-ink">Suggestions</h3>
             <div className="zp-sugg zp-sugg--left">
-              {(SUGGEST[z.where.page] ?? START).map((s) => (
-                <button key={s} type="button" onClick={() => z.send(s)}>
-                  {s}
-                </button>
-              ))}
+              {(SUGGEST[z.where.page] ?? START).map((s) => {
+                const { text, skill } = typeof s === "string" ? { text: s, skill: null } : s;
+                return (
+                  <button key={text} type="button" onClick={() => z.send(text, skill)}>
+                    {text}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -283,15 +286,12 @@ function Starter({ s, onPick }: { s: Exclude<Suggestion, string>; onPick: () => 
   );
 }
 
-/** The Zippie page, and the Writer (Plan & Create › Writer) with its own hello, suggestions and a line under them. */
+/** The Zippie page. */
 export function ZippieHome({
   hello = "What should Zippie do?",
   intro = "Zippie reads your Arrowsterr data, checks your site and drafts, and prepares fixes for your CMS. You approve every change.",
-  start = START,
-  footer,
-  titled = false,
   nudge = false,
-}: { hello?: string; intro?: string; start?: Suggestion[]; footer?: React.ReactNode; /** The page has its own H1, so the greeting is an H2. */ titled?: boolean; /** Home: ask for a missing integration on top of the chat box. */ nudge?: boolean } = {}) {
+}: { hello?: string; intro?: string; /** Home: ask for a missing integration on top of the chat box. */ nudge?: boolean } = {}) {
   const z = useZippie();
   // The question a link carried goes into the box once, and leaves the address so a reload doesn't bring it back.
   const [ask] = useState(readAsk);
@@ -310,14 +310,13 @@ export function ZippieHome({
     return (
       <div className="zp-home">
         <Figure name="zippie" className="w-64" label="Zippie" />
-        {titled ? <h2 className="zp-hello">{hello}</h2> : <h1 className="zp-hello">{hello}</h1>}
+        <h1 className="zp-hello">{hello}</h1>
         <p className="max-w-md text-center text-lead text-muted">{intro}</p>
         <div className="w-full max-w-2xl">
           {nudge ? <ConnectNudge /> : null}
           <Composer skills={z.lib.skills} busy={z.busy} pending={z.pending} onPending={z.setPending} onStop={z.stop} onSend={(t, k, _here, files) => z.send(t, k, { files })} big autoFocus initial={ask} />
         </div>
-        <Starters list={start} onPick={(text, skill) => z.send(text, skill)} />
-        {footer}
+        <Starters list={START} onPick={(text, skill) => z.send(text, skill)} />
         {z.error ? <ErrorNote error={z.error} onRetry={z.retry} className="w-full max-w-2xl" /> : null}
       </div>
     );

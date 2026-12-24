@@ -6,10 +6,9 @@ import { allRows } from "./allRows";
 import { asPlanItem, type Activity, type PlanItem } from "./contentPlan";
 import { CAL_COLS, type CalendarItem } from "./db";
 import { fail, missing } from "./planClusters";
-import { OUTLINE_PARTS, type DraftParts } from "./planView";
 
 const PLAN_COLS =
-  "task_status, assignee_id, assigned_zippie, reviewer_id, start_date, priority, labels, waits_on, rank, blocked_note, approved_at, approved_by, rev, task_at, cover, published_at, extra";
+  "task_status, assignee_id, assigned_zippie, reviewer_id, start_date, priority, labels, waits_on, rank, blocked_note, approved_at, approved_by, rev, task_at, published_at, extra";
 const CLUSTER_COLS = "cluster_id, cluster_role, score, level";
 
 /** Every piece on the site, with its task fields. `ready` is false before 109 has run (no task fields yet). */
@@ -22,48 +21,14 @@ export async function listPlan(sb: SupabaseClient, siteId: string): Promise<{ it
   return { items: (old.data as CalendarItem[]).map(asPlanItem), ready: false };
 }
 
-/** Each piece's featured image, by piece id, without the articles themselves. */
-export async function listCovers(sb: SupabaseClient, siteId: string): Promise<Map<string, string>> {
-  const res = await allRows((from, to) => sb.from("docs").select("calendar_item_id, image:meta->>image").eq("site_id", siteId).not("calendar_item_id", "is", null).not("meta->>image", "is", null).order("id").range(from, to));
-  fail(res.error);
-  const rows = res.data as { calendar_item_id: string; image: string }[];
-  return new Map(rows.filter((r) => r.image).map((r) => [r.calendar_item_id, r.image]));
-}
-
 /** Ids in one read, so its address stays short enough for the database's API. */
 const ID_BATCH = 100;
 /** Read many ids a batch at a time. */
 export const inBatches = <T>(ids: string[], read: (batch: string[]) => Promise<T>): Promise<T[]> =>
   Promise.all(Array.from({ length: Math.ceil(ids.length / ID_BATCH) }, (_, n) => read(ids.slice(n * ID_BATCH, (n + 1) * ID_BATCH))));
 
-/** Every article opens with an intro, which the outline doesn't list. */
-const INTRO = 1;
-const eachPart = (column: (i: number) => string, count: number) => Array.from({ length: count }, (_, i) => column(i)).join(", ");
-const filled = (row: Record<string, unknown>, prefix: string, count: number) => Array.from({ length: count }, (_, i) => row[`${prefix}${i}`]).filter((x) => x !== null && x !== undefined).length;
-
-/** How far each unfinished draft on the site is, by piece id. It reads section keys and headings, never the text. */
-export async function listParts(sb: SupabaseClient, siteId: string): Promise<Map<string, DraftParts>> {
-  const sections = OUTLINE_PARTS + INTRO + 1; // the FAQ comes last
-  const drafts = await sb
-    .from("writer_drafts")
-    .select(`item_id, brief_id, ${eachPart((i) => `s${i}:sections->${i}->>key`, sections)}`)
-    .eq("site_id", siteId)
-    .neq("status", "ready");
-  fail(drafts.error);
-  const rows = (drafts.data ?? []) as unknown as ({ item_id: string; brief_id: string } & Record<string, unknown>)[];
-  if (!rows.length) return new Map();
-  const headings = `id, faq:brief->faqs->0->>question, ${eachPart((i) => `h${i}:brief->outline->${i}->>h2`, OUTLINE_PARTS)}`;
-  const briefs = await inBatches(rows.map((r) => r.brief_id), async (ids) => {
-    const res = await sb.from("writer_briefs").select(headings).in("id", ids);
-    fail(res.error);
-    return (res.data ?? []) as unknown as ({ id: string; faq: string | null } & Record<string, unknown>)[];
-  });
-  const totals = new Map(briefs.flat().map((b) => [b.id, INTRO + filled(b, "h", OUTLINE_PARTS) + Number(b.faq !== null)]));
-  return new Map(rows.map((r) => [r.item_id, { total: totals.get(r.brief_id) ?? 0, done: filled(r, "s", sections) }]));
-}
-
 export type PieceChange = Partial<
-  Pick<PlanItem, "task_status" | "assignee_id" | "assigned_zippie" | "reviewer_id" | "start_date" | "due_date" | "priority" | "labels" | "waits_on" | "rank" | "blocked_note" | "approved_at" | "approved_by" | "cluster_id" | "keyword" | "notes" | "cover" | "status" | "url" | "current_url" | "stage" | "secondary" | "extra">
+  Pick<PlanItem, "task_status" | "assignee_id" | "assigned_zippie" | "reviewer_id" | "start_date" | "due_date" | "priority" | "labels" | "waits_on" | "rank" | "blocked_note" | "approved_at" | "approved_by" | "cluster_id" | "keyword" | "notes" | "status" | "url" | "current_url" | "stage" | "secondary" | "extra">
 >;
 
 export class StaleError extends Error {

@@ -145,7 +145,7 @@ Each pass's system prompt is the skills that are on, as numbered methods, then t
 
 ### Writer settings: how a team trains its writer
 
-Plan & Create › Writer has two parts. **Write** is Zippie as the content writer. **Train** holds what the writer works from, one page each, laid out like an agent's training pages, with a table per group and a switch per row:
+Zippie is the content writer, so there is no Writer page. Settings holds what the writer works from, with a table per group and a switch per row. Rules, Skills, Knowledge and Autopilot are in Settings › Writing (`/settings/writing`):
 
 | Page | What it sets | Where it lives |
 |---|---|---|
@@ -155,7 +155,7 @@ Plan & Create › Writer has two parts. **Write** is Zippie as the content write
 | Skills | Turn each writing skill on or off, per pass | `writer_settings.settings.skills` |
 | Knowledge | Which of the workspace's Knowledge pages the writer reads | `writer_settings.settings.knowledgeOff` |
 
-The view is kept in the URL (`?view=rules`). `writer_settings` (migration 115) has one row per brand; viewers read it and editors change it. A brand with no row uses the defaults: the skills that start on, every house rule and every team Knowledge page. `loadWriterSettings` in `writerServer.ts` reads the row and the workspace's Knowledge pages (team pages only, never someone's personal ones) for every brief and draft. The pages that are on go into the brand text, up to about 12,000 characters, as facts about the brand that the writer uses and never cites. Custom rules join the house rules everywhere the rules are read: the brief, every section, the style review and the polish. The code lint only checks the house rules that are on.
+`writer_settings` (migration 115) has one row per brand; viewers read it and editors change it. A brand with no row uses the defaults: the skills that start on, every house rule and every team Knowledge page. `loadWriterSettings` in `writerServer.ts` reads the row and the workspace's Knowledge pages (team pages only, never someone's personal ones) for every brief and draft. The pages that are on go into the brand text, up to about 12,000 characters, as facts about the brand that the writer uses and never cites. Custom rules join the house rules everywhere the rules are read: the brief, every section, the style review and the polish. The code lint only checks the house rules that are on.
 
 A fix that adds, drops or changes a number or a link is thrown away, and that section keeps its first text. Each fixed section is saved as it lands, so a killed job picks up at the next section and never pays for the review twice.
 

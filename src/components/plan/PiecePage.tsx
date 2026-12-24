@@ -1,26 +1,24 @@
 "use client";
 
-// One piece of the Content plan as a page (docs/content-plan-rebuild.md, section 3): its cover, title, properties and
-// comments, then what its status needs. Its one primary button is the piece's next step.
+// One piece of the Content plan as a page (docs/content-plan-rebuild.md, section 3): its title, what Zippie can do for
+// it, its properties and comments, then what its status needs. Its one primary button is the piece's next step.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { assigneeKey, ZIPPIE } from "@/lib/contentPlan";
 import type { PieceChange } from "@/lib/contentPlanDb";
-import { clusterTone, coverFor, COVERS } from "@/lib/covers";
 import type { Site } from "@/lib/db";
 import { webAddress } from "@/lib/pieceDetails";
-import { dayLabel, type PlanPiece } from "@/lib/planView";
+import { clusterTone, dayLabel, type PlanPiece } from "@/lib/planView";
 import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { EmptyNote } from "../Figure";
 import { DateField, Dropdown } from "../Pickers";
-import { Button, ErrorNote, IconButton, Thinking } from "../ui";
+import { Button, ErrorNote, Thinking } from "../ui";
 import { OutlineView } from "../writer/OutlineView";
-import { useZippieRecord } from "../zippie/ZippieContext";
-import { Cover } from "./Cover";
+import { useZippieMaybe, useZippieRecord } from "../zippie/ZippieContext";
 import { KeptBox, UnsavedText } from "./KeptBox";
-import { Avatar, coverItem, OwnerMark, PlanIcon, StatusPill, Volume } from "./parts";
+import { Avatar, OwnerMark, PlanIcon, StatusPill, Volume } from "./parts";
 import { PieceArticle } from "./PieceArticle";
 import { PieceBrief } from "./PieceBrief";
 import { PieceDetails } from "./PieceDetails";
@@ -120,9 +118,11 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
   const outlineId = p.write.kind === "review" || (p.write.kind === "draft" && !p.assignee_id) ? p.write.briefId : null;
   const waits = !written && !error;
   const headline = brief?.brief?.h1 || p.keyword;
-  useZippieRecord(article ? { id: article.id, kind: "draft", item: p.id, title: headline } : brief ? { id: brief.id, kind: "outline", item: p.id, title: headline } : null);
+  useZippieRecord(article ? { id: article.id, kind: "draft", item: p.id, title: headline } : brief ? { id: brief.id, kind: "outline", item: p.id, title: headline } : { id: p.id, kind: "piece", item: p.id, title: headline });
 
   const save = (change: PieceChange) => void data.save(p, change);
+  // Nothing is written yet and no teammate has it, so Zippie can: his skills take the place of the Write button.
+  const forZippie = canEdit && !data.noWriter && p.write.kind === "outline" && !p.assignee_id;
   const act = () => {
     if (p.next?.id === "link") return setLinking(true);
     // The open editor has the newest words, so it publishes those.
@@ -142,77 +142,76 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
     <ReadNotes text={notes.saved} />
   );
   return (
-    <div className="aw-piece-wrap">
-      <Top piece={p} canEdit={canEdit} onBack={onBack} onCover={(cover) => save({ cover })} />
-      <div className="aw-piece">
-        <div className="aw-piece-head">
-          <span className={`aw-piece-icon aw-tone--${clusterTone(p.cluster_id ?? null)}`}>
-            <PlanIcon name={p.cluster_id ? "layers" : "drafts"} />
-          </span>
-          {p.next && !outlineId ? (
-            <Button variant="primary" className="aw-piece-next" disabled={p.next.id === "publish" && Boolean(article) && !articleOpen} onClick={act}>
-              {p.next.label}
-            </Button>
-          ) : null}
-        </div>
-        <h1 ref={setTitleAt} tabIndex={-1} className="text-display text-ink outline-none [overflow-wrap:anywhere]">
-          {articleOpen ? null : article || outlineId ? headline : p.keyword}
-        </h1>
-        <Properties piece={p} data={data} canEdit={canEdit} onSave={save} />
-        <div className="border-b border-rule pb-4">
-          <Comments sb={sb} item={p} people={data.people} workspaceId={auth.workspaceId} userId={userId} canEdit={canEdit} />
-        </div>
-        {p.needs ? (
-          <p className="aw-callout aw-callout--warn">
-            <span className="font-medium">Needs attention: </span>
-            {p.needs}
-          </p>
+    <div className="aw-piece">
+      <div className="flex min-h-[34px] items-center justify-between gap-3">
+        <button type="button" className="aw-page-title__group flex items-center gap-1 hover:text-ink" onClick={onBack}>
+          <PlanIcon name="back" />
+          Content plan
+        </button>
+        {p.next && !outlineId && !(forZippie && p.next.id === "write") ? (
+          <Button variant="primary" disabled={p.next.id === "publish" && Boolean(article) && !articleOpen} onClick={act}>
+            {p.next.label}
+          </Button>
         ) : null}
-        {error ? <ErrorNote error={error} onRetry={load} /> : null}
-        {waits && p.shown !== "planned" ? <Thinking text="Opening the piece" /> : null}
-        {written && (zippieWrites || stopped) ? <PieceWriting piece={p} brief={brief} draft={draft} /> : null}
-        {planned ? <PieceBrief piece={p} pieces={data.pieces ?? []} /> : null}
-        {planned ? writersNotes : null}
-        {p.shown === "published" ? <PieceResults piece={p} view={view} canEdit={canEdit} /> : null}
-        {outlineId ? <OutlineView key={outlineId} frame="piece" sb={sb} auth={auth} id={outlineId} canEdit={canEdit} domain={site.domain} onBack={onBack} onDraft={() => void data.reload()} /> : null}
-        {article ? (
-          <PieceArticle
-            key={article.version}
-            sb={sb}
-            auth={auth}
-            site={site}
-            brandId={view.brand.id}
-            docId={article.id}
-            keyword={p.keyword}
-            brief={brief}
-            canEdit={canEdit}
-            onBack={onBack}
-            onOpen={setArticleOpen}
-            titleAt={titleAt}
-            factsAt={factsAt}
-            publishing={publishing}
-            onPublishing={onPublishing}
-          />
-        ) : null}
-        {written && !article && writtenByHand(p) && !canEdit ? <p className="text-muted">Nothing is written yet.</p> : null}
-        {written && !article && p.shown === "ready" && !outlineId ? <p className="text-muted">There&apos;s no article here. Add its live link once it&apos;s on your site.</p> : null}
-        <div ref={details} tabIndex={-1} className="scroll-mt-20 outline-none">
-          <PieceDetails
-            piece={p}
-            data={data}
-            view={view}
-            canEdit={canEdit}
-            // Notes that didn't save are never out of sight.
-            open={linking || (!planned && unsaved)}
-            extra={
-              <>
-                {article ? <dl ref={setFactsAt} className="flex flex-col gap-1.5" /> : null}
-                {!planned && (notes.saved || unsaved) ? writersNotes : null}
-              </>
-            }
-            onDeleted={onBack}
-          />
-        </div>
+      </div>
+      <h1 ref={setTitleAt} tabIndex={-1} className="text-display text-ink outline-none [overflow-wrap:anywhere]">
+        {articleOpen ? null : article || outlineId ? headline : p.keyword}
+      </h1>
+      <Properties piece={p} data={data} canEdit={canEdit} onSave={save} />
+      {canEdit && !zippieWrites && p.shown !== "published" ? <Skills piece={p} canWrite={forZippie} ready={notes.leave} onDone={data.reload} /> : null}
+      <div className="border-b border-rule pb-4">
+        <Comments sb={sb} item={p} people={data.people} workspaceId={auth.workspaceId} userId={userId} canEdit={canEdit} />
+      </div>
+      {p.needs ? (
+        <p className="aw-callout aw-callout--warn">
+          <span className="font-medium">Needs attention: </span>
+          {p.needs}
+        </p>
+      ) : null}
+      {error ? <ErrorNote error={error} onRetry={load} /> : null}
+      {waits && p.shown !== "planned" ? <Thinking text="Opening the piece" /> : null}
+      {written && (zippieWrites || stopped) ? <PieceWriting piece={p} brief={brief} draft={draft} /> : null}
+      {planned ? <PieceBrief piece={p} pieces={data.pieces ?? []} /> : null}
+      {planned ? writersNotes : null}
+      {p.shown === "published" ? <PieceResults piece={p} view={view} canEdit={canEdit} /> : null}
+      {outlineId ? <OutlineView key={outlineId} frame="piece" sb={sb} auth={auth} id={outlineId} canEdit={canEdit} domain={site.domain} onBack={onBack} onDraft={() => void data.reload()} /> : null}
+      {article ? (
+        <PieceArticle
+          key={article.version}
+          sb={sb}
+          auth={auth}
+          site={site}
+          brandId={view.brand.id}
+          docId={article.id}
+          keyword={p.keyword}
+          brief={brief}
+          canEdit={canEdit}
+          onBack={onBack}
+          onOpen={setArticleOpen}
+          titleAt={titleAt}
+          factsAt={factsAt}
+          publishing={publishing}
+          onPublishing={onPublishing}
+        />
+      ) : null}
+      {written && !article && writtenByHand(p) && !canEdit ? <p className="text-muted">Nothing is written yet.</p> : null}
+      {written && !article && p.shown === "ready" && !outlineId ? <p className="text-muted">There&apos;s no article here. Add its live link once it&apos;s on your site.</p> : null}
+      <div ref={details} tabIndex={-1} className="scroll-mt-20 outline-none">
+        <PieceDetails
+          piece={p}
+          data={data}
+          view={view}
+          canEdit={canEdit}
+          // Notes that didn't save are never out of sight.
+          open={linking || (!planned && unsaved)}
+          extra={
+            <>
+              {article ? <dl ref={setFactsAt} className="flex flex-col gap-1.5" /> : null}
+              {!planned && (notes.saved || unsaved) ? writersNotes : null}
+            </>
+          }
+          onDeleted={onBack}
+        />
       </div>
     </div>
   );
@@ -228,34 +227,43 @@ function ReadNotes({ text }: { text: string | null }) {
   );
 }
 
-/** The cover, with the way back on it. Change cover opens the drawings under it. A featured image can't be swapped here. */
-function Top({ piece: p, canEdit, onBack, onCover }: { piece: PlanPiece; canEdit: boolean; onBack: () => void; onCover: (cover: number) => void }) {
-  const [picking, setPicking] = useState(false);
-  const canPick = canEdit && !p.image;
-  const now = coverFor(p.id, p.cover);
+/** What Zippie can do for the piece, each a skill he runs in the chat beside it. `canWrite`: nothing is written yet, so
+ *  he can write it. `ready` saves the notes first, since he reads them. */
+function Skills({ piece: p, canWrite, ready, onDone }: { piece: PlanPiece; canWrite: boolean; ready: () => Promise<boolean>; onDone: () => Promise<boolean> }) {
+  const z = useZippieMaybe();
+  const busy = z?.busy ?? false;
+  const ran = useRef(false);
+  // The writer has started by the time Zippie answers, so the page shows it without waiting for the next poll.
+  useEffect(() => {
+    if (busy || !ran.current) return;
+    ran.current = false;
+    void onDone();
+  }, [busy, onDone]);
+  if (!z) return null;
+  const run = async (text: string, skill: string) => {
+    if (!(await ready())) return;
+    ran.current = true;
+    await z.send(`${text} "${p.keyword}"`, `system:${skill}`);
+  };
   return (
-    <>
-      <div className="relative">
-        <Cover item={coverItem(p)} image={p.image} size="page" />
-        <IconButton label="Back to the plan" className="aw-piece-back" onClick={onBack}>
-          <PlanIcon name="back" />
-        </IconButton>
-        {canPick ? (
-          <Button size="sm" className="aw-piece-change" aria-expanded={picking} onClick={() => setPicking((on) => !on)}>
-            Change cover
+    <div role="group" aria-label="Skills" className="flex flex-wrap items-center gap-2">
+      <Button disabled={busy} onClick={() => void run("Research the top 10 results for", "top-results")}>
+        <PlanIcon name="search" />
+        Research top 10 results
+      </Button>
+      {canWrite ? (
+        <>
+          <Button disabled={busy} onClick={() => void run("Write the outline for", "write-outline")}>
+            <PlanIcon name="list" />
+            Write outline
           </Button>
-        ) : null}
-      </div>
-      {canPick && picking ? (
-        <div role="group" aria-label="Covers" className="aw-piece-covers">
-          {COVERS.map((c, i) => (
-            <button key={c.name} type="button" className="aw-piece-covers__one" title={c.name} aria-label={c.name} aria-pressed={i === now} onClick={() => i !== now && onCover(i)}>
-              <Cover item={{ ...coverItem(p), cover: i }} image={null} size="pick" />
-            </button>
-          ))}
-        </div>
+          <Button variant="primary" disabled={busy} onClick={() => void run("Write the draft for", "write-article")}>
+            <PlanIcon name="drafts" />
+            Write draft
+          </Button>
+        </>
       ) : null}
-    </>
+    </div>
   );
 }
 

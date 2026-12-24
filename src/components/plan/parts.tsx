@@ -86,9 +86,6 @@ export const StatusMark = ({ word }: { word: PlanWord }) => (
 
 export const StatusPill = ({ piece }: { piece: Pick<PlanPiece, "shown" | "needs"> }) => <StatusWord word={piece.needs === null ? piece.shown : "needs_attention"} />;
 
-/** What Cover needs of a piece. */
-export const coverItem = (p: Pick<PlanPiece, "id" | "cover" | "cluster_id">) => ({ id: p.id, cover: p.cover, cluster_id: p.cluster_id ?? null });
-
 /** Who has the piece. Nothing when nobody does. */
 export function OwnerMark({ piece, people }: { piece: Pick<PlanPiece, "assignee_id" | "assigned_zippie">; people: People }) {
   const id = assigneeKey(piece);
@@ -134,18 +131,6 @@ export function NextStep({ piece: p, onAct, className = "" }: { piece: PlanPiece
     <Button size="sm" className={`${className} ${p.needs === null ? "" : "text-neg"}`} title={p.needs ?? undefined} aria-label={`${p.next.label}: ${p.keyword}`} onClick={onAct}>
       {p.next.label}
     </Button>
-  );
-}
-
-const RING_LENGTH = 100;
-
-/** How much of a cluster is live, as a ring in its color. */
-export function Ring({ share, tone }: { share: number; tone: number }) {
-  return (
-    <svg className={`aw-plan-ring aw-tone--${tone}`} viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="7.5" />
-      {share ? <circle className="aw-plan-ring__live" cx="10" cy="10" r="7.5" pathLength={RING_LENGTH} strokeDasharray={`${share * RING_LENGTH} ${RING_LENGTH}`} transform="rotate(-90 10 10)" /> : null}
-    </svg>
   );
 }
 

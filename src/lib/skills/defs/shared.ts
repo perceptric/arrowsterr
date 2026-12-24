@@ -57,6 +57,7 @@ export const SKILL_TOOLS = [
   "read_knowledge",
   "read_draft",
   "pick_content",
+  "top_results",
   "write_outline",
   "write_article",
   "writing_status",

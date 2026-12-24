@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import { asPlanItem, type PlanItem } from "../src/lib/contentPlan.ts";
 import type { CalendarItem } from "../src/lib/db.ts";
 import { rankBetween, ranksBefore } from "../src/lib/rank.ts";
-import { dayLabel, keywordLines, mergePoll, OUTLINE_PARTS } from "../src/lib/planView.ts";
-import { MAX_H2S } from "../src/lib/writerBrief.ts";
+import { dayLabel, keywordLines, mergePoll } from "../src/lib/planView.ts";
 
 const piece = (id: string, extra: Partial<PlanItem> = {}): PlanItem => asPlanItem({ id, keyword: id, status: "planned", due_date: null, ...extra } as CalendarItem & Partial<PlanItem>);
 
@@ -59,8 +58,4 @@ test("the database's own ranks leave room between any two of them", () => {
     assert.notEqual(between.at(-1), "0");
     assert.ok(rankBetween(null, k) < k);
   }
-});
-
-test("a draft's progress counts every heading an outline can hold", () => {
-  assert.equal(OUTLINE_PARTS, MAX_H2S);
 });

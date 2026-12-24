@@ -77,7 +77,6 @@ import { ReportsPage } from "./reports/ReportsPage";
 import { VisitorsPage } from "./VisitorsPage";
 import { AskZippie, ZippieDock, ZippieHome, ZippiePanel } from "./zippie/Chat";
 import { ChatsSidebar } from "./zippie/ChatsSidebar";
-import { WriterPage } from "./zippie/WriterPage";
 import { KnowledgePage, KnowledgePanel, TREE_W } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
 import { AutomationsPage } from "./zippie/AutomationsPage";
@@ -99,8 +98,8 @@ const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Zippie Chats", ski
 const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
 const RESEARCH: Page[] = ["keywords", "domain", "backlinks", "gap"];
 /** Pages with their own PDF (docs/reports.md, section 32.3). */
-/** Pages where a PDF of the screen means nothing: the writer's chat and the Content plan. */
-const NO_PDF: Page[] = ["writer", "plan"];
+/** Pages where a PDF of the screen means nothing. */
+const NO_PDF: Page[] = ["plan"];
 const PDF_OF: Partial<Record<Page, PdfPage>> = { prompts: "prompts", competitors: "competitors", keywords: "keywords", domain: "domain", gap: "gap" };
 /** Pages with Share, a frozen link anyone can open (docs/reports.md, section 32.7). */
 const SHARE_OF: Partial<Record<Page, "prompts" | "competitors">> = { prompts: "prompts", competitors: "competitors" };
@@ -133,6 +132,7 @@ const SLUGS: Record<Page, string> = {
   voice: "/settings/tone-of-voice",
   kit: "/settings/kit",
   guidelines: "/settings/guidelines",
+  writing: "/settings/writing",
   retention: "/settings/data-retention",
   integrations: "/settings/integrations",
   publishing: "/publish/integrations",
@@ -151,6 +151,7 @@ const ALIASES: Record<string, Page> = {
   "/zippie/knowledge": "knowledge",
   "/scheduled": "automations",
   "/ask": "zippie",
+  "/writer": "zippie",
   "/traffic": "traffic",
   "/agent": "zippie",
   "/overview": "prompts",
@@ -872,7 +873,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   };
 
   return (
-    <ZippieProvider key={ws.id} auth={auth} canEdit={canEdit} where={zippieWhere} brandId={active?.id ?? null} onZippiePage={page === "zippie" || page === "writer"}>
+    <ZippieProvider key={ws.id} auth={auth} canEdit={canEdit} where={zippieWhere} brandId={active?.id ?? null} onZippiePage={page === "zippie"}>
     <div className="aw-shell">
       <UndoKeys />
       {navHidden ? <Rail {...shell} /> : <Sidebar {...shell} />}
@@ -931,7 +932,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               <span id="aw-head-tools" className="flex items-center gap-2" />
             ) : NO_PDF.includes(page) || isZippie(page) || isSettings(page) ? null : undefined
           }
-          ask={page !== "writer" && page !== "zippie"}
+          ask={page !== "zippie"}
         />
         <div className="aw-desk">
         {isZippie(page) ? <ChatsSidebar page={page} onPage={go} /> : isSettings(page) ? <SettingsPages tab={page} onTab={go} /> : null}
@@ -1054,7 +1055,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                   sb={sb}
                   tab={page}
                   auth={auth}
-                  brand={active ? { id: active.id, name: active.name, domain: active.domain, logo: active.logo } : null}
+                  brand={active ?? null}
                   brands={(brands ?? []).map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))}
                   canEdit={canEdit}
                   isAdmin={atLeast(ws.role, "admin")}
@@ -1106,8 +1107,6 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               <h1 className="aw-h2 mb-0">Integrations</h1>
               <CmsSettings key={view.brand.id} auth={auth} isAdmin={atLeast(ws.role, "admin")} brand={{ id: view.brand.id, name: view.brand.name }} brands={(brands ?? []).map((b) => ({ id: b.id, name: b.name }))} />
             </div>
-          ) : page === "writer" ? (
-            <WriterPage key={view.brand.id} sb={sb} brand={view.brand} canEdit={canEdit} userId={userId} workspaceId={ws.id} />
           ) : page === "plan" ? (
             <PlanPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} refresh={refresh} writer={writer} onBrand={openLinkedBrand} />
           ) : RESEARCH.includes(page) ? (
@@ -1168,7 +1167,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           )}
           </ErrorBoundary>
         </main>
-        {page !== "zippie" && page !== "writer" ? (
+        {page !== "zippie" ? (
           <ErrorBoundary>
             <ZippieDock offset={page === "knowledge" ? TREE_W : 0} />
           </ErrorBoundary>
@@ -1198,7 +1197,7 @@ const ROLE_LABEL = { owner: "Owner", admin: "Admin", editor: "Editor", viewer: "
 
 /** The toolset a page belongs to. Starter opens one of them. */
 const trackOf = (page: Page): Track | null =>
-  ["traffic", "visitors", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "backlinks", "gap", "plan", "writer"].includes(page) ? "seo" : null;
+  ["traffic", "visitors", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "backlinks", "gap", "plan"].includes(page) ? "seo" : null;
 
 /** The big modules of the app. Each opens to its own pages. */
 const NAV: { group: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
@@ -1219,7 +1218,6 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
     items: [
       { id: "keywords", label: "Research", icon: "search", also: ["domain", "backlinks", "gap"] },
       { id: "plan", label: "Content plan", icon: "board" },
-      { id: "writer", label: "Writer", icon: "spark" },
     ],
   },
   {

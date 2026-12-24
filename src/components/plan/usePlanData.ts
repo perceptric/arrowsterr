@@ -1,19 +1,19 @@
 "use client";
 
 // The Content plan's data (docs/content-plan-rebuild.md): it loads and polls the pieces, saves changes, runs each
-// piece's next step, adds, and deletes with time to undo. The Board, List, Calendar and piece page all use it.
+// piece's next step, adds, and deletes with time to undo. The Calendar, List, Drafts and piece page all use it.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { byRank, localIsoDay, memberName, type PlanItem } from "@/lib/contentPlan";
-import { listCovers, listParts, listPlan, inBatches, savePiece, savePieceNotes, StaleError, type PieceChange } from "@/lib/contentPlanDb";
+import { listPlan, inBatches, savePiece, savePieceNotes, StaleError, type PieceChange } from "@/lib/contentPlanDb";
 import { CONTENT_SLUGS } from "@/lib/contentRoutes";
 import { addCalendarItems, deleteCalendarItems, listMembers, restoreCalendarItems, type Member, type Site } from "@/lib/db";
 import { errorText } from "@/lib/errors";
 import { readMark } from "@/lib/keptText";
-import { canMove, statusUpdate, type PieceStatus } from "@/lib/piece";
+import { statusUpdate } from "@/lib/piece";
 import { ClusterChanged, listPlanClusters, saveCluster as writeCluster, type PlanCluster } from "@/lib/planClusters";
-import { asPiece, bulkWrite, dayLabel, keywordLines, mergePoll, type DraftParts, type PlanPiece } from "@/lib/planView";
+import { asPiece, bulkWrite, dayLabel, keywordLines, mergePoll, type PlanPiece } from "@/lib/planView";
 import { ranksBefore } from "@/lib/rank";
 import { planClosed } from "@/lib/researchUrl";
 import type { RunAuth } from "@/lib/runner";
@@ -21,7 +21,7 @@ import { recordUndo } from "@/lib/undo";
 import { writeState, type WriteState } from "@/lib/writeFlow";
 import { docsForItems, writerStates, type BriefLite, type DraftLite } from "@/lib/writerLibrary";
 import { askConfirm } from "../Dialogs";
-import { post, type WriterAccess } from "../research/shared";
+import type { WriterAccess } from "../research/shared";
 import { toast } from "../ui";
 import { usePoll } from "../writer/parts";
 import { useWriteActions } from "../writer/WriteButton";
@@ -29,7 +29,7 @@ import { UndoBar, type People } from "./parts";
 
 const BUSY_POLL_MS = 5000;
 const IDLE_POLL_MS = 30_000;
-/** Featured images and articles from outside the writer change rarely, so a poll reads them at most this often. */
+/** Articles from outside the writer change rarely, so a poll reads them at most this often. */
 const SLOW_READS_MS = 30_000;
 const UNDO_MS = 10_000;
 /** Deleting more pieces than this asks first. */
@@ -97,18 +97,15 @@ function stateOf(i: PlanItem, { writer, docs }: Known): WriteState {
 }
 
 export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }: { sb: SupabaseClient; auth: RunAuth; site: Site; brandId: string; canEdit: boolean; writer?: WriterAccess }) {
-  const { workspaceId, token } = auth;
+  const { workspaceId } = auth;
   const [items, setItems] = useState<PlanItem[] | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [clusterRows, setClusterRows] = useState<PlanCluster[]>([]);
   const [clusterEdits, setClusterEdits] = useState<ClusterEdit[]>([]);
   const [writer, setWriter] = useState<Writer>(new Map());
   const [docs, setDocs] = useState<Map<string, string>>(new Map());
-  const [images, setImages] = useState<Map<string, string>>(new Map());
-  const [parts, setParts] = useState<Map<string, DraftParts>>(new Map());
   /** When the reads began that gave the clusters, and each piece's copy on screen (readMark). */
   const [began, setBegan] = useState<{ clusters: number; pieces: Map<string, number> }>({ clusters: 0, pieces: new Map() });
-  const [clicks, setClicks] = useState<Record<string, number[]>>({});
   const [error, setError] = useState<unknown>(null);
   /** Pieces whose next step is on its way to the writer. */
   const [starting, setStarting] = useState<Set<string>>(new Set());
@@ -145,14 +142,11 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
         setToday(localIsoDay(new Date(at)));
         const slow = everything || at - reads.current.slowAt >= SLOW_READS_MS;
         try {
-          // Images and progress only dress the cards, so the plan never waits on their errors.
-          const [plan, team, groups, states, progress, covers] = await Promise.all([
+          const [plan, team, groups, states] = await Promise.all([
             listPlan(sb, site.id),
             listMembers(sb, workspaceId),
             listPlanClusters(sb, site.id),
             writerStates(sb, site.id),
-            listParts(sb, site.id).catch(() => null),
-            slow ? listCovers(sb, site.id).catch(() => null) : null,
           ]);
           const outside = slow ? await docsFromOutside(sb, plan.items, states) : null;
           if (turn < reads.current.shown) {
@@ -176,8 +170,6 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
           setClusterRows(groups);
           setClusterEdits((edits) => (edits.length ? edits.filter((e) => turn < e.until) : edits));
           setWriter(states);
-          if (progress) setParts(progress);
-          if (covers) setImages(covers);
           if (outside) setDocs(outside);
           setError(plan.ready ? null : new PlanNotReady());
           return true;
@@ -197,29 +189,17 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   }, [load]);
   const reload = useCallback(() => load(true), [load]);
 
-  const liveIds = useMemo(() => (items ?? []).filter((i) => i.status === "published").map((i) => i.id).sort().join(), [items]);
-  useEffect(() => {
-    if (!liveIds) return;
-    let current = true;
-    post<{ clicks?: Record<string, number[]> }>({ workspaceId, token }, "/api/seo-analytics", { action: "clicks", brandId })
-      .then((r) => current && setClicks(r.clicks ?? {}))
-      .catch(() => {}); // a card without its clicks is still a card
-    return () => {
-      current = false;
-    };
-  }, [workspaceId, token, brandId, liveIds]);
-
   const pieces = useMemo(() => {
     if (!items) return null;
     return items
       .filter((i) => !removed.has(i.id))
       .map((i): PlanPiece => {
-        const piece = asPiece(i, starting.has(i.id) ? STARTING : stateOf(i, { writer, docs }), images.get(i.id) ?? null, parts.get(i.id) ?? null);
+        const piece = asPiece(i, starting.has(i.id) ? STARTING : stateOf(i, { writer, docs }));
         if (!editable) return { ...piece, next: null };
         const asksZippie = piece.next?.id === "retry" || (piece.next?.id === "write" && !piece.assignee_id);
         return noWriter && piece.next && asksZippie ? { ...piece, next: { ...piece.next, label: "Upgrade" } } : piece;
       });
-  }, [items, removed, starting, writer, docs, images, parts, editable, noWriter]);
+  }, [items, removed, starting, writer, docs, editable, noWriter]);
 
   // The pieces as they are now, for work that waits on a question or on other pieces.
   const latest = useRef<{ pieces: PlanPiece[]; removed: Set<string> }>({ pieces: [], removed });
@@ -227,7 +207,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     latest.current = { pieces: pieces ?? [], removed };
   });
   /** These pieces as the newest read has them. One can show as starting here, so this gives what the writer itself says. */
-  const asRead = (ids: string[]) => rows.current.filter((i) => ids.includes(i.id) && !latest.current.removed.has(i.id)).map((i) => asPiece(i, stateOf(i, known.current), null));
+  const asRead = (ids: string[]) => rows.current.filter((i) => ids.includes(i.id) && !latest.current.removed.has(i.id)).map((i) => asPiece(i, stateOf(i, known.current)));
 
   /** The clusters with the changes made here, which a read that started before their save doesn't have yet. */
   const clusters = useMemo(
@@ -375,21 +355,20 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     }
   }
 
-  /** Run the piece's next step. A drag to Writing saves its place on the board with it. */
-  async function run(p: PlanPiece, place: PieceChange = {}) {
+  /** Run the piece's next step. */
+  async function run(p: PlanPiece) {
     const step = p.next?.id;
     if (!step) return;
     if (step === "write" && p.assignee_id) {
-      if (await save(p, { ...place, ...statusUpdate("writing", p) } as PieceChange)) openPiece(p.id);
+      if (await save(p, { ...statusUpdate("writing", p) } as PieceChange)) openPiece(p.id);
       return;
     }
     if (step === "write" || step === "retry") {
       if (noWriter) return access?.onUpgrade?.();
-      return startWriting(p, step === "write" && !p.assigned_zippie ? { ...place, assigned_zippie: true } : place);
+      return startWriting(p, step === "write" && !p.assigned_zippie ? { assigned_zippie: true } : {});
     }
-    if (step === "ready") return void (await save(p, { ...place, ...statusUpdate("ready", p) } as PieceChange));
-    if (step === "resolve") return void (await save(p, { ...place, task_status: "doing" }));
-    if (Object.keys(place).length && !(await save(p, place))) return;
+    if (step === "ready") return void (await save(p, { ...statusUpdate("ready", p) } as PieceChange));
+    if (step === "resolve") return void (await save(p, { task_status: "doing" }));
     if (step === "link") return openPiece(p.id, true);
     if (step === "outline") return openPiece(p.id);
     await actions.act(p, p.write);
@@ -454,14 +433,6 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     else if (fresh.left) toast(`${fresh.left} more left out: ${fresh.why}.`);
     if (going.length) void startMany(fresh.start);
     return true;
-  }
-
-  /** Drop a piece on a column, at a rank. In its own column only its place changes. */
-  async function move(p: PlanPiece, to: PieceStatus, rank: string) {
-    if (!editable || !canMove(p, p.write, to)) return;
-    if (to === p.shown) return void (await save(p, { rank }));
-    if (p.assignee_id) return void (await save(p, { rank, ...statusUpdate(to, p) } as PieceChange));
-    await run(p, { rank });
   }
 
   // ─────────────── undo, dates, adding and deleting ───────────────
@@ -630,7 +601,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   };
   const overlays: ReactNode = createElement(Fragment, null, actions.overlays, note ? createElement(UndoBar, { text: note.text, onUndo: undoNote }) : null);
 
-  return { pieces, today, clusters, people, clicks, began, error, noWriter, reload, save, saveNotes, saveCluster, act, writeMany, move, remove, settle, add, setDates, overlays };
+  return { pieces, today, clusters, people, began, error, noWriter, reload, save, saveNotes, saveCluster, act, writeMany, remove, settle, add, setDates, overlays };
 }
 
 export type PlanData = ReturnType<typeof usePlanData>;

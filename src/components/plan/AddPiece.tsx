@@ -1,6 +1,6 @@
 "use client";
 
-// The box for new pieces, on top of the Board's Planned column or on a day of the Calendar: one keyword a line.
+// The box for new pieces, on top of the plan or on a day of the Calendar: one keyword a line.
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button, TextArea } from "../ui";

@@ -5,12 +5,11 @@
 
 import { useCallback, useEffect, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { addDays, shortDate } from "@/lib/contentPlan";
-import { autoDates, BOARD_PAGE, dayCells, dayLabel, gridDays, turnPage, type CalendarMode, type PlanPiece } from "@/lib/planView";
+import { autoDates, dayCells, dayLabel, gridDays, turnPage, type CalendarMode, type PlanPiece } from "@/lib/planView";
 import { useStash } from "@/lib/stash";
 import { DateField, Dropdown, Pop, useAnchoredPop } from "../Pickers";
 import { Button, IconButton, Seg } from "../ui";
 import { AddBox } from "./AddPiece";
-import { Cover } from "./Cover";
 import { NextStep, OwnerMark, PlanIcon, StatusMark, StatusPill, Volume, wordOf } from "./parts";
 import type { DayDrafts } from "./useDayDrafts";
 import type { PlanData } from "./usePlanData";
@@ -24,6 +23,8 @@ const PACES = [1, 2, 3].map((n) => ({ id: n, label: `${n} a week` }));
 /** How many pieces a day of the month shows before "2 more". */
 const DAY_PIECES = 3;
 const ADD_WIDTH = 240;
+/** How many pieces with no date show before "Show more". */
+const NO_DATE_PAGE = 30;
 
 /** What the calendar has open. An empty day is today, whichever day that gets to be. */
 type Place = { mode: CalendarMode; day: string; pace: number };
@@ -242,14 +243,11 @@ function Title({ piece: p, onOpen, hint = p.keyword, className = "" }: { piece: 
   );
 }
 
-const coverItem = (p: PlanPiece) => ({ id: p.id, cover: p.cover, cluster_id: p.cluster_id ?? null });
-
 /** A piece on its day. */
 function Dated({ piece: p, source, onOpen }: { piece: PlanPiece; source: Source; onOpen: () => void }) {
   const word = p.needs === null ? p.shown : "needs_attention";
   return (
     <DragCard piece={p} source={source} className="">
-      <Cover item={coverItem(p)} image={p.image} size="day" />
       <div className="flex gap-1 px-1.5 pt-[5px] pb-1.5">
         <StatusMark word={word} />
         <Title piece={p} onOpen={onOpen} hint={`${p.keyword}\n${p.needs ?? wordOf(word)}`} className="line-clamp-4 text-note leading-4" />
@@ -282,7 +280,7 @@ function NoDate({
   source: (p: PlanPiece) => Source;
   onOpen: (id: string) => void;
 }) {
-  const [limit, setLimit] = useState(BOARD_PAGE);
+  const [limit, setLimit] = useState(NO_DATE_PAGE);
   const scheduling = useRef(false);
   const undated = pieces.filter((p) => !p.due_date && p.shown !== "published");
   const schedule = async () => {
@@ -305,7 +303,6 @@ function NoDate({
       </header>
       {undated.slice(0, limit).map((p) => (
         <DragCard key={p.id} piece={p} source={source(p)} className="aw-plan-card--row">
-          <Cover item={coverItem(p)} image={p.image} size="thumb" />
           <div className="aw-plan-card__body">
             <Title piece={p} onOpen={() => onOpen(p.id)} />
             <span className="aw-plan-card__foot">
@@ -326,7 +323,7 @@ function NoDate({
       ))}
       {undated.length ? null : <p className="py-4 text-center text-note text-muted">{filtered ? "No matches" : "Every piece has a date"}</p>}
       {undated.length > limit ? (
-        <Button variant="ghost" size="sm" className="self-start" onClick={() => setLimit(limit + BOARD_PAGE)}>
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => setLimit(limit + NO_DATE_PAGE)}>
           Show more
         </Button>
       ) : null}

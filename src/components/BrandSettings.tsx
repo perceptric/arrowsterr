@@ -3,6 +3,7 @@
 import { EmptyNote } from "./Figure";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
+import type { Brand } from "@/lib/db";
 import { ALERT_POINTS } from "@/lib/integrationTypes";
 import { useShowBrand } from "@/lib/shownBrand";
 import type { RunAuth } from "@/lib/runner";
@@ -19,14 +20,15 @@ import { BrandKitPanel } from "./BrandKit";
 import { BrandVoiceSettings } from "./BrandVoice";
 import { WriterPersonaSettings } from "./WriterPersona";
 import { Button, ErrorNote, favicon, Thinking } from "./ui";
+import { WritingSettings } from "./writer/WritingSettings";
 import { ShoppingSwitch } from "./ShoppingPage";
 import { errorText, httpError } from "@/lib/errors";
 
 type BrandRef = { id: string; name: string; domain: string; logo: string };
 
 /**
- * Settings › Brand: what each brand has of its own. Its tone of voice, Brand Kit and guidelines (what the Agentic
- * Writer writes from, read through loadBrandContext in src/lib/brandContext.ts), publishing sites, Google Analytics,
+ * Settings › Brand: what each brand has of its own. Its tone of voice, Brand Kit, guidelines and writing settings (what
+ * Zippie writes from, read through loadBrandContext in src/lib/brandContext.ts), publishing sites, Google Analytics,
  * and its Slack channel and alert size. A picker on top switches the brand.
  */
 export function BrandSettings({
@@ -42,7 +44,7 @@ export function BrandSettings({
   sb: SupabaseClient;
   tab: BrandTab;
   auth: RunAuth;
-  brand: BrandRef | null;
+  brand: Brand | null;
   brands: BrandRef[];
   canEdit: boolean;
   isAdmin: boolean;
@@ -68,6 +70,8 @@ export function BrandSettings({
         <BrandKitPanel key={brand.id} sb={sb} auth={auth} canEdit={canEdit} brand={brand} />
       ) : tab === "guidelines" ? (
         <BrandGuidelines key={brand.id} sb={sb} workspaceId={auth.workspaceId} brand={brand} canEdit={canEdit} />
+      ) : tab === "writing" ? (
+        <WritingSettings key={brand.id} sb={sb} brand={brand} canEdit={canEdit} workspaceId={auth.workspaceId} />
       ) : tab === "publishing" ? (
         <CmsSettings key={brand.id} auth={auth} isAdmin={isAdmin} brand={brand} brands={brands} />
       ) : tab === "google" ? (

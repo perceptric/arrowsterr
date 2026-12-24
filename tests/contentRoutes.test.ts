@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { CONTENT_ALIASES, CONTENT_SLUGS, contentPageFromPath, forwardOldPlan, pieceAddress, pieceFromSearch, pieceHref, planScreenFromPath } from "../src/lib/contentRoutes.ts";
 
 test("content: each page opens at its own address", () => {
-  assert.equal(contentPageFromPath("/writer"), "writer");
   assert.equal(contentPageFromPath("/content-plan"), "plan");
   assert.equal(contentPageFromPath("/content-plan/"), "plan");
   assert.equal(contentPageFromPath("/brand"), null);
@@ -16,7 +15,7 @@ test("every old address opens the plan, on the closest screen", () => {
   assert.equal(planScreenFromPath("/editorial-calendar/"), "calendar");
   assert.equal(planScreenFromPath("/opportunities"), "list");
   assert.equal(planScreenFromPath("/topic-bank"), "list");
-  assert.equal(planScreenFromPath("/drafts"), "board");
+  assert.equal(planScreenFromPath("/drafts"), "drafts");
   assert.equal(planScreenFromPath("/content-plan"), null); // the screen they last used
 });
 

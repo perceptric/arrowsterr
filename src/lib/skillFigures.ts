@@ -39,6 +39,7 @@ export const SKILL_FIGURES: Record<string, FigureName> = {
   "anchor-review": "patch",
   cannibalization: "branches",
   // On-page
+  "top-results": "scan",
   "write-outline": "rebuild",
   "write-article": "write",
   "meta-writer": "keyboard",

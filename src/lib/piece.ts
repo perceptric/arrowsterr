@@ -1,5 +1,5 @@
 // The rules for one piece of the content plan (docs/content-plan-rebuild.md, section 1): the status it shows,
-// whether it needs attention, its next step and where it can be dragged. Every plan screen reads them here. Pure.
+// whether it needs attention and its next step. Every plan screen reads them here. Pure.
 
 import type { WriteState } from "./writeFlow.ts";
 
@@ -67,17 +67,6 @@ export function nextAction(p: PieceLike, w: WriteState): PieceAction | null {
   if (w.kind === "review") return { id: "outline", label: "Review outline" };
   if (status === "writing" && p.assignee_id) return { id: "ready", label: "Mark ready" };
   return { id: "write", label: "Write" };
-}
-
-/** Whether the piece can be dropped on a column. Its own column counts, so cards can be reordered. */
-export function canMove(p: PieceLike, w: WriteState, to: PieceStatus): boolean {
-  const from = pieceStatus(p, w);
-  // Only publishing puts a piece in Published or takes it out.
-  if (from === "published" || to === "published") return false;
-  if (from === to) return true;
-  if (w.kind === "busy") return false;
-  // A teammate moves their piece freely. Zippie's pieces move by themselves, apart from starting one.
-  return p.assignee_id !== null || (from === "planned" && to === "writing");
 }
 
 export const storedStatus = (s: PieceStatus) => STORED[s];

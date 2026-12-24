@@ -4,17 +4,15 @@
 // cluster. The volume and due headings sort inside each group. Ticked rows can be written or deleted together.
 
 import { memo, useMemo, useState } from "react";
-import { clusterTone } from "@/lib/covers";
-import { bulkWrite, clusterShare, listGroups, shownDay, sortsDown, type ListSort, type PlanPiece } from "@/lib/planView";
+import { bulkWrite, clusterShare, clusterTone, listGroups, shownDay, sortsDown, type ListSort, type PlanPiece } from "@/lib/planView";
 import { useStash } from "@/lib/stash";
 import { Check } from "../research/shared";
 import { Button, IconButton, SortTh, type Sort } from "../ui";
-import { Cover } from "./Cover";
-import { Due, NextStep, OwnerMark, PlanIcon, Ring, StatusPill, Volume, type People } from "./parts";
+import { Due, NextStep, OwnerMark, PlanIcon, StatusPill, Volume, type People } from "./parts";
 import type { PlanData } from "./usePlanData";
 
 const COLUMNS = 6;
-const BOARD_ORDER: Sort = { key: "rank", desc: false };
+const PLAN_ORDER: Sort = { key: "rank", desc: false };
 const NOTHING: ReadonlySet<string> = new Set();
 
 export function PlanList({
@@ -34,7 +32,7 @@ export function PlanList({
   /** Open a cluster's page. Left out on that page, which shows one cluster and needs no groups. */
   onCluster?: (id: string) => void;
 }) {
-  const [sort, setSort] = useStash<Sort>(`plan:${brandId}:sort`, BOARD_ORDER);
+  const [sort, setSort] = useStash<Sort>(`plan:${brandId}:sort`, PLAN_ORDER);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(NOTHING);
   const groups = useMemo(() => listGroups(pieces, data.clusters, sort.key as ListSort, sort.desc), [pieces, data.clusters, sort]);
 
@@ -42,8 +40,8 @@ export function PlanList({
   const picked = canEdit ? pieces.filter((p) => ticked.has(p.id)) : [];
   if (picked.length < ticked.size) setTicked(new Set(picked.map((p) => p.id)));
 
-  /** One way, the other way, then back to the board's order. */
-  const sortBy = (next: Sort) => setSort(sort.key === next.key && sort.desc !== sortsDown(sort.key as ListSort) ? BOARD_ORDER : next);
+  /** One way, the other way, then back to the plan's order. */
+  const sortBy = (next: Sort) => setSort(sort.key === next.key && sort.desc !== sortsDown(sort.key as ListSort) ? PLAN_ORDER : next);
 
   const tick = (list: PlanPiece[], on: boolean) =>
     setTicked((now) => {
@@ -131,10 +129,9 @@ function GroupName({ id, name, onOpen }: { id: string; name: string; onOpen: (id
 /** How much of a cluster is live, counting pieces a search hides. */
 function Live({ id, pieces }: { id: string; pieces: PlanPiece[] }) {
   const { live, all } = clusterShare(pieces, id);
-  const words = `${live} of ${all} live`;
   return (
-    <span className="ml-auto flex" role="img" aria-label={words} title={words}>
-      <Ring share={live / all} tone={clusterTone(id)} />
+    <span className="ml-auto text-note font-normal text-muted">
+      {live} of {all} live
     </span>
   );
 }
@@ -164,16 +161,13 @@ const Row = memo(function Row({ piece: p, people, today, ticked, onTick, onAct, 
         </td>
       ) : null}
       <th scope="row" className={`aw-plan-list__piece ${onTick ? "pl-0" : ""}`}>
-        <span className="flex items-center gap-3">
-          <Cover item={{ id: p.id, cover: p.cover, cluster_id: p.cluster_id ?? null }} image={p.image} size="row" />
-          <span className="flex min-w-0 flex-col gap-1 @max-2xl:py-2">
-            <button type="button" className="aw-plan-list__title" title={p.keyword}>
-              {p.keyword}
-            </button>
-            <span className="hidden flex-wrap items-center gap-x-2 gap-y-1 @max-2xl:flex">
-              <StatusPill piece={p} />
-              {due}
-            </span>
+        <span className="flex min-w-0 flex-col gap-1 @max-2xl:py-2">
+          <button type="button" className="aw-plan-list__title" title={p.keyword}>
+            {p.keyword}
+          </button>
+          <span className="hidden flex-wrap items-center gap-x-2 gap-y-1 @max-2xl:flex">
+            <StatusPill piece={p} />
+            {due}
           </span>
         </span>
       </th>

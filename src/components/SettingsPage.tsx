@@ -6,12 +6,13 @@ import { NavIcon } from "./NavIcon";
 export type SettingsTab = "profile" | "security" | "notifications" | "settings" | "members" | "access" | "ai" | "brandkit" | "retention" | "integrations" | "publishing" | "billing" | "exports" | "jobs" | BrandTab;
 
 /** Settings each brand has of its own (docs/content-v2.md, Per brand and per workspace). Brand's own page moved here. */
-export type BrandTab = "voice" | "kit" | "guidelines" | "publishing" | "google" | "shopsettings" | "alerts";
+export type BrandTab = "voice" | "kit" | "guidelines" | "writing" | "publishing" | "google" | "shopsettings" | "alerts";
 /** Publishing sites moved to Publish › Sites (docs/content-v3-plan.md, section 1); the tab id stays for BrandSettings. */
 export const BRAND_TABS: { id: BrandTab; label: string; icon: string }[] = [
   { id: "voice", label: "Tone of voice", icon: "voice" },
   { id: "kit", label: "Brand Kit", icon: "palette" },
   { id: "guidelines", label: "Guidelines", icon: "book" },
+  { id: "writing", label: "Writing", icon: "pen" },
   { id: "google", label: "Google Analytics", icon: "trend" },
   { id: "shopsettings", label: "AI Shopping", icon: "bag" },
   { id: "alerts", label: "Slack and alerts", icon: "megaphone" },

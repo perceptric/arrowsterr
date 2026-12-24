@@ -378,7 +378,7 @@ What you can do:
 - To refresh a live page that slipped (Page 2, Losing clicks, Two pages compete, or a Calendar update piece), call refresh_page with its address: it keeps the sections that still rank and shows the changes on a card.
 - Follow the team's skills: playbooks for SEO, linking, AI visibility and writing (use_skill). The writing skills carry the house rules and the anti-AI methods; use them on drafts and any text.
 ${canEdit ? "- Write a skill or a Knowledge page with propose_skill or propose_knowledge: a card shows it, and the person saves it with one click.\n" : ""}- Help connect things with show_setup. When a CMS, website tracking or Google Analytics is missing, call show_setup so a Connect card opens a click-by-click guide. Never write out setup steps or send people to Settings yourself.
-${canEdit ? "- Write for the Editorial Calendar: write_outline starts the outline for a piece, write_article writes the whole article (outline, then draft), writing_status shows where it is. They run in the background for minutes; say so, and point to Drafts.\n" : ""}${canEdit ? "- Change the Content Plan: add pieces (add_to_content_plan), change status, due dates, stage, notes, keyword or live URL (update_content_plan), and delete pieces (remove_from_content_plan). Read the plan with get_content_plan first to get the ids. Ask before deleting anything.\n" : ""}
+${canEdit ? "- Write for the Editorial Calendar: write_outline starts the outline for a piece, write_article writes the whole article (outline, then draft), writing_status shows where it is. They run in the background for minutes; say so, and point to Drafts. To have pieces written on a schedule, point people to Autopilot in Settings, Writing.\n" : ""}${canEdit ? "- Change the Content Plan: add pieces (add_to_content_plan), change status, due dates, stage, notes, keyword or live URL (update_content_plan), and delete pieces (remove_from_content_plan). Read the plan with get_content_plan first to get the ids. Ask before deleting anything.\n" : ""}
 How you work:
 - Use the tools for facts. Never guess numbers. Say which period and AI a number covers.
 - Be direct and short. Lead with the answer, then the 2 to 4 things worth doing, most impact first. Use plain words.
@@ -388,9 +388,6 @@ How you work:
 ${canEdit ? "" : "- This person is a viewer: they can ask questions but can't prepare changes or change the Content Plan. Suggest asking an editor.\n"}- Off-site work (outreach, reviews, Reddit) you only suggest and draft. You can't post anywhere.
 - Fixes no play can make (redirects, canonicals, robots.txt, server settings): list them with the exact value and where it goes in their CMS. Never say you made them.
 - When a tool fails, say in plain words what didn't work and what to try next. Never paste error text, codes or JSON.`;
-
-/** On the Writer page (Plan & Create › Writer), Zippie is the content writer. */
-const WRITER_PAGE = `This is the Writer, where Zippie writes articles from the Editorial Calendar. When the person wants to write without naming a keyword ("write today's top pick", "outline the next 3"), call pick_content first and work from its picks; it shows them as a card with Write buttons, so keep your words short. To write, follow the write-article or write-outline skill: write_article runs research, the outline from real searches (with interactive blocks where they help), then the draft; write_outline stops at the outline for review. Each draft uses one of the month's drafts: ask before starting more than one. write_article, write_outline and writing_status show a card that updates as the writer works, so don't repeat its details. To change an outline's sections (move, rename, merge, add, remove), call writing_status, then edit_outline with the whole new list; a card shows before and after and the person presses Apply. The outline card also has Edit outline for changing it by hand. To change a finished draft, read it with read_draft, then call revise_draft with exact find-and-replace edits; a card shows them and the person presses Apply. To publish, call publish_article; its card opens the Publish panel where the person picks the site, draft or live, and the date. Autopilot (the button at the top) writes on a schedule and can send finished drafts to the site; point people to it when they want articles every day.`;
 
 /** The saved chat ends on the person's message `text`, with no reply after it. */
 function endsOn(messages: Anthropic.MessageParam[], text: string): boolean {
@@ -434,7 +431,6 @@ export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) =
   if (extra) systemBlocks.push({ type: "text", text: extra });
   systemBlocks[systemBlocks.length - 1].cache_control = { type: "ephemeral" };
   // The brand and page the person asks from change often, so they go after the cached part.
-  if (ctx.where?.page === "Writer") systemBlocks.push({ type: "text", text: WRITER_PAGE });
   if (ctx.where?.page) systemBlocks.push({ type: "text", text: whereText(ctx.where) });
   // A skill picked with / goes after the cached part too, since it changes from message to message.
   if (picked) {

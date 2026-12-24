@@ -2,22 +2,21 @@
 // tests can cover them. Older addresses stay in people's emails and bookmarks, so each still opens the closest screen.
 // Brand moved into Settings; its old addresses are forwarded in App.tsx.
 
-export type ContentPage = "plan" | "writer";
-export type PlanScreen = "board" | "list" | "calendar";
+export type ContentPage = "plan";
+export type PlanScreen = "calendar" | "list" | "drafts";
 
 export const CONTENT_SLUGS: Record<ContentPage, string> = {
   plan: "/content-plan",
-  writer: "/writer",
 };
 
 /** Older addresses of the Content plan, with the screen closest to the page each one was. Null keeps the one used last. */
 const OLD_PLAN: Record<string, PlanScreen | null> = {
   "/plan": null,
   "/projects": null,
-  "/drafts": "board",
-  "/library": "board",
-  "/content": "board",
-  "/agentic-writer": "board",
+  "/drafts": "drafts",
+  "/library": "drafts",
+  "/content": "drafts",
+  "/agentic-writer": "drafts",
   "/opportunities": "list",
   "/topic-bank": "list",
   "/agentic-research": "list",

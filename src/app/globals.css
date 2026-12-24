@@ -1179,24 +1179,11 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-plan-dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: currentColor; }
 .aw-plan-search { display: flex; align-items: center; gap: 8px; width: 170px; height: 34px; padding: 0 12px; border-radius: var(--r-pill); background: var(--soft); color: var(--muted); }
 .aw-plan-search:focus-within { box-shadow: var(--sh-focus); }
-/* A cluster: a ring that fills as its pieces go live. Picked, it filters the page. */
-.aw-plan-cluster { display: inline-flex; align-items: center; gap: 7px; max-width: 220px; height: 34px; padding: 0 12px 0 8px; border-radius: var(--r-pill); color: var(--body); }
-.aw-plan-cluster:hover { background: var(--soft); }
-.aw-plan-cluster[aria-pressed="true"] { background: var(--pressed); font-weight: var(--w-mid); color: var(--ink); }
-.aw-plan-ring { flex: none; width: 20px; height: 20px; fill: none; stroke: color-mix(in srgb, var(--tone) 18%, var(--panel)); stroke-width: 4; }
-.aw-plan-ring__live { stroke: var(--tone); }
-.aw-plan-board { display: grid; grid-template-columns: repeat(4, minmax(256px, 1fr)); align-items: start; gap: 12px; padding-bottom: 8px; overflow-x: auto; }
-/* On a phone, one column at a time: a swipe brings the next one, whose edge shows. */
-@media (max-width: 767px) { .aw-plan-board { grid-template-columns: repeat(4, calc(100% - 28px)); scroll-snap-type: x mandatory; } .aw-plan-col { scroll-snap-align: start; } }
 .aw-plan-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; border-radius: var(--r-lg); background: var(--canvas); }
-.aw-plan-col--writing { background: color-mix(in srgb, var(--warn-soft) 40%, var(--panel)); }
-.aw-plan-col--ready { background: color-mix(in srgb, var(--signal-soft) 45%, var(--panel)); }
-.aw-plan-col--published { background: color-mix(in srgb, var(--pos-soft) 45%, var(--panel)); }
 .aw-plan-col.is-over { box-shadow: inset 0 0 0 1px var(--signal); }
 .aw-plan-col__head { display: flex; align-items: center; gap: 8px; padding: 2px; }
 .aw-plan-col__cards { display: flex; flex-direction: column; gap: 8px; min-height: 64px; }
 .aw-plan-col__empty { padding: 18px 0; font-size: 12px; color: var(--muted); text-align: center; }
-.aw-plan-drop { height: 3px; margin: -1px 2px; border-radius: var(--r-pill); background: var(--signal); }
 .aw-plan-card { position: relative; flex: none; overflow: hidden; }
 .aw-plan-card--row { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; }
 .aw-plan-card__body { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; padding: 10px 12px; }
@@ -1317,39 +1304,15 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .aw-cal-card__st { padding: 0 6px; border-radius: var(--r-xs); background: var(--soft); font-size: 11px; line-height: 16px; font-weight: var(--w-mid); color: var(--muted); }
 .aw-cal-card__st--brief, .aw-cal-card__st--writing { background: var(--signal-soft); color: var(--signal); }
 .aw-cal-card__st--published { background: var(--pos-soft); color: var(--pos); }
-/* A piece's picture: its featured image, or a hairline drawing tinted by its cluster (none is gray). The tones tint
-   anything else that stands for a cluster too. */
-.aw-cover { --tone: var(--faint); display: block; flex: none; overflow: hidden; background: color-mix(in srgb, var(--tone) 6%, var(--panel)); }
+/* A cluster's tone tints whatever stands for it. */
 .aw-tone--1 { --tone: var(--data-1); }
 .aw-tone--2 { --tone: var(--data-2); }
 .aw-tone--3 { --tone: var(--data-6); }
 .aw-tone--4 { --tone: var(--data-3); }
 .aw-tone--5 { --tone: var(--data-5); }
-.aw-cover--row { width: 34px; height: 32px; border-radius: var(--r-sm); }
-.aw-cover--thumb { width: 56px; height: 52px; border-radius: var(--r-md); }
-.aw-cover--day { width: 100%; height: 46px; }
-.aw-cover--card { width: 100%; height: 108px; }
-.aw-cover--mark { width: 150px; height: 74px; }
-.aw-cover--page { width: 100%; height: 190px; }
-.aw-cover--pick { width: 100%; height: 44px; }
-.aw-cover__art { display: block; width: 100%; height: 100%; fill: none; }
-.aw-cover__lines { stroke: color-mix(in srgb, var(--tone) 42%, var(--panel)); stroke-width: 1; }
-.aw-cover__accent { stroke: var(--tone); stroke-width: 1.5; }
-.aw-cover__img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* A piece's own page. The cover fills the page's width, over the padding of aw-page-body. */
-.aw-piece-wrap { display: flex; flex-direction: column; margin: -20px -16px 0; }
-@media (min-width: 768px) { .aw-piece-wrap { margin: -24px -28px 0; } }
 .aw-piece { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 816px; margin: 0 auto; padding: 0 28px; }
 @media (max-width: 767px) { .aw-piece { padding: 0 16px; } }
-.aw-piece-back { position: absolute; top: 14px; left: 16px; background: var(--panel); box-shadow: var(--sh-plain); }
-.aw-piece-change { position: absolute; top: 17px; right: 16px; }
-.aw-piece-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; padding: 12px 16px 48px; border-bottom: 1px solid var(--line); }
-.aw-piece-covers__one { overflow: hidden; border-radius: var(--r-md); box-shadow: var(--sh-plain); }
-.aw-piece-covers__one[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--signal); }
-.aw-piece-head { display: flex; align-items: flex-end; justify-content: space-between; margin-top: -32px; }
-.aw-piece-icon { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border-radius: var(--r-xl); background: var(--panel); box-shadow: var(--sh-lift), var(--sh-plain); color: var(--tone, var(--muted)); }
-.aw-piece-icon .aw-icon { width: 30px; height: 30px; }
-.aw-piece-next { margin-bottom: -14px; }
 .aw-piece-cluster { min-height: 24px; padding: 2px 10px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--tone, var(--faint)) 12%, var(--panel)); font-size: 12px; line-height: 18px; font-weight: var(--w-mid); color: var(--ink); }
 .aw-piece-bars { display: flex; flex: 1; align-items: flex-end; gap: 10px; }
 .aw-piece-bars__one { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 5px; min-width: 0; font-size: 12px; line-height: 18px; color: var(--muted); }
@@ -1368,12 +1331,6 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .aw-composer__input { flex: 1; min-width: 0; min-height: 32px; max-height: 200px; padding: 6px 0; resize: none; field-sizing: content; }
 
 /* ── Writer: the pages, the editor, what goes in an article ── */
-.wr-shell { display: grid; grid-template-columns: 1fr; gap: 20px; margin-top: 20px; }
-.wr-nav { display: flex; flex-direction: column; gap: 2px; align-self: start; }
-@media (min-width: 900px) { .wr-shell { grid-template-columns: 200px minmax(0, 1fr); gap: 32px; } .wr-nav { position: sticky; top: calc(var(--bar) + 16px); } }
-.wr-nav__label { padding: 14px 10px 4px; font-size: 12px; font-weight: var(--w-mid); color: var(--muted); }
-.wr-nav__count { font-size: 12px; color: var(--muted); }
-.wr-main { min-width: 0; }
 .wr-page { display: flex; flex-direction: column; gap: 24px; max-width: 880px; }
 .wr-page__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .wr-page__lead { max-width: 62ch; font-size: 14px; line-height: 22px; color: var(--muted); }

@@ -4,10 +4,9 @@ import { readPdf } from "@/lib/pdfText";
 import type { Proposal } from "@/lib/zippieTools";
 import type { WriterCard } from "@/lib/contentPicks";
 import { pieceStatus } from "@/lib/zippieWriter";
-import { kindOf } from "@/lib/writingChats";
 import { askClaude } from "@/lib/claude";
 import { cleanTitle, firstLine, titlePrompt } from "@/lib/chatTitle";
-import { before103, chatsOfItem, insertThread, writingPieces, writingProject, writingProjectId } from "@/lib/writingChatsServer";
+import { before103, chatsOfItem, insertThread, writingPieces, writingProjectId } from "@/lib/writingChatsServer";
 import { take } from "@/lib/entitlements";
 import { meteredRoute, streamed } from "@/lib/meter";
 import { TASK_COST } from "@/lib/plans";
@@ -184,15 +183,11 @@ async function handle(request: Request) {
         const { data: p } = await db.from("ask_projects").select("id").eq("id", str(body.projectId, 60)).eq("workspace_id", ws).maybeSingle();
         projectId = p?.id ?? null;
       }
-      // A chat started on the Writer goes into the Content writing folder (writingChats.ts).
-      const kind = kindOf(body.where);
-      if (!projectId && kind) projectId = await writingProject(db, ws, userId);
-      const { data, error } = await insertThread(db, { workspace_id: ws, title, created_by: userId, project_id: projectId, kind });
+      const { data, error } = await insertThread(db, { workspace_id: ws, title, created_by: userId, project_id: projectId, kind: null });
       if (missing(error)) return err(NOT_READY, 500);
       if (error || !data) return errorResponse(error ?? new Error("Could not start a chat."), "api/ask");
       thread = data;
-      // Writing chats keep the names the Writer and Autopilot give them (writingChats.ts).
-      if (!kind) named = title;
+      named = title;
     }
     const canEdit = await isEditor(auth.sb, ws);
     const out = new TransformStream<string, string>();
@@ -206,7 +201,7 @@ async function handle(request: Request) {
           brand: str(w.brand, 120) || null,
           page: str(w.page, 80),
           id: str(w.id, 60) || null,
-          kind: w.kind === "draft" || w.kind === "outline" ? (w.kind as "draft" | "outline") : null,
+          kind: w.kind === "draft" || w.kind === "outline" || w.kind === "piece" ? (w.kind as "draft" | "outline" | "piece") : null,
           item: str(w.item, 60) || null,
           title: str(w.title, 200) || null,
         }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { attention, canMove, nextAction, PIECE_STATUSES, pieceStatus, PLAN_WORDS, planQuery, planWord, readStatus, statusChange, statusUpdate, storedStatus, taskWord, writerStopped, writingLine, type PieceLike } from "../src/lib/piece.ts";
+import { attention, nextAction, PIECE_STATUSES, pieceStatus, PLAN_WORDS, planQuery, planWord, readStatus, statusChange, statusUpdate, storedStatus, taskWord, writerStopped, writingLine, type PieceLike } from "../src/lib/piece.ts";
 import type { WriteState } from "../src/lib/writeFlow.ts";
 
 const p = (x: Partial<PieceLike> = {}): PieceLike => ({ status: "planned", url: null, task_status: "todo", assignee_id: null, assigned_zippie: false, blocked_note: null, ...x });
@@ -49,21 +49,6 @@ test("one next action for each piece", () => {
   assert.equal(label(p({ status: "writing" }), failed), "Try again");
   assert.equal(label(p({ task_status: "blocked" }), none), "Mark fixed");
   assert.equal(label(p({ status: "published" }), none), null);
-});
-test("drags: never to Published, and Zippie's pieces only from Planned to Writing", () => {
-  const mine = p({ status: "writing", assignee_id: "u" });
-  assert.equal(canMove(mine, doc, "ready"), true);
-  assert.equal(canMove(mine, doc, "planned"), true);
-  assert.equal(canMove(mine, doc, "published"), false);
-  assert.equal(canMove(p(), none, "writing"), true);
-  assert.equal(canMove(p(), none, "ready"), false);
-  assert.equal(canMove(p({ status: "writing" }), busy, "planned"), false);
-  assert.equal(canMove(p({ status: "published" }), none, "planned"), false);
-});
-test("a card can be reordered inside its own column, except in Published", () => {
-  assert.equal(canMove(p(), none, "planned"), true);
-  assert.equal(canMove(p({ status: "writing" }), busy, "writing"), true);
-  assert.equal(canMove(p({ status: "published" }), none, "published"), false);
 });
 test("each shown status has its word and its stored value", () => {
   assert.deepEqual(PIECE_STATUSES.map((s) => s.label), ["Planned", "Writing", "Ready", "Published"]);

@@ -1,6 +1,6 @@
 "use client";
 
-// Writer › Rules, Skills and Knowledge: how a brand's AI writer works (src/lib/writerSettings.ts, 115_writer_settings.sql).
+// Settings › Writing: Rules, Skills and Knowledge: how a brand's AI writer works (src/lib/writerSettings.ts, 115_writer_settings.sql).
 // Laid out like an agent's training pages: each list is a table with an On switch, and Rules has a New row for the
 // team's own. Changes save as you make them. The writer reads them the next time it writes a brief or a draft.
 

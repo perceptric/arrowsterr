@@ -4,6 +4,27 @@ import { def, type Def } from "./shared.ts";
 
 export const PAGE: Def[] = [
   def({
+    slug: "top-results",
+    title: "Top 10 results",
+    group: "page",
+    speed: "quick",
+    result: "What the top pages cover",
+    tools: ["get_content_plan", "top_results"],
+    description:
+      'Reads the 10 pages Google ranks first for a piece on the content plan and says what they cover, what they miss and how to beat them. Use it when someone says "research the top 10 results", "what ranks for X" or "look at the competition for this article".',
+    intro: "Reads what ranks today, so the outline starts from what readers already get and what they don't.",
+    use: ["Someone picks a piece on the content plan and wants to know what ranks for it before writing."],
+    notFor: ["Writing the outline: use write-outline.", "Who AI answers cite: use source-outreach."],
+    steps: [
+      "Use the piece on screen, or the keyword the person named. Call get_content_plan only to find its item_id when the name is unclear.",
+      "Call top_results once with that item_id or keyword. It reads all 10 pages itself.",
+      "Compare the pages: the kind of page that ranks, the sections most of them share, their length, and what none of them answers.",
+      "Offer write-outline as the next step.",
+    ],
+    hard: ["A page with read set to false couldn't be opened: list it by its title and say it couldn't be read.", "Lengths are a guide to depth. Never tell the person to match a word count for its own sake."],
+    output: ["One line on what people searching this want.", "A table of the 10 results: rank, page as a link, type of page, words.", "What most of them cover, what they miss, and the questions people ask, as short lists.", "One suggested angle for the brand."],
+  }),
+  def({
     slug: "write-outline",
     title: "Outline",
     group: "page",
