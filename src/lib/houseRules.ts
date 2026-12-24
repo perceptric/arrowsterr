@@ -21,6 +21,7 @@ export const HOUSE_RULES: HouseRule[] = [
   { id: "ending", label: "End on a next step", prompt: 'No "In conclusion" and no recap ending. End on a next step the reader can take.' },
   { id: "words", label: "9th grade words", prompt: "Use everyday words a 9th grader knows. No buzzwords." },
   { id: "facts", label: "Facts from sources", prompt: "Every fact, number and quote comes from the numbered sources. A stat names its source. Never invent numbers, customers, quotes or results." },
+  { id: "links", label: "Few links", prompt: "Most sentences have no link. Link the source of a statistic, a price or a direct quote, at most one a section and one per site, on 2 to 5 words. Link each of the brand's own pages once at most. Advice and common knowledge never get a link." },
 ];
 
 /** The rules as one block for the prompts. */

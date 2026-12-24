@@ -7,6 +7,8 @@ import { contextPrefix, type BriefRow, type PlannedModule, type WriterContext } 
 import { briefText, cellPlan, cleanSection, imageNotes, MODULE_TRIES, sectionNodes, sectionPrompt, sourcesFor, SECTION_SCHEMA, sectionPlain } from "./writerDraft";
 import { MODULE_SCHEMA, modulePrompt, moduleStyle, validateModule, wrapModule } from "./writerModules";
 import { loadResearch, loadWriterContext, writerModel } from "./writerServer";
+import { trimLinks } from "./linkBudget";
+import { EMPTY_SETTINGS, ruleOn } from "./writerSettings";
 
 // Generate content in the Library grid (docs/content-grid.md): one section at a time, from the brief, its research
 // and the brand, run while the person waits on the review screen. Each returns what it made; the browser puts it
@@ -37,6 +39,7 @@ export async function generateSection(db: SupabaseClient, b: BriefRow, ask: Sect
   const note = [ask.note.trim(), ask.current.trim() ? `The writer's text so far, to keep what works:\n${ask.current.trim().slice(0, 8000)}` : ""].filter(Boolean).join("\n\n");
   const raw = await askJson(sectionPrompt(plan, i, brief, sources, null, note || null), SECTION_SCHEMA, { prefix, model: writerModel(), maxTokens: 4000 });
   const section = cleanSection(raw, plan[i]);
+  if (ruleOn(ctx.settings ?? EMPTY_SETTINGS, "links")) section.blocks = trimLinks([section], { domain: ctx.brand.domain, examples: brief.examples, sources: sources.map((s) => s.url) }).sections[0].blocks;
   if (!section.blocks.length) throw new Error("The writer came back empty. Try again, or change the points.");
   const nodes = [...sectionNodes(section), ...imageNotes(brief, plan[i].kind === "intro" ? "" : plan[i].h2)] as PmNode[];
   const kind = ask.module ? kindOf(ask.module) : null;

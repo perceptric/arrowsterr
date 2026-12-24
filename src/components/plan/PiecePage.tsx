@@ -13,14 +13,16 @@ import type { Site } from "@/lib/db";
 import { webAddress } from "@/lib/pieceDetails";
 import { clusterTone, dayLabel, difficultyWord, type PlanPiece } from "@/lib/planView";
 import type { RunAuth } from "@/lib/runner";
+import { figureOf, type FigureName } from "@/lib/skillFigures";
 import type { View } from "@/lib/view";
-import { EmptyNote } from "../Figure";
+import { EmptyNote, Figure } from "../Figure";
 import { DateField, Dropdown } from "../Pickers";
 import { NavIcon } from "../NavIcon";
 import { Button, ErrorNote, Prop, Thinking, toast } from "../ui";
 import { OutlineView } from "../writer/OutlineView";
 import { useZippieMaybe, useZippieRecord } from "../zippie/ZippieContext";
 import { MoreMenu, type MoreItem } from "./MoreMenu";
+import { OwnAiWizard } from "./OwnAiWizard";
 import { KeptBox, UnsavedText } from "./KeptBox";
 import { Avatar, OwnerMark, PieceStatus, PlanIcon } from "./parts";
 import { PieceArticle } from "./PieceArticle";
@@ -92,6 +94,7 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
   const [countAt, setCountAt] = useState<HTMLElement | null>(null);
   const [articleOpen, setArticleOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [ownAi, setOwnAi] = useState(false);
   /** "Add live link" was pressed, here or on the plan: More properties opens at the link's field. */
   const [linking, setLinking] = useState(detailsOpen);
   const heading = titleAt;
@@ -175,11 +178,11 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
         </button>
         <span className="ml-auto flex items-center gap-1.5">
           <span ref={setToolsAt} className="aw-piece-tools" />
-          {forZippie && skills ? (
+          {forZippie && skills && !planned ? (
             <Button variant="primary" disabled={skills.busy} onClick={() => skills.run("draft")}>
               {SKILLS.draft.label}
             </Button>
-          ) : p.next && !outlineId ? (
+          ) : p.next && !outlineId && !(forZippie && skills && planned) ? (
             <Button variant="primary" disabled={p.next.id === "publish" && Boolean(article) && !articleOpen} onClick={act}>
               {p.next.label}
             </Button>
@@ -223,17 +226,18 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
       {error ? <ErrorNote error={error} onRetry={load} /> : null}
       {waits && p.shown !== "planned" ? <Thinking text="Opening the piece" /> : null}
       {written && (zippieWrites || stopped) ? <PieceWriting piece={p} brief={brief} draft={draft} /> : null}
-      {planned ? writersNotes : null}
-      {planned && forZippie && skills ? (
-        <div role="group" aria-label="Start with" className="-ml-2 flex flex-col items-start">
-          {(["research", "outline"] as const).map((id) => (
-            <button key={id} type="button" className="aw-piece-start" disabled={skills.busy} onClick={() => skills.run(id)}>
-              <NavIcon name={SKILLS[id].icon} />
-              {SKILLS[id].label}
-            </button>
-          ))}
+      {planned && canEdit && !data.noWriter ? (
+        <div role="group" aria-label="Start with" className="grid gap-3 sm:grid-cols-2">
+          {forZippie && skills
+            ? (["research", "outline", "draft"] as const).map((id) => (
+                <StartPanel key={id} figure={figureOf({ slug: SKILLS[id].skill })} title={SKILLS[id].label} text={SKILLS[id].about} disabled={skills.busy} onStart={() => skills.run(id)} />
+              ))
+            : null}
+          <StartPanel figure="plug" title="Write and publish from your AI" text="Write it in Claude, ChatGPT or Cursor, then send it to Drafts or your site." onStart={() => setOwnAi(true)} />
         </div>
       ) : null}
+      {planned ? writersNotes : null}
+      {ownAi ? <OwnAiWizard auth={auth} brandId={view.brand.id} brand={view.brand.name} piece={{ keyword: p.keyword, title: headline }} onClose={() => setOwnAi(false)} /> : null}
       {p.shown === "published" ? <PieceResults piece={p} view={view} canEdit={canEdit} /> : null}
       {outlineId ? <OutlineView key={outlineId} frame="piece" toolsAt={toolsAt} sb={sb} auth={auth} id={outlineId} canEdit={canEdit} domain={site.domain} onBack={onBack} onDraft={() => void data.reload()} /> : null}
       {article ? (
@@ -263,6 +267,24 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
   );
 }
 
+/** One way to start the piece, as a card: its picture, which moves while it's pointed at, its name and what you get. */
+function StartPanel({ figure, title, text, disabled = false, onStart }: { figure: FigureName; title: string; text: string; disabled?: boolean; onStart: () => void }) {
+  const [on, setOn] = useState(false);
+  return (
+    <div className={`zp-skill ${disabled ? "opacity-50" : ""}`} onPointerEnter={() => setOn(true)} onPointerLeave={() => setOn(false)} onFocus={() => setOn(true)} onBlur={() => setOn(false)}>
+      <div className="zp-skill__art aw-fig-panel">
+        <Figure name={figure} play={on && !disabled} />
+      </div>
+      <h2 className="zp-skill__title">
+        <button type="button" disabled={disabled} onClick={onStart}>
+          {title}
+        </button>
+      </h2>
+      <p className="zp-skill__text">{text}</p>
+    </div>
+  );
+}
+
 function ReadNotes({ text }: { text: string | null }) {
   if (!text) return null;
   return (
@@ -275,9 +297,9 @@ function ReadNotes({ text }: { text: string | null }) {
 
 /** What Zippie can do for the piece, each a skill he runs in the chat beside it. */
 const SKILLS = {
-  research: { label: "Research top 10 results", icon: "search", ask: "Research the top 10 results for", skill: "top-results" },
-  outline: { label: "Write outline", icon: "list", ask: "Write the outline for", skill: "write-outline" },
-  draft: { label: "Write draft", icon: "pen", ask: "Write the draft for", skill: "write-article" },
+  research: { label: "Research top 10 results", icon: "search", ask: "Research the top 10 results for", about: "See what ranks on Google for this search, and what those pages leave out.", skill: "top-results" },
+  outline: { label: "Write outline", icon: "list", ask: "Write the outline for", about: "Get headings built from real searches, ready for you to edit.", skill: "write-outline" },
+  draft: { label: "Write draft", icon: "pen", ask: "Write the draft for", about: "Get the full article in your brand's voice, with its facts checked.", skill: "write-article" },
 };
 
 /** Runs a skill on the piece. `ready` saves the notes first, since he reads them. Null where there's no Zippie. */

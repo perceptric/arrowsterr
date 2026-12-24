@@ -206,7 +206,7 @@ export function revisePrompt(s: Section, asks: string[]): string {
 ${asks.map((a) => `- ${a}`).join("\n")}
 
 Rules:
-- Keep every number, date, name, quote, link and hedge already in it. A new fact must come from the fact notes, the brand facts or the source pages above, cited as a link to its source's URL.
+- Keep every number, date, name, quote, link and hedge already in it. A new fact must come from the fact notes, the brand facts or the source pages above, with its source named in words. Never add a link.
 - Keep its blocks, its h3s in order and its voice. Change what the list asks and leave the rest alone.
 - Follow every house rule. Plain words, short paragraphs, no dash, no "not X, Y" contrast.
 

@@ -1,5 +1,5 @@
 // Writes src/lib/skillText.ts from the writing skills in skills/ (docs/agentic-writing.md, section 6).
-// Each skill keeps its LICENSE (MIT, or Apache 2.0 for brand-review and answer-readiness) next to it. Run after changing a file in skills/: node scripts/skills.mjs
+// Each skill keeps its LICENSE (MIT, or Apache 2.0, see skills/README.md) next to it. Run after changing a file in skills/: node scripts/skills.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 
 const SKILLS = {
@@ -19,6 +19,8 @@ const SKILLS = {
   proofCheck: ["copy-proof-check/SKILL.md", "copy-proof-check/proof-types.md"],
   copyEdit: ["copy-edit/SKILL.md", "copy-edit/edit-rules.md", "copy-edit/stock-phrasing.md", "copy-edit/claims.md"],
   answerReady: ["answer-readiness/SKILL.md"],
+  paragraphs: ["paragraph-structure/SKILL.md"],
+  usefulAction: ["useful-action/SKILL.md"],
 };
 const read = (f) => readFileSync(new URL(`../skills/${f}`, import.meta.url), "utf8").replace(/^---\n[\s\S]*?\n---\n/, "").trim();
 const body = Object.entries(SKILLS)

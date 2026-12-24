@@ -317,26 +317,30 @@ function NoDate({
         <span className="aw-num mr-auto text-muted">{undated.length}</span>
         {canEdit && undated.length ? <Dropdown label="Pieces a week" className="aw-dropdown--bare aw-dropdown--sm" value={pace} options={PACES} onChange={onPace} /> : null}
       </header>
-      {undated.slice(0, limit).map((p) => (
-        <DragCard key={p.id} piece={p} source={source(p)} className="aw-plan-card--row">
-          <div className="aw-plan-card__body">
-            <Title title={data.titleOf(p)} onOpen={() => onOpen(p.id)} />
-            <span className="aw-plan-card__foot">
-              <Volume value={p.volume} />
-              {p.shown === "planned" && p.needs === null ? null : <StatusPill piece={p} />}
-              <span className="aw-plan-card__end">
-                <OwnerMark piece={p} people={data.people} />
+      {undated.slice(0, limit).map((p) => {
+        // A status takes the bottom line, so its next step gets a line of its own.
+        const pill = p.shown !== "planned" || p.needs !== null;
+        return (
+          <DragCard key={p.id} piece={p} source={source(p)} className="aw-plan-card--row">
+            <div className="aw-plan-card__body">
+              <Title title={data.titleOf(p)} onOpen={() => onOpen(p.id)} />
+              <span className="aw-plan-card__foot">
+                <Volume value={p.volume} />
+                {pill ? <StatusPill piece={p} /> : null}
+                <span className="aw-plan-card__end">
+                  <OwnerMark piece={p} people={data.people} />
+                </span>
               </span>
-            </span>
-          </div>
-          {canEdit ? (
-            <span className="aw-plan-card__hover flex items-center gap-1.5">
-              <DateField label={`Set a date for ${p.keyword}`} className="aw-dropdown--bar aw-plan-card__act" value="" placeholder="" clearable={false} onChange={(day) => day && void data.setDates([{ id: p.id, due_date: day }])} />
-              <NextStep piece={p} className="aw-plan-card__act" onAct={() => void data.act(p)} />
-            </span>
-          ) : null}
-        </DragCard>
-      ))}
+              {canEdit ? (
+                <span className={`flex items-center gap-1.5 ${pill ? "" : "aw-plan-card__hover"}`}>
+                  <DateField label={`Set a date for ${p.keyword}`} className="aw-dropdown--bar aw-plan-card__act" value="" placeholder="" clearable={false} onChange={(day) => day && void data.setDates([{ id: p.id, due_date: day }])} />
+                  <NextStep piece={p} className="aw-plan-card__act" onAct={() => void data.act(p)} />
+                </span>
+              ) : null}
+            </div>
+          </DragCard>
+        );
+      })}
       {undated.length ? null : <p className="py-4 text-center text-note text-muted">{filtered ? "No matches" : "Every piece has a date"}</p>}
       {undated.length > limit ? (
         <Button variant="ghost" size="sm" className="self-start" onClick={() => setLimit(limit + NO_DATE_PAGE)}>

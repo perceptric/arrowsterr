@@ -88,7 +88,7 @@ export function draftTools(pickBrand: PickBrand): Tool[] {
       async run(ctx, args) {
         const { s, brand } = await scope(ctx, args, Boolean(args.draft || args.item_id));
         const b = await run(() => getBrief(s, { draft: str(args.draft), itemId: str(args.item_id, 60), keyword: str(args.keyword, 200), brandId: brand?.id ?? null }));
-        if (!b.markdown) return textResult({ item_id: b.item_id, keyword: b.keyword, brief: null }, `"${b.keyword}" has no brief yet. Write from the keyword, the brand voice and your own research, or make a brief in Drafts first.`);
+        if (!b.markdown) return textResult({ item_id: b.item_id, keyword: b.keyword, title: b.title, brief: null }, `"${b.keyword}" has no brief yet. Its working title is "${b.title}". Write from the keyword, the brand voice and your own research, or make a brief in Drafts first.`);
         return { content: [{ type: "text", text: b.markdown }], structuredContent: { item_id: b.item_id, keyword: b.keyword, brief: b.markdown } };
       },
     },

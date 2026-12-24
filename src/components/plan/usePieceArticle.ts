@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createDoc } from "@/lib/db";
+import { pieceTitle } from "@/lib/planTitles";
 import type { PlanPiece } from "@/lib/planView";
 import type { RunAuth } from "@/lib/runner";
 import { briefIdForItem, docsForItems, getBrief, getDraftForBrief, type FullBrief, type FullDraft } from "@/lib/writerLibrary";
@@ -26,7 +27,7 @@ const starting = new Map<string, Promise<string>>();
 function startArticle(sb: SupabaseClient, workspaceId: string, p: PlanPiece): Promise<string> {
   const start = async () => {
     try {
-      return (await createDoc(sb, { workspace_id: workspaceId, site_id: p.site_id, calendar_item_id: p.id, title: p.keyword, content: {} })).id;
+      return (await createDoc(sb, { workspace_id: workspaceId, site_id: p.site_id, calendar_item_id: p.id, title: pieceTitle(p), content: {} })).id;
     } catch (e) {
       const theirs = await docOf(sb, p.id);
       if (theirs) return theirs;

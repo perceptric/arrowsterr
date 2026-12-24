@@ -1273,13 +1273,13 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-plan-card__title:focus-visible::after { outline: 2px solid var(--signal); outline-offset: -2px; }
 .aw-plan-card__act { position: relative; z-index: 1; }
 /* A planned card's next step shows when the card is pointed at or focused, and always where nothing can hover. */
-.aw-plan-card__hover { position: absolute; right: 8px; bottom: 8px; opacity: 0; transition: opacity var(--t-fast) var(--ease-ui); }
+.aw-plan-card__hover { position: absolute; right: 8px; bottom: 2px; padding-left: 6px; background: var(--panel); opacity: 0; transition: opacity var(--t-fast) var(--ease-ui); }
 .aw-plan-card:hover .aw-plan-card__hover, .aw-plan-card:focus-within .aw-plan-card__hover { opacity: 1; }
 @media (hover: none) { .aw-plan-card__hover { position: static; opacity: 1; } }
 .aw-plan-card__title.is-done, .aw-cal-card__kw.is-done { color: var(--muted); text-decoration: line-through; }
 .aw-plan-card__note { font-size: 12px; line-height: 17px; color: var(--neg); }
 .aw-plan-card__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 28px; }
-.aw-plan-card--row .aw-plan-card__foot { gap: 6px 12px; min-height: 20px; }
+.aw-plan-card--row .aw-plan-card__foot { gap: 6px 12px; min-height: 26px; }
 .aw-plan-card__end { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .aw-plan-card__busy { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--signal); white-space: nowrap; }
 .aw-plan-card__busy .aw-spin { width: 10px; height: 10px; }
@@ -1412,7 +1412,7 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .aw-piece-rule { min-height: 1px; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 18px; color: var(--muted); text-align: right; }
 .aw-piece-rule:not(:empty) { padding-bottom: 8px; }
 .aw-piece-notes { min-height: 120px; resize: none; field-sizing: content; font-size: 15px; line-height: 24px; }
-/* A quiet line with an icon that does something: More properties, and what Zippie can start with. */
+/* A quiet line with an icon that does something: More properties. */
 .aw-piece-start { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; border-radius: var(--r-md); font-size: 13px; color: var(--muted); transition: background-color var(--t-fast) var(--ease-ui); }
 .aw-piece-start:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
 .aw-piece-start:disabled { opacity: 0.5; cursor: not-allowed; }

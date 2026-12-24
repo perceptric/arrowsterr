@@ -14,6 +14,7 @@ import { errorText } from "@/lib/errors";
 import { readMark } from "@/lib/keptText";
 import { statusUpdate } from "@/lib/piece";
 import { ClusterChanged, listPlanClusters, saveCluster as writeCluster, type PlanCluster } from "@/lib/planClusters";
+import { pieceTitle, savedTitle } from "@/lib/planTitles";
 import { asPiece, bulkWrite, dayLabel, keywordLines, mergePoll, type PlanPiece } from "@/lib/planView";
 import { ranksBefore } from "@/lib/rank";
 import { planClosed } from "@/lib/researchUrl";
@@ -100,6 +101,31 @@ function usePreviews(sb: SupabaseClient, all: PlanPiece[] | null): Map<string, D
   }, [sb, at]);
   usePoll(pieces.some((p) => p.write.kind === "busy"), BUSY_POLL_MS, () => void load());
   return previews;
+}
+
+/** Has the server write working titles for the pieces that have none, whichever way they were added. Pieces it was
+ *  asked about once aren't asked about again here, so one it can't title never loops. */
+function useWorkingTitles(auth: RunAuth, siteId: string, items: PlanItem[] | null, reload: () => Promise<boolean>) {
+  const asked = useRef(new Set<string>());
+  const running = useRef(false);
+  useEffect(() => {
+    const bare = (items ?? []).filter((i) => i.status !== "published" && !savedTitle(i) && !asked.current.has(i.id));
+    if (!bare.length || running.current) return;
+    running.current = true;
+    const write = async () => {
+      for (const i of bare) asked.current.add(i.id);
+      // The plan reads fine on its plain titles, so a call that fails says nothing.
+      for (let left = true; left; ) {
+        const res = await fetch("/api/plan-titles", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.token()}` }, body: JSON.stringify({ workspaceId: auth.workspaceId, siteId }) }).catch(() => null);
+        const out = res?.ok ? ((await res.json()) as { titled: number; left: boolean }) : null;
+        if (out?.titled) await reload();
+        left = out?.left ?? false;
+      }
+    };
+    void write().finally(() => {
+      running.current = false;
+    });
+  }, [auth, siteId, items, reload]);
 }
 
 export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }: { sb: SupabaseClient; auth: RunAuth; site: Site; brandId: string; canEdit: boolean; writer?: WriterAccess }) {
@@ -222,8 +248,9 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   );
 
   const previews = usePreviews(sb, pieces);
-  /** What a piece is called everywhere: its article's or outline's title, or its keyword until it has one. */
-  const titleOf = useCallback((p: PlanPiece) => previews.get(p.id)?.title || p.keyword, [previews]);
+  /** What a piece is called everywhere: its article's or outline's title, or its working title until it has one. */
+  const titleOf = useCallback((p: PlanPiece) => previews.get(p.id)?.title || pieceTitle(p), [previews]);
+  useWorkingTitles(auth, site.id, editable ? items : null, reload);
   const anyBusy = Boolean(pieces?.some((p) => p.write.kind === "busy"));
   usePoll(true, anyBusy ? BUSY_POLL_MS : IDLE_POLL_MS, () => void load(false));
 

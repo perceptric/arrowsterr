@@ -10,6 +10,8 @@ import { type About, Confirm } from "./Dialogs";
 import { post } from "./research/shared";
 import { useZippieMaybe } from "./zippie/ZippieContext";
 import { errorText } from "@/lib/errors";
+import { AI_APPS } from "@/lib/ownAi";
+import { CopyRow } from "./CopyRow";
 import { Button, ErrorNote, SkeletonRows } from "./ui";
 import { Permissions, Wizard } from "./Wizard";
 import { appMark, LinkPicture } from "./WizardPictures";
@@ -72,28 +74,6 @@ const MCP_TOOLS = [
   ["publish_draft", "Send a draft to the brand's website"],
 ];
 
-/** Copy a value, with a short "Copied" on the button. */
-function CopyRow({ value, label }: { value: string; label: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <span className="flex items-center gap-2">
-      <code aria-label={label} className="min-w-0 flex-1 truncate rounded-aw-sm border border-rule bg-surface-2 text-ink">
-        {value}
-      </code>
-      <Button
-        variant="secondary" size="sm" className="shrink-0"
-        onClick={() => {
-          navigator.clipboard.writeText(value).catch(() => {});
-          setDone(true);
-          setTimeout(() => setDone(false), 1500);
-        }}
-      >
-        {done ? "Copied" : "Copy"}
-      </Button>
-    </span>
-  );
-}
-
 /** Connect Claude, ChatGPT, Cursor or any MCP app. They sign in with OAuth, or use an API key. */
 function McpCard({ off }: { off: boolean }) {
   const origin = useSyncExternalStore(
@@ -102,7 +82,6 @@ function McpCard({ off }: { off: boolean }) {
     () => "https://app.arrowsterr.com",
   );
   const url = `${origin}/api/mcp`;
-  const cursor = JSON.stringify({ mcpServers: { arrowsterr: { url } } }, null, 2);
   return (
     <div className="aw-frame flex flex-col gap-3 p-5">
       <div className="flex items-center justify-between gap-3">
@@ -118,33 +97,23 @@ function McpCard({ off }: { off: boolean }) {
       {off ? <p className="text-ui text-muted">Connecting AI apps is on Starter and up.</p> : null}
       <CopyRow value={url} label="MCP server address" />
       <div className="flex flex-col divide-y divide-rule-faint border-y border-rule-faint text-ui">
-        <details className="py-2.5" open>
-          <summary className="cursor-pointer py-0.5 font-medium text-ink">Claude (web and desktop)</summary>
-          <ol className="mt-2 ml-4 flex list-decimal flex-col gap-1 text-muted">
-            <li>Open Settings → Connectors → Add custom connector.</li>
-            <li>Name it Arrowsterr and paste the address above.</li>
-            <li>Click Connect, sign in to Arrowsterr and pick a workspace. Workspace admins can connect.</li>
-          </ol>
-        </details>
-        <details className="py-2.5">
-          <summary className="cursor-pointer py-0.5 font-medium text-ink">ChatGPT</summary>
-          <p className="mt-2 text-muted">In Settings → Apps and Connectors, turn on developer mode, create a connector with the address above and choose OAuth. ChatGPT sends you here to approve it.</p>
-        </details>
-        <details className="py-2.5">
-          <summary className="cursor-pointer py-0.5 font-medium text-ink">Claude Code</summary>
-          <div className="mt-2 flex flex-col gap-2 text-muted">
-            <CopyRow value={`claude mcp add --transport http arrowsterr ${url}`} label="Claude Code command" />
-            <span>Then type /mcp in Claude Code to sign in.</span>
-          </div>
-        </details>
-        <details className="py-2.5">
-          <summary className="cursor-pointer py-0.5 font-medium text-ink">Cursor and other apps</summary>
-          <div className="mt-2 flex flex-col gap-2 text-muted">
-            <span>Add this to your MCP settings (in Cursor: ~/.cursor/mcp.json). The app opens a sign-in page the first time.</span>
-            <pre className="overflow-x-auto rounded-aw-sm border border-rule bg-surface-2 p-2 text-note text-ink">{cursor}</pre>
-            <span>Apps without sign-in can send an API key from below as a header: Authorization: Bearer aw_live_…</span>
-          </div>
-        </details>
+        {AI_APPS.map((a, i) => {
+          const extra = a.copy?.(url);
+          return (
+            <details key={a.id} className="py-2.5" open={i === 0}>
+              <summary className="cursor-pointer py-0.5 font-medium text-ink">{a.name}</summary>
+              <div className="mt-2 flex flex-col gap-2 text-muted">
+                <ol className="ml-4 flex list-decimal flex-col gap-1">
+                  {a.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+                <CopyRow value={extra?.value ?? url} label={extra?.label ?? "Server address"} />
+                {a.id === "cursor" ? <span>Apps without sign-in can send an API key from below as a header: Authorization: Bearer aw_live_…</span> : null}
+              </div>
+            </details>
+          );
+        })}
         <details className="py-2.5">
           <summary className="cursor-pointer py-0.5 font-medium text-ink">Tools</summary>
           <ul className="mt-2 flex flex-col gap-1.5">

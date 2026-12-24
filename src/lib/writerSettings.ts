@@ -44,6 +44,8 @@ export const WRITING_SKILLS: WritingSkill[] = [
   { id: "orwell", name: "Orwell's rules", pass: "polish", what: "Cuts dead phrases, jargon and needless passive voice.", by: "Surendran B", license: "MIT", on: true },
   { id: "redline", name: "Redline edit", pass: "polish", what: "A medium copyedit with a list of wordy phrases to trim.", by: "Sergey Skripko", license: "MIT", on: true },
   { id: "answerReady", name: "Answer readiness", pass: "polish", what: "Makes each answer complete and clear on its own, so people and AI answers can quote it.", by: "Adapted from SEO-AEO-GEO Ultimate", license: "Apache 2.0", on: true, added: true },
+  { id: "paragraphs", name: "Paragraph structure", pass: "polish", what: "One thought in each paragraph, openings that say what it's about, and lists whose items match.", by: "Adapted from SEO Writers by Flexim", license: "Apache 2.0", on: true, added: true },
+  { id: "usefulAction", name: "Useful action", pass: "polish", what: "Every section, example and product mention helps the reader do or decide something.", by: "Adapted from SEO Writers by Flexim", license: "Apache 2.0", on: true, added: true },
   { id: "copyEdit", name: "Copy edit", pass: "polish", what: "Sharper intros and calls to action, and a long list of stock phrasing to cut. Best for product-led posts.", by: "Sergey Skripko", license: "MIT", on: false, added: true },
   { id: "claims", name: "Claim boundary checker", pass: "claims", what: "Sorts every claim by how far the sources back it.", by: "Contributors", license: "MIT", on: true },
   { id: "proofCheck", name: "Proof check", pass: "claims", what: "Keeps scope words like all, some and only exactly as the sources allow, and never invents proof.", by: "Sergey Skripko", license: "MIT", on: true, added: true },
@@ -56,7 +58,7 @@ export const LOCKED_RULES = ["facts"];
 export const RULE_GROUPS: { id: string; label: string; rules: string[] }[] = [
   { id: "shape", label: "Structure", rules: ["paragraphs", "lists", "opener", "ending"] },
   { id: "style", label: "Style", rules: ["sentences", "reader", "adverbs", "plain", "dashes", "words", "kind"] },
-  { id: "facts", label: "Facts", rules: ["facts"] },
+  { id: "facts", label: "Facts and links", rules: ["facts", "links"] },
 ];
 
 export const MAX_CUSTOM = 30;
