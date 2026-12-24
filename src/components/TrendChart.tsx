@@ -57,6 +57,7 @@ export function TrendChart({ points, lines, metric, mode, wide = false, legend =
   const y = (v: number) => (low ? PAD.t + ((v - min) / (max - min)) * (H - PAD.t - PAD.b) : H - PAD.b - ((v - min) / (max - min)) * (H - PAD.t - PAD.b));
   const ticks = low ? [1, Math.round((1 + max) / 2), max] : metric === "count" ? [0, max / 4, max / 2, (3 * max) / 4, max] : [0, 25, 50, 75, 100];
   const slot = (VW - PAD.l - PAD.r) / Math.max(n, 1);
+  const every = Math.ceil(n / 8); // about eight dates, and the last one always, with room around it
   const barW = Math.max(2, Math.min(14, (slot * 0.8) / Math.max(lines.length, 1)));
   const bx = (i: number, j: number) => PAD.l + slot * i + slot / 2 - (barW * lines.length) / 2 + j * barW;
   const p = hover !== null ? points[hover] : null;
@@ -74,7 +75,7 @@ export function TrendChart({ points, lines, metric, mode, wide = false, legend =
           </g>
         ))}
         {points.map((pt, i) =>
-          n <= 8 || i % Math.ceil(n / 8) === 0 || i === n - 1 ? (
+          i === n - 1 || (i % every === 0 && n - 1 - i >= every) ? (
             // On a line the last point sits at the right edge, so its label ends there instead of running past it.
             <text
               key={pt.at}

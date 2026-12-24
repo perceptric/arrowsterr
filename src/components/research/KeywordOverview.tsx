@@ -11,6 +11,7 @@ import { peek, putStash, useStash } from "@/lib/stash";
 import { BrandLogo } from "../BrandLogo";
 import { Sheet } from "../Sheet";
 import { EmptyScreen } from "../Figure";
+import { NavIcon } from "../NavIcon";
 import { BusyButton, Button, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking } from "../ui";
 import { BulkKeywords } from "./Bulk";
 import { OwnRank } from "../analytics/OwnRank";
@@ -469,9 +470,10 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
         <button type="submit" className={BAR_BUTTON} disabled={!canEdit || Boolean(busy) || waiting.length > 0 || !query.trim()}>
           Analyze
         </button>
-        <button type="button" className="aw-text-link text-ui" onClick={() => switchMode("bulk")}>
+        <Button variant="secondary" size="lg" className="max-md:w-full" onClick={() => switchMode("bulk")}>
+          <NavIcon name="list" />
           Paste a list
-        </button>
+        </Button>
       </form>
 
       {error ? <ErrorNote error={error} /> : null}

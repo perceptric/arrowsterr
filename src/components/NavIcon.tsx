@@ -65,6 +65,9 @@ const ICONS: Record<string, string> = {
   alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17h.01"/>',
   code: '<path d="m8 8-5 4 5 4M16 8l5 4-5 4"/>',
   upload: '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+  crown: '<path d="M4 18h16M4.5 15 3 7l5 3.5L12 5l4 5.5L21 7l-1.5 8z"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 19.5h16"/>',
+  bin: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
   quote: '<path d="M7 7h4v4c0 3-2 5-4 6M15 7h4v4c0 3-2 5-4 6"/>',
 };
 export function NavIcon({ name }: { name: string }) {

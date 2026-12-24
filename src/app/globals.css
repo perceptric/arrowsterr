@@ -509,8 +509,8 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .aw-card-stat { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; }
 .aw-card-stat > .aw-num { font-size: 22px; line-height: 28px; font-weight: var(--w-strong); letter-spacing: -0.025em; color: var(--ink); }
 /* Limits, one to a line. */
-.aw-meters { display: flex; flex-direction: column; }
-.aw-meters > .aw-card-stat { display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; padding: 14px 18px; border: 0; border-radius: 0; }
+.aw-meters { display: grid; grid-template-columns: minmax(96px, 180px) minmax(0, 1fr) auto; column-gap: 16px; overflow: hidden; }
+.aw-meters > .aw-card-stat { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; gap: 4px 16px; padding: 14px 18px; border: 0; border-radius: 0; }
 .aw-meters > .aw-card-stat + .aw-card-stat { border-top: 1px solid var(--line-light); }
 .aw-meters > .aw-card-stat > :nth-child(1) { color: var(--ink); }
 .aw-meters > .aw-card-stat > [role="meter"] { order: 2; }

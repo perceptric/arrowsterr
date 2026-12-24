@@ -10,6 +10,7 @@ import type { View } from "@/lib/view";
 import { BrandLogo } from "./BrandLogo";
 import { B_COLOR, Bar, CompetitorPanel } from "./CompetitorPanel";
 import { EngineName } from "./Engines";
+import { NavIcon } from "./NavIcon";
 import { TrendChart } from "./TrendChart";
 import { BrandName, Button, Card, Chevron, pct, Delta, favicon, guessDomain, pos, score, Seg, SidePanel, sortRows, SortTh, Tip, TIPS, useSort, YOU_COLOR } from "./ui";
 
@@ -75,12 +76,12 @@ export function Quadrant({
           <span className="leading-none text-ink">
             <Chevron dir="up" size={12} />
           </span>
-          <span className="w-0.5 flex-1 bg-ink" />
+          <span className="w-px flex-1 bg-rule-strong" />
           <span className="flex rotate-180 items-center gap-1.5 py-2 text-note font-medium whitespace-nowrap text-ink [writing-mode:vertical-rl]">
             <EyeIcon />
             Visibility
           </span>
-          <span className="w-0.5 flex-1 bg-ink" />
+          <span className="w-px flex-1 bg-rule-strong" />
         </div>
         <div className="relative w-9 shrink-0 text-tiny text-ink">
           {[100, 75, 50, 25, 0].map((t) => (
@@ -94,11 +95,11 @@ export function Quadrant({
           {[0, 25, 75, 100].map((t) => (
             <span key={t} className="absolute right-0 left-0 border-t border-rule-faint" style={{ top: `${y(t)}%` }} />
           ))}
-          <span className="absolute right-0 left-0 border-t-2 border-ink/40" style={{ top: `${y(50)}%` }} />
-          <span className="absolute top-0 bottom-0 border-l-2 border-ink/40" style={{ left: `${x(mid)}%` }} />
+          <span className="absolute right-0 left-0 border-t border-rule-strong" style={{ top: `${y(50)}%` }} />
+          <span className="absolute top-0 bottom-0 border-l border-rule-strong" style={{ left: `${x(mid)}%` }} />
           {dots.map((d) => {
             const on = hover === d.name;
-            const size = d.isYou ? 36 : 30;
+            const size = d.isYou ? 28 : 24;
             return (
               <button
                 key={d.name}
@@ -109,17 +110,12 @@ export function Quadrant({
                 onFocus={() => onHover(d.name)}
                 onBlur={() => onHover(null)}
                 aria-label={`${d.name}: visibility ${Math.round(d.visibility)}%, average position #${d.position.toFixed(1)}${d.sentiment != null ? `, sentiment ${Math.round(d.sentiment)}` : ""}`}
-                className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-aw border-2 bg-paper p-1 transition-transform ${d.isYou ? "border-brand shadow-aw" : picked === d.name ? "border-ink shadow-aw" : "border-ink shadow-aw"} ${on ? "z-30 -translate-y-[calc(50%+2px)] scale-115" : "z-10 hover:z-30"}`}
+                className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-aw bg-paper p-1 transition-transform ${d.isYou ? "border-2 border-brand shadow-aw" : picked === d.name ? "border border-ink shadow-aw" : "border border-rule-strong"} ${on ? "z-30 -translate-y-[calc(50%+2px)] scale-115" : "z-10 hover:z-30"}`}
                 style={{ left: `${x(d.position)}%`, top: `${y(d.visibility)}%` }}
               >
                 {crown === d.name ? (
-                  <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-head leading-none" role="img" aria-label="Best brand">
-                    👑
-                  </span>
-                ) : null}
-                {d.isYou ? (
-                  <span className="absolute top-1/2 right-full mr-1 -translate-y-1/2 text-title leading-none" role="img" aria-label="You">
-                    👉
+                  <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-ink" role="img" aria-label="Best brand">
+                    <NavIcon name="crown" />
                   </span>
                 ) : null}
                 <BrandLogo src={d.isYou && logo ? logo : favicon(d.domain || guessDomain(d.name))} name={d.name} size={size} />
@@ -144,12 +140,12 @@ export function Quadrant({
         </div>
       </div>
       <div className="flex items-center gap-2 pl-[76px] text-note font-medium text-ink">
-        <span className="h-0.5 flex-1 bg-ink" />
+        <span className="h-px flex-1 bg-rule-strong" />
         <span className="flex items-center gap-1.5">
           <RankIcon />
           Ranking
         </span>
-        <span className="h-0.5 flex-1 bg-ink" />
+        <span className="h-px flex-1 bg-rule-strong" />
         <span className="-ml-2 leading-none text-ink">
           <Chevron dir="right" size={12} />
         </span>
@@ -302,12 +298,12 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
               <td className="aw-num text-muted">{i + 1}</td>
               <td className="truncate">
                 <span className="flex items-center gap-1">
+                  <BrandName name={s.name} domain={s.domain} logo={s.isYou ? brand.logo : undefined} isYou={s.isYou} size={20} />
                   {best === s.name ? (
-                    <span role="img" aria-label="Best brand">
-                      👑
+                    <span className="ml-1 text-ink" role="img" aria-label="Best brand" title="Best brand">
+                      <NavIcon name="crown" />
                     </span>
                   ) : null}
-                  <BrandName name={s.name} domain={s.domain} logo={s.isYou ? brand.logo : undefined} isYou={s.isYou} size={20} />
                 </span>
               </td>
               <td className="aw-num whitespace-nowrap">

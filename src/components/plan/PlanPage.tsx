@@ -320,20 +320,22 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer }: PlanProps) {
         </EmptyScreen>
       ) : (
         <>
-          <Seg
-            label="View"
-            value={screen}
-            onChange={pickScreen}
-            options={SCREENS.map((s) => ({
-              id: s.id,
-              label: (
-                <>
-                  <PlanIcon name={s.icon} />
-                  {s.label}
-                </>
-              ),
-            }))}
-          />
+          <div className="flex">
+            <Seg
+              label="View"
+              value={screen}
+              onChange={pickScreen}
+              options={SCREENS.map((s) => ({
+                id: s.id,
+                label: (
+                  <>
+                    <PlanIcon name={s.icon} />
+                    {s.label}
+                  </>
+                ),
+              }))}
+            />
+          </div>
           {adding ? addBox : null}
           {!shown.length && !filter.q.trim() ? (
             <EmptyNote figure="lockers">{screen === "drafts" ? "No drafts yet. Open a piece in the List and pick Write draft." : "No pieces yet."}</EmptyNote>
