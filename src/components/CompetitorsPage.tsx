@@ -253,8 +253,9 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
     { name: (s) => s.name, visibility: (s) => s.visibility, position: (s) => (s.position === null ? null : -s.position) },
   );
 
-  const brandTable = (rows: typeof listed, seoCol = false) => (
-    <table className="aw-table table-fixed">
+  // On a phone the short list drops its row numbers, so each brand's numbers fit beside its name.
+  const brandTable = (rows: typeof listed, seoCol = false, rankCell = seoCol ? "" : "max-md:hidden", numberCell = seoCol ? "w-28" : "w-28 max-md:w-21") => (
+    <table className={`aw-table table-fixed ${seoCol ? "" : "aw-table--fits"}`}>
       <thead className="sticky top-0 z-10">
         <tr>
           <th className="w-9">
@@ -266,17 +267,21 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
               className="h-4 w-4 accent-[var(--signal)]"
             />
           </th>
-          <th className="w-10">#</th>
+          <th className={`w-10 ${rankCell}`}>#</th>
           <SortTh id="name" sort={sort} onSort={setSort} text>
             Brand
           </SortTh>
-          <SortTh id="visibility" sort={sort} onSort={setSort} className="w-28">
+          <SortTh id="visibility" sort={sort} onSort={setSort} className={numberCell}>
             Visibility
-            <Tip text={TIPS.visibility} />
+            <span className={seoCol ? "" : "max-md:hidden"}>
+              <Tip text={TIPS.visibility} />
+            </span>
           </SortTh>
-          <SortTh id="position" sort={sort} onSort={setSort} className="w-28">
+          <SortTh id="position" sort={sort} onSort={setSort} className={numberCell}>
             Position
-            <Tip text={TIPS.position} />
+            <span className={seoCol ? "" : "max-md:hidden"}>
+              <Tip text={TIPS.position} />
+            </span>
           </SortTh>
           {seoCol ? <th className="w-36">SEO</th> : null}
         </tr>
@@ -295,7 +300,7 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
               <td onClick={(e) => e.stopPropagation()}>
                 <input type="checkbox" checked={on.has(s.name)} onChange={() => flip(s.name)} aria-label={`Show ${s.name} on the chart`} className="h-4 w-4 accent-[var(--signal)]" />
               </td>
-              <td className="aw-num text-muted">{i + 1}</td>
+              <td className={`aw-num text-muted ${rankCell}`}>{i + 1}</td>
               <td className="truncate">
                 <span className="flex items-center gap-1">
                   <BrandButton open={!s.isYou}>

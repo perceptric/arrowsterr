@@ -103,7 +103,7 @@ Corners grow with the thing: 4px marks (`rounded-aw-xs`), 6px tags (`rounded-aw-
 | Side list | 240px | Your chats on Zippie's pages, and Settings' pages in Settings |
 | Page | The rest | One title, its filters under it, then the work |
 
-Settings has many pages, so they get a second list beside the sidebar and are always in view. Its text and forms share one reading width, and only wide tables and Brand Kits use the whole page. Every other section keeps its pages in the one sidebar. A button in the bar (or ⌘B) folds it to the rail when you'd like more room. On a phone it becomes one bar with a menu, and a side list becomes a row of pills that scrolls sideways. Tables keep their columns on a phone and scroll inside their card, so a number never loses its name.
+Settings has many pages, so they get a second list beside the sidebar and are always in view. Its text and forms share one reading width, and only wide tables and Brand Kits use the whole page. Every other section keeps its pages in the one sidebar. A button in the bar (or ⌘B) folds it to the rail when you'd like more room. On a phone it becomes one bar with a menu, and a side list becomes a row of pills that scrolls sideways. On a phone the calendar turns into a list of its days. Tables keep their columns on a phone and scroll inside their card, so a number never loses its name.
 
 A page's title comes first, then its tabs or filters. That order stays the same on every page, so people learn it once.
 

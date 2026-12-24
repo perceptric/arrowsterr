@@ -382,7 +382,7 @@ export const TIPS = {
   visibility: "Share of AI answers that name the brand. 50% means half the answers named it.",
   sentiment: "How well AI talks about the brand, from 0 to 100. 50 is neutral, higher is better.",
   position: "Average spot in the list of brands an answer names. #1 is the first brand named.",
-  positionScore: "Your average spot as a score: #1 is 100, and each spot down takes 10 points off.",
+  positionScore: "Your average spot in the list of brands an answer names. The ring fills as you get closer to #1.",
   mentions: "How many AI answers named the brand in this period.",
   used: "Share of AI answers that cite this site at least once.",
   answers: "How many AI answers cite this site.",

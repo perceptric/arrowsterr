@@ -18,7 +18,7 @@ import { NavIcon } from "./NavIcon";
 import { BrandButton } from "./BrandButton";
 import { cleanAnswer } from "@/lib/answerText";
 import { TrendChart } from "./TrendChart";
-import { BrandName, Button, Chevron, pct, Delta, favicon, IconButton, OTHER_COLORS, Seg, SkeletonRows, Tip, TIPS, usePanelFocus, YOU_COLOR } from "./ui";
+import { BrandName, Button, Chevron, pct, pos, Delta, favicon, IconButton, OTHER_COLORS, Seg, SkeletonRows, Tip, TIPS, usePanelFocus, YOU_COLOR } from "./ui";
 
 type Props = {
   /** The period, topic and model pickers, under the title. */
@@ -230,7 +230,7 @@ function Scores({ view, loading }: { view: View; loading?: boolean }) {
           [
             { id: "visibility", lab: "Visibility", tip: TIPS.visibility, now: me.visibility, before: hadBefore ? (meBefore?.visibility ?? 0) : null, help: "Share of AI answers that name you" },
             { id: "sentiment", lab: "Sentiment", tip: TIPS.sentiment, now: me.sentiment, before: hadBefore ? (meBefore?.sentiment ?? null) : null, help: "How well AI talks about you" },
-            { id: "position", lab: "Position", tip: TIPS.positionScore, now: positionScore(me.position), before: hadBefore ? positionScore(meBefore?.position ?? null) : null, help: me.position === null ? "Not named yet" : `Average spot #${me.position.toFixed(1)} in the list` },
+            { id: "position", lab: "Position", tip: TIPS.positionScore, now: positionScore(me.position), before: hadBefore ? positionScore(meBefore?.position ?? null) : null, help: me.position === null ? "Not named yet" : "Average spot when AI names you" },
           ] as const
         ).map((m, i) => {
           const r = rankOf(stats, m.id);
@@ -244,8 +244,8 @@ function Scores({ view, loading }: { view: View; loading?: boolean }) {
               <span className="flex items-center gap-4">
                 <Gauge value={m.now} label={m.lab} />
                 <span className="flex items-baseline gap-2">
-                  <span className={`aw-num leading-none text-ink text-display`}>{m.now === null ? "–" : Math.round(m.now)}</span>
-                  <Delta now={m.now} before={m.before} digits={0} />
+                  <span className={`aw-num leading-none text-ink text-display`}>{m.id === "position" ? pos(me.position) : m.now === null ? "–" : Math.round(m.now)}</span>
+                  {m.id === "position" ? <Delta now={me.position} before={hadBefore ? (meBefore?.position ?? null) : null} lowerIsBetter /> : <Delta now={m.now} before={m.before} digits={0} />}
                 </span>
               </span>
               <span className="flex flex-wrap items-center justify-between gap-2 text-ui text-muted">
@@ -284,9 +284,21 @@ function Share({ v }: { v: number | null }) {
   );
 }
 
-/** One model's latest answer to a prompt: your spot in the list when it named you, blank when it did not. */
+/** One model's latest answer to a prompt: your spot in the list, that it left you out, or a dash while there's no answer. */
 function Cell({ c }: { c: EngineCell }) {
-  if (c.status !== "named") return null;
+  if (c.status === "missed")
+    return (
+      <span title={`${c.engine} answered without naming you`} className="text-note whitespace-nowrap text-muted">
+        Not named
+      </span>
+    );
+  if (c.status !== "named")
+    return (
+      <span title={`No answer from ${c.engine} yet`} className="text-muted">
+        <span aria-hidden="true">–</span>
+        <span className="sr-only">No answer yet</span>
+      </span>
+    );
   return (
     <span title={`${c.engine} named you at #${c.position}`} className="aw-tag aw-tag--pos px-1.5 py-0.5 text-note">
       #{c.position}

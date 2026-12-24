@@ -553,7 +553,7 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .aw-table .aw-num { color: var(--ink); }
 /* A phone keeps the columns and their names: a table with four or more scrolls sideways inside its card. */
 @media (max-width: 767px) {
-  .aw-table:has(th:nth-child(4)) { min-width: 640px; }
+  .aw-table:not(.aw-table--fits):has(th:nth-child(4)) { min-width: 640px; }
   :has(> .aw-table) { overflow-x: auto; }
 }
 .aw-sort { display: inline-flex; align-items: center; vertical-align: middle; gap: 5px; min-height: 24px; font: inherit; color: inherit; white-space: nowrap; }
@@ -1036,7 +1036,7 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .zp-skill__art { height: 176px; margin-bottom: 10px; border-radius: 9px; }
 .zp-skill__art .aw-fig { width: 212px; }
 .zp-skill--big .zp-skill__art { height: 264px; }
-.zp-skill--big .zp-skill__art .aw-fig { width: 320px; }
+.zp-skill--big .zp-skill__art .aw-fig { width: min(100%, 320px); }
 .zp-skill__title { padding: 0 10px; font-size: 14px; line-height: 20px; font-weight: var(--w-mid); letter-spacing: -0.01em; color: var(--ink); }
 .zp-skill--big .zp-skill__title { font-size: 18px; line-height: 26px; letter-spacing: -0.015em; }
 .zp-skill__title button { font: inherit; letter-spacing: inherit; text-align: left; }
@@ -1336,6 +1336,7 @@ button.aw-plan-list__name:hover { background: color-mix(in srgb, var(--tone) 22%
 .aw-plan-inbox__item.is-new .aw-plan-inbox__dot { background: var(--signal); }
 .aw-plan-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--signal); font-size: 10px; line-height: 16px; font-weight: var(--w-strong); color: var(--on-signal); text-align: center; }
 /* The Calendar: a day with its number and its pieces. Its number is the button that adds a piece, over the day's free space. */
+.aw-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 840px; }
 .aw-cal-day { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; min-height: 124px; padding: 6px; border-right: 1px solid var(--line-light); border-bottom: 1px solid var(--line-light); }
 .aw-cal-day:nth-child(7n) { border-right: 0; }
 .aw-cal-day:nth-last-child(-n + 7) { border-bottom: 0; }
@@ -1348,6 +1349,11 @@ button.aw-plan-list__name:hover { background: color-mix(in srgb, var(--tone) 22%
 button.aw-cal-day__n::after { content: ""; position: absolute; inset: 0; }
 button.aw-cal-day__n:focus-visible { outline: none; }
 button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); outline-offset: -2px; }
+@media (max-width: 767px) {
+  .aw-cal { display: block; min-width: 0; }
+  .aw-cal-day { min-height: 0; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line-light); }
+  .aw-cal:not(.aw-cal--week) .is-empty { display: none; }
+}
 .aw-cal-card { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 7px 8px 7px 10px; border: 1px solid var(--line); border-left: 2px solid var(--stage, var(--line-strong)); border-radius: var(--r-sm); background: var(--panel); text-align: left; }
 .aw-cal-card:hover { border-color: #BDBDBD; border-left-color: var(--stage, #BDBDBD); }
 .aw-cal-card:active { cursor: grabbing; }

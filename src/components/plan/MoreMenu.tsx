@@ -19,7 +19,7 @@ export function MoreMenu({ items }: { items: MoreItem[] }) {
   }, [close]);
   return (
     <>
-      <IconButton ref={button} label="More" aria-haspopup="menu" aria-expanded={Boolean(anchor)} onClick={(e) => toggle(e.currentTarget)}>
+      <IconButton ref={button} className="-mr-2" label="More" aria-haspopup="menu" aria-expanded={Boolean(anchor)} onClick={(e) => toggle(e.currentTarget)}>
         <PlanIcon name="more" />
       </IconButton>
       {anchor ? (

@@ -6,7 +6,7 @@ import type { RunAuth } from "@/lib/runner";
 import { post } from "./research/shared";
 import { NavIcon } from "./NavIcon";
 import { useAutoSave } from "./useAutoSave";
-import { Button, ChipsInput, ErrorNote, IconButton, Prop, Thinking } from "./ui";
+import { Button, ChipsInput, ErrorNote, IconButton, Input, Prop, Thinking } from "./ui";
 import { errorText } from "@/lib/errors";
 
 type Status = "" | "saving" | "saved";
@@ -219,17 +219,19 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
           </div>
         ))}
         {canEdit && urls.length < MAX_URLS ? (
-          <div className="aw-prop">
-            <input
-              className="aw-prop__text aw-bare"
-              placeholder={`Add a link to a page ${brand.name} wrote, then press Enter`}
-              aria-label="Add a link"
+          <div className="flex items-center gap-2 py-1">
+            <Input
+              placeholder={`Link to a page ${brand.name} wrote`}
+              aria-label="Link to a writing sample"
               value={link}
               disabled={off}
               onChange={(e) => setLink(e.target.value)}
               onBlur={addLink}
               onKeyDown={(e) => e.key === "Enter" && addLink()}
             />
+            <Button variant="secondary" disabled={off || !link.trim()} onClick={addLink}>
+              Add link
+            </Button>
           </div>
         ) : null}
         {linkError ? <p className="text-note text-neg">{linkError}</p> : null}

@@ -71,6 +71,7 @@ export function PlanCalendar({
   const { mode } = place;
   const cursor = place.day || today;
   const days = gridDays(cursor, mode);
+  const cells = dayCells(days, pieces, cursor, today);
   const go = (next: Partial<Place>) => setPlace((p) => ({ ...p, ...next }));
   const turn = (by: 1 | -1) => {
     const day = turnPage(cursor, mode, by, today);
@@ -159,18 +160,23 @@ export function PlanCalendar({
           </IconButton>
           <Seg label="Range" value={mode} options={MODES} onChange={(next) => go({ mode: next })} />
         </header>
-        {/* On a phone the days scroll inside this box, never the page. */}
+        {/* On a phone the days are a list: in a month, only today and the days with a piece. A tablet scrolls them in this box. */}
         <div ref={scroller} className="overflow-x-auto">
-          <div className="grid min-w-[840px] grid-cols-7">
+          <div className={`aw-cal ${mode === "week" ? "aw-cal--week" : ""}`}>
             {WEEKDAYS.map((d) => (
-              <span key={d} aria-hidden="true" className="border-b border-rule p-[7px] text-note text-muted">
+              <span key={d} aria-hidden="true" className="border-b border-rule p-[7px] text-note text-muted max-md:hidden">
                 {d}
               </span>
             ))}
-            {dayCells(days, pieces, cursor, today).map((c) => {
+            {cells.map((c) => {
               const shown = mode === "week" ? c.pieces : c.pieces.slice(0, DAY_PIECES);
               const more = c.pieces.length - shown.length;
-              const number = c.day.endsWith("-01") ? shortDate(c.day, c.day) : String(Number(c.day.slice(-2)));
+              const number = (
+                <>
+                  <span className="max-md:hidden">{c.day.endsWith("-01") ? shortDate(c.day, c.day) : String(Number(c.day.slice(-2)))}</span>
+                  <span className="md:hidden">{written(c.day, { weekday: "short", month: "short", day: "numeric" })}</span>
+                </>
+              );
               const numberClass = `aw-cal-day__n ${c.today ? "is-today" : ""}`;
               return (
                 <div
@@ -178,7 +184,7 @@ export function PlanCalendar({
                   role="group"
                   aria-label={written(c.day, { weekday: "long", month: "long", day: "numeric" })}
                   aria-current={c.today ? "date" : undefined}
-                  className={`aw-cal-day ${mode === "week" ? "aw-cal-day--week" : ""} ${c.out ? "is-out" : ""} ${canEdit ? "can-add" : ""} ${over === c.day ? "is-over" : ""}`}
+                  className={`aw-cal-day ${mode === "week" ? "aw-cal-day--week" : ""} ${c.out ? "is-out" : ""} ${c.pieces.length || c.today ? "" : "is-empty"} ${canEdit ? "can-add" : ""} ${over === c.day ? "is-over" : ""}`}
                   {...target(c.day)}
                 >
                   {canEdit ? (
@@ -200,6 +206,7 @@ export function PlanCalendar({
               );
             })}
           </div>
+          {mode === "month" && !cells.some((c) => c.pieces.length || c.today) ? <p className="px-3 py-6 text-center text-ui text-muted md:hidden">{filtered ? "No matches this month." : "Nothing planned this month."}</p> : null}
         </div>
       </section>
       <NoDate data={data} pieces={pieces} canEdit={canEdit} filtered={filtered} pace={place.pace} onPace={(pace) => go({ pace })} over={over === ""} target={target("")} source={source} onOpen={onOpen} />
