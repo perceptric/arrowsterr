@@ -228,12 +228,12 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
       {written && (zippieWrites || stopped) ? <PieceWriting piece={p} brief={brief} draft={draft} /> : null}
       {planned && canEdit && !data.noWriter ? (
         <div role="group" aria-label="Start with" className="grid gap-3 sm:grid-cols-2">
+          <StartPanel figure="plug" title="Write and publish from your AI" text="Write it in Claude, ChatGPT or Cursor, then send it to Drafts or your site." onStart={() => setOwnAi(true)} />
           {forZippie && skills
             ? (["research", "outline", "draft"] as const).map((id) => (
                 <StartPanel key={id} figure={figureOf({ slug: SKILLS[id].skill })} title={SKILLS[id].label} text={SKILLS[id].about} disabled={skills.busy} onStart={() => skills.run(id)} />
               ))
             : null}
-          <StartPanel figure="plug" title="Write and publish from your AI" text="Write it in Claude, ChatGPT or Cursor, then send it to Drafts or your site." onStart={() => setOwnAi(true)} />
         </div>
       ) : null}
       {ownAi ? <OwnAiWizard auth={auth} brandId={view.brand.id} brand={view.brand.name} piece={{ keyword: p.keyword, title: headline }} onClose={() => setOwnAi(false)} /> : null}
