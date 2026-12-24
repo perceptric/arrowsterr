@@ -14,6 +14,7 @@ import { lintDraft, lintText, type Finding } from "./houseRules.ts";
 import { values } from "./factAudit.ts";
 import { scoreDraft } from "./draftScore.ts";
 import type { PmNode } from "./docHtml.ts";
+import { orSkip } from "./claudeRequest.ts";
 import { applyFlow, cleanGain, flowPrompt, gainPrompt, GAIN_MIN, reviseAsks, reviseAudit, revisePrompt, SCORE_MIN, type FlowOut, type Gain } from "./writerFlow.ts";
 import { CLAIM_METHOD, findingsFor, fixPrompt, lengthPrompt, mergeFindings, proofreadTitle, reviewPrompt, styleResult } from "./writerStyle.ts";
 import { activeRules, claimMethod, polishSystem, ruleOn, styleSystem } from "./writerSettings.ts";
@@ -674,7 +675,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
       let base = written;
       if (deps.flow) {
         if (over()) return later;
-        const out = applyFlow(written, await deps.flow(prefix, flowPrompt(written)), { names, allow });
+        const out = applyFlow(written, await orSkip(deps.flow(prefix, flowPrompt(written))), { names, allow });
         base = out.sections;
         flow = { applied: out.applied.slice(0, 60), refused: out.refused.slice(0, 60), cut: out.cut };
       }
@@ -687,7 +688,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
       let review: unknown = null;
       if (deps.styleReview) {
         if (over()) return later;
-        review = await deps.styleReview(prefix, reviewPrompt(claimLines(start).map((l) => ({ id: l.id, text: stripLinks(l.text) })), lint, { sample: ctx.sample ?? "", examples, rules: ruleIds }), systems?.style);
+        review = await orSkip(deps.styleReview(prefix, reviewPrompt(claimLines(start).map((l) => ({ id: l.id, text: stripLinks(l.text) })), lint, { sample: ctx.sample ?? "", examples, rules: ruleIds }), systems?.style));
       }
       st = { ...st, findings: mergeFindings(lint, review, new Set(claimLines(start).map((l) => l.id))), next: 0, round: 1 };
       await save({ styled: st });
@@ -702,7 +703,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
         if (mine.length && deps.styleFix) {
           if (over()) return later;
           const sec = base[si];
-          const raw = await deps.styleFix(prefix, fixPrompt(sec, mine, { sample: ctx.sample ?? "", opener: sec.h2 ? exampleFor(brief, sec.h2)?.opener : undefined }), systems?.style);
+          const raw = await orSkip(deps.styleFix(prefix, fixPrompt(sec, mine, { sample: ctx.sample ?? "", opener: sec.h2 ? exampleFor(brief, sec.h2)?.opener : undefined }), systems?.style));
           const fixed = cleanSection(raw, planOf(sec));
           const audit = fixed.blocks.length ? auditSection(sec, fixed, names) : { status: "BLOCK" as const, reasons: ["the rewrite came back empty"] };
           if (audit.status !== "BLOCK") out[si] = fixed;
@@ -729,7 +730,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
         if (mine.length && deps.styleFix) {
           if (over()) return later;
           const sec = out[si];
-          const raw = await deps.styleFix(prefix, lengthPrompt(sec, mine.map((f) => ({ ...f, text: lines.get(f.id) ?? "" }))), systems?.style);
+          const raw = await orSkip(deps.styleFix(prefix, lengthPrompt(sec, mine.map((f) => ({ ...f, text: lines.get(f.id) ?? "" }))), systems?.style));
           const fixed = cleanSection(raw, planOf(sec));
           const audit = fixed.blocks.length ? auditSection(sec, fixed, names) : { status: "BLOCK" as const, reasons: ["the rewrite came back empty"] };
           if (audit.status !== "BLOCK" && lintDraft([fixed], [], allow).length <= lintDraft([sec], [], allow).length) out[si] = fixed;
@@ -749,7 +750,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
       if (deps.polish) {
         if (over()) return later;
         const lines = polishLines(sections);
-        const raw = await deps.polish(prefix, polishPrompt(lines, { persona: personaText(ctx.persona ?? null), sample: ctx.sample ?? "" }), systems?.polish);
+        const raw = await orSkip(deps.polish(prefix, polishPrompt(lines, { persona: personaText(ctx.persona ?? null), sample: ctx.sample ?? "" }), systems?.polish));
         const done = applyEdits(sections, cleanEdits(raw, new Set(lines.map((l) => l.id))), { names, allow });
         const tidied = tidy(done.sections);
         sections = tidied.sections;
@@ -777,7 +778,8 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
       let gain: Gain | null = null;
       if (deps.gain) {
         if (late()) return later;
-        gain = cleanGain(await deps.gain(judge, gainPrompt(st.sections)), st.sections.map((x) => x.key));
+        const raw = await orSkip(deps.gain(judge, gainPrompt(st.sections)));
+        gain = raw === null ? null : cleanGain(raw, st.sections.map((x) => x.key));
       }
       const low = sc.score < SCORE_MIN || (gain !== null && gain.gain < GAIN_MIN);
       const asks = low && deps.styleFix ? [...reviseAsks(st.sections, sc, gain, (x) => countWords(sectionPlain(x))).entries()] : [];
@@ -791,7 +793,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
       const sec: Section | undefined = out[si];
       if (sec && deps.styleFix) {
         if (over()) return later;
-        const fixed = cleanSection(await deps.styleFix(prefix, revisePrompt(sec, list)), planOf(sec));
+        const fixed = cleanSection(await orSkip(deps.styleFix(prefix, revisePrompt(sec, list))), planOf(sec));
         const audit = fixed.blocks.length ? reviseAudit(sec, fixed, { names, corpus, urls }) : { status: "BLOCK" as const, reasons: ["the rewrite came back empty"] };
         const lintOk = lintDraft([fixed], examples, allow).length <= lintDraft([sec], examples, allow).length;
         if (audit.status !== "BLOCK" && lintOk) {

@@ -166,3 +166,25 @@ export function withDeadline<T>(work: Promise<T>, ms: number, late: () => T): Pr
   });
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
+
+/** A reply that came back but holds no JSON we can read. Its message is for a person; `cause` has the parser's own words. */
+export class UnreadableReply extends Error {
+  constructor(cause: unknown) {
+    super("Zippie's answer came back scrambled. Try again.", { cause });
+    this.name = "UnreadableReply";
+  }
+}
+
+/**
+ * For a step that only improves a draft: its reply, or null when the reply can't be read, so the draft goes on without
+ * it. Any other error, like a busy API, still stops the turn, and the job runs the step again.
+ */
+export async function orSkip(reply: Promise<unknown>): Promise<unknown> {
+  try {
+    return await reply;
+  } catch (e) {
+    if (!(e instanceof UnreadableReply)) throw e;
+    console.error("Skipped a step with an unreadable reply:", e.cause);
+    return null;
+  }
+}
