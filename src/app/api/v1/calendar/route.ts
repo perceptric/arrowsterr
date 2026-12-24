@@ -2,7 +2,7 @@ import { apiAuth } from "@/lib/integrations";
 import { brandById } from "@/lib/keyScope";
 import { errorResponse } from "@/lib/errorsServer";
 
-// A brand's Editorial Calendar.  ?brand_id=…
+// A brand's Content plan.  ?brand_id=…
 export async function GET(request: Request) {
   const a = await apiAuth(request, { brandKey: true });
   if ("denied" in a) return a.denied;
@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   const brand = await brandById<{ id: string }>(a, brandId, "id");
   if (!brand) return Response.json({ error: "Brand not found. Get its id from /api/v1/brands." }, { status: 404 });
   const { data: site } = await a.db.from("sites").select("id").eq("brand_id", brand.id).eq("workspace_id", a.ws).maybeSingle();
-  if (!site) return Response.json({ error: "No Editorial Calendar for this brand yet." }, { status: 404 });
+  if (!site) return Response.json({ error: "No Content plan for this brand yet." }, { status: 404 });
   const { data, error } = await a.db
     .from("calendar_items")
     .select("id, keyword, stage, volume, difficulty, status, due_date, owner, url, action, brief_status")

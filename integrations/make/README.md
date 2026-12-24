@@ -16,7 +16,7 @@ You need an Arrowsterr plan with API access (Pro and up).
 | List competitors | Search | Brands AI names next to yours, with visibility, position and sentiment |
 | List prompts | Search | Tracked prompts, each with its topic |
 | List Topic Bank keywords | Search | Keywords with volume, difficulty, intent and stage |
-| List Editorial Calendar items | Search | Calendar items with status and due date |
+| List Content plan items | Search | Calendar items with status and due date |
 | List webhooks | Search | Webhooks in the workspace |
 | Create a webhook | Action | Sends an event to a URL you choose |
 | Delete a webhook | Action | Stops a webhook |

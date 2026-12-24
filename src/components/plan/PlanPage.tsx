@@ -229,7 +229,7 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer, onSites }: PlanP
     // An owner is their email, as it's stored. A name stands in where there's none.
     const owner = (p: PlanPiece) => (p.assigned_zippie ? "Zippie" : (p.owner ?? (p.assignee_id ? data.people.name(p.assignee_id) : "")));
     const { head, rows } = planCsv(listGroups(shown, data.clusters, "rank").flatMap((g) => g.pieces), { cluster: nameOf, owner });
-    downloadCsv(`editorial-calendar-${site.domain}.csv`, head, rows);
+    downloadCsv(`content-plan-${site.domain}.csv`, head, rows);
   };
   const cancelAdding = () => {
     drafts.type(ADD_BOX, "");

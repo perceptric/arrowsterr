@@ -46,7 +46,7 @@ export const FEATURE_TIPS = {
   domain: ["Domain Research", "Look up any website: organic traffic, ranking keywords, top pages, positions 1 to 100 and 12 months of history. Reverse-engineer a competitor's SEO strategy, find their best pages and see their traffic by country."],
   gap: ["Keyword gap and competitive analysis", "Put your site next to your competitors and see every keyword they rank for that you don't, with volume and difficulty. Your list of content to write next, sorted by how easy it is to win."],
   plan: ["Content Plan & Calendar", "An AI agent studies your business, finds the keywords with the most revenue potential and turns them into a content calendar with titles, target keywords, search volume and due dates. Reschedule with a drag and send any idea to the Writer."],
-  writer: ["Agentic Writer", "Researches the top-ranking pages, checks the facts and builds an SEO outline, then writes a full article in your brand voice with sources. Comparison tables, FAQs, internal links, images and schema included. Written to rank on Google and get cited by AI."],
+  writer: ["AI Writer", "Researches the top-ranking pages, checks the facts and builds an SEO outline, then writes a full article in your brand voice with sources. Comparison tables, FAQs, internal links, images and schema included. Written to rank on Google and get cited by AI."],
   cms: ["Publish to your CMS", "One click to WordPress, Shopify, Webflow, Framer, Wix, Ghost, HubSpot, Contentful, Sanity, Strapi or any webhook. Or let Autopilot write and publish on your schedule."],
   gsc: ["Google Search Console", "Real clicks, impressions, CTR and average position for every page and query. Find pages that are slipping, quick wins on page two and queries you never targeted."],
   ga: ["Google Analytics 4", "Sessions, conversions and the visits that come from ChatGPT, Perplexity, Gemini, Copilot and other AI tools. Prove that AI search sends traffic and revenue."],
@@ -377,7 +377,7 @@ function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; in
             <Row icon={<Icon name="globe" />} text="Domain Research" tip="domain" />
             <Row icon={<Icon name="gap" />} text="Keyword gap" tip="gap" />
             <Row icon={<Icon name="calendar" />} text="Content Plan & Calendar" on={p.plansPerMonth > 0} tip="plan" />
-            <Row icon={<Icon name="pen" />} text="Agentic Writer" end={`${n(ARTICLE_TASKS)} tasks each`} on={p.writer === "full"} tip="writer" />
+            <Row icon={<Icon name="pen" />} text="AI Writer" end={`${n(ARTICLE_TASKS)} tasks each`} on={p.writer === "full"} tip="writer" />
             <Row icon={<Icon name="upload" />} text="Publish to your CMS" logos={<LogoRow logos={CMS} more={CMS_MORE} />} on={p.writer === "full"} tip="cms" />
           </>
         ) : null}

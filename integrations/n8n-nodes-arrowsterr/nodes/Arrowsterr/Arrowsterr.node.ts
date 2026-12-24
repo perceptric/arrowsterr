@@ -20,7 +20,7 @@ const properties: INodeProperties[] = [
 		options: [
 			{ name: 'Brand', value: 'brand' },
 			{ name: 'Competitor', value: 'competitor' },
-			{ name: 'Editorial Calendar', value: 'calendar' },
+			{ name: 'Content Plan', value: 'calendar' },
 			{ name: 'Prompt', value: 'prompt' },
 			{ name: 'Topic Bank', value: 'topicBank' },
 			{ name: 'Visibility', value: 'visibility' },
@@ -94,7 +94,7 @@ const properties: INodeProperties[] = [
 		type: 'options',
 		noDataExpression: true,
 		displayOptions: { show: { resource: ['calendar'] } },
-		options: [{ name: 'Get Many', value: 'getAll', action: 'Get many calendar items', description: 'Editorial Calendar items with status and due date' }],
+		options: [{ name: 'Get Many', value: 'getAll', action: 'Get many calendar items', description: 'Content plan items with status and due date' }],
 		default: 'getAll',
 	},
 	{
@@ -210,7 +210,7 @@ export class Arrowsterr implements INodeType {
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Get AI visibility, competitors, prompts, Topic Bank and Editorial Calendar data from Arrowsterr',
+		description: 'Get AI visibility, competitors, prompts, Topic Bank and Content plan data from Arrowsterr',
 		defaults: { name: 'Arrowsterr' },
 		usableAsTool: true,
 		inputs: [NodeConnectionTypes.Main],
