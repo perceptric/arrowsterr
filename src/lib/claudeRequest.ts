@@ -8,7 +8,7 @@
 // refuse both, so they get no thinking field. thinkingOffFor picks the start, thinkingFix reads a refusal, and claude.ts
 // remembers the answer per model.
 
-import { FILES_BLOCK } from "./chatFiles.ts";
+import { FILES_BLOCK, type Picture } from "./chatFiles.ts";
 import { FOLLOWUPS_BLOCK } from "./followups.ts";
 
 /** "omit" sends no thinking field at all. */
@@ -31,6 +31,8 @@ export type AskOpts = {
   system?: string;
   /** A PDF in base64, sent before the prompt. */
   pdf?: string;
+  /** A picture, sent before the prompt. */
+  picture?: Picture;
   /** Stops the call, its retries too. */
   signal?: AbortSignal;
 };
@@ -38,15 +40,17 @@ export type AskOpts = {
 export const SEARCH_TOOL = "web_search_20260209" as const;
 
 type Text = { type: "text"; text: string; cache_control?: { type: "ephemeral" } };
+type Image = { type: "image"; source: Picture & { type: "base64" } };
 type Pdf = { type: "document"; source: { type: "base64"; media_type: "application/pdf"; data: string } };
 
 /** The request body for messages.create, before any pause_turn messages are added. */
 export function requestBody(prompt: string, opts: AskOpts, model: string, off: ThinkingOff = thinkingOffFor(model)) {
-  const before: (Text | Pdf)[] = [
+  const before: (Text | Pdf | Image)[] = [
     ...(opts.prefix ? [{ type: "text" as const, text: opts.prefix, cache_control: { type: "ephemeral" as const } }] : []),
     ...(opts.pdf ? [{ type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: opts.pdf } }] : []),
+    ...(opts.picture ? [{ type: "image" as const, source: { type: "base64" as const, ...opts.picture } }] : []),
   ];
-  const content: string | (Text | Pdf)[] = before.length ? [...before, { type: "text", text: prompt }] : prompt;
+  const content: string | (Text | Pdf | Image)[] = before.length ? [...before, { type: "text", text: prompt }] : prompt;
   return {
     model,
     max_tokens: opts.maxTokens ?? 16000,

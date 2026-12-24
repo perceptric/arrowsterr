@@ -8,6 +8,7 @@ import type { CmsConnection } from "@/lib/cmsTypes";
 import { useApi, type Msg } from "./Cards";
 import { errorText, httpError } from "@/lib/errors";
 import { NAVIGATE_EVENT } from "../wizardStack";
+import type { PickedFile } from "./pickedFile";
 
 // Zippie's chat, shared by everything that shows it (docs/zippie-skills-plan.md): the chat bar on every page, the panel
 // that opens on the right and stays open from page to page, the Zippie page, and the Chats menu. One
@@ -20,8 +21,6 @@ export type KnowledgeRow = { id: string; kind: "file" | "url" | "note"; name: st
 export type Library = { skills: Skill[]; knowledge: KnowledgeRow[]; me: string; setup?: string };
 /** What Zippie can reach for the brand on screen: Google's Search Console and Analytics, and the sites it publishes to. */
 export type Links = { gsc: boolean; ga4: boolean; sites: CmsConnection[] };
-/** A file picked in the chat box, read in the browser: text as text, a PDF as base64 (Cards.tsx readFile). */
-export type PickedFile = { name: string; content?: string; pdf?: string };
 /** The record on screen: a written draft (a doc) or an outline with no draft yet, with its Calendar piece and title. */
 export type ZippieRecord = { id: string; kind: "draft" | "outline" | "piece"; item?: string | null; title?: string | null };
 /** Where the person is: the brand picked, the page, and the record on screen when there is one. */

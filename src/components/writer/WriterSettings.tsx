@@ -26,7 +26,8 @@ import {
   type CustomRule,
   type WriterSettings,
 } from "@/lib/writerSettings";
-import { FILE_TYPES, I, Icon } from "../zippie/Cards";
+import { I, Icon } from "../zippie/Cards";
+import { FILE_TYPES } from "../zippie/pickedFile";
 import { KnowledgeDoc, useKnowledgeAdd } from "../zippie/KnowledgePage";
 import { useZippie } from "../zippie/ZippieContext";
 import { useAutoSave } from "../useAutoSave";

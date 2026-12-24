@@ -1,6 +1,6 @@
 import { answer, skillsOf, type AskEvent } from "@/lib/ask";
 import { chatFiles, fileProblem, type ChatFile } from "@/lib/chatFiles";
-import { pdfPages } from "@/lib/pdfText";
+import { READERS } from "@/lib/pdfText";
 import type { Proposal } from "@/lib/zippieTools";
 import type { WriterCard } from "@/lib/contentPicks";
 import { pieceStatus } from "@/lib/zippieWriter";
@@ -167,7 +167,7 @@ async function handle(request: Request) {
     if (!message) return err("Type a message.");
     let files: ChatFile[] = [];
     try {
-      files = await chatFiles(body.files, pdfPages);
+      files = await chatFiles(body.files, READERS);
     } catch (e) {
       return fileProblem(e) ?? errorResponse(e, "api/ask files");
     }
