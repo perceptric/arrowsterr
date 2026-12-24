@@ -38,6 +38,8 @@ export type AskEvent =
   | { type: "proposal"; proposal: Proposal }
   | { type: "writer"; card: WriterCard }
   | { type: "skill"; title: string }
+  /** What to ask next, after the answer is done (followups.ts). */
+  | { type: "followups"; items: string[] }
   | { type: "done" }
   | { type: "error"; error: string; ref?: string | null };
 

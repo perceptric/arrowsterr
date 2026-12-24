@@ -97,13 +97,13 @@ Corners grow with the thing: 4px marks (`rounded-aw-xs`), 6px tags (`rounded-aw-
 
 | Part | Size | Holds |
 |---|---|---|
-| Sidebar | 240px | Your workspace, then each section with its pages in a dropdown under its name, Settings and your tasks |
-| Rail | 76px | The sidebar, folded: a section with several pages opens them as a menu |
+| Sidebar | 240px | Your workspace, New chat, Zippie Training and the sections, then your chats, with Settings and your tasks at the end |
+| Rail | 76px | The sidebar, folded: a section with several pages opens them as a menu, and so do the chats |
 | Bar | 53px | The brand, where you are, and the page's actions |
-| Side list | 240px | Your chats on Zippie's pages, and Settings' pages in Settings |
+| Side list | 240px | Settings' pages, in Settings only |
 | Page | The rest | One title, its filters under it, then the work |
 
-Settings has many pages, so they get a second list beside the sidebar and are always in view. Its text and forms share one reading width, and only wide tables and Brand Kits use the whole page. Every other section keeps its pages in the one sidebar. A button in the bar (or ⌘B) folds it to the rail when you'd like more room. On a phone it becomes one bar with a menu, and a side list becomes a row of pills that scrolls sideways. On a phone the calendar turns into a list of its days. Tables keep their columns on a phone and scroll inside their card, so a number never loses its name.
+Settings has many pages, so they get a second list beside the sidebar and are always in view. Its text and forms share one reading width, and only wide tables and Brand Kits use the whole page. Everything else is in the one sidebar. Point at a section and its pages show beside its name; a press, or Enter on the keyboard, opens them and keeps them open. Zippie Training has no menu: it opens on three tabs, Knowledge, Skills and Automations. Your chats fill the rest of the sidebar, and the search at the end of New chat finds one. A button in the bar (or ⌘B) folds it to the rail when you'd like more room. On a phone it becomes one bar with a menu, where a section's pages open under its name, and a side list becomes a row of pills that scrolls sideways. On a phone the calendar turns into a list of its days. Tables keep their columns on a phone and scroll inside their card, so a number never loses its name.
 
 A page's title comes first, then its tabs or filters. That order stays the same on every page, so people learn it once.
 
@@ -150,7 +150,7 @@ Use the component, and change it in place when it falls short. A second version 
 | `Wizard` | `aw-wiz` | A setup page. See below. |
 | `Figure`, `EmptyScreen`, `EmptyNote` | `aw-fig`, `aw-empty` | A figure, alone or over an empty screen's title and first step. |
 | `LockedNote`, `LockedShowcase`, `PlanTag` | `aw-locked`, `aw-show` | What a higher plan adds. The note sits where the piece would be, and the showcase on Billing lists them all. Which ones show comes from the plan limits (`src/lib/locked.ts`). |
-| `Thinking`, `SkeletonRows`, `ErrorNote` | `aw-think`, `aw-skel`, `aw-error` | Loading and errors. While a page or box loads, nine Hairline blocks lift in a wave (`src/lib/hairline/throbber.ts`). Inside a button or a line of text, the small ring (`aw-spin`) stays, since the blocks can't be read that small. |
+| `Thinking`, `SkeletonRows`, `ErrorNote` | `aw-think`, `aw-skel`, `aw-error` | Loading and errors. While a page or box loads, nine Hairline blocks lift in a wave (`src/lib/hairline/throbber.ts`). `Opening` is the same picture, larger, for the whole screen while the app opens. Inside a button or a line of text, the small ring (`aw-spin`) stays, since the blocks can't be read that small. |
 
 ### Saving
 
@@ -201,6 +201,8 @@ The **Climb and Spark**: an outer chevron in Signal Blue, an inner chevron in Sk
 Zippie is the AI assistant and the mascot. In a chat and on buttons, Zippie is the small blue character. On Home, empty screens and full-page messages such as the 404, he's the same character in 3D (`Zippie3d.tsx`): he turns to the pointer, blinks, and hops when pressed. He is never a line drawing, and he never stands in for a loading picture. `Figure name="zippie"` shows him, a small WebGL program draws him (`src/lib/zippie3d`), and `shape.ts` there holds his measures, so change both when the flat Zippie changes. Zippie stays out of charts.
 
 Emails have their own scenes with Zippie, described in `docs/emails.md`.
+
+Under his latest answer come three **follow-ups**, the things to ask next. The first sits on soft gray with a Recommended tag. A press on the words sends them, and the plus puts them in the chat box to change first. An older answer shows none.
 
 ## Accessibility
 

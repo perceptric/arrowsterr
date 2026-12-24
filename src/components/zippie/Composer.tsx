@@ -15,8 +15,8 @@ import { useOpenInApp, useZippieMaybe, type PickedFile } from "./ZippieContext";
 
 // The box people type to Zippie in, on every page and in the panel. Typing / or the Skills button opens the skills
 // menu: the team's own skills first, then the system groups, with the highlighted skill's description beside the list.
-// A skill picked shows as a chip and goes with the message. The Knowledge button opens the Knowledge panel. Skills and
-// Knowledge have no place in the sidebar: the chat box is the way in. The page chip says what's on screen; ✕ asks without
+// A skill picked shows as a chip and goes with the message. The Knowledge button opens the Knowledge panel. Both
+// have their own pages in Zippie Training (ZippieTraining.tsx). The page chip says what's on screen; ✕ asks without
 // it. The menu ends with the app's pages, so /drafts is also a quick way there.
 
 /** A page of the app in the / menu. */
@@ -88,6 +88,18 @@ export function Composer({
     box.current?.focus();
     onPending?.(null);
   }, [pending, onPending]);
+  // So does a follow-up the person wants to change first. It goes after anything already typed.
+  const [seenTyped, setSeenTyped] = useState<string | null>(null);
+  if (z && z.typed !== seenTyped) {
+    setSeenTyped(z.typed);
+    if (z.typed) setText((t) => [t.trimEnd(), z.typed].filter(Boolean).join(" "));
+  }
+  const taken = z?.setTyped;
+  useEffect(() => {
+    if (!z?.typed) return;
+    box.current?.focus();
+    taken?.(null);
+  }, [z?.typed, taken]);
   useEffect(() => {
     const t = box.current;
     if (!t) return;

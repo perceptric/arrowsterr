@@ -208,12 +208,13 @@
   }
   .aw-nav { position: sticky; top: 0; z-index: 30; display: flex; flex: none; flex-direction: column; width: var(--side); height: 100dvh; padding: 0 10px 10px; border-right: 1px solid var(--line); background: var(--canvas); }
 }
-/* The sidebar: the workspace on top, then each section with its pages in a dropdown. It folds to the rail. */
+/* The sidebar: the workspace, New chat, Zippie Training and the sections on top, the chats in the middle, settings and tasks at the end. It folds to the rail. */
 .aw-nav__head { display: flex; flex: none; align-items: center; gap: 4px; height: var(--bar); }
-.aw-nav__list { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; padding: 6px 0 10px; overflow-y: auto; overscroll-behavior: contain; }
-.aw-nav__list > * { flex-shrink: 0; }
+.aw-nav__top { display: flex; flex: none; flex-direction: column; gap: 2px; padding: 6px 0 4px; }
+.aw-nav__foot { display: flex; flex: none; flex-direction: column; gap: 2px; padding-top: 8px; }
 .aw-nav__tree { display: flex; flex-direction: column; gap: 1px; margin: 0 0 6px 17px; padding-left: 8px; border-left: 1px solid var(--line); }
 .aw-nav__caret { display: inline-flex; transition: rotate var(--t-fast) var(--ease-ui); rotate: -90deg; }
+.aw-nav-link.is-open:not(.is-on) { background: var(--soft); color: var(--ink); }
 .aw-nav__caret.is-open { rotate: none; }
 /* The blue tile at the top of the rail: Arrowsterr's mark, as in the site's window. */
 .aw-rail__mark { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: var(--r-lg); background: var(--signal); color: var(--on-signal); transition: background-color var(--t) var(--ease-ui); }
@@ -249,7 +250,7 @@
 .aw-filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .aw-filterbar__end { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 
-/* A list beside the work: your chats, or Settings' pages. */
+/* A list beside the work: Settings' pages. */
 .aw-side { display: none; }
 @media (min-width: 768px) {
   .aw-side {
@@ -261,14 +262,14 @@
 .aw-side__label { padding: 14px 10px 4px; font-size: 12px; line-height: 16px; font-weight: var(--w-mid); color: var(--muted); }
 
 /* One row in any list of pages, chats, files or settings. */
-.aw-nav-link, .aw-mod__item, .zp-chatsbar__new, .zp-tree__row {
+.aw-nav-link, .aw-mod__item, .zp-tree__row {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px; border-radius: var(--r-md); font-size: 13px; line-height: 20px; font-weight: var(--w-text); color: var(--body); text-align: left;
   transition: background-color var(--t-fast) var(--ease-ui), color var(--t-fast) var(--ease-ui);
 }
-.aw-nav-link:hover, .aw-mod__item:hover, .zp-chatsbar__new:hover, .zp-tree__row:hover { background: var(--soft); color: var(--ink); }
-.aw-nav-link.is-on, .aw-mod__item.is-on, .zp-chatsbar__new.is-on, .zp-tree__row.is-on { background: var(--signal-soft); color: var(--signal-strong); font-weight: var(--w-mid); }
-.aw-nav-link svg, .aw-mod__item svg, .zp-chatsbar__new svg, .zp-tree__row svg { flex: none; color: var(--muted); }
-.aw-nav-link.is-on svg, .aw-mod__item.is-on svg, .zp-chatsbar__new.is-on svg, .zp-tree__row.is-on svg { color: var(--signal); }
+.aw-nav-link:hover, .aw-mod__item:hover, .zp-tree__row:hover { background: var(--soft); color: var(--ink); }
+.aw-nav-link.is-on, .aw-mod__item.is-on, .zp-tree__row.is-on { background: var(--signal-soft); color: var(--signal-strong); font-weight: var(--w-mid); }
+.aw-nav-link svg, .aw-mod__item svg, .zp-tree__row svg { flex: none; color: var(--muted); }
+.aw-nav-link.is-on svg, .aw-mod__item.is-on svg, .zp-tree__row.is-on svg { color: var(--signal); }
 .aw-nav__icon { flex: none; width: 16px; height: 16px; }
 
 /* A phone: one bar on top, and the pages behind its menu button. */
@@ -280,11 +281,9 @@
   .aw-page-head { position: static; }
   /* The list turns into one row of pills that scrolls sideways. */
   .aw-side--stay { display: flex; flex: none; gap: 2px; width: 100%; padding: 8px 12px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
-  .aw-side--stay .aw-side__group, .aw-side--stay .zp-chatsbar__top { display: contents; }
-  .aw-side--stay .aw-side__label, .aw-side--stay .zp-chatsbar__list { display: none; }
-  .aw-side--stay .aw-nav-link, .aw-side--stay .zp-chatsbar__new { flex: none; width: auto; padding: 6px 12px; border-radius: var(--r-pill); white-space: nowrap; }
-  .aw-side--stay.is-open { flex-wrap: wrap; }
-  .aw-side--stay.is-open .zp-chatsbar__list { display: block; flex: 0 0 100%; max-height: 280px; padding: 0; }
+  .aw-side--stay .aw-side__group { display: contents; }
+  .aw-side--stay .aw-side__label { display: none; }
+  .aw-side--stay .aw-nav-link { flex: none; width: auto; padding: 6px 12px; border-radius: var(--r-pill); white-space: nowrap; }
 }
 
 /* ── Type. The same eight styles as the text-* classes, for parts that carry one by name ── */
@@ -830,6 +829,9 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .aw-error__ref { display: block; font-size: 12px; opacity: 0.75; }
 .aw-error__ref:hover { opacity: 1; text-decoration: underline; }
 .aw-error__act { flex: none; align-self: center; }
+/* The whole screen while the app opens. */
+.aw-opening { display: flex; flex-direction: column; align-items: center; gap: 22px; max-width: 100%; animation: aw-fade var(--t-slow) var(--ease-out); }
+.aw-opening .aw-throb { width: 128px; height: 128px; }
 .aw-think { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 48px 24px; text-align: center; }
 .aw-think__mark { display: flex; align-items: center; justify-content: center; width: 84px; height: 72px; }
 /* The blocks lift in a wave from the back corner (src/lib/hairline/throbber.ts). A lifted lid turns blue. */
@@ -856,6 +858,16 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 
 /* ── Zippie: the thread ── */
 .zp-thread { display: flex; flex-direction: column; gap: 28px; width: 100%; max-width: 780px; margin: 0 auto; padding: 24px 20px 32px; }
+/* What to ask next, under the latest answer: a press sends it, the plus puts it in the chat box. */
+.zp-next { display: flex; flex-direction: column; gap: 2px; padding-left: 44px; }
+.zp-thread--compact .zp-next { padding-left: 0; }
+.zp-next__label { padding: 0 10px 4px; font-size: 13px; line-height: 20px; font-weight: var(--w-mid); color: var(--muted); }
+.zp-next__row { display: flex; align-items: center; gap: 2px; padding-right: 6px; border-radius: var(--r-lg); transition: background-color var(--t-fast) var(--ease-ui); }
+.zp-next__row.is-first, .zp-next__row:hover { background: var(--soft); }
+.zp-next__row.is-first:hover { background: var(--field-on); }
+.zp-next__send { display: flex; flex: 1; align-items: flex-start; gap: 10px; min-width: 0; padding: 9px 10px; font-size: 14px; line-height: 20px; color: var(--ink); text-align: left; }
+.zp-next__send > svg { flex: none; margin-top: 3px; color: var(--muted); }
+.zp-next__row:hover .zp-next__send > svg { color: var(--signal); }
 .zp-thread--compact { gap: 20px; max-width: none; padding: 18px 16px 8px; }
 .zp-user { max-width: 78%; padding: 10px 16px; border-radius: 18px; background: #F2F3F5; font-size: 14px; line-height: 22px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .zp-thread--compact .zp-user { padding: 8px 14px; font-size: 13px; line-height: 20px; }
@@ -987,14 +999,15 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .zp-full__foot { position: sticky; bottom: 0; padding: 8px 16px max(16px, env(safe-area-inset-bottom, 0px)); background: var(--panel); }
 .zp-full__foot > * { max-width: 780px; margin: 0 auto; }
 .zp-split { display: flex; flex: 1; min-width: 0; min-height: 0; }
-@media (min-width: 768px) { .zp-chatsbar { gap: 0; padding: 0; overflow: hidden; } }
-.zp-chatsbar__top { display: flex; flex-direction: column; gap: 2px; padding: 14px 10px 6px; }
-.zp-chatsbar__list { flex: 1; min-height: 0; padding: 0 10px 24px; overflow-y: auto; overscroll-behavior: contain; }
-.zp-chatsbar__group { display: flex; flex-direction: column; gap: 1px; }
-.zp-chatsbar__label { padding: 14px 10px 4px; font-size: 12px; line-height: 16px; font-weight: var(--w-mid); color: var(--muted); }
-.zp-chatsbar__toggle { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; }
-.zp-chatsbar__toggle:hover { color: var(--ink); }
-.zp-chatsbar__none { padding: 12px 10px; font-size: 12px; line-height: 18px; color: var(--muted); }
+/* New chat, with the search at its end. */
+.zp-new { display: flex; align-items: center; gap: 2px; min-height: 34px; }
+.zp-new > .aw-nav-link { flex: 1; min-width: 0; }
+.zp-chats__list { flex: 1; min-height: 0; padding-bottom: 16px; overflow-y: auto; overscroll-behavior: contain; }
+.zp-chats__group { display: flex; flex-direction: column; gap: 1px; }
+.zp-chats__label { padding: 14px 10px 4px; font-size: 12px; line-height: 16px; font-weight: var(--w-mid); color: var(--muted); }
+.zp-chats__toggle { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; }
+.zp-chats__toggle:hover { color: var(--ink); }
+.zp-chats__none { padding: 12px 10px; font-size: 12px; line-height: 18px; color: var(--muted); }
 .zp-chat { display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 3px 0 10px; border-radius: var(--r-md); color: var(--body); }
 .zp-chat:hover { background: var(--soft); color: var(--ink); }
 .zp-chat.is-on { background: var(--signal-soft); font-weight: var(--w-mid); color: var(--signal-strong); }
@@ -1013,8 +1026,13 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .zp-pane { flex: 1; min-width: 0; overflow-y: auto; }
 .zp-pane__in { max-width: 800px; margin: 0 auto; padding: 28px 28px 96px; }
 .zp-pane__wide { max-width: 1160px; margin: 0 auto; padding: 28px 28px 120px; }
+/* Zippie Training: its three tabs sit over the page of each. */
+.zp-training { flex: none; }
+.zp-training > .aw-tabs { padding: 0 28px; }
+@media (max-width: 767px) { .zp-training > .aw-tabs { padding: 0 16px; } }
 @media (min-width: 768px) {
-  .zp-split { flex: none; height: calc(100dvh - var(--bar) - var(--zp-dock, 0px)); min-height: 360px; overflow: hidden; }
+  .aw-page-body--flush:has(> .zp-training) { --zp-tabs: 42px; }
+  .zp-split { flex: none; height: calc(100dvh - var(--bar) - var(--zp-tabs, 0px) - var(--zp-dock, 0px)); min-height: 360px; overflow: hidden; }
   .zp-split > .zp-pane, .zp-split > .zp-tree { height: 100%; overscroll-behavior: contain; }
 }
 @media (max-width: 767px) {

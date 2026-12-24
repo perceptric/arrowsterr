@@ -309,6 +309,16 @@ function Throbber() {
   );
 }
 
+/** The whole screen while the app opens: the blocks, larger, over one line of text the light moves across. */
+export function Opening({ text }: { text?: string }) {
+  return (
+    <div className="aw-opening" role="status" aria-live="polite">
+      <Throbber />
+      <span className="aw-agent-working min-h-[1lh] max-w-full truncate text-read">{text}</span>
+    </div>
+  );
+}
+
 /** Something is loading: a wave of blocks above one short line of text. When done, a check mark takes its place. */
 export function Thinking({ text, children, done }: { text: string; children?: React.ReactNode; done?: boolean }) {
   return (

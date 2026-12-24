@@ -8,7 +8,7 @@ import { getSupabase, type SupaConfig } from "@/lib/supa";
 import { AuthScreen } from "./AuthScreen";
 import { Logo } from "./Logo";
 import { errorText, httpError } from "@/lib/errors";
-import { Button, ErrorNote } from "./ui";
+import { Button, ErrorNote, Opening } from "./ui";
 
 const KEY = "aw.oauth.request";
 type Ask = { client_id: string; redirect_uri: string; state: string; code_challenge: string; code_challenge_method: string };
@@ -152,7 +152,7 @@ export function Authorize({ config }: { config: SupaConfig }) {
         </ul>
       </div>
       {spaces === null ? (
-        <p className="aw-small">Loading your workspaces...</p>
+        <Opening text="Reading your workspaces" />
       ) : spaces.length === 0 ? (
         <p className="aw-callout text-lead">You need to be an admin of a workspace to connect apps. Ask a workspace admin to connect it, or to make you an admin.</p>
       ) : (
