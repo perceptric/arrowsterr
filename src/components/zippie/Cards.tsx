@@ -120,6 +120,7 @@ export const I = {
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
   check: '<path d="m5 12 5 5L20 7"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  picture: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L6 20"/>',
   file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/>',
   link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/>',
   note: '<path d="M4 4h16v12l-4 4H4Z"/><path d="M16 20v-4h4"/>',
@@ -557,18 +558,3 @@ function ProposalCard({ proposal, api, canEdit }: { proposal: Proposal; api: Ret
     </div>
   );
 }
-
-/** Read a file the person picked: text as text, PDFs as base64 for the server to read. */
-/** Files Zippie can read: text, data and PDF. Knowledge takes them, and so does the chat box. */
-export const FILE_TYPES = ".txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.pdf";
-export async function readFile(f: File): Promise<{ name: string; content?: string; pdf?: string }> {
-  if (f.size > 10_000_000) throw new Error(`${f.name} is over 10 MB.`);
-  if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
-    const bytes = new Uint8Array(await f.arrayBuffer());
-    let bin = "";
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return { name: f.name, pdf: btoa(bin) };
-  }
-  return { name: f.name, content: await f.text() };
-}
-

@@ -19,7 +19,7 @@ import { chatSkill, MAIN, skillCatalog, skillFromRow, skillPrompt, USE_SKILL, pi
 import { SYSTEM_SKILLS } from "./skills/system";
 import { ZIPPIE_TOOLS, type Proposal } from "./zippieTools";
 import { openBrandBrief } from "./zippieGraph";
-import { attachedLine, FILES_BLOCK, filesBlock, keptFiles, readPart, type ChatFile } from "./chatFiles";
+import { attachedBlocks, attachedLine, FILES_BLOCK, keptFiles, newestPictures, readPart, type ChatFile } from "./chatFiles";
 import { hasScans, readScans } from "./pdfText";
 import type { WriterCard } from "./contentPicks";
 import { report } from "./errorsServer";
@@ -428,8 +428,9 @@ ${canEdit ? "" : "- This person is a viewer: they can ask questions but can't pr
 function endsOn(messages: Anthropic.MessageParam[], text: string): boolean {
   const last = messages[messages.length - 1];
   if (!last || last.role !== "user") return false;
-  const words = typeof last.content === "string" ? last.content : last.content.map((b) => (b.type === "text" ? b.text : "")).join("\n");
-  return words.trim().endsWith(text.trim());
+  if (typeof last.content === "string") return last.content.trim().endsWith(text.trim());
+  // With files attached, the person's words are followed by what's in the files.
+  return last.content.some((b) => b.type === "text" && b.text.trim() === text.trim());
 }
 
 /** Claude turned the request down for its contents (400), never for load or limits. */
@@ -496,8 +497,8 @@ export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) =
   const started = Date.now();
   const left = () => ROUND_BUDGET - (Date.now() - started);
   const files = await Promise.all(attached.map((f) => readFile(f, emit)));
-  // Attached files go after the person's words, as data; the chat shows only their names.
-  const content: Anthropic.MessageParam["content"] = files.length ? [{ type: "text", text: message }, { type: "text", text: filesBlock(files) }] : message;
+  // Attached files and pictures go after the person's words, as data; the chat shows only their names.
+  const content: Anthropic.MessageParam["content"] = files.length ? [{ type: "text", text: message }, ...attachedBlocks(files)] : message;
   // Try again sends the same message: when the chat already ends on it (the last try failed), it isn't saved twice.
   if (!(retry && endsOn(messages, message))) {
     messages.push({ role: "user", content });
@@ -505,6 +506,7 @@ export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) =
     await save(ctx, "user", whole && Array.isArray(content) ? [...content, whole as never] : content, files.length ? `${message}\n\n${attachedLine(files)}` : message);
   }
 
+  messages.splice(0, messages.length, ...newestPictures(messages));
   let wrote = false;
   const ask = async (lastRound: boolean) => {
     const stream = client.messages.stream({

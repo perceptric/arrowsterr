@@ -3,7 +3,8 @@ import { isIP } from "node:net";
 import * as cheerio from "cheerio";
 import { skillsOf } from "@/lib/ask";
 import { brandOfPage } from "@/lib/brandKnowledge";
-import { pdfPages, readScans } from "@/lib/pdfText";
+import { chatFiles, fileProblem } from "@/lib/chatFiles";
+import { fileText, READERS } from "@/lib/pdfText";
 import { filesProblems, MAIN } from "@/lib/skills/format";
 import { SYSTEM_SKILLS } from "@/lib/skills/system";
 import { meteredRoute } from "@/lib/meter";
@@ -55,7 +56,7 @@ async function readUrl(raw: string): Promise<{ name: string; text: string }> {
 // Both come in Workspace (the team's) and Personal (only yours) scope. System skills live in code.
 //   list: {}                                                                viewers
 //   knowledge_get: { id }                                                   viewers
-//   knowledge_add: { kind: file|url|note, name, content?, pdf?, url?, scope? }   editors
+//   knowledge_add: { kind: file|url|note, name, content?, pdf?, office?, image?, url?, scope? }   editors
 //   knowledge_save: { id?, name, content, scope? }   knowledge_delete: { id }    editors
 //   skill_save: { id?, files, scope? }   skill_delete: { id }                    editors
 //   project_save: { id?, name, instructions }   project_delete: { id }           editors (older chats)
@@ -151,19 +152,16 @@ async function handle(request: Request) {
         const page = await readUrl(source);
         name = name || page.name;
         content = page.text;
-      } else if (kind === "file" && body.pdf) {
-        if (String(body.pdf).length > 14_000_000) return err("That PDF is too big. Keep files under 10 MB.");
-        const pdf = String(body.pdf);
-        const read = await readScans(pdf, await pdfPages(pdf));
+      } else if (kind === "file") {
+        const read = await fileText((await chatFiles([body], READERS))[0]);
         content = read.text;
         missed = read.missed ?? "";
         source = name;
       } else {
         content = String(body.content ?? "");
-        source = kind === "file" ? name : "";
       }
     } catch (e) {
-      return errorResponse(e, "api/ask/library");
+      return fileProblem(e) ?? errorResponse(e, "api/ask/library");
     }
     content = content.replace(/\u0000/g, "").trim();
     if (!content) return err(kind === "file" ? "Couldn't find any text in that file." : "Add some text first.");

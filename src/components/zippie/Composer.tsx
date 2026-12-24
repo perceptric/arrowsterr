@@ -8,10 +8,11 @@ import { figureOf } from "@/lib/skillFigures";
 import { Figure } from "../Figure";
 import { NavIcon } from "../NavIcon";
 import { Chip } from "../ui";
-import { FILE_TYPES, goTo, I, Icon, readFile } from "./Cards";
+import { goTo, I, Icon } from "./Cards";
+import { FILE_TYPES, readFile, type PickedFile } from "./pickedFile";
 import { ConnectionsButton } from "./Connections";
 import { CHAT_FILES } from "@/lib/chatFiles";
-import { useOpenInApp, useZippieMaybe, type PickedFile } from "./ZippieContext";
+import { useOpenInApp, useZippieMaybe } from "./ZippieContext";
 
 // The box people type to Zippie in, on every page and in the panel. Typing / or the Skills button opens the skills
 // menu: the team's own skills first, then the system groups, with the highlighted skill's description beside the list.
@@ -251,7 +252,7 @@ export function Composer({
           <div className="zp-cbox__chips">
             {files.map((f, i) => (
               <span key={`${f.name}${i}`} className="zp-chip">
-                <Icon d={f.pdf ? I.file : I.doc} size={12} />
+                <Icon d={f.image ? I.picture : f.pdf ? I.file : I.doc} size={12} />
                 <span className="wrap-anywhere">{f.name}</span>
                 <button type="button" onClick={() => setFiles((all) => all.filter((_, j) => j !== i))} aria-label={`Remove ${f.name}`}>
                   <Icon d={I.x} size={11} />
@@ -304,6 +305,12 @@ export function Composer({
               e.preventDefault();
               go();
             }
+          }}
+          onPaste={(e) => {
+            // A copied screenshot has no text with it. Cells copied from Excel carry a picture too, and there the text is wanted.
+            if (!e.clipboardData.files.length || e.clipboardData.getData("text/plain")) return;
+            e.preventDefault();
+            void attach(e.clipboardData.files);
           }}
           onFocus={() => setInUse(true)}
           onBlur={() => setTimeout(() => setMenu(null), 150)}
