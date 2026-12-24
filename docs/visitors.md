@@ -1,6 +1,6 @@
-# Visitors
+# Visitor Identification
 
-Visitors shows you which companies visit your website, the pages they read and, when someone fills in a form, who they are. It lives in Visibility › Visitors. It works the same way as Claritia's Visitors (Claritia's `docs/visitors-plan.md`, migration 227), so the two products tell one story about a visit.
+Visitor Identification (Visitors for short here) shows you which companies visit your website, the pages they read and, when someone fills in a form, who they are. It lives in Visibility › Visitor Identification. It works the same way as Claritia's Visitors (Claritia's `docs/visitors-plan.md`, migration 227), so the two products tell one story about a visit.
 
 Here's what you'll find on this page: how a visit is counted, where the company name comes from, how a name gets attached, how the score works, and what's kept.
 

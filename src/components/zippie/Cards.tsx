@@ -27,6 +27,12 @@ export type Msg = { id: number | string; role: "user" | "assistant"; text: strin
 export type SendFn = (text: string, skillKey?: string | null) => void;
 
 const TOOL_LABEL: Record<string, string> = {
+  read_attached_file: "Read the file",
+  graph_find: "Looked through the brand",
+  graph_look: "Followed the links",
+  graph_trace: "Traced how they connect",
+  graph_missing: "Looked for gaps",
+  graph_changed: "Checked what changed",
   list_cms_connections: "Checked your CMS",
   get_site_content: "Read your posts and pages",
   propose_changes: "Prepared changes",

@@ -194,7 +194,7 @@ export function VisitorsSetup({
       {error}
     </p>
   ) : null;
-  const page = { icon: "eye", name: "Set up Visitors", about: step === "site" ? undefined : site?.domain, step: STEP[step], of: STEPS, onClose };
+  const page = { icon: "eye", name: "Set up Visitor Identification", about: step === "site" ? undefined : site?.domain, step: STEP[step], of: STEPS, onClose };
   const builderLogo = known ? builderMark(guide.id, 24) : undefined;
 
   if (step === "site")
@@ -282,7 +282,7 @@ export function VisitorsSetup({
         size="lg"
         onBack={() => go("who")}
         title={`Add the tag to ${known ? guide.label : "your site"}`}
-        sub={websiteId ? "Already have the Arrowsterr tag? Swap it for this one, so analytics and Visitors share one line." : undefined}
+        sub={websiteId ? "Already have the Arrowsterr tag? Swap it for this one, so Analytics and Visitor Identification share one line." : undefined}
         stage={<FigurePicture figure="tag" brand={shown} end={builderLogo} />}
         footer={
           <Button variant="primary" onClick={toCheck}>

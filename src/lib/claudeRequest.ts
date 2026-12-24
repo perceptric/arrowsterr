@@ -8,6 +8,7 @@
 // refuse both, so they get no thinking field. thinkingOffFor picks the start, thinkingFix reads a refusal, and claude.ts
 // remembers the answer per model.
 
+import { FILES_BLOCK } from "./chatFiles.ts";
 import { FOLLOWUPS_BLOCK } from "./followups.ts";
 
 /** "omit" sends no thinking field at all. */
@@ -28,15 +29,24 @@ export type AskOpts = {
   schema?: Record<string, unknown>;
   prefix?: string;
   system?: string;
+  /** A PDF in base64, sent before the prompt. */
+  pdf?: string;
+  /** Stops the call, its retries too. */
+  signal?: AbortSignal;
 };
 
 export const SEARCH_TOOL = "web_search_20260209" as const;
 
 type Text = { type: "text"; text: string; cache_control?: { type: "ephemeral" } };
+type Pdf = { type: "document"; source: { type: "base64"; media_type: "application/pdf"; data: string } };
 
 /** The request body for messages.create, before any pause_turn messages are added. */
 export function requestBody(prompt: string, opts: AskOpts, model: string, off: ThinkingOff = thinkingOffFor(model)) {
-  const content: string | Text[] = opts.prefix ? [{ type: "text", text: opts.prefix, cache_control: { type: "ephemeral" } }, { type: "text", text: prompt }] : prompt;
+  const before: (Text | Pdf)[] = [
+    ...(opts.prefix ? [{ type: "text" as const, text: opts.prefix, cache_control: { type: "ephemeral" as const } }] : []),
+    ...(opts.pdf ? [{ type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: opts.pdf } }] : []),
+  ];
+  const content: string | (Text | Pdf)[] = before.length ? [...before, { type: "text", text: prompt }] : prompt;
   return {
     model,
     max_tokens: opts.maxTokens ?? 16000,
@@ -105,7 +115,7 @@ const STOPPED = "This step stopped before it finished.";
  */
 export function cleanHistory<T extends { role: string; content: unknown }>(turns: T[]): Turn[] {
   const blocksOf = (c: unknown): SavedBlock[] => (typeof c === "string" ? (c.trim() ? [{ type: "text", text: c }] : []) : Array.isArray(c) ? (c as SavedBlock[]) : []);
-  const keep = (b: SavedBlock) => b && typeof b.type === "string" && b.type !== "thinking" && b.type !== "redacted_thinking" && b.type !== FOLLOWUPS_BLOCK && !(b.type === "text" && !String(b.text ?? "").trim());
+  const keep = (b: SavedBlock) => b && typeof b.type === "string" && b.type !== "thinking" && b.type !== "redacted_thinking" && b.type !== FOLLOWUPS_BLOCK && b.type !== FILES_BLOCK && !(b.type === "text" && !String(b.text ?? "").trim());
   // Join turns from the same side, without empty blocks.
   const joined: { role: "user" | "assistant"; blocks: SavedBlock[] }[] = [];
   for (const t of turns) {
