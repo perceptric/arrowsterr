@@ -7,12 +7,10 @@
 import { useEffect, useState } from "react";
 import { pieceHref } from "@/lib/contentRoutes";
 import { ago } from "@/lib/docCollab";
-import { chatIcon } from "@/lib/chatIcon";
-import { STATE_DOT, STATE_LABEL, type PieceState, type WritingPiece } from "@/lib/writingChats";
-import { NavIcon } from "../NavIcon";
+import { STATE_DOT, STATE_LABEL, type WritingPiece } from "@/lib/writingChats";
 import { Pop } from "../Pickers";
 import { goTo, I, Icon } from "./Cards";
-import { useZippie, useZippieMaybe, type Thread } from "./ZippieContext";
+import { useZippie, useZippieMaybe } from "./ZippieContext";
 import { Button } from "@/components/ui";
 
 const openPiece = (itemId: string) => goTo(pieceHref(itemId));
@@ -41,16 +39,6 @@ export function StateDot({ piece, label }: { piece: Pick<WritingPiece, "state">;
     <span className="inline-flex flex-none items-center gap-1.5 text-note font-normal text-muted">
       <span className={`inline-block h-1.5 w-1.5 rounded-full ${STATE_DOT[piece.state]}`} aria-hidden="true" />
       {label ?? STATE_LABEL[piece.state]}
-    </span>
-  );
-}
-
-/** A chat's icon in a list. A writing chat's shows where its piece stands, as a dot on its corner. */
-export function ChatIcon({ t, writing = false, state }: { t: Thread; writing?: boolean; state?: PieceState }) {
-  return (
-    <span className="zp-chat__icon" aria-hidden="true">
-      <NavIcon name={chatIcon(t, writing)} />
-      {state ? <span className={`zp-chat__dot ${STATE_DOT[state]}`} /> : null}
     </span>
   );
 }
