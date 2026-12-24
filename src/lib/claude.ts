@@ -32,7 +32,7 @@ export async function askClaude(prompt: string, opts: AskOpts = {}): Promise<{ t
   for (let turn = 0; turn < 4; turn++) {
     let msg: Anthropic.Message;
     try {
-      msg = await client.messages.create({ ...body, messages } as Anthropic.MessageCreateParamsNonStreaming);
+      msg = await client.messages.create({ ...body, messages } as Anthropic.MessageCreateParamsNonStreaming, { signal: opts.signal });
     } catch (e) {
       // The model wants thinking turned off another way, and the error says which: remember it and ask again once.
       const fix = opts.schema && (e as { status?: number }).status === 400 ? thinkingFix(String((e as Error).message), off) : null;
@@ -40,7 +40,7 @@ export async function askClaude(prompt: string, opts: AskOpts = {}): Promise<{ t
       off = fix;
       thinkingOff.set(model, fix);
       body = requestBody(prompt, opts, model, off);
-      msg = await client.messages.create({ ...body, messages } as Anthropic.MessageCreateParamsNonStreaming);
+      msg = await client.messages.create({ ...body, messages } as Anthropic.MessageCreateParamsNonStreaming, { signal: opts.signal });
     }
     const u = msg.usage;
     charge("claude", claudeCost(model, (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) * 0.1 + (u.cache_creation_input_tokens ?? 0) * 1.25, u.output_tokens ?? 0, u.server_tool_use?.web_search_requests ?? 0));

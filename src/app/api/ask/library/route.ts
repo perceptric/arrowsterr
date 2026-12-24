@@ -3,14 +3,15 @@ import { isIP } from "node:net";
 import * as cheerio from "cheerio";
 import { skillsOf } from "@/lib/ask";
 import { brandOfPage } from "@/lib/brandKnowledge";
-import { readPdf } from "@/lib/pdfText";
+import { pdfPages, readScans } from "@/lib/pdfText";
 import { filesProblems, MAIN } from "@/lib/skills/format";
 import { SYSTEM_SKILLS } from "@/lib/skills/system";
+import { meteredRoute } from "@/lib/meter";
 import { adminClient, requireRole } from "@/lib/serverAuth";
 import { errorResponse } from "@/lib/errorsServer";
 import { NOT_READY } from "@/lib/errors";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const str = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
 const err = (error: string, status = 400) => Response.json({ error }, { status });
@@ -58,7 +59,7 @@ async function readUrl(raw: string): Promise<{ name: string; text: string }> {
 //   knowledge_save: { id?, name, content, scope? }   knowledge_delete: { id }    editors
 //   skill_save: { id?, files, scope? }   skill_delete: { id }                    editors
 //   project_save: { id?, name, instructions }   project_delete: { id }           editors (older chats)
-export async function POST(request: Request) {
+async function handle(request: Request) {
   const body = await request.json().catch(() => ({}));
   const auth = await requireRole(request, body.workspaceId, body.action === "list" || body.action === "knowledge_get" ? "viewer" : "editor");
   if ("denied" in auth) return auth.denied;
@@ -142,6 +143,7 @@ export async function POST(request: Request) {
     const kind = body.kind === "url" ? "url" : body.kind === "note" ? "note" : "file";
     let name = str(body.name, 200);
     let content = "";
+    let missed = "";
     let source = "";
     try {
       if (kind === "url") {
@@ -151,7 +153,10 @@ export async function POST(request: Request) {
         content = page.text;
       } else if (kind === "file" && body.pdf) {
         if (String(body.pdf).length > 14_000_000) return err("That PDF is too big. Keep files under 10 MB.");
-        content = await readPdf(String(body.pdf));
+        const pdf = String(body.pdf);
+        const read = await readScans(pdf, await pdfPages(pdf));
+        content = read.text;
+        missed = read.missed ?? "";
         source = name;
       } else {
         content = String(body.content ?? "");
@@ -176,7 +181,8 @@ export async function POST(request: Request) {
       .single();
     if (missing(error)) return err(NOT_READY, 500);
     if (error) return errorResponse(error, "api/ask/library");
-    return Response.json({ item: data, cut: content.length > MAX_CHARS });
+    if (content.length > MAX_CHARS) missed = [missed, `Only the first ${MAX_CHARS.toLocaleString("en-US")} of its ${content.length.toLocaleString("en-US")} characters were kept.`].filter(Boolean).join(" ");
+    return Response.json({ item: data, missed });
   }
 
   if (body.action === "knowledge_delete") {
@@ -218,3 +224,6 @@ export async function POST(request: Request) {
 
   return err("Unknown action.");
 }
+
+// Reading a scanned page costs a little (pdfText.ts).
+export const POST = meteredRoute("Knowledge", handle);

@@ -109,14 +109,19 @@ export function useKnowledgeAdd(onOpen: (id: string) => void) {
   async function upload(list: FileList | null) {
     if (!list?.length) return;
     setError("");
+    // Every file gets its say: one with a problem doesn't hide another's.
+    const said: string[] = [];
     for (const f of [...list]) {
       setBusy(`Reading ${f.name}`);
       try {
-        await z.api("/api/ask/library", { action: "knowledge_add", kind: "file", ...(await readFile(f)) });
+        const r = await z.api<{ missed: string }>("/api/ask/library", { action: "knowledge_add", kind: "file", ...(await readFile(f)) });
+        if (r.missed) said.push(`${f.name}: ${r.missed}`);
       } catch (e) {
-        setError(errorText(e));
+        const text = errorText(e);
+        said.push(text.startsWith(f.name) ? text : `${f.name}: ${text}`);
       }
     }
+    setError(said.join(" "));
     setBusy("");
     z.reloadLib();
   }
