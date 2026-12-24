@@ -6,12 +6,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { askConfirm, askText } from "@/components/Dialogs";
-import { chatLine, isAutopilot, PROJECT_NAME, shortTitle, splitChats, STATE_DOT } from "@/lib/writingChats";
+import { chatLine, isAutopilot, PROJECT_NAME, shortTitle, splitChats } from "@/lib/writingChats";
 import { NavIcon } from "../NavIcon";
 import { Pop, useAnchoredPop } from "../Pickers";
 import { IconButton, Input, toast } from "../ui";
 import { I, Icon } from "./Cards";
-import { AutopilotTag } from "./WritingChats";
+import { AutopilotTag, ChatIcon } from "./WritingChats";
 import { CHAT_PARAM, useZippie, type Thread } from "./ZippieContext";
 
 const MENU_W = 200;
@@ -100,6 +100,7 @@ export function ChatsList({ on, q, onOpen }: { on: boolean; q: string; onOpen: (
       {archived.length ? (
         <div className="zp-chats__group">
           <button type="button" className="zp-chats__label zp-chats__toggle" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)}>
+            <NavIcon name="archive" />
             Archived <span className="aw-num">{archived.length}</span>
           </button>
           {showArchived ? archived.map((t) => row(t)) : null}
@@ -138,7 +139,7 @@ function Row({ t, writing, on, onOpen }: { t: Thread; writing: boolean; on: bool
   return (
     <div className={`zp-chat ${on ? "is-on" : ""} ${menu.anchor ? "is-menu" : ""}`}>
       <button type="button" className="zp-chat__open" aria-current={on ? "true" : undefined} title={line ? `${t.title} · ${line.text}` : t.title} onClick={() => (z.openThread(t.id), onOpen())}>
-        {line ? <span className={`zp-chat__dot ${STATE_DOT[line.state]}`} aria-hidden="true" /> : null}
+        <ChatIcon t={t} writing={writing} state={line?.state} />
         <span className="min-w-0 truncate">{writing ? shortTitle(t.title) : t.title}</span>
         {writing && isAutopilot(t) ? <AutopilotTag /> : null}
       </button>
@@ -155,6 +156,7 @@ function Row({ t, writing, on, onOpen }: { t: Thread; writing: boolean; on: bool
         <Pop anchor={menu.anchor} onClose={menu.close} width={MENU_W} label="Chat actions">
           {t.archived_at ? null : (
             <button type="button" className="aw-pop__item" onClick={act(() => z.pinThread(t.id, !t.pinned_at))}>
+              <NavIcon name="pin" />
               {t.pinned_at ? "Unpin" : "Pin"}
             </button>
           )}
@@ -166,12 +168,15 @@ function Row({ t, writing, on, onOpen }: { t: Thread; writing: boolean; on: bool
               if (name) z.renameThread(t.id, name);
             })}
           >
+            <NavIcon name="pen" />
             Rename
           </button>
           <button type="button" className="aw-pop__item" onClick={act(copy)}>
+            <NavIcon name="chain" />
             Copy link
           </button>
           <button type="button" className="aw-pop__item" onClick={act(() => z.archiveThread(t.id, !t.archived_at))}>
+            <NavIcon name="archive" />
             {t.archived_at ? "Unarchive" : "Archive"}
           </button>
           <button
@@ -181,6 +186,7 @@ function Row({ t, writing, on, onOpen }: { t: Thread; writing: boolean; on: bool
               if (await askConfirm({ title: "Delete this chat?", action: "Delete", danger: true, about: { icon: "voice", kind: "Chat", name: t.title } })) z.removeThread(t.id);
             })}
           >
+            <NavIcon name="bin" />
             Delete
           </button>
         </Pop>

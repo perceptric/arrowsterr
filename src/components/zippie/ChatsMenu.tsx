@@ -5,12 +5,12 @@
 
 import { useState } from "react";
 import { askConfirm, askText } from "@/components/Dialogs";
-import { chatDays, chatLine, isAutopilot, PROJECT_NAME, shortTitle, splitChats, STATE_DOT } from "@/lib/writingChats";
+import { chatDays, chatLine, isAutopilot, PROJECT_NAME, shortTitle, splitChats } from "@/lib/writingChats";
 import { NavIcon } from "../NavIcon";
 import { Pop, useAnchoredPop } from "../Pickers";
 import { Button, Chevron } from "../ui";
 import { I, Icon } from "./Cards";
-import { AutopilotTag } from "./WritingChats";
+import { AutopilotTag, ChatIcon } from "./WritingChats";
 import { useZippie, type Thread } from "./ZippieContext";
 
 const MENU_W = 320;
@@ -40,7 +40,7 @@ export function ChatsMenu({ link, rail = false, onOpen }: { link?: string; rail?
     return (
       <div key={t.id} className={`zp-chat ${on ? "is-on" : ""}`}>
         <button type="button" className="zp-chat__open" aria-current={on ? "true" : undefined} title={line ? `${t.title} · ${line.text}` : t.title} onClick={() => open(t.id)}>
-          {line ? <span className={`zp-chat__dot ${STATE_DOT[line.state]}`} aria-hidden="true" /> : null}
+          <ChatIcon t={t} writing={writing} state={line?.state} />
           <span className="min-w-0 truncate">{writing ? shortTitle(t.title) : t.title}</span>
           {writing && isAutopilot(t) ? <AutopilotTag /> : null}
           {line ? <span className="sr-only">{line.text}</span> : null}

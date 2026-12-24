@@ -1004,19 +1004,22 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .zp-new > .aw-nav-link { flex: 1; min-width: 0; }
 .zp-chats__list { flex: 1; min-height: 0; padding-bottom: 16px; overflow-y: auto; overscroll-behavior: contain; }
 .zp-chats__group { display: flex; flex-direction: column; gap: 1px; }
-.zp-chats__label { padding: 14px 10px 4px; font-size: 12px; line-height: 16px; font-weight: var(--w-mid); color: var(--muted); }
-.zp-chats__toggle { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; }
+.zp-chats__label { padding: 16px 10px 4px; font-size: 12px; line-height: 16px; font-weight: var(--w-mid); color: var(--faint); }
+.zp-chats__toggle { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
 .zp-chats__toggle:hover { color: var(--ink); }
 .zp-chats__none { padding: 12px 10px; font-size: 12px; line-height: 18px; color: var(--muted); }
-.zp-chat { display: flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 3px 0 10px; border-radius: var(--r-md); color: var(--body); }
+.zp-chat { position: relative; display: flex; align-items: center; gap: 2px; min-height: 34px; padding: 0 3px 0 10px; border-radius: var(--r-md); font-size: 13px; line-height: 20px; color: var(--body); }
 .zp-chat:hover { background: var(--soft); color: var(--ink); }
 .zp-chat.is-on { background: var(--signal-soft); font-weight: var(--w-mid); color: var(--signal-strong); }
-.zp-chat__open { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 32px; text-align: left; }
-.zp-chat__dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); }
-.zp-chat__act { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: var(--r-sm); color: var(--muted); opacity: 0; }
+.zp-chat__open { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 34px; text-align: left; }
+.zp-chat__icon { position: relative; display: flex; flex: none; color: var(--muted); }
+.zp-chat.is-on .zp-chat__icon { color: var(--signal); }
+/* Where a writing chat's piece stands, on the corner of its icon. */
+.zp-chat__dot { position: absolute; right: -3px; bottom: -2px; width: 8px; height: 8px; border: 1.5px solid var(--canvas); border-radius: var(--r-pill); }
+.zp-chat__act { display: grid; flex: none; place-items: center; width: 0; height: 26px; border-radius: var(--r-sm); color: var(--muted); opacity: 0; }
 .zp-chat__act:hover { background: rgb(0 0 0 / 0.06); color: var(--ink); }
-.zp-chat:hover .zp-chat__act, .zp-chat__act:focus-visible, .zp-chat.is-menu .zp-chat__act { opacity: 1; }
-@media (hover: none) { .zp-chat__act { opacity: 1; } }
+.zp-chat:hover .zp-chat__act, .zp-chat__act:focus-visible, .zp-chat.is-menu .zp-chat__act { width: 26px; opacity: 1; }
+@media (hover: none) { .zp-chat__act { width: 26px; opacity: 1; } }
 .zp-chats { gap: 1px; max-height: 420px; padding: 0 2px 4px; }
 .zp-tree { flex: none; padding: 0 10px 24px; overflow-y: auto; border-right: 1px solid var(--line); }
 .zp-tree__head { display: flex; align-items: center; gap: 4px; padding-top: 14px; }
