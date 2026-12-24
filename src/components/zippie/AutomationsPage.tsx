@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { askConfirm } from "@/components/Dialogs";
 import { errorText } from "@/lib/errors";
 import { EVENTS, type EventName } from "@/lib/integrationTypes";
@@ -30,10 +30,9 @@ import { EmptyScreen } from "../Figure";
 import { Dropdown, Pop, useAnchoredPop } from "../Pickers";
 import { Choice, Wizard } from "../Wizard";
 import { FlowPicture } from "../WizardPictures";
-import { Button, ErrorNote, Field, IconButton, Input, Seg, Tabs, Tag, TextArea, Thinking, toast } from "../ui";
+import { Button, ErrorNote, Field, IconButton, Input, Tabs, Tag, TextArea, Thinking, toast } from "../ui";
 import { UndoBar } from "../plan/parts";
 import { useAutoSave } from "../useAutoSave";
-import { useShow } from "../useShow";
 import { NAVIGATE_EVENT } from "../wizardStack";
 import { I, Icon } from "./Cards";
 import { useZippie } from "./ZippieContext";
@@ -108,7 +107,7 @@ function StateTag({ a }: { a: ZippieTask }) {
 const TRIGGER_ICON = { manual: I.play, schedule: I.calendar, event: I.bolt } as const;
 const STEP_ICON: Record<StepType, string> = { ask: I.chat, wait: I.clock, email: I.mail, chat: I.send };
 
-export function AutomationsPage({ onChat, brands, reports }: { onChat: () => void; brands: Brand[]; /** The PDFs emailed on a schedule, on their own tab. */ reports: ReactNode }) {
+export function AutomationsPage({ onChat, brands }: { onChat: () => void; brands: Brand[] }) {
   const [openId, setOpenId] = useState(readOpen);
   const open = (id: string) => {
     setOpenId(id);
@@ -126,13 +125,12 @@ export function AutomationsPage({ onChat, brands, reports }: { onChat: () => voi
     window.addEventListener(NAVIGATE_EVENT, moved);
     return () => window.removeEventListener(NAVIGATE_EVENT, moved);
   }, [openId]);
-  return openId ? <Builder key={openId} id={openId} brands={brands} onBack={() => open("")} onChat={onChat} /> : <List onOpen={open} reports={reports} />;
+  return openId ? <Builder key={openId} id={openId} brands={brands} onBack={() => open("")} onChat={onChat} /> : <List onOpen={open} />;
 }
 
 // ─────────────── the list ───────────────
 
-function List({ onOpen, reports }: { onOpen: (id: string) => void; reports: ReactNode }) {
-  const [tab, setTab] = useShow(["automations", "reports"]);
+function List({ onOpen }: { onOpen: (id: string) => void }) {
   const z = useZippie();
   const { api } = z;
   const [list, setList] = useState<{ automations: ZippieTask[]; setup?: string } | null>(null);
@@ -256,33 +254,24 @@ function List({ onOpen, reports }: { onOpen: (id: string) => void; reports: Reac
     </>
   );
 
+  // With none yet, the empty screen is the whole page, set in the middle of the room above the chat box.
+  const some = Boolean(list?.automations.length);
   return (
     <div className="zp-split">
       <section className="zp-pane">
-        <div className="zp-pane__wide">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="aw-h2">Automations</h1>
-              <p className="mt-1 text-lead text-muted">
-                {tab === "reports"
-                  ? "Your Prompts and Competitors pages as PDFs, emailed every week or month to anyone you pick."
-                  : "Pick what starts it, then the steps Zippie takes. Run one whenever you like, or let a schedule or an event run it."}
-              </p>
+        <div className={`zp-pane__wide ${some ? "" : "is-mid"}`}>
+          {some ? (
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h1 className="aw-h2">Automations</h1>
+                <p className="mt-1 text-lead text-muted">Pick what starts it, then the steps Zippie takes. Run one whenever you like, or let a schedule or an event run it.</p>
+              </div>
+              {add}
             </div>
-            {tab === "automations" && list?.automations.length ? add : null}
-          </div>
-          <div className="mt-4 flex">
-            <Seg
-              label="Automations"
-              value={tab}
-              onChange={setTab}
-              options={[
-                { id: "automations", label: "Automations" },
-                { id: "reports", label: "Emailed reports" },
-              ]}
-            />
-          </div>
-          {tab === "reports" ? <div className="mt-6 flex flex-col gap-6">{reports}</div> : automations}
+          ) : (
+            <h1 className="sr-only">Automations</h1>
+          )}
+          {automations}
         </div>
       </section>
     </div>

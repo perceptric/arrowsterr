@@ -13,12 +13,13 @@ export type Option = {
   label: string;
   /** Other words that mean this option when pasted. */ aliases?: string[];
   /** A status class for the chip. */ tone?: string;
-  /** A small logo shown before the label, like a site's favicon. */ icon?: string;
+  /** A mark before the label: a small logo by its address, like a site's favicon, or an icon. */ icon?: React.ReactNode;
   /** A second, smaller line under the label, like a GA4 property's account. */ sub?: string;
 };
 
 /** The small logo before an option's label, like a site's favicon. */
-const OptIcon = ({ src }: { src: string }) => <BrandLogo src={src} name="" size={16} />;
+/** An option's mark: a logo by its address, or an icon. */
+const OptIcon = ({ icon, label }: { icon: React.ReactNode; label: string }) => (typeof icon === "string" ? <BrandLogo src={icon} name={label} size={16} /> : <span className="aw-pop__mark">{icon}</span>);
 
 export const portalRoot = () => (typeof document === "undefined" ? null : ((document.querySelector(".aw") as HTMLElement | null) ?? document.body));
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -194,7 +195,7 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
                 <span className={`aw-tag ${o.tone}`}>{o.label}</span>
               ) : (
                 <span className="flex min-w-0 items-center gap-2 py-1.5">
-                  {o.icon ? <OptIcon src={o.icon} /> : null}
+                  {o.icon ? <OptIcon icon={o.icon} label={o.label} /> : null}
                   <span className="flex min-w-0 flex-col">
                     <span className="break-words">{o.label}</span>
                     {o.sub ? <span className="break-words text-note leading-4 text-muted">{o.sub}</span> : null}
@@ -370,7 +371,7 @@ export function Dropdown<V extends string | number>({
   before,
 }: {
   value: V;
-  options: { id: V; label: string; tone?: string; icon?: string; sub?: string }[];
+  options: { id: V; label: string; tone?: string; icon?: React.ReactNode; sub?: string }[];
   onChange: (v: V) => void;
   label: string;
   className?: string;
@@ -403,7 +404,7 @@ export function Dropdown<V extends string | number>({
       )}
     >
       {before}
-      {current?.icon ? <OptIcon src={current.icon} /> : null}
+      {current?.icon ? <OptIcon icon={current.icon} label={current.label} /> : null}
       <span className={`truncate ${current ? "" : "text-muted"} ${current?.icon ? "flex-1" : ""}`}>{current?.label ?? placeholder}</span>
       <Chevron className="aw-dropdown__chev" />
     </PickerButton>

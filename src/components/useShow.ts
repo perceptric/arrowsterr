@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-/** The address part that says which tab of a page is open: /automations?show=reports. */
+/** The address part that says which tab of a page is open: /settings/imports-exports?show=files. */
 const PARAM = "show";
 
 /** A page's open tab, kept in its address so a link can open it. The first tab is the one with no address part. */

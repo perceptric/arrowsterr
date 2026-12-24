@@ -17,7 +17,7 @@ test("every page Zippie links to has an address the app knows", () => {
 test("a link to a page of the app opens in place, written short or in full", () => {
   assert.equal(appPath("/prompts"), "/prompts");
   assert.equal(appPath("https://app.arrowsterr.com/content-plan?item=abc"), "/content-plan?item=abc");
-  assert.equal(appPageOf("/automations?show=reports")?.name, "Emailed reports");
+  assert.equal(appPageOf("/email-reports")?.name, "Email reports");
   assert.equal(appPageOf("/content-plan?item=abc")?.name, "Content plan");
 });
 

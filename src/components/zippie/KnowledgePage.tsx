@@ -2,18 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { askConfirm, askText } from "@/components/Dialogs";
-import { EmptyNote } from "../Figure";
+import { EmptyScreen } from "../Figure";
+import { NavIcon } from "../NavIcon";
 import { Markdown } from "../Markdown";
 import { FILE_TYPES, goTo, I, Icon, readFile } from "./Cards";
 import { useZippie, type KnowledgeRow } from "./ZippieContext";
-import { BusyButton, Button, ErrorNote, Seg, SidePanel } from "../ui";
+import { Button, ErrorNote, Input, Seg, SidePanel, Thinking, toast } from "../ui";
 import { errorText } from "@/lib/errors";
 import { useAutoSave } from "../useAutoSave";
 
 export const TREE_W = 288;
 
 // Knowledge, laid out like Omniscient's: the pages on the left (the team's Workspace pages, then your Personal ones),
-// the open page on the right with Preview and Edit. Zippie reads every page; the writer reads the team pages that are on in Settings → Writing → Knowledge. Files and links become
+// the open page on the right with Preview and Edit. Onboarding writes the first pages; "Fill in from a website" does it later. Zippie reads every page; the writer reads the team pages that are on in Settings → Writing → Knowledge. Files and links become
 // pages too; their text can be edited like any other.
 
 const ago = (iso: string) => {
@@ -136,8 +137,65 @@ export function useKnowledgeAdd(onOpen: (id: string) => void) {
   return { create, upload, addLink, busy, error, setError };
 }
 
-export function KnowledgePage() {
+/** Knowledge filled in from a website: Zippie reads it and writes the first pages. */
+function FillFromSite({ site, onFilled, onBlank }: { site: string; onFilled: (id: string) => void; onBlank: () => void }) {
   const z = useZippie();
+  const [website, setWebsite] = useState(site);
+  const [reading, setReading] = useState("");
+  const [error, setError] = useState("");
+  async function fill() {
+    const from = website.trim();
+    if (!from) return;
+    setReading(from);
+    setError("");
+    try {
+      const r = await z.api<{ ids: string[]; added: number }>("/api/knowledge-fill", { brandId: z.brandId, website: from });
+      toast(r.added ? `${r.added} ${r.added === 1 ? "page" : "pages"} added to Knowledge` : "Those pages are already in Knowledge");
+      z.reloadLib();
+      onFilled(r.ids[0]);
+    } catch (e) {
+      setError(errorText(e));
+      setReading("");
+    }
+  }
+  if (reading)
+    return (
+      <Thinking text={`Reading ${reading}`}>
+        <p className="aw-small">Writing down what you sell, who buys it and who you compete with. This can take a minute.</p>
+      </Thinking>
+    );
+  return (
+    <>
+      <EmptyScreen figure="riffle" title="Teach Zippie your business" fill={false}>
+        {z.canEdit ? "Type your website. Zippie reads it and writes down what you sell, who buys it and who you compete with." : "An editor can add pages here about your product, your proof and your competitors."}
+      </EmptyScreen>
+      {z.canEdit ? (
+        <form
+          className="zp-fill"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void fill();
+          }}
+        >
+          <Input value={website} onChange={(e) => setWebsite(e.target.value)} aria-label="Website" placeholder="acme.com" inputMode="url" autoCapitalize="none" spellCheck={false} />
+          <Button type="submit" variant="primary" disabled={!website.trim()}>
+            <NavIcon name="spark" /> Fill it in
+          </Button>
+        </form>
+      ) : null}
+      {error ? <ErrorNote error={error} className="mx-auto mt-3 max-w-md" /> : null}
+      {z.canEdit ? (
+        <button type="button" className="aw-text-link mx-auto mt-4" onClick={onBlank}>
+          Start with a blank page
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+export function KnowledgePage({ site }: { /** The website of the brand on screen. */ site: string }) {
+  const z = useZippie();
+  const [filling, setFilling] = useState(false);
   const docs = z.lib.knowledge;
   const [openId, setOpenId] = useState(readOpen);
   // A page picked in the Knowledge panel while this page is open.
@@ -149,6 +207,7 @@ export function KnowledgePage() {
   const open = (id: string) => {
     setOpenId(id);
     writeOpen(id);
+    setFilling(false);
   };
   const { create, upload, addLink, busy, error } = useKnowledgeAdd(open);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -169,7 +228,7 @@ export function KnowledgePage() {
         </div>
         {mine.length ? (
           mine.map((d) => (
-            <button key={d.id} type="button" className={`zp-tree__row ${current?.id === d.id ? "is-on" : ""}`} aria-current={current?.id === d.id ? "page" : undefined} onClick={() => open(d.id)}>
+            <button key={d.id} type="button" className={`zp-tree__row ${!filling && current?.id === d.id ? "is-on" : ""}`} aria-current={!filling && current?.id === d.id ? "page" : undefined} onClick={() => open(d.id)}>
               <Icon d={d.kind === "url" ? I.link : d.kind === "file" ? I.file : I.doc} size={15} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="wrap-break-word">{d.name || "Untitled"}</span>
@@ -199,27 +258,22 @@ export function KnowledgePage() {
         </div>
         {group("workspace", "Workspace")}
         {group("personal", "Personal")}
+        {docs.length && z.canEdit ? (
+          <button type="button" className={`zp-tree__row mt-3 ${filling ? "is-on" : ""}`} onClick={() => setFilling(true)}>
+            <NavIcon name="spark" />
+            Fill in from a website
+          </button>
+        ) : null}
         <p className="px-2 pt-4 text-note text-faint">Zippie reads every page, and the writer reads the team pages that are on in Settings → Writing → Knowledge. {total >= 1000 ? `${Math.round(total / 1000).toLocaleString("en-US")}K characters.` : null}</p>
       </aside>
       <section className="zp-pane">
         {busy ? <p className="mx-6 mt-4 text-ui text-muted">{busy}...</p> : null}
         {error ? <ErrorNote error={error} className="mx-6 mt-4" /> : null}
-        {current ? (
+        {current && !filling ? (
           <KnowledgeDoc key={current.id} doc={current} onDeleted={() => (z.reloadLib(), open(""))} />
         ) : (
-          <div className="zp-pane__in">
-            <EmptyNote
-              figure="riffle"
-              action={
-                z.canEdit ? (
-                  <BusyButton className="aw-btn aw-btn--primary" onClick={() => create("workspace")} done={null}>
-                    Add your first page
-                  </BusyButton>
-                ) : undefined
-              }
-            >
-              Teach Zippie and the writer about your brand: your product, your proof, your competitors and how you write.
-            </EmptyNote>
+          <div className="zp-pane__in is-mid">
+            <FillFromSite site={site} onFilled={open} onBlank={() => void create("workspace")} />
           </div>
         )}
       </section>

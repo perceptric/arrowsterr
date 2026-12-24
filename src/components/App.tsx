@@ -76,11 +76,12 @@ import { AnalyticsPage } from "./AnalyticsPage";
 import { DownloadsTab } from "./reports/DownloadsTab";
 import { LinksTab } from "./reports/LinksTab";
 import { SchedulesTab } from "./reports/SchedulesTab";
+import { ENGINE_LOGOS } from "./Engines";
 import { VisitorsPage } from "./VisitorsPage";
 import { AskZippie, ZippieDock, ZippieHome, ZippiePanel } from "./zippie/Chat";
 import { ChatsList, NewChat } from "./zippie/ChatsList";
 import { ChatsMenu } from "./zippie/ChatsMenu";
-import { ZippieTraining, type TrainingTab } from "./zippie/ZippieTraining";
+import { TRAINING_TABS, ZippieTraining, type TrainingTab } from "./zippie/ZippieTraining";
 import { KnowledgePage, KnowledgePanel, TREE_W } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
 import { AutomationsPage } from "./zippie/AutomationsPage";
@@ -96,12 +97,10 @@ import { Button, Chevron, ErrorBoundary, ErrorNote, IconButton, Opening, Tag } f
 
 export type { Brand } from "@/lib/db";
 type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "backlinks" | "gap" | ContentPage | "publishing" | ZippiePageId | SettingsTab;
-type ZippiePageId = "zippie" | "skills" | "knowledge" | "automations";
-/** Zippie's own pages: Home is the chat; Knowledge, Skills and Automations are the tabs of Zippie Training (docs/zippie-skills-plan.md). */
-const ZIPPIE_PAGES: Page[] = ["zippie", "skills", "knowledge", "automations"];
-const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Zippie Chats", skills: "Skills", knowledge: "Knowledge", automations: "Automations" };
-const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
-const isTraining = (p: Page): p is TrainingTab => isZippie(p) && p !== "zippie";
+type ZippiePageId = "zippie" | TrainingTab;
+/** Zippie's own pages: Home is the chat; the rest are the tabs of Zippie Training (docs/zippie-skills-plan.md). */
+const isTraining = (p: Page): p is TrainingTab => TRAINING_TABS.some((t) => t.id === p);
+const isZippie = (p: Page): p is ZippiePageId => p === "zippie" || isTraining(p);
 const RESEARCH: Page[] = ["keywords", "domain", "backlinks", "gap"];
 /** Pages with their own PDF (docs/reports.md, section 32.3). */
 /** Pages where a PDF of the screen means nothing. */
@@ -127,6 +126,7 @@ const SLUGS: Record<Page, string> = {
   skills: "/skills",
   knowledge: "/knowledge",
   automations: "/automations",
+  emails: "/email-reports",
   profile: "/settings/profile",
   security: "/settings/security",
   notifications: "/settings/notifications",
@@ -190,9 +190,14 @@ const knownPage = (path: string) => (Object.entries(SLUGS).find(([, slug]) => sl
 const pageFromPath = (path: string): Page => knownPage(path) ?? "traffic";
 /** An address with no page, like a mistyped link. It opens Analytics, and says why. */
 const isLost = (path: string) => trimmed(path) !== "/" && !knownPage(path) && !onOnboarding();
-/** An older address of the Content plan becomes the plan's own in place, so Back never stops on it. */
+/** The page's own address, for an older one of the Content plan or of Email reports. */
+function newAddress(): string | null {
+  const { pathname, search } = window.location;
+  return pathname === SLUGS.automations && search === "?show=reports" ? SLUGS.emails : forwardOldPlan(pathname, search);
+}
+/** An older address becomes the page's own in place, so Back never stops on it. */
 function replaceOldAddress() {
-  const to = forwardOldPlan(window.location.pathname, window.location.search);
+  const to = newAddress();
   if (to) window.history.replaceState(null, "", to);
 }
 const PENDING_BRAND = "arrowsterr.brand.pending";
@@ -348,7 +353,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [adding, setAdding] = useState(() => window.location.pathname.replace(/\/+$/, "") === ONBOARDING);
   const [promptRoom, setPromptRoom] = useState<number | undefined>(undefined); // prompts the plan still has room for, while adding a brand
-  const [page, setPage] = useState<Page>(() => pageFromPath(window.location.pathname));
+  const [page, setPage] = useState<Page>(() => pageFromPath((newAddress() ?? window.location.pathname).split("?")[0]));
   // Hide the sidebar for more room. Remembered on this device. ⌘B / Ctrl+B toggles it outside text fields.
   const [navHidden, setNavHidden] = useState(() => readLocal(NAV_HIDDEN) === "1");
   const toggleNav = useCallback(() => {
@@ -683,11 +688,13 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
     setAdding(true);
     // Fill Brand Guidelines and Voice now, before the first check uses the day's AI answers.
     // A failure is fine: the writer runs the same setup again the first time it needs it.
-    await fetch("/api/brand-setup", {
+    // Knowledge gets its first pages from what the research just learned. The Knowledge page can fill them in later too.
+    const send = {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${await token()}` },
       body: JSON.stringify({ workspaceId: ws.id, brandId: brand.id }),
-    }).catch(() => {});
+    };
+    await Promise.all(["/api/brand-setup", "/api/knowledge-fill"].map((path) => fetch(path, send).catch(() => {})));
     // The first check runs right away. After that the daily job keeps it fresh.
     void runBrand(brand);
     // Make the brand's site now. The Content plan waits until someone clicks Build.
@@ -838,9 +845,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const view: View | null = active
     ? { brand: active, current, previous, filter, topics: topicList, engines: model === "All" ? modelList : [model], days }
     : null;
-  // The Skills page is a catalog, so chats started there carry no page.
-  // The Skills and Automations pages are catalogs, so chats started there carry no page.
-  const zippieWhere = { brand: active?.name ?? null, page: page === "skills" || page === "automations" ? "" : pageTitle(page).label };
+  // The Skills, Automations and Email reports pages are lists, so chats started there carry no page.
+  const zippieWhere = { brand: active?.name ?? null, page: isTraining(page) && page !== "knowledge" ? "" : pageTitle(page).label };
 
   const sections = NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.id === page || !hidePages.includes(i.id)) })).filter((g) => g.items.length);
   const filters = (
@@ -1024,23 +1030,22 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
             page === "skills" ? (
               <SkillsPage />
             ) : page === "knowledge" ? (
-              <KnowledgePage />
+              <KnowledgePage key={active?.id} site={active?.domain ?? ""} />
             ) : page === "automations" ? (
               <AutomationsPage
                 onChat={() => go("zippie")}
                 brands={brands.map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))}
-                reports={
-                  <SchedulesTab
-                    key={ws.id}
-                    sb={sb}
-                    auth={auth}
-                    brands={brands.map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))}
-                    canEdit={canEdit}
-                    limits={plan ? reportLimits(plan.plan) : null}
-                    historyDays={plan?.limits.historyDays ?? 30}
-                    onUpgrade={() => go("billing")}
-                  />
-                }
+              />
+            ) : page === "emails" ? (
+              <SchedulesTab
+                key={ws.id}
+                sb={sb}
+                auth={auth}
+                brands={brands.map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))}
+                canEdit={canEdit}
+                limits={plan ? reportLimits(plan.plan) : null}
+                historyDays={plan?.limits.historyDays ?? 30}
+                onUpgrade={() => go("billing")}
               />
             ) : (
               <ZippieHome
@@ -1236,7 +1241,7 @@ const trackOf = (page: Page): Track | null =>
   ["traffic", "visitors", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "backlinks", "gap", "plan"].includes(page) ? "seo" : null;
 
 /** The big modules of the app. Each opens to its own pages. */
-const NAV: { group: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
+const NAV: { group: string; /** Its name on the rail, when the full one is too long. */ short?: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
   {
     group: "Visibility",
     icon: "radar",
@@ -1260,7 +1265,7 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
 type Section = (typeof NAV)[number];
 const inSection = (g: Section, page: Page) => g.items.some((i) => i.id === page || Boolean(i.also?.includes(page)));
 
-const TRAINING_ITEM: Section["items"][number] = { id: "knowledge", label: "Zippie Training", icon: "cap", also: ["skills", "automations"] };
+const TRAINING: Section = { group: "Zippie Training", short: "Training", icon: "cap", items: TRAINING_TABS };
 const SETTINGS_ITEM: Section["items"][number] = { id: "settings", label: "Settings", icon: "gear", also: SETTINGS_TABS.map((t) => t.id) };
 
 /** What the sidebar, the rail and the phone bar all read. */
@@ -1454,7 +1459,7 @@ function SectionMenu({ section, page, pro = false, rail = false, onPage }: { sec
             <span className="aw-rail__tile">
               <NavIcon name={section.icon} />
             </span>
-            {section.group}
+            {section.short ?? section.group}
           </>
         ) : (
           <>
@@ -1515,8 +1520,7 @@ function Rail(p: ShellProps) {
     <nav className="aw-rail print:hidden" aria-label="Sections">
       <MarkTile onHome={home} />
       <RailItem icon="plus" label="New chat" on={p.page === "zippie" && !z.threadId} onOpen={() => (z.newChat(), home())} />
-      <RailItem icon={TRAINING_ITEM.icon} label="Training" on={isTraining(p.page)} onOpen={() => p.onPage(TRAINING_ITEM.id)} />
-      {p.sections.map((g) => (
+      {[TRAINING, ...p.sections].map((g) => (
         <SectionItem key={g.group} g={g} p={p} rail />
       ))}
       <ChatsMenu rail onOpen={home} />
@@ -1544,8 +1548,7 @@ function Sidebar(p: ShellProps) {
       </div>
       <div className="aw-nav__top">
         <NewChat on={onChat} q={q} onQ={setQ} onOpen={home} />
-        <PageLink item={TRAINING_ITEM} page={p.page} onPage={p.onPage} />
-        {p.sections.map((g) => (
+        {[TRAINING, ...p.sections].map((g) => (
           <SectionItem key={g.group} g={g} p={p} />
         ))}
       </div>
@@ -1617,8 +1620,7 @@ function PhoneBar(p: ShellProps) {
       {open ? (
         <nav className="aw-phone__menu" aria-label="Pages">
           <NewChat on={p.page === "zippie"} q={q} onQ={setQ} onOpen={() => pick("zippie")} />
-          <PageLink item={TRAINING_ITEM} page={p.page} onPage={pick} />
-          {p.sections.map((g) => (
+          {[TRAINING, ...p.sections].map((g) => (
             <SectionTree key={g.group} section={g} page={p.page} onPage={pick} />
           ))}
           <button type="button" onClick={() => pick("settings")} className={`aw-nav-link ${isSettings(p.page) ? "is-on" : ""}`}>
@@ -1645,7 +1647,8 @@ const TIMEFRAMES = [7, 30, 60, 90];
 
 /** Where a page sits in the sidebar, for the page header: "AI Visibility / Prompts". */
 function pageTitle(page: Page): { group: string; label: string } {
-  if (isZippie(page)) return { group: isTraining(page) ? TRAINING_ITEM.label : "", label: ZIPPIE_LABEL[page] };
+  if (page === "zippie") return { group: "", label: "Zippie Chats" };
+  if (isTraining(page)) return { group: TRAINING.group, label: TRAINING_TABS.find((t) => t.id === page)!.label };
   if (isSettings(page)) return { group: "Settings", label: page === "settings" ? "General" : (SETTINGS_TABS.find((t) => t.id === page)?.label ?? page) };
   for (const g of NAV) {
     const item = g.items.find((i) => i.id === page || i.also?.includes(page));
@@ -1828,7 +1831,7 @@ function Filters(p: {
     <div className="aw-filterbar print:hidden">
       <Dropdown label="Time period" value={p.days} onChange={p.onDays} className="aw-dropdown--bar" options={TIMEFRAMES.map((d) => ({ id: d, label: `Last ${d} days` }))} />
       <Dropdown label="Topic" value={p.topic} onChange={p.onTopic} className="aw-dropdown--bar max-w-56" options={[{ id: "All", label: "All topics" }, ...p.topics.map((t) => ({ id: t, label: t }))]} />
-      <Dropdown label="Model" value={p.model} onChange={p.onModel} className="aw-dropdown--bar" options={[{ id: "All", label: "All models" }, ...p.models.map((m) => ({ id: m, label: m }))]} />
+      <Dropdown label="Model" value={p.model} onChange={p.onModel} className="aw-dropdown--bar" options={[{ id: "All", label: "All models", icon: <NavIcon name="layers" /> }, ...p.models.map((m) => ({ id: m, label: m, icon: ENGINE_LOGOS[m] }))]} />
       <div className="aw-filterbar__end">
         {p.running ? (
           <>

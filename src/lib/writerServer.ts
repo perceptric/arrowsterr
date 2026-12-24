@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { startArticleResearch } from "./articleResearchServer";
 import { loadBrandContext } from "./brandContext";
+import { brandOfPage } from "./brandKnowledge";
 import { askJson, claudeModel } from "./claude";
 import { enqueue, finish, retry, type Job } from "./jobs";
 import { NOTES_SCHEMA } from "./articleNotes";
@@ -180,17 +181,20 @@ export async function loadWriterContext(db: SupabaseClient, siteId: string, bran
 /**
  * The brand's Writer settings (115_writer_settings.sql) and the workspace Knowledge pages it reads. Before 115 runs,
  * or with no row, the settings are null and the defaults apply. Personal pages are never read: they belong to one
- * person, and the writer works for the whole team.
+ * person, and the writer works for the whole team. Nor are pages read from another brand's site.
  */
 export async function loadWriterSettings(db: SupabaseClient, brandId: string): Promise<{ settings: WriterSettings | null; knowledge: string }> {
   const brand = (await db.from("brands").select("workspace_id").eq("id", brandId).maybeSingle()).data as { workspace_id: string } | null;
   if (!brand) return { settings: null, knowledge: "" };
-  const [row, pages] = await Promise.all([
+  const [row, pages, brands] = await Promise.all([
     db.from("writer_settings").select("settings").eq("brand_id", brandId).maybeSingle(),
-    db.from("ask_knowledge").select("id, name, content, scope, project_id").eq("workspace_id", brand.workspace_id).order("created_at").limit(60),
+    db.from("ask_knowledge").select("id, name, kind, source, content, scope, project_id").eq("workspace_id", brand.workspace_id).order("created_at").limit(60),
+    db.from("brands").select("id, domain").eq("workspace_id", brand.workspace_id),
   ]);
   const settings = row.error || !row.data ? null : cleanSettings((row.data as { settings: unknown }).settings);
-  const shared = ((pages.error ? [] : pages.data) as { id: string; name: string; content: string; scope?: string; project_id: string | null }[]).filter((p) => (p.scope ?? "workspace") === "workspace" && !p.project_id);
+  const shared = ((pages.error ? [] : pages.data) as { id: string; name: string; kind: string; source: string; content: string; scope?: string; project_id: string | null }[]).filter(
+    (p) => (p.scope ?? "workspace") === "workspace" && !p.project_id && [null, brandId].includes(brandOfPage(p, brands.data ?? [])),
+  );
   return { settings, knowledge: knowledgeBlock(shared, settings) };
 }
 

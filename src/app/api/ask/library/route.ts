@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import * as cheerio from "cheerio";
 import { skillsOf } from "@/lib/ask";
+import { brandOfPage } from "@/lib/brandKnowledge";
 import { readPdf } from "@/lib/pdfText";
 import { filesProblems, MAIN } from "@/lib/skills/format";
 import { SYSTEM_SKILLS } from "@/lib/skills/system";
@@ -81,7 +82,9 @@ export async function POST(request: Request) {
     if (missing(knowledge.error)) return Response.json({ knowledge: [], skills: SYSTEM_SKILLS, me, setup: NOT_READY });
     if (knowledge.error) return errorResponse(knowledge.error, "api/ask/library");
     const visible = (knowledge.data ?? []).filter((k) => k.scope !== "personal" || k.owner_id === me);
-    return Response.json({ knowledge: visible, skills: await skillsOf(db, ws, me), me });
+    // A page read from a brand's own site belongs to that brand, so another brand's writer skips it.
+    const { data: brands } = await db.from("brands").select("id, domain").eq("workspace_id", ws);
+    return Response.json({ knowledge: visible.map((k) => ({ ...k, brand_id: brandOfPage(k, brands ?? []) })), skills: await skillsOf(db, ws, me), me });
   }
 
   if (body.action === "knowledge_get") {
