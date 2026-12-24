@@ -158,7 +158,7 @@ That's 52 skills in all: 12 technical SEO, 6 internal linking, 7 on-page, 5 AI v
 
 ### 3.x Automations and the chats sidebar
 
-Zippie's pages share one sidebar, laid out like Claude's: New chat, Search, Knowledge, Skills and Automations on top, then Pinned, Content writing, Automation runs and Recents (`ChatsSidebar.tsx`).
+The chats sit in the app's own sidebar, under its pages: Pinned, Content writing, Automation runs and Recents (`ChatsList.tsx`). New chat and the search over the chats share the top row. Knowledge, Skills and Automations are the three tabs of Zippie Training (`ZippieTraining.tsx`); each keeps its own address.
 
 Automations (`/automations`, `AutomationsPage.tsx`; `/scheduled` still opens it) are small workflows Zippie runs for you. Each one is a trigger and a list of steps, built on a canvas the way you'd build an email flow. Open one and you get two tabs: Build, where the trigger sits on top and the steps run down below it, and Runs, where each run shows up step by step.
 
@@ -283,3 +283,5 @@ The voice check, claim ledger, copyedit and proof passes are counted in `docs/dr
 **Update, December 17, 2026 (later):** The chats left the sidebar. Every page header has Ask Zippie, which opens the panel on the right. The panel's header and Home's header have a Chats menu: search, the Content writing chats first, then the rest by day, with Delete on each row. The Writer's Recent writing list opens the same menu from All chats.
 
 **Update, December 24, 2026:** Zippie links to pages and pieces in his replies, and a click opens them beside the chat (`src/lib/appPages.ts` lists the pages he may link to). "Show my drafts" puts a live list of the drafts in the chat (`show_drafts`, and the Drafts to review skill). The / menu ends with the app's pages.
+
+**Update, December 24, 2026 (later):** Zippie's second sidebar is gone; its chats moved into the main one. Under his latest answer Zippie offers three follow-ups (`src/lib/followups.ts`): Haiku writes them once the answer is done, the best one is marked Recommended, a press sends one and the plus puts it in the chat box to change first. They're saved with the answer, so they're there when the chat is opened again.

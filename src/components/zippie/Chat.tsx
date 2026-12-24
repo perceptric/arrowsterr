@@ -11,7 +11,7 @@ import { ChatsMenu } from "./ChatsMenu";
 import { ConnectNudge } from "./Connections";
 import { WorkingOn } from "./WritingChats";
 import { hereLabel, useZippie } from "./ZippieContext";
-import { Button, ErrorNote } from "../ui";
+import { Button, ErrorNote, IconButton, Tag } from "../ui";
 
 // Zippie on every page, the way Lightfield and Omniscient do it: a chat box floating at the bottom of the page names
 // what's on screen; sending opens Zippie as a panel on the right that stays open from page to page. The Zippie page
@@ -111,6 +111,8 @@ function JumpToLatest({ show, onJump }: { show: boolean; onJump: () => void }) {
 /** The messages of the open chat. `content` measures the thread so the chat can stick to the bottom. */
 function Thread({ compact = false, content }: { compact?: boolean; content: React.RefObject<HTMLDivElement | null> }) {
   const z = useZippie();
+  const last = z.messages[z.messages.length - 1];
+  const next = last?.role === "assistant" && !last.working && !z.busy ? last.followups : null;
   return (
     <div ref={content} className={`zp-thread ${compact ? "zp-thread--compact" : ""}`}>
       {z.messages.map((m) =>
@@ -136,8 +138,39 @@ function Thread({ compact = false, content }: { compact?: boolean; content: Reac
           <Reply key={m.id} m={m} api={z.api} auth={z.auth} canEdit={z.canEdit} onSend={(t, k) => z.send(t, k ?? null)} />
         ),
       )}
+      {next?.length ? <FollowUps items={next} /> : null}
       {z.error ? <ErrorNote error={z.error} onRetry={z.retry} /> : null}
     </div>
+  );
+}
+
+/** What to ask next, under the latest answer. A press on the words sends them; the plus puts them in the chat box to change first. */
+function FollowUps({ items }: { items: string[] }) {
+  const z = useZippie();
+  return (
+    <section className="zp-next" aria-label="Follow-ups">
+      <h3 className="zp-next__label">Follow-ups</h3>
+      {items.map((text, i) => (
+        <div key={text} className={`zp-next__row aw-rise ${i ? "" : "is-first"}`} style={{ "--i": i } as React.CSSProperties}>
+          <button type="button" className="zp-next__send" onClick={() => z.send(text)}>
+            <Icon d={I.up} size={15} />
+            {/* The tag sits at the end of the row, or under the words where there's little room. */}
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+              <span className="min-w-0 flex-1 basis-64">{text}</span>
+              {i ? null : (
+                <Tag tone="brand">
+                  <Icon d={I.bolt} size={11} />
+                  Recommended
+                </Tag>
+              )}
+            </span>
+          </button>
+          <IconButton size="sm" label={`Change before sending: ${text}`} title="Put in the chat box" onClick={() => z.setTyped(text)}>
+            <Icon d={I.plus} size={15} />
+          </IconButton>
+        </div>
+      ))}
+    </section>
   );
 }
 

@@ -30,7 +30,7 @@ import { EmptyScreen } from "../Figure";
 import { Dropdown, Pop, useAnchoredPop } from "../Pickers";
 import { Choice, Wizard } from "../Wizard";
 import { FlowPicture } from "../WizardPictures";
-import { Button, ErrorNote, Field, IconButton, Input, Tabs, Tag, TextArea, Thinking, toast } from "../ui";
+import { Button, ErrorNote, Field, IconButton, Input, Seg, Tabs, Tag, TextArea, Thinking, toast } from "../ui";
 import { UndoBar } from "../plan/parts";
 import { useAutoSave } from "../useAutoSave";
 import { useShow } from "../useShow";
@@ -114,7 +114,7 @@ export function AutomationsPage({ onChat, brands, reports }: { onChat: () => voi
     setOpenId(id);
     writeOpen(id);
   };
-  // Automations in the sidebar leads back to the list, and a link to another one opens it. The address changes just after
+  // The Automations tab leads back to the list, and a link to another one opens it. The address changes just after
   // the event, and keeps the open one's id unless the link names another.
   useEffect(() => {
     const moved = () =>
@@ -271,16 +271,17 @@ function List({ onOpen, reports }: { onOpen: (id: string) => void; reports: Reac
             </div>
             {tab === "automations" && list?.automations.length ? add : null}
           </div>
-          <Tabs
-            className="mt-4"
-            label="Automations"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { id: "automations", label: "Automations" },
-              { id: "reports", label: "Emailed reports" },
-            ]}
-          />
+          <div className="mt-4 flex">
+            <Seg
+              label="Automations"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { id: "automations", label: "Automations" },
+                { id: "reports", label: "Emailed reports" },
+              ]}
+            />
+          </div>
           {tab === "reports" ? <div className="mt-6 flex flex-col gap-6">{reports}</div> : automations}
         </div>
       </section>

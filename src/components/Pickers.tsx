@@ -53,7 +53,8 @@ export function useAnchoredPop() {
 
 /** A pop-up under a cell, a field or a column name, kept on screen. Closes on a click outside or Escape. */
 /** `align="end"` lines the pop-up's right edge up with its button's, for a button at the right of the screen. `align="side"` opens it to the right of its button. */
-export function Pop({ anchor, onClose, children, width = 260, label, align = "start" }: { anchor: DOMRect; onClose: () => void; children: React.ReactNode; width?: number; label: string; align?: "start" | "end" | "side" }) {
+/** `quiet` leaves the keyboard where it is, for a menu that opened because the pointer passed over its button. */
+export function Pop({ anchor, onClose, children, width = 260, label, align = "start", quiet = false, onPointerEnter, onPointerLeave }: { anchor: DOMRect; onClose: () => void; children: React.ReactNode; width?: number; label: string; align?: "start" | "end" | "side"; quiet?: boolean; onPointerEnter?: () => void; onPointerLeave?: () => void }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState({ left: anchor.left, top: anchor.bottom + 4 });
   // The keyboard goes into the pop-up as it opens and back to its button as it closes, unless it has moved on by then.
@@ -61,7 +62,7 @@ export function Pop({ anchor, onClose, children, width = 260, label, align = "st
   const held = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || quiet) return;
     if (!el.contains(document.activeElement)) (held.current ?? el).focus({ preventScroll: true });
     return () => {
       const at = document.activeElement;
@@ -70,7 +71,7 @@ export function Pop({ anchor, onClose, children, width = 260, label, align = "st
       held.current = at;
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
-  }, [opener]);
+  }, [opener, quiet]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -109,7 +110,7 @@ export function Pop({ anchor, onClose, children, width = 260, label, align = "st
   const root = portalRoot();
   if (!root) return null;
   return createPortal(
-    <div ref={ref} role="dialog" aria-label={label} tabIndex={-1} className="aw-pop outline-none" style={{ left: pos.left, top: pos.top, width }} onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={ref} role="dialog" aria-label={label} tabIndex={-1} className="aw-pop outline-none" style={{ left: pos.left, top: pos.top, width }} onMouseDown={(e) => e.stopPropagation()} onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}>
       {children}
     </div>,
     root,

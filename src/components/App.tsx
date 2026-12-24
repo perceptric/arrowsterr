@@ -3,7 +3,7 @@
 import { EmptyScreen } from "./Figure";
 import { askConfirm, askText } from "@/components/Dialogs";
 import { identify, inWorkspace, resetAnalytics } from "@/lib/analytics";
-import { Dropdown, Pop, useAnchoredPop } from "./Pickers";
+import { closeAllPops, Dropdown, Pop, useAnchoredPop } from "./Pickers";
 import { addressFor, planClosed } from "@/lib/researchUrl";
 import { recordUndo } from "@/lib/undo";
 import { UndoKeys } from "./UndoKeys";
@@ -78,11 +78,13 @@ import { LinksTab } from "./reports/LinksTab";
 import { SchedulesTab } from "./reports/SchedulesTab";
 import { VisitorsPage } from "./VisitorsPage";
 import { AskZippie, ZippieDock, ZippieHome, ZippiePanel } from "./zippie/Chat";
-import { ChatsSidebar } from "./zippie/ChatsSidebar";
+import { ChatsList, NewChat } from "./zippie/ChatsList";
+import { ChatsMenu } from "./zippie/ChatsMenu";
+import { ZippieTraining, type TrainingTab } from "./zippie/ZippieTraining";
 import { KnowledgePage, KnowledgePanel, TREE_W } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
 import { AutomationsPage } from "./zippie/AutomationsPage";
-import { ZippieProvider } from "./zippie/ZippieContext";
+import { useZippie, ZippieProvider } from "./zippie/ZippieContext";
 import { PlanIcon } from "./plan/parts";
 import { PlanPage } from "./plan/PlanPage";
 import { Inbox } from "./plan/Inbox";
@@ -90,15 +92,16 @@ import { ShoppingPage } from "./ShoppingPage";
 import { shopOn, type ShopMode } from "@/lib/shopDetect";
 import { CONTENT_ALIASES, CONTENT_SLUGS, forwardOldPlan, SITES_SLUG, type ContentPage } from "@/lib/contentRoutes";
 import { errorText, rawText, readable } from "@/lib/errors";
-import { Button, Chevron, ErrorBoundary, ErrorNote, IconButton, Tag } from "./ui";
+import { Button, Chevron, ErrorBoundary, ErrorNote, IconButton, Opening, Tag } from "./ui";
 
 export type { Brand } from "@/lib/db";
 type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "backlinks" | "gap" | ContentPage | "publishing" | ZippiePageId | SettingsTab;
 type ZippiePageId = "zippie" | "skills" | "knowledge" | "automations";
-/** Zippie's own pages: Home is the chat; Knowledge, Skills and Automations open from the chats sidebar (docs/zippie-skills-plan.md). */
+/** Zippie's own pages: Home is the chat; Knowledge, Skills and Automations are the tabs of Zippie Training (docs/zippie-skills-plan.md). */
 const ZIPPIE_PAGES: Page[] = ["zippie", "skills", "knowledge", "automations"];
 const ZIPPIE_LABEL: Record<ZippiePageId, string> = { zippie: "Zippie Chats", skills: "Skills", knowledge: "Knowledge", automations: "Automations" };
 const isZippie = (p: Page): p is ZippiePageId => ZIPPIE_PAGES.includes(p);
+const isTraining = (p: Page): p is TrainingTab => isZippie(p) && p !== "zippie";
 const RESEARCH: Page[] = ["keywords", "domain", "backlinks", "gap"];
 /** Pages with their own PDF (docs/reports.md, section 32.3). */
 /** Pages where a PDF of the screen means nothing. */
@@ -756,7 +759,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   if (!workspaces || !ws || brands === null) {
     return (
       <main className="flex min-h-screen items-center justify-center p-6">
-        {error ? <ErrorNote error={error} onRetry={() => window.location.reload()} className="max-w-lg" /> : <p className="aw-small">Loading your workspace...</p>}
+        {error ? <ErrorNote error={error} onRetry={() => window.location.reload()} className="max-w-lg" /> : <Opening text={ws ? `Opening ${ws.name}` : "Opening your workspace"} />}
       </main>
     );
   }
@@ -947,7 +950,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           ask={page !== "zippie"}
         />
         <div className="aw-desk">
-        {isZippie(page) ? <ChatsSidebar page={page} onPage={go} /> : isSettings(page) ? <SettingsPages tab={page} onTab={go} /> : null}
+        {isSettings(page) ? <SettingsPages tab={page} onTab={go} /> : null}
         <div className="aw-stack">
         <main className={`aw-page-body ${isZippie(page) ? "aw-page-body--flush" : ""}`}>
           <ErrorBoundary key={page}>
@@ -1016,6 +1019,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
             </div>
           ) : null}
           <ErrorNote error={error} onClose={() => setError("")} className="mb-5" />
+          {isTraining(page) ? <ZippieTraining tab={page} onTab={go} /> : null}
           {isZippie(page) ? (
             page === "skills" ? (
               <SkillsPage />
@@ -1256,7 +1260,7 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
 type Section = (typeof NAV)[number];
 const inSection = (g: Section, page: Page) => g.items.some((i) => i.id === page || Boolean(i.also?.includes(page)));
 
-const ZIPPIE_ITEM: Section["items"][number] = { id: "zippie", label: "Zippie", icon: "voice", also: ["skills", "knowledge", "automations"] };
+const TRAINING_ITEM: Section["items"][number] = { id: "knowledge", label: "Zippie Training", icon: "cap", also: ["skills", "automations"] };
 const SETTINGS_ITEM: Section["items"][number] = { id: "settings", label: "Settings", icon: "gear", also: SETTINGS_TABS.map((t) => t.id) };
 
 /** What the sidebar, the rail and the phone bar all read. */
@@ -1395,39 +1399,85 @@ function WorkspaceMenu({ sb, email, workspaces, ws, brandLogo, onWorkspace, onNe
   );
 }
 
-/** A section on the rail. With several pages it opens them as a menu; with one it goes straight there. */
-function RailSection({ section, page, onPage }: { section: Section; page: Page; onPage: (p: Page) => void }) {
-  const menu = useAnchoredPop();
+/** How long the pointer rests on a section before its pages show, and how long they wait once it has left. */
+const HOVER_IN_MS = 90;
+const HOVER_OUT_MS = 220;
+
+/**
+ * A section in the sidebar (or the rail) and the pages under it. They show beside its name when you point at it. A press,
+ * or Enter or the right arrow on the keyboard, opens them too and keeps them open.
+ */
+function SectionMenu({ section, page, pro = false, rail = false, onPage }: { section: Section; page: Page; pro?: boolean; rail?: boolean; onPage: (p: Page) => void }) {
+  const [menu, setMenu] = useState<{ anchor: DOMRect; held: boolean } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const soon = (f: () => void, ms: number) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(f, ms);
+  };
+  const close = useCallback(() => setMenu(null), []);
+  const leave = () => soon(() => setMenu((m) => (m?.held ? m : null)), HOVER_OUT_MS);
+  // A press outside the pages closes them before the button hears its click, so the press itself remembers they were open.
+  const wasHeld = useRef(false);
+  const hold = (el: HTMLElement) => {
+    clearTimeout(timer.current);
+    closeAllPops();
+    setMenu(wasHeld.current ? null : { anchor: el.getBoundingClientRect(), held: true });
+    wasHeld.current = false;
+  };
   const on = inSection(section, page);
-  const many = section.items.length > 1;
   return (
     <>
       <button
         type="button"
         aria-current={on ? "page" : undefined}
-        aria-expanded={many ? Boolean(menu.anchor) : undefined}
-        className={`aw-rail__item ${on ? "is-on" : ""}`}
-        onMouseDown={(e) => e.stopPropagation()}
-        onClick={(e) => {
-          e.stopPropagation();
-          if (many) menu.toggle(e.currentTarget);
-          else onPage(section.items[0].id);
+        aria-expanded={Boolean(menu)}
+        className={rail ? `aw-rail__item ${on ? "is-on" : ""}` : `aw-nav-link ${on ? "is-on" : ""} ${menu ? "is-open" : ""}`}
+        onPointerEnter={(e) => {
+          if (e.pointerType !== "mouse") return;
+          const el = e.currentTarget;
+          soon(() => setMenu((m) => m ?? { anchor: el.getBoundingClientRect(), held: false }), HOVER_IN_MS);
+        }}
+        onPointerLeave={leave}
+        onPointerDown={() => {
+          wasHeld.current = Boolean(menu?.held);
+        }}
+        onClick={(e) => hold(e.currentTarget)}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowRight" || menu?.held) return;
+          e.preventDefault();
+          hold(e.currentTarget);
         }}
       >
-        <span className="aw-rail__tile">
-          <NavIcon name={section.icon} />
-        </span>
-        {section.group}
+        {rail ? (
+          <>
+            <span className="aw-rail__tile">
+              <NavIcon name={section.icon} />
+            </span>
+            {section.group}
+          </>
+        ) : (
+          <>
+            <NavIcon name={section.icon} />
+            <span className="min-w-0 flex-1 truncate">{section.group}</span>
+            {pro ? <Tag tone="brand">Pro</Tag> : null}
+            <span className="aw-nav__caret">
+              <Chevron size={12} />
+            </span>
+          </>
+        )}
       </button>
-      {menu.anchor ? (
-        <Pop anchor={menu.anchor} onClose={menu.close} width={208} label={`${section.group} pages`} align="side">
+      {menu ? (
+        // Held or not makes a new one, so the keyboard moves in when a press takes over from pointing.
+        <Pop key={String(menu.held)} anchor={menu.anchor} onClose={close} width={208} label={`${section.group} pages`} align="side" quiet={!menu.held} onPointerEnter={() => clearTimeout(timer.current)} onPointerLeave={leave}>
           {section.items.map((i) => (
             <PageLink
               key={i.id}
               item={i}
               page={page}
               onPage={(p) => {
-                menu.close();
+                clearTimeout(timer.current);
+                close();
                 onPage(p);
               }}
             />
@@ -1438,26 +1488,41 @@ function RailSection({ section, page, onPage }: { section: Section; page: Page; 
   );
 }
 
-/** The sidebar, folded: the mark, the app's sections, then the inbox, settings, tasks and workspace. */
-function Rail(p: ShellProps) {
-  const item = (icon: string, label: string, on: boolean, open: () => void) => (
-    <button type="button" onClick={open} aria-current={on ? "page" : undefined} className={`aw-rail__item ${on ? "is-on" : ""}`}>
+/** A section in the sidebar or the rail. One with a single page is a plain link under the section's own name. */
+function SectionItem({ g, p, rail = false }: { g: Section; p: ShellProps; rail?: boolean }) {
+  const track = trackOf(g.items[0].id);
+  const pro = Boolean(p.plan && track && !p.plan.open[track]);
+  if (g.items.length > 1) return <SectionMenu section={g} page={p.page} pro={pro} rail={rail} onPage={p.onPage} />;
+  return rail ? <RailItem icon={g.icon} label={g.group} on={inSection(g, p.page)} onOpen={() => p.onPage(g.items[0].id)} /> : <PageLink item={{ ...g.items[0], label: g.group, icon: g.icon }} page={p.page} onPage={p.onPage} />;
+}
+
+function RailItem({ icon, label, on, onOpen }: { icon: string; label: string; on: boolean; onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} aria-current={on ? "page" : undefined} className={`aw-rail__item ${on ? "is-on" : ""}`}>
       <span className="aw-rail__tile">
         <NavIcon name={icon} />
       </span>
       {label}
     </button>
   );
+}
+
+/** The sidebar, folded: the mark, New chat, Zippie Training, the app's sections and the chats, then the inbox, settings, tasks and workspace. */
+function Rail(p: ShellProps) {
+  const z = useZippie();
+  const home = () => p.onPage("zippie");
   return (
     <nav className="aw-rail print:hidden" aria-label="Sections">
-      <MarkTile onHome={() => p.onPage("zippie")} />
-      {item("voice", "Zippie", isZippie(p.page), () => p.onPage("zippie"))}
+      <MarkTile onHome={home} />
+      <RailItem icon="plus" label="New chat" on={p.page === "zippie" && !z.threadId} onOpen={() => (z.newChat(), home())} />
+      <RailItem icon={TRAINING_ITEM.icon} label="Training" on={isTraining(p.page)} onOpen={() => p.onPage(TRAINING_ITEM.id)} />
       {p.sections.map((g) => (
-        <RailSection key={g.group} section={g} page={p.page} onPage={p.onPage} />
+        <SectionItem key={g.group} g={g} p={p} rail />
       ))}
+      <ChatsMenu rail onOpen={home} />
       <span className="flex-1" />
       <Inbox sb={p.sb} workspaceId={p.ws.id} onOpen={() => p.onPage("plan")} rail />
-      {item("gear", "Settings", isSettings(p.page), () => p.onPage("settings"))}
+      <RailItem icon="gear" label="Settings" on={isSettings(p.page)} onOpen={() => p.onPage("settings")} />
       <MorePlans plan={p.plan} onOpen={() => p.onPage("billing")} />
       <TasksRing plan={p.plan} onOpen={() => p.onPage("billing")} />
       <WorkspaceMenu {...p} />
@@ -1465,60 +1530,57 @@ function Rail(p: ShellProps) {
   );
 }
 
-/** A section's name in the sidebar. It opens and closes the pages under it. */
-function SectionTree({ section, on, open, pro = false, onToggle, children }: { section: Pick<Section, "group" | "icon">; on: boolean; open: boolean; pro?: boolean; onToggle: () => void; children: React.ReactNode }) {
+/** The sidebar: the workspace, New chat, Zippie Training, each section with its pages beside it, then the chats. Settings' pages have their own list beside it (SettingsPages). */
+function Sidebar(p: ShellProps) {
+  const [q, setQ] = useState("");
+  const onChat = p.page === "zippie";
+  const home = () => p.onPage("zippie");
+  return (
+    <nav className="aw-nav print:hidden" aria-label="Pages">
+      <div className="aw-nav__head">
+        <MarkTile onHome={home} />
+        <WorkspaceMenu {...p} wide />
+        <Inbox sb={p.sb} workspaceId={p.ws.id} onOpen={() => p.onPage("plan")} />
+      </div>
+      <div className="aw-nav__top">
+        <NewChat on={onChat} q={q} onQ={setQ} onOpen={home} />
+        <PageLink item={TRAINING_ITEM} page={p.page} onPage={p.onPage} />
+        {p.sections.map((g) => (
+          <SectionItem key={g.group} g={g} p={p} />
+        ))}
+      </div>
+      <ChatsList on={onChat} q={q} onOpen={home} />
+      <div className="aw-nav__foot">
+        <PageLink item={SETTINGS_ITEM} page={p.page} onPage={p.onPage} />
+        <MorePlans plan={p.plan} onOpen={() => p.onPage("billing")} wide />
+        <TasksRing plan={p.plan} onOpen={() => p.onPage("billing")} wide />
+      </div>
+    </nav>
+  );
+}
+
+/** A section on a phone: its name opens and closes the pages under it. */
+function SectionTree({ section, page, onPage }: { section: Section; page: Page; onPage: (p: Page) => void }) {
+  const on = inSection(section, page);
+  const [open, setOpen] = useState(on);
   return (
     <div className="aw-side__group">
       {/* A closed section stays lit while one of its pages is on screen. */}
-      <button type="button" onClick={onToggle} aria-expanded={open} className={`aw-nav-link ${on && !open ? "is-on" : ""}`}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={`aw-nav-link ${on && !open ? "is-on" : ""}`}>
         <NavIcon name={section.icon} />
         <span className="min-w-0 flex-1 truncate">{section.group}</span>
-        {pro ? <Tag tone="brand">Pro</Tag> : null}
         <span className={`aw-nav__caret ${open ? "is-open" : ""}`}>
           <Chevron size={12} />
         </span>
       </button>
-      {open ? <div className="aw-nav__tree">{children}</div> : null}
+      {open ? (
+        <div className="aw-nav__tree">
+          {section.items.map((i) => (
+            <PageLink key={i.id} item={i} page={page} onPage={onPage} />
+          ))}
+        </div>
+      ) : null}
     </div>
-  );
-}
-
-/** The sidebar: the workspace, then each section with its pages in a dropdown under its name. Settings' pages have their own list beside it (SettingsPages). */
-function Sidebar(p: ShellProps) {
-  const [closed, setClosed] = useState<string[]>([]);
-  const toggle = (group: string) => setClosed((c) => (c.includes(group) ? c.filter((g) => g !== group) : [...c, group]));
-  // The open page stays in sight in a long list.
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "center" });
-  }, [p.page]);
-  return (
-    <nav className="aw-nav print:hidden" aria-label="Pages">
-      <div className="aw-nav__head">
-        <MarkTile onHome={() => p.onPage("zippie")} />
-        <WorkspaceMenu {...p} wide />
-        <Inbox sb={p.sb} workspaceId={p.ws.id} onOpen={() => p.onPage("plan")} />
-      </div>
-      <div ref={list} className="aw-nav__list">
-        <PageLink item={ZIPPIE_ITEM} page={p.page} onPage={p.onPage} />
-        {p.sections.map((g) => {
-          // A section with one page is a plain link under the section's own name.
-          if (g.items.length === 1) return <PageLink key={g.group} item={{ ...g.items[0], label: g.group, icon: g.icon }} page={p.page} onPage={p.onPage} />;
-          const track = trackOf(g.items[0].id);
-          return (
-            <SectionTree key={g.group} section={g} on={inSection(g, p.page)} open={!closed.includes(g.group)} pro={Boolean(p.plan && track && !p.plan.open[track])} onToggle={() => toggle(g.group)}>
-              {g.items.map((i) => (
-                <PageLink key={i.id} item={i} page={p.page} onPage={p.onPage} />
-              ))}
-            </SectionTree>
-          );
-        })}
-        <span className="flex-1" />
-        <PageLink item={SETTINGS_ITEM} page={p.page} onPage={p.onPage} />
-      </div>
-      <MorePlans plan={p.plan} onOpen={() => p.onPage("billing")} wide />
-      <TasksRing plan={p.plan} onOpen={() => p.onPage("billing")} wide />
-    </nav>
   );
 }
 
@@ -1533,9 +1595,10 @@ function PageLink({ item, page, onPage }: { item: Section["items"][number]; page
   );
 }
 
-/** On a phone the rail turns into one bar, with every page behind its menu button. */
+/** On a phone the sidebar turns into one bar, with every page and chat behind its menu button. */
 function PhoneBar(p: ShellProps) {
   const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
   const tasks = tasksOf(p.plan);
   const pick = (page: Page) => {
     setOpen(false);
@@ -1553,16 +1616,11 @@ function PhoneBar(p: ShellProps) {
       </div>
       {open ? (
         <nav className="aw-phone__menu" aria-label="Pages">
-          <PageLink item={ZIPPIE_ITEM} page={p.page} onPage={pick} />
+          <NewChat on={p.page === "zippie"} q={q} onQ={setQ} onOpen={() => pick("zippie")} />
+          <PageLink item={TRAINING_ITEM} page={p.page} onPage={pick} />
           {p.sections.map((g) => (
-            <div key={g.group}>
-              <div className="aw-side__label">{g.group}</div>
-              {g.items.map((i) => (
-                <PageLink key={i.id} item={i} page={p.page} onPage={pick} />
-              ))}
-            </div>
+            <SectionTree key={g.group} section={g} page={p.page} onPage={pick} />
           ))}
-          <div className="aw-side__label">Workspace</div>
           <button type="button" onClick={() => pick("settings")} className={`aw-nav-link ${isSettings(p.page) ? "is-on" : ""}`}>
             <NavIcon name="gear" />
             Settings
@@ -1574,6 +1632,7 @@ function PhoneBar(p: ShellProps) {
               {tasks.line}
             </button>
           ) : null}
+          <ChatsList on={p.page === "zippie"} q={q} onOpen={() => pick("zippie")} />
         </nav>
       ) : null}
     </>
@@ -1586,7 +1645,7 @@ const TIMEFRAMES = [7, 30, 60, 90];
 
 /** Where a page sits in the sidebar, for the page header: "AI Visibility / Prompts". */
 function pageTitle(page: Page): { group: string; label: string } {
-  if (isZippie(page)) return { group: "", label: ZIPPIE_LABEL[page] };
+  if (isZippie(page)) return { group: isTraining(page) ? TRAINING_ITEM.label : "", label: ZIPPIE_LABEL[page] };
   if (isSettings(page)) return { group: "Settings", label: page === "settings" ? "General" : (SETTINGS_TABS.find((t) => t.id === page)?.label ?? page) };
   for (const g of NAV) {
     const item = g.items.find((i) => i.id === page || i.also?.includes(page));

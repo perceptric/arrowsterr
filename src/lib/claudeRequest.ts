@@ -8,6 +8,8 @@
 // refuse both, so they get no thinking field. thinkingOffFor picks the start, thinkingFix reads a refusal, and claude.ts
 // remembers the answer per model.
 
+import { FOLLOWUPS_BLOCK } from "./followups.ts";
+
 /** "omit" sends no thinking field at all. */
 export type ThinkingOff = "between_tools" | "disabled" | "omit";
 
@@ -103,7 +105,7 @@ const STOPPED = "This step stopped before it finished.";
  */
 export function cleanHistory<T extends { role: string; content: unknown }>(turns: T[]): Turn[] {
   const blocksOf = (c: unknown): SavedBlock[] => (typeof c === "string" ? (c.trim() ? [{ type: "text", text: c }] : []) : Array.isArray(c) ? (c as SavedBlock[]) : []);
-  const keep = (b: SavedBlock) => b && typeof b.type === "string" && b.type !== "thinking" && b.type !== "redacted_thinking" && !(b.type === "text" && !String(b.text ?? "").trim());
+  const keep = (b: SavedBlock) => b && typeof b.type === "string" && b.type !== "thinking" && b.type !== "redacted_thinking" && b.type !== FOLLOWUPS_BLOCK && !(b.type === "text" && !String(b.text ?? "").trim());
   // Join turns from the same side, without empty blocks.
   const joined: { role: "user" | "assistant"; blocks: SavedBlock[] }[] = [];
   for (const t of turns) {

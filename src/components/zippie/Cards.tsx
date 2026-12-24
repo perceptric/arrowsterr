@@ -23,7 +23,7 @@ import { Button, ErrorNote } from "../ui";
 
 export type Card = { kind: "changeset" | "setup"; id: string } | { kind: "proposal"; id: string; proposal: Proposal } | { kind: "writer"; id: string; card: WriterCard };
 /** sent and files: what a message sent, kept so Try again can send it the same way (text shows the files' names too). */
-export type Msg = { id: number | string; role: "user" | "assistant"; text: string; tools: string[]; cards: Card[]; working?: string; skill?: string; /** The skill at work, so its picture can play beside the step. */ run?: { title: string; slug: string }; context?: string; sent?: string; files?: { name: string; content?: string; pdf?: string }[] };
+export type Msg = { id: number | string; role: "user" | "assistant"; text: string; tools: string[]; cards: Card[]; working?: string; skill?: string; /** The skill at work, so its picture can play beside the step. */ run?: { title: string; slug: string }; context?: string; /** What to ask next, shown while this is the latest answer. */ followups?: string[]; sent?: string; files?: { name: string; content?: string; pdf?: string }[] };
 export type SendFn = (text: string, skillKey?: string | null) => void;
 
 const TOOL_LABEL: Record<string, string> = {

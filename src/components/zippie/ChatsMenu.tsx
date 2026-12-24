@@ -1,11 +1,12 @@
 "use client";
 
 // Zippie's chats, in a menu: Content writing first (writingChats.ts), then the rest by day, with search. It opens from
-// the Zippie panel's header and the Writer's Recent writing list. Each row can be renamed or deleted.
+// the Zippie panel's header, the folded sidebar and the Writer's Recent writing list. Each row can be renamed or deleted.
 
 import { useState } from "react";
 import { askConfirm, askText } from "@/components/Dialogs";
 import { chatDays, chatLine, isAutopilot, PROJECT_NAME, shortTitle, splitChats, STATE_DOT } from "@/lib/writingChats";
+import { NavIcon } from "../NavIcon";
 import { Pop, useAnchoredPop } from "../Pickers";
 import { Button, Chevron } from "../ui";
 import { I, Icon } from "./Cards";
@@ -14,8 +15,8 @@ import { useZippie, type Thread } from "./ZippieContext";
 
 const MENU_W = 320;
 
-/** The Chats button and its menu. `link` shows it as a text link with its own words, as in Recent writing. */
-export function ChatsMenu({ link, onOpen }: { link?: string; onOpen?: () => void }) {
+/** The Chats button and its menu. `link` shows it as a text link with its own words, as in Recent writing. `rail` shows it as an item of the folded sidebar. */
+export function ChatsMenu({ link, rail = false, onOpen }: { link?: string; rail?: boolean; onOpen?: () => void }) {
   const z = useZippie();
   const pop = useAnchoredPop();
   const [q, setQ] = useState("");
@@ -77,6 +78,13 @@ export function ChatsMenu({ link, onOpen }: { link?: string; onOpen?: () => void
         <button type="button" className="aw-text-link text-ui" aria-expanded={Boolean(pop.anchor)} onClick={(e) => toggle(e.currentTarget)}>
           {link}
         </button>
+      ) : rail ? (
+        <button type="button" className="aw-rail__item" aria-expanded={Boolean(pop.anchor)} onMouseDown={(e) => e.stopPropagation()} onClick={(e) => toggle(e.currentTarget)}>
+          <span className="aw-rail__tile">
+            <NavIcon name="voice" />
+          </span>
+          Chats
+        </button>
       ) : (
         <Button variant="ghost" size="sm" aria-expanded={Boolean(pop.anchor)} onClick={(e) => toggle(e.currentTarget)}>
           Chats
@@ -84,7 +92,7 @@ export function ChatsMenu({ link, onOpen }: { link?: string; onOpen?: () => void
         </Button>
       )}
       {pop.anchor ? (
-        <Pop anchor={pop.anchor} onClose={pop.close} width={MENU_W} label="Chats" align={link ? "start" : "end"}>
+        <Pop anchor={pop.anchor} onClose={pop.close} width={MENU_W} label="Chats" align={rail ? "side" : link ? "start" : "end"}>
           <input className="aw-pop__search aw-bare" type="search" placeholder="Search chats" aria-label="Search chats" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
           <div className="aw-pop__list zp-chats">
             {chats.writing.length ? (

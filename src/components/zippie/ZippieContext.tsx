@@ -59,6 +59,9 @@ type Ctx = {
   /** A skill picked from the Skills page, waiting in the composer. */
   pending: Pick<Skill, "key" | "title"> | null;
   setPending: (s: Pick<Skill, "key" | "title"> | null) => void;
+  /** Words on their way into the chat box: a follow-up the person wants to change before sending. */
+  typed: string | null;
+  setTyped: (text: string | null) => void;
   /** The record on screen, set by the page that shows it (the open draft or outline). */
   setRecord: (r: ZippieRecord | null) => void;
   /** The brand on screen, and what Zippie can reach for it. Null until loaded. */
@@ -72,6 +75,8 @@ type Ctx = {
 };
 
 const ZippieCtx = createContext<Ctx | null>(null);
+/** The address part that opens one chat: /home?chat=<id>. */
+export const CHAT_PARAM = "chat";
 const PANEL_KEY = "arrowsterr.zippieOpen";
 const read = (k: string) => {
   try {
@@ -100,6 +105,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
   const [lib, setLib] = useState<Library>({ skills: [], knowledge: [], me: "" });
   const [panel, setPanelState] = useState(() => read(PANEL_KEY) === "1");
   const [pending, setPending] = useState<Pick<Skill, "key" | "title"> | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
   const [links, setLinks] = useState<{ brand: string; links: Links } | null>(null);
   const [linkReads, setLinkReads] = useState(0);
@@ -181,6 +187,21 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
     [api, loadThreads],
   );
 
+  // A copied link names one chat. Open it, then tidy the address.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get(CHAT_PARAM);
+    if (!id) return;
+    params.delete(CHAT_PARAM);
+    window.history.replaceState(null, "", window.location.pathname + (params.size ? `?${params}` : ""));
+    // Opening the chat the link names is the point of this effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    openThread(id);
+    if (!onZippiePage) setPanel(true);
+    // Only on first load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const removeThread = useCallback(
     async (id: string) => {
       try {
@@ -248,6 +269,13 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
       const patch = (f: (m: Msg) => Msg) => setMessages((all) => all.map((m) => (m.id === reply.id ? f(m) : m)));
       const ctrl = new AbortController();
       stopRef.current = ctrl;
+      // The answer is over: the box is free again, though its follow-ups are still on the way.
+      const settle = () => {
+        patch((m) => ({ ...m, working: undefined, text: m.text || (ctrl.signal.aborted ? "_Stopped._" : m.text) }));
+        if (stopRef.current !== ctrl) return;
+        setBusy(false);
+        stopRef.current = null;
+      };
       try {
         const res = await fetch("/api/ask", {
           method: "POST",
@@ -288,15 +316,15 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
               // A writer tool just linked a piece to this chat: show it in Working on.
               loadThreads();
             }
+            else if (e.type === "done") settle();
+            else if (e.type === "followups") patch((m) => ({ ...m, followups: e.items }));
             else if (e.type === "error") setError(errorText(e));
           }
         }
       } catch (e) {
         if (!ctrl.signal.aborted) setError(errorText(e));
       } finally {
-        patch((m) => ({ ...m, working: undefined, text: m.text || (ctrl.signal.aborted ? "_Stopped._" : m.text) }));
-        setBusy(false);
-        stopRef.current = null;
+        settle();
         loadThreads();
       }
     },
@@ -336,6 +364,8 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
     archiveThread,
     pending,
     setPending,
+    typed,
+    setTyped,
     setRecord,
     brandId,
     links: links && links.brand === brandId ? links.links : null,

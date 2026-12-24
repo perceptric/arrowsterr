@@ -6,6 +6,7 @@ import type { WriterCard } from "@/lib/contentPicks";
 import { pieceStatus } from "@/lib/zippieWriter";
 import { askClaude } from "@/lib/claude";
 import { cleanTitle, firstLine, titlePrompt } from "@/lib/chatTitle";
+import { cleanFollowups, FOLLOWUPS_BLOCK, followupsPrompt, savedFollowups } from "@/lib/followups";
 import { before103, chatsOfItem, insertThread, writingPieces, writingProjectId } from "@/lib/writingChatsServer";
 import { take } from "@/lib/entitlements";
 import { meteredRoute, streamed } from "@/lib/meter";
@@ -20,7 +21,7 @@ const str = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
 const err = (error: string, status = 400) => Response.json({ error }, { status });
 const missing = (e: { message: string } | null) => e && /ask_threads|ask_messages|change_sets/.test(e.message);
 
-type Block = { type: string; text?: string; name?: string; content?: unknown };
+type Block = { type: string; text?: string; name?: string; content?: unknown; items?: unknown };
 type Card = { kind: "changeset" | "setup"; id: string } | { kind: "proposal"; id: string; proposal: Proposal } | { kind: "writer"; id: string; card: WriterCard };
 
 // Zippie. Everyone in the workspace can chat and read; only editors prepare changes.
@@ -81,7 +82,7 @@ async function handle(request: Request) {
     if (error) return errorResponse(error, "api/ask");
     // Show people the words and which tools ran. Tool results stay on the server, except the change sets
     // they started, which show as cards under the reply that started them.
-    type Out = { id: number; role: string; text: string; tools: string[]; cards: Card[]; skill?: string; created_at: string };
+    type Out = { id: number; role: string; text: string; tools: string[]; cards: Card[]; skill?: string; followups?: string[]; created_at: string };
     const messages: Out[] = [];
     const skills = await skillsOf(db, ws, userId);
     const titleOf = (key: unknown) => skills.find((x) => x.key === key)?.title;
@@ -118,7 +119,7 @@ async function handle(request: Request) {
       // Zippie's own notes to itself (a cut reply, an empty one) are saved with no words: they stay out of sight.
       if (m.role === "user" && !m.text) continue;
       const used = blocks.find((b) => b.type === "tool_use" && b.name === "use_skill") as (Block & { input?: { key?: string } }) | undefined;
-      messages.push({ id: m.id, role: m.role, text: m.text, tools: blocks.filter((b) => b.type === "tool_use" && b.name !== "use_skill").map((b) => b.name ?? ""), cards: [], skill: used ? titleOf(used.input?.key) : undefined, created_at: m.created_at });
+      messages.push({ id: m.id, role: m.role, text: m.text, tools: blocks.filter((b) => b.type === "tool_use" && b.name !== "use_skill").map((b) => b.name ?? ""), cards: [], skill: used ? titleOf(used.input?.key) : undefined, followups: savedFollowups(blocks), created_at: m.created_at });
     }
     // Several tool turns make one reply on screen: fold assistant turns that follow each other.
     const shown: Out[] = [];
@@ -131,6 +132,7 @@ async function handle(request: Request) {
         prev.tools.push(...m.tools);
         prev.cards.push(...m.cards);
         prev.skill ??= m.skill;
+        prev.followups = m.followups;
       } else shown.push({ ...m, tools: [...m.tools], cards: [...m.cards] });
     }
     return Response.json({ thread: t, messages: shown.filter((m) => m.text || m.tools.length || m.cards.length) });
@@ -192,7 +194,11 @@ async function handle(request: Request) {
     const canEdit = await isEditor(auth.sb, ws);
     const out = new TransformStream<string, string>();
     const writer = out.writable.getWriter();
-    const line = (x: AskEvent | { type: "thread"; id: string; title: string; projectId: string | null } | { type: "title"; id: string; title: string }) => void writer.write(JSON.stringify(x) + "\n").catch(() => {});
+    let said = "";
+    const line = (x: AskEvent | { type: "thread"; id: string; title: string; projectId: string | null } | { type: "title"; id: string; title: string }) => {
+      if (x.type === "text") said += x.text;
+      void writer.write(JSON.stringify(x) + "\n").catch(() => {});
+    };
     line({ type: "thread", id: thread.id, title: thread.title, projectId: thread.project_id });
     if (thread.project_id) void db.from("ask_projects").update({ updated_at: new Date().toISOString() }).eq("id", thread.project_id);
     const w = body.where && typeof body.where === "object" ? body.where : null;
@@ -207,8 +213,12 @@ async function handle(request: Request) {
         }
       : null;
     const naming = named ? nameChat(db, thread.id, message, named, line) : Promise.resolve();
+    const threadId = thread.id;
     const work = answer({ db, ws, userId, canEdit, threadId: thread.id, projectId: thread.project_id, where }, message, line, str(body.skill, 120) || null, files, body.retry === true && Boolean(body.threadId))
-      .then(() => true)
+      .then(async () => {
+        await suggestNext(db, threadId, message, said, canEdit, line);
+        return true;
+      })
       .catch((e) => {
         const r = report(e, "api/ask");
         line({ type: "error", error: r.error, ref: r.ref });
@@ -226,8 +236,8 @@ async function handle(request: Request) {
   return err("Unknown action.");
 }
 
-/** Haiku's model for chat names. */
-const TITLE_MODEL = "claude-haiku-5-5";
+/** Haiku's model for chat names and follow-ups. */
+const QUICK_MODEL = "claude-haiku-5-5";
 const TITLE_TOKENS = 40;
 
 /**
@@ -236,13 +246,30 @@ const TITLE_TOKENS = 40;
  */
 async function nameChat(db: NonNullable<ReturnType<typeof adminClient>>, id: string, message: string, first: string, line: (x: { type: "title"; id: string; title: string }) => void) {
   try {
-    const { text } = await askClaude(titlePrompt(message), { model: TITLE_MODEL, maxTokens: TITLE_TOKENS, effort: "low" });
+    const { text } = await askClaude(titlePrompt(message), { model: QUICK_MODEL, maxTokens: TITLE_TOKENS, effort: "low" });
     const title = cleanTitle(text);
     if (!title || title === first) return;
     const { error } = await db.from("ask_threads").update({ title }).eq("id", id).eq("title", first);
     if (!error) line({ type: "title", id, title });
   } catch {
     /* the chat keeps its first line */
+  }
+}
+
+const FOLLOWUPS_TOKENS = 200;
+
+/** Write what to ask next, tell the browser, and keep it on the answer's row. A failed call shows none: the answer is already there. */
+async function suggestNext(db: NonNullable<ReturnType<typeof adminClient>>, id: string, question: string, answered: string, canEdit: boolean, line: (x: { type: "followups"; items: string[] }) => void) {
+  if (!answered.trim()) return;
+  try {
+    const { text } = await askClaude(followupsPrompt(question, answered, canEdit), { model: QUICK_MODEL, maxTokens: FOLLOWUPS_TOKENS, effort: "low" });
+    const items = cleanFollowups(text, question);
+    if (!items.length) return;
+    line({ type: "followups", items });
+    const { data } = await db.from("ask_messages").select("id, content").eq("thread_id", id).eq("role", "assistant").order("id", { ascending: false }).limit(1).maybeSingle();
+    if (data && Array.isArray(data.content)) await db.from("ask_messages").update({ content: [...data.content, { type: FOLLOWUPS_BLOCK, items }] }).eq("id", data.id);
+  } catch {
+    /* the answer stands on its own */
   }
 }
 
