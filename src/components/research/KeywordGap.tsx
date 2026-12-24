@@ -144,7 +144,7 @@ export function KeywordGap({
         list.map((r) => ({ site_id: site.id, keyword: r.keyword, secondary: [], stage: stageFromIntent(r.intent), theme: null, volume: r.volume, difficulty: r.kd, intent: r.intent, cpc: null, source: `keyword gap: ${themName}` })),
       );
       setPicked(new Set());
-      setNotice(n ? `${n} added to the Content Plan.` : "Already in the Content Plan.");
+      setNotice(n ? `${n} added to the Content plan.` : "Already in the Content plan.");
     } catch (e) {
       setNotice(errorText(e));
     }
@@ -185,7 +185,7 @@ export function KeywordGap({
       {busy ? <Thinking text={`Comparing ${me.name} with ${nameOf(query)}...`} /> : null}
 
       {!busy && !gap && !error ? (
-        <EmptyScreen figure="sieve" title="Keyword gap" fill={false}>
+        <EmptyScreen figure="sieve" title="Competitor keywords" fill={false}>
           Type a competitor&apos;s domain, or pick one above, to compare keywords with yours.
         </EmptyScreen>
       ) : null}
@@ -222,7 +222,7 @@ export function KeywordGap({
                 <span className="text-ui font-medium text-ink">{picked.size} selected</span>
                 <BusyButton className="aw-btn aw-btn--primary aw-btn--sm" onClick={bank} done={null}>
                   <CalendarIcon />
-                  Add to Content Plan
+                  Add to Content plan
                 </BusyButton>
               </div>
             ) : null}

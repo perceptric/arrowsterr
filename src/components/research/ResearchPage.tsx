@@ -79,8 +79,8 @@ export function ResearchPage({
       }
     >
     <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-3">
-        <h1 className="aw-h2 mb-0">Research</h1>
+      <header className="flex flex-col gap-4">
+        <h1 className="aw-h2 mb-0 flex min-h-[34px] items-center">Research</h1>
         <Tabs
           label="Research"
           value={tool}

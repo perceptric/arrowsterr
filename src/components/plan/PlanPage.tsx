@@ -187,7 +187,7 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer, onSites }: PlanP
   if (adding && !editable) setAdding(false);
   const screen = screenOf(lastScreen);
   const nameOf = (id: string | null) => data.clusters.find((c) => c.id === id)?.name ?? "";
-  const found = data.pieces.filter((p) => matches(p, filter.q, nameOf));
+  const found = data.pieces.filter((p) => matches(p, filter.q, nameOf) || data.titleOf(p).toLowerCase().includes(filter.q.trim().toLowerCase()));
   const shown = screen === "drafts" ? found.filter(inDrafts) : found;
   const empty = !data.pieces.length && !adding;
 
@@ -296,13 +296,13 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer, onSites }: PlanP
               <input type="search" className="aw-bare w-full" aria-label="Search pieces" placeholder="Search" value={filter.q} onChange={(e) => setFilter({ q: e.target.value })} />
             </label>
             <SitesButton onOpen={onSites} />
-            <MoreMenu items={[{ label: "Export CSV", icon: "download", run: exportCsv, disabled: !shown.length }]} />
             {editable ? (
               <Button variant="primary" onClick={startAdding}>
                 <PlanIcon name="plus" />
                 Add piece
               </Button>
             ) : null}
+            <MoreMenu items={[{ label: "Export CSV", icon: "download", run: exportCsv, disabled: !shown.length }]} />
           </div>
         )}
       </header>
@@ -363,7 +363,7 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer, onSites }: PlanP
           ) : screen === "calendar" ? (
             <PlanCalendar data={data} pieces={shown} brandId={brandId} canEdit={editable} filtered={Boolean(filter.q.trim())} drafts={drafts} onAdd={addOn} onOpen={openPiece} />
           ) : screen === "drafts" ? (
-            <DraftsTable sb={sb} data={data} pieces={shown} brandId={brandId} canEdit={editable} onOpen={openPiece} />
+            <DraftsTable data={data} pieces={shown} brandId={brandId} canEdit={editable} onOpen={openPiece} />
           ) : (
             <PlanList data={data} pieces={shown} brandId={brandId} canEdit={editable} onOpen={openPiece} onCluster={openCluster.open} onAdd={startAdding} />
           )}

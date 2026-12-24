@@ -104,7 +104,7 @@ function BrandGoogle({ auth, brand }: { auth: RunAuth; brand: BrandRef }) {
   }, [auth, brand.id]);
 
   return (
-    <section className="flex max-w-2xl flex-col gap-3">
+    <section className="flex flex-col gap-3">
       {error ? <ErrorNote error={error} /> : null}
       {ga4 === undefined && !error ? (
         <Thinking text="Getting the brand settings..." />
@@ -172,11 +172,11 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
     }
   }
 
-  if (!s) return error ? <ErrorNote error={error} className="max-w-2xl" /> : <Thinking text="Getting the brand settings..." />;
+  if (!s) return error ? <ErrorNote error={error} /> : <Thinking text="Getting the brand settings..." />;
   if (!s.allowed) return <LockedNote id="alerts" />;
   const can = isAdmin && !s.setup;
   return (
-    <section className="flex max-w-2xl flex-col gap-4">
+    <section className="flex flex-col gap-4">
       {s.setup ? <div className="aw-callout">{s.setup}</div> : null}
       {error ? <ErrorNote error={error} /> : null}
       {notice ? <div className="aw-callout">{notice}</div> : null}

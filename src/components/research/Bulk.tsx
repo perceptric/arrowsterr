@@ -251,7 +251,7 @@ export function BulkKeywords({
         auth.workspaceId,
         rows.map((r) => ({ site_id: site.id, keyword: r.keyword, secondary: [], stage: stageFromIntent(r.intent), theme: null, volume: r.volume, difficulty: r.kd, intent: r.intent, cpc: r.cpc, source: "bulk analysis" })),
       );
-      setNotice(`${n} added to the Content Plan.${n < rows.length ? ` ${rows.length - n} were already in it.` : ""}`);
+      setNotice(`${n} added to the Content plan.${n < rows.length ? ` ${rows.length - n} were already in it.` : ""}`);
       setPicked(new Set());
     } catch (e) {
       setError(errorText(e));
@@ -325,7 +325,7 @@ export function BulkKeywords({
                 <span className="text-ui font-medium text-ink">{picked.size} selected</span>
                 <BusyButton className="aw-btn aw-btn--primary aw-btn--sm" onClick={() => addToPlan(rows.filter((r) => picked.has(r.keyword)))} done={null}>
                   <CalendarIcon />
-                  Add to Content Plan
+                  Add to Content plan
                 </BusyButton>
                 <button type="button" className="aw-text-link text-ui" onClick={() => setPicked(new Set())}>
                   Clear

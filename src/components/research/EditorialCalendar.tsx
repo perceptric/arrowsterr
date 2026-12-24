@@ -66,8 +66,8 @@ const icon = (d: React.ReactNode) => (
 const AiIconSmall = () => icon(<path d="M12 3c.6 4.6 1.9 5.9 6.5 6.5-4.6.6-5.9 1.9-6.5 6.5-.6-4.6-1.9-5.9-6.5-6.5C10.1 8.9 11.4 7.6 12 3Z" />);
 
 /**
- * Opportunities (mode "plan") is the Content Plan as a list; Calendar (mode "calendar") adds the month and week.
- * The Editorial Calendar: every piece of the Content Plan as a list (a sheet edited like a spreadsheet), a month or
+ * Opportunities (mode "plan") is the Content plan as a list; Calendar (mode "calendar") adds the month and week.
+ * The Editorial Calendar: every piece of the Content plan as a list (a sheet edited like a spreadsheet), a month or
  * a week. In the calendar views every unscheduled piece waits in the sidebar to be dragged onto a day, and
  * Auto-schedule gives them all dates at a set pace. The Write column takes each piece from outline to draft to a
  * live post (docs/agentic-writing.md); the first outline puts it in the Library.
@@ -143,7 +143,7 @@ export function EditorialCalendar({
       .catch(() => {});
   }, [sb, auth.workspaceId]);
 
-  // Keywords saved in the old Topic Bank move into the Content Plan as ideas, once.
+  // Keywords saved in the old Topic Bank move into the Content plan as ideas, once.
   const oldBank = site.profile.bank;
   useEffect(() => {
     if (!canEdit || !oldBank?.length) return;
@@ -550,7 +550,7 @@ export function EditorialCalendar({
             ) : undefined
           }
         >
-          {running ? "Your plan is being built. It lands here when it is done." : canEdit ? "Arrowsterr plans 12 weeks of content. It picks the keywords that bring buyers and gives each a date." : "Ask an editor to build the Content Plan."}
+          {running ? "Your plan is being built. It lands here when it is done." : canEdit ? "Arrowsterr plans 12 weeks of content. It picks the keywords that bring buyers and gives each a date." : "Ask an editor to build the Content plan."}
         </EmptyScreen>
         {toast}
       </div>
@@ -601,7 +601,7 @@ export function EditorialCalendar({
       {progress}
       {!items.length && lastDone && !running ? (
         <section className="aw-frame flex flex-col items-center gap-3 px-6 py-12 text-center">
-          <span className="aw-h4">Empty Content Plan</span>
+          <span className="aw-h4">Empty Content plan</span>
           {canEdit ? (
             <BusyButton className="aw-btn aw-btn--primary" onClick={restore} done={null}>
               Restore the AI&apos;s plan

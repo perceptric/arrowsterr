@@ -89,7 +89,7 @@ import { Inbox } from "./plan/Inbox";
 import { ShoppingPage } from "./ShoppingPage";
 import { shopOn, type ShopMode } from "@/lib/shopDetect";
 import { CONTENT_ALIASES, CONTENT_SLUGS, forwardOldPlan, SITES_SLUG, type ContentPage } from "@/lib/contentRoutes";
-import { errorText } from "@/lib/errors";
+import { errorText, rawText, readable } from "@/lib/errors";
 import { Button, Chevron, ErrorBoundary, ErrorNote, IconButton, Tag } from "./ui";
 
 export type { Brand } from "@/lib/db";
@@ -182,10 +182,11 @@ const ALIASES: Record<string, Page> = {
   "/billing": "billing",
 };
 const isSettings = (p: Page): p is SettingsTab => SETTINGS_TABS.some((t) => t.id === p);
-const pageFromPath = (path: string): Page => {
-  const p = path.replace(/\/+$/, "") || "/";
-  return (Object.entries(SLUGS).find(([, slug]) => slug === p)?.[0] as Page | undefined) ?? ALIASES[p] ?? "traffic";
-};
+const trimmed = (path: string) => path.replace(/\/+$/, "") || "/";
+const knownPage = (path: string) => (Object.entries(SLUGS).find(([, slug]) => slug === trimmed(path))?.[0] as Page | undefined) ?? ALIASES[trimmed(path)];
+const pageFromPath = (path: string): Page => knownPage(path) ?? "traffic";
+/** An address with no page, like a mistyped link. It opens Analytics, and says why. */
+const isLost = (path: string) => trimmed(path) !== "/" && !knownPage(path) && !onOnboarding();
 /** An older address of the Content plan becomes the plan's own in place, so Back never stops on it. */
 function replaceOldAddress() {
   const to = forwardOldPlan(window.location.pathname, window.location.search);
@@ -394,7 +395,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const [running, setRunning] = useState<string | null>(null);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [engines, setEngines] = useState<string[] | null>(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(() => (typeof window !== "undefined" && isLost(window.location.pathname) ? "That page isn't here, so this is Analytics. The link may be old or mistyped." : ""));
   const [days, setDays] = useState(30);
   const [model, setModel] = useState("All");
   const [topic, setTopic] = useState("All");
@@ -443,17 +444,24 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const loadWorkspaces = useCallback(async () => {
     try {
       const invite = readLocal(INVITE_KEY);
+      let stuck: unknown = null;
       if (invite) {
-        writeLocal(INVITE_KEY, null);
         try {
           const joined = await acceptInvite(sb, invite);
+          writeLocal(INVITE_KEY, null);
           setWsId(joined);
           setNotice("You joined the workspace.");
         } catch (e) {
           setError(errorText(e));
+          // A refusal is written for a person: used already, or for another email. Anything else, like no connection, keeps
+          // the invite for the next try.
+          if (readable(rawText(e))) writeLocal(INVITE_KEY, null);
+          else stuck = e;
         }
       }
       let list = await listWorkspaces(sb, userId);
+      // Someone new waits for their invite, or they'd get an empty workspace of their own.
+      if (stuck && !list.length) throw stuck;
       // A company email can join its team's workspace on its own (Settings → Identity and access).
       if (!list.length) {
         const joined = await joinByDomain(sb);
@@ -679,7 +687,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
     }).catch(() => {});
     // The first check runs right away. After that the daily job keeps it fresh.
     void runBrand(brand);
-    // Make the brand's site now. The Content Plan waits until someone clicks Build.
+    // Make the brand's site now. The Content plan waits until someone clicks Build.
     void siteForBrand(sb, brand, true).catch(() => {});
     return brand.id;
   }
@@ -748,7 +756,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   if (!workspaces || !ws || brands === null) {
     return (
       <main className="flex min-h-screen items-center justify-center p-6">
-        {error ? <ErrorNote error={error} className="max-w-lg" /> : <p className="aw-small">Loading your workspace...</p>}
+        {error ? <ErrorNote error={error} onRetry={() => window.location.reload()} className="max-w-lg" /> : <p className="aw-small">Loading your workspace...</p>}
       </main>
     );
   }
@@ -895,7 +903,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           }}
           onAdd={() => setAdding(true)}
           onRemove={async (b) => {
-            if (await askConfirm({ title: `Stop tracking ${b.name}?`, text: "Its results will be deleted.", action: "Stop tracking", about: { icon: "trend", kind: "Results", name: `Answers about ${b.name}` } })) remove(b.id);
+            if (await askConfirm({ title: `Stop tracking ${b.name}?`, text: "This deletes its results, its Content plan with every outline and article, its voice and guidelines, and its publishing sites. Articles already on your site stay there. You can't undo this.", action: "Stop tracking", danger: true, about: { icon: "trend", kind: "Brand", name: b.name } })) remove(b.id);
           }}
           sidebar={{ hidden: navHidden, onToggle: toggleNav }}
           trial={plan && (plan.plan === "trial" || plan.status !== "active") ? { label: trialLabel(plan), onOpen: () => go("billing") } : undefined}
@@ -1589,7 +1597,7 @@ function pageTitle(page: Page): { group: string; label: string } {
 
 function PageTitle({ group, label }: { group: string; label: string }) {
   return (
-    <h1 className="aw-page-title">
+    <div className="aw-page-title">
       {group && group !== label ? (
         <>
           <span className="aw-page-title__group max-sm:hidden">{group}</span>
@@ -1599,7 +1607,7 @@ function PageTitle({ group, label }: { group: string; label: string }) {
         </>
       ) : null}
       <span className="truncate">{label}</span>
-    </h1>
+    </div>
   );
 }
 

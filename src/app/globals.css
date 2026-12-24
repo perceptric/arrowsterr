@@ -153,7 +153,7 @@
   }
   textarea { resize: vertical; }
   :is(input, textarea, select):hover:not(:disabled) { background-color: var(--field-on); }
-  :is(input, textarea, select):focus { outline: none; background-color: var(--field-on); }
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select):focus { outline: none; background-color: var(--field-on); }
   :is(input, textarea, select):disabled { background-color: var(--field); color: var(--faint); cursor: not-allowed; }
   input[type="checkbox"] {
     appearance: none; display: inline-grid; flex: none; place-content: center; width: 16px; height: 16px; margin: 0; border: 1.5px solid #A3A3A3; border-radius: var(--r-xs); background: var(--panel);
@@ -375,7 +375,7 @@
 
 /* Chips you add and remove in place. */
 .aw-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 0; }
-.aw-chips__add { flex: 1; min-width: 80px; height: 26px; padding: 0 4px; }
+.aw-chips__add { flex: 1; min-width: 80px; height: 26px; padding: 0; }
 
 /* A property: its name, then its value, edited where it sits. */
 .aw-props-list { display: flex; flex-direction: column; gap: 1px; margin-bottom: 28px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
@@ -410,8 +410,6 @@
 .aw-tabs > button:focus-visible { outline-offset: -2px; }
 .aw-tabs > button:is([aria-selected="true"], [aria-checked="true"], .is-on) { color: var(--ink); }
 .aw-tabs > button:is([aria-selected="true"], [aria-checked="true"], .is-on)::after { scale: 1; }
-.aw-tabs__split { margin-left: 10px; }
-.aw-tabs__split::before { content: ""; position: absolute; top: 13px; bottom: 13px; left: -16px; width: 1px; background: var(--line); }
 
 /* One answer of a few, as a box (Wizard.tsx). */
 .aw-choice { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 16px 12px 12px; text-align: left; }
@@ -558,7 +556,12 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
   .aw-table:has(th:nth-child(4)) { min-width: 640px; }
   :has(> .aw-table) { overflow-x: auto; }
 }
-.aw-sort { display: inline-flex; align-items: center; gap: 5px; font: inherit; color: inherit; white-space: nowrap; }
+.aw-sort { display: inline-flex; align-items: center; vertical-align: middle; gap: 5px; min-height: 24px; font: inherit; color: inherit; white-space: nowrap; }
+/* A table row's pen and bin: there on hover, and always on a touch screen, which has no hover. */
+.aw-row-tools { position: absolute; top: 50%; display: inline-flex; gap: 2px; border-radius: var(--r-xs); opacity: 0; transform: translateY(-50%); }
+.group:hover .aw-row-tools, .aw-row-tools:focus-within { opacity: 1; }
+.aw-row-tools .aw-iconbtn { width: 28px; height: 28px; }
+@media (hover: none) { .aw-row-tools { position: static; opacity: 1; margin-left: auto; transform: none; } }
 .aw-sort:hover, .aw-sort.is-on { color: var(--ink); }
 .aw-sort__arrow { font-size: 11px; color: var(--faint); opacity: 0.5; }
 .aw-sort.is-on .aw-sort__arrow { color: var(--signal); opacity: 1; }
@@ -1363,9 +1366,8 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 /* A piece's own page. The cover fills the page's width, over the padding of aw-page-body. */
 .aw-piece { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 816px; margin: 0 auto; padding: 0 28px; }
 @media (max-width: 767px) { .aw-piece { padding: 0 16px; } }
-/* The article or outline puts its tools here: they sit before the menu, their one filled button after it. */
+/* The article or outline puts its tools here, before the page's three-dot menu. */
 .aw-piece-tools { display: contents; }
-.aw-piece-tools .aw-btn--primary { order: 1; }
 .aw-piece-head { display: flex; flex-direction: column; gap: 10px; padding-top: 22px; }
 .aw-piece-head > svg { width: 40px; height: 40px; stroke-width: 1.4; color: var(--signal); }
 /* The line between the page's properties and its text. The article counts its words on it. */

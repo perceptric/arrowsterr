@@ -79,6 +79,9 @@ export function OutlineView({
   const [row, setRow] = useState<FullBrief | null | undefined>(undefined);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  /** Changes whose save failed, for Try again. */
+  const [lost, setLost] = useState<Patch[]>([]);
+  const turn = useRef<Promise<void>>(Promise.resolve());
   const [writing, setWriting] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -117,8 +120,13 @@ export function OutlineView({
     return () => window.removeEventListener("keydown", keys);
   }, [cards, at, sel]);
 
-  async function save(patch: Patch) {
+  /** One save at a time, so an older answer never lands over a newer one. */
+  function save(patch: Patch) {
     if (!canEdit) return;
+    turn.current = turn.current.then(() => send(patch));
+    return turn.current;
+  }
+  async function send(patch: Patch) {
     setSaving(true);
     try {
       const out = await post<{ brief: WriterBrief }>(auth, "/api/agentic-writer", { action: "edit", briefId: id, patch });
@@ -126,10 +134,15 @@ export function OutlineView({
       setError("");
     } catch (e) {
       setError(errorText(e));
+      setLost((l) => [...l, patch]);
     } finally {
       setSaving(false);
     }
   }
+  const saveAgain = () => {
+    setLost([]);
+    lost.forEach((patch) => void save(patch));
+  };
 
   async function write() {
     setWriting(true);
@@ -149,16 +162,21 @@ export function OutlineView({
   const canWrite = Boolean(b && canEdit && row && (row.status === "ready" || row.status === "approved"));
   const tools = (
     <span className={frame === "page" ? "flex items-center gap-3" : "contents"}>
+      {b && canEdit ? (
+        <span className="flex items-center gap-1.5 text-note whitespace-nowrap text-muted" aria-live="polite">
+          <i className={`inline-block h-1.5 w-1.5 rounded-full ${saving ? "bg-warn" : lost.length ? "bg-neg" : "bg-pos"}`} aria-hidden="true" />
+          {saving ? "Saving" : lost.length ? "Not saved" : "Saved"}
+          {lost.length && !saving ? (
+            <button type="button" className="aw-text-link" onClick={saveAgain}>
+              Try again
+            </button>
+          ) : null}
+        </span>
+      ) : null}
       {b ? (
         <Button variant="ghost" size="sm" onClick={() => download(`${fileName(b.slug || row?.keyword || "brief")}-brief.md`, briefMarkdown(row?.keyword ?? "", b))}>
           Export brief
         </Button>
-      ) : null}
-      {b && canEdit ? (
-        <span className="flex items-center gap-1.5 text-note whitespace-nowrap text-muted" aria-live="polite">
-          <i className={`inline-block h-1.5 w-1.5 rounded-full ${saving ? "bg-warn" : "bg-pos"}`} aria-hidden="true" />
-          {saving ? "Saving" : "Saved"}
-        </span>
       ) : null}
       {canWrite ? (
         <Button variant="primary" size={frame === "page" ? "sm" : undefined} disabled={writing || saving} onClick={() => setAsking(true)}>
@@ -202,7 +220,8 @@ export function OutlineView({
   const h3sOf = (c: SectionCard) => (partOf(c)?.h3 ?? []).map((h) => h.title).filter(Boolean);
   const monthly = [...new Set(b.outline.flatMap((p) => p.searches ?? []))].reduce((n, q) => n + (volumes.get(q) ?? 0), 0);
   const h2s = cards.filter((c) => c.key !== "intro").length;
-  const facts = [row.keyword, plural(h2s, "section"), `~${words.toLocaleString("en-US")} words`, ...(monthly ? [`${compact(monthly)} searches a month`] : [])].filter(Boolean);
+  // The piece page already shows the keyword and Length the words, so those two only show where neither is.
+  const facts = [...(frame === "piece" ? [] : [row.keyword]), plural(h2s, "section"), ...(monthly ? [`${compact(monthly)} searches a month across them`] : [])].filter(Boolean);
 
   // Sections for editSections: each kept by its index, with its H3 titles.
   const rows: SectionRow[] = b.outline.map((o, i) => ({ from: i, h2: o.h2, h3: o.h3.map((h) => h.title) }));
@@ -256,7 +275,7 @@ export function OutlineView({
       <Plan brief={b} words={words} />
       <Titles brief={b} disabled={!editable} onUse={(h1) => void save({ h1 })} />
 
-      <SearchListing key={`${b.h1}|${b.slug}|${b.metaDescription}`} brief={b} keyword={row.keyword} domain={domain} disabled={!editable} onSave={save} />
+      <SearchListing brief={b} keyword={row.keyword} domain={domain} disabled={!editable} onSave={save} />
 
       <section className="flex flex-col gap-3" aria-label="Outline">
         <h2 className="aw-micro">Outline</h2>
@@ -391,14 +410,29 @@ function Section({
 }
 
 /** How the page shows up on Google, with the keyword checks. Edit opens the title, URL and description; each saves on leaving. */
+const FIELDS = ["h1", "slug", "meta"] as const;
+
 function SearchListing({ brief, keyword, domain, disabled, onSave }: { brief: WriterBrief; keyword: string; domain?: string; disabled: boolean; onSave: (p: Patch) => void }) {
   const [v, setV] = useState<Live>({ h1: brief.h1, slug: brief.slug, meta: brief.metaDescription });
   const [editing, setEditing] = useState(false);
+  // A save coming back fills in the fields it saved. One you're still typing in keeps your words.
+  const saved: Live = { h1: brief.h1, slug: brief.slug, meta: brief.metaDescription };
+  const [was, setWas] = useState(saved);
+  const [sent, setSent] = useState<Partial<Live>>({});
+  if (FIELDS.some((k) => was[k] !== saved[k])) {
+    setWas(saved);
+    setV((x) => {
+      const mine = (k: keyof Live) => (x[k] === was[k] || x[k].trim() === sent[k] ? saved[k] : x[k]);
+      return { h1: mine("h1"), slug: mine("slug"), meta: mine("meta") };
+    });
+  }
   const kw = keyword.trim().toLowerCase();
   const done = (k: keyof Live, field: string, saved: string) => {
     const next = v[k].trim();
-    if (next && next !== saved) onSave({ [field]: next });
-    else setV((x) => ({ ...x, [k]: saved }));
+    if (next && next !== saved) {
+      setSent((x) => ({ ...x, [k]: next }));
+      onSave({ [field]: next });
+    } else setV((x) => ({ ...x, [k]: saved }));
   };
   const checks = kw
     ? [
@@ -544,7 +578,7 @@ function SectionDetail({
 
       {h3s.length || onH3s ? block("Subheadings", <SubHeadings h3s={h3s} onChange={onH3s} />) : null}
 
-      <Points key={card.points.join("\n")} points={card.points} disabled={disabled} onSave={(points) => onSave({ points })} />
+      <Points points={card.points} disabled={disabled} onSave={(points) => onSave({ points })} />
 
       {visuals.length
         ? block(
@@ -567,6 +601,7 @@ function SectionDetail({
 }
 
 const MAX_POINTS = 8;
+const filled = (list: string[]) => list.map((p) => p.trim()).filter(Boolean);
 
 /** What the section covers, as plain lines. Enter adds a line below, Backspace on an empty line removes it. Saves on leaving. */
 function Points({ points, disabled, onSave }: { points: string[]; disabled: boolean; onSave: (points: string[]) => void }) {
@@ -576,9 +611,20 @@ function Points({ points, disabled, onSave }: { points: string[]; disabled: bool
     if (focus === null) return;
     document.getElementById(`pt-${focus}`)?.focus();
   }, [focus]);
+  // Points saved elsewhere show here, unless you're part way through typing your own.
+  const now = points.join("\n");
+  const [was, setWas] = useState(now);
+  const [sent, setSent] = useState("");
+  if (now !== was) {
+    setWas(now);
+    const mine = filled(list).join("\n");
+    if (mine !== now && (mine === was || mine === sent)) setList(points.length ? points : [""]);
+  }
   const commit = (next: string[]) => {
-    const clean = next.map((p) => p.trim()).filter(Boolean);
-    if (clean.join("\n") !== points.join("\n")) onSave(clean);
+    const clean = filled(next);
+    if (clean.join("\n") === now) return;
+    setSent(clean.join("\n"));
+    onSave(clean);
   };
   return (
     <div

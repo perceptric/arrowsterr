@@ -10,7 +10,7 @@ import { entitlement, requireContentPlan, requireTrack } from "@/lib/entitlement
 import { enqueue, queueReady } from "@/lib/jobs";
 import { errorResponse } from "@/lib/errorsServer";
 
-const TRIAL_PLAN_SIZE = 10; // Content Plan items on the free trial
+const TRIAL_PLAN_SIZE = 10; // Content plan items on the free trial
 
 // Agentic Keyword Research: start a run, answer right away, and keep working on the job queue
 // (or in the background before supabase/016_queue.sql).
@@ -31,7 +31,7 @@ async function handle(request: Request) {
   if (paid) return paid;
   const noPlan = await requireContentPlan(body.workspaceId);
   if (noPlan) return noPlan;
-  // The first Content Plan is free on every plan. Paid plans can refresh it once a month.
+  // The first Content plan is free on every plan. Paid plans can refresh it once a month.
   const e = await entitlement(body.workspaceId);
   if (e.readOnly) return Response.json({ error: "This workspace is read-only." }, { status: 402 });
   if (!dfsReady()) return Response.json({ error: "DataForSEO is not set up. Add DFS_LOGIN and DFS_PASSWORD to the server's settings." }, { status: 500 });
@@ -48,7 +48,7 @@ async function handle(request: Request) {
 
   const { data: done } = await auth.sb.from("keyword_runs").select("id, created_at").eq("site_id", site.id).eq("status", "done").order("created_at", { ascending: false }).limit(1);
   if (done?.length) {
-    if (e.plan === "free" || e.plan === "trial") return Response.json({ error: "Refreshing the Content Plan every month is on paid plans.", id: done[0].id }, { status: 402 });
+    if (e.plan === "free" || e.plan === "trial") return Response.json({ error: "Refreshing the Content plan every month is on paid plans.", id: done[0].id }, { status: 402 });
     const next = new Date(new Date(done[0].created_at).getTime() + REFRESH_DAYS * 864e5);
     if (next > new Date())
       return Response.json({ error: `Your next refresh opens on ${next.toLocaleDateString("en-US", { month: "long", day: "numeric" })}.`, id: done[0].id }, { status: 409 });

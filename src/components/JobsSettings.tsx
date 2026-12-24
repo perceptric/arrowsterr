@@ -46,7 +46,7 @@ export function ExportsSettings({ files, links, ...data }: DataProps & { files: 
 
 type DataProps = { sb: SupabaseClient; ws: Workspace; brands: Brand[]; onBrand: (b: Brand) => Promise<void> };
 
-/** Bring prompts in from a CSV, and take prompts, answers and the Content Plan out as CSV. */
+/** Bring prompts in from a CSV, and take prompts, answers and the Content plan out as CSV. */
 function DataFiles({ sb, ws, brands, onBrand }: DataProps) {
   const canEdit = atLeast(ws.role, "editor");
   const [brandId, setBrandId] = useState(brands[0]?.id ?? "");
@@ -120,7 +120,7 @@ function DataFiles({ sb, ws, brands, onBrand }: DataProps) {
           .limit(5000),
       ]);
       if (err) throw err;
-      if (!data?.length) throw new Error("The Content Plan is empty.");
+      if (!data?.length) throw new Error("The Content plan is empty.");
       const site = new Map((sites ?? []).map((s) => [s.id as string, s.name as string]));
       downloadCsv(
         `${name}-content-plan-${day()}.csv`,
@@ -145,12 +145,12 @@ function DataFiles({ sb, ws, brands, onBrand }: DataProps) {
     });
 
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <Status error={error} saved={saved} />
 
       <section className="flex flex-col gap-4">
         <div>
-          <h3 className="aw-h4">Prompt import</h3>
+          <h2 className="aw-h4">Prompt import</h2>
           <p className="aw-small mt-1">A CSV with one prompt per row. Name the columns prompt and topic to sort them into topics. Prompts already tracked are skipped.</p>
         </div>
         {brands.length ? (
@@ -165,7 +165,7 @@ function DataFiles({ sb, ws, brands, onBrand }: DataProps) {
               <input
                 type="file"
                 accept=".csv,.txt,.tsv,text/csv,text/plain"
-                className="hidden"
+                className="sr-only"
                 disabled={!canEdit || Boolean(busy)}
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -189,7 +189,7 @@ function DataFiles({ sb, ws, brands, onBrand }: DataProps) {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h3 className="aw-h4">Export</h3>
+        <h2 className="aw-h4">Export</h2>
         <div className="aw-table-wrap">
           <table className="aw-table">
             <tbody>
@@ -243,7 +243,7 @@ function DataFiles({ sb, ws, brands, onBrand }: DataProps) {
               </tr>
               <tr>
                 <td>
-                  <div className="font-medium text-ink">Content Plan</div>
+                  <div className="font-medium text-ink">Content plan</div>
                   <div className="aw-small">Every planned page across your websites.</div>
                 </td>
                 <td className="text-right">
@@ -311,7 +311,7 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
         ...(plans.data ?? []).map((r) => ({
           id: `plan-${r.id}`,
           at: r.created_at,
-          what: `Content Plan build · ${site.get(r.site_id) ?? "Website"}`,
+          what: `Content plan build · ${site.get(r.site_id) ?? "Website"}`,
           detail: r.status === "running" ? r.step || "Working" : "",
           status: r.status as Action["status"],
           error: r.error,
@@ -343,7 +343,9 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
     // Loading from Supabase on first render is the point of this effect.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-    getWorkspaceSettings(sb, ws.id).then((s) => setTz(s?.timezone ?? undefined));
+    getWorkspaceSettings(sb, ws.id)
+      .then((s) => setTz(s?.timezone ?? undefined))
+      .catch(() => {});
   }, [load, sb, ws.id]);
 
   // While something runs, look again every 10 seconds.

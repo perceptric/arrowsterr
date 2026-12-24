@@ -3,7 +3,7 @@
 // Arrowsterr's own pickers, used in place of the browser's: pop-ups, option lists, dropdowns and dates.
 // They look the same on every computer and fit the app.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BrandLogo } from "./BrandLogo";
 import { Chevron } from "./ui";
@@ -56,6 +56,21 @@ export function useAnchoredPop() {
 export function Pop({ anchor, onClose, children, width = 260, label, align = "start" }: { anchor: DOMRect; onClose: () => void; children: React.ReactNode; width?: number; label: string; align?: "start" | "end" | "side" }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState({ left: anchor.left, top: anchor.bottom + 4 });
+  // The keyboard goes into the pop-up as it opens and back to its button as it closes, unless it has moved on by then.
+  const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
+  const held = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (!el.contains(document.activeElement)) (held.current ?? el).focus({ preventScroll: true });
+    return () => {
+      const at = document.activeElement;
+      if (!(at instanceof HTMLElement) || !el.contains(at)) return;
+      // Development mounts everything twice: the second time picks up where the first was.
+      held.current = at;
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [opener]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -94,7 +109,7 @@ export function Pop({ anchor, onClose, children, width = 260, label, align = "st
   const root = portalRoot();
   if (!root) return null;
   return createPortal(
-    <div ref={ref} role="dialog" aria-label={label} className="aw-pop" style={{ left: pos.left, top: pos.top, width }} onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={ref} role="dialog" aria-label={label} tabIndex={-1} className="aw-pop outline-none" style={{ left: pos.left, top: pos.top, width }} onMouseDown={(e) => e.stopPropagation()}>
       {children}
     </div>,
     root,
@@ -111,15 +126,29 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
       list.findIndex((o) => o.id === value),
     ),
   );
+  const id = useId();
+  const optId = (k: number) => `${id}-${k}`;
+  const show = (k: number) => document.getElementById(optId(k))?.scrollIntoView({ block: "nearest" });
+  // A long list opens at the picked option.
+  const [first] = useState(i);
+  useEffect(() => {
+    document.getElementById(`${id}-${first}`)?.scrollIntoView({ block: "nearest" });
+  }, [id, first]);
+  const to = (k: number) => {
+    setI(k);
+    show(k);
+  };
   const move = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setI((x) => Math.min(list.length - 1, x + 1));
+      to(Math.min(list.length - 1, i + 1));
     }
     if (e.key === "ArrowUp") {
       e.preventDefault();
-      setI((x) => Math.max(0, x - 1));
+      to(Math.max(0, i - 1));
     }
+    // On to the next field, from the button this opened from.
+    if (e.key === "Tab") onClose();
     if (e.key === "Enter" && list[i]) {
       e.preventDefault();
       onPick(list[i].id);
@@ -138,12 +167,18 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
           onKeyDown={move}
           placeholder="Search"
           aria-label="Search options"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls={`${id}-list`}
+          aria-activedescendant={list[i] ? optId(i) : undefined}
           className="aw-pop__search aw-bare"
         />
       ) : null}
       <ul
+        id={`${id}-list`}
         role="listbox"
         aria-label={label}
+        aria-activedescendant={list[i] ? optId(i) : undefined}
         tabIndex={options.length > 7 ? -1 : 0}
         ref={(el) => {
           if (el && options.length <= 7 && document.activeElement !== el) el.focus();
@@ -152,8 +187,8 @@ export function SelectPop({ anchor, options, value, onPick, onClose, label }: { 
         className="aw-pop__list outline-none"
       >
         {list.map((o, k) => (
-          <li key={o.id || "none"} role="option" aria-selected={o.id === value}>
-            <button type="button" className={`aw-pop__opt ${k === i ? "is-hot" : ""}`} onMouseEnter={() => setI(k)} onClick={() => onPick(o.id)}>
+          <li key={o.id || "none"} id={optId(k)} role="option" aria-selected={o.id === value}>
+            <button type="button" tabIndex={-1} className={`aw-pop__opt ${k === i ? "is-hot" : ""}`} onMouseEnter={() => setI(k)} onClick={() => onPick(o.id)}>
               {o.tone ? (
                 <span className={`aw-tag ${o.tone}`}>{o.label}</span>
               ) : (
@@ -346,7 +381,7 @@ export function Dropdown<V extends string | number>({
   const current = options.find((o) => o.id === value);
   return (
     <PickerButton
-      label={label}
+      label={current ? `${label}: ${current.label}` : label}
       className={className}
       disabled={disabled}
       title={current ? [current.label, current.sub].filter(Boolean).join(" · ") : undefined}
@@ -395,7 +430,7 @@ export function DateField({
   const shown = value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
   return (
     <PickerButton
-      label={label}
+      label={shown ? `${label}: ${shown}` : label}
       className={className}
       disabled={disabled}
       popup="dialog"

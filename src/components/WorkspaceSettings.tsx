@@ -1,14 +1,14 @@
 "use client";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dropdown } from "./Pickers";
 import { recordUndo } from "@/lib/undo";
 import { atLeast, getWorkspaceSettings, saveWorkspaceSettings, type AiSettings, type PlanUsage, type Workspace, type WorkspaceSettings } from "@/lib/db";
-import { errorText } from "@/lib/errors";
+import { NOT_READY, errorText } from "@/lib/errors";
+import { useStash } from "@/lib/stash";
 import { Button, ErrorNote } from "./ui";
 
-const NOT_RUN = "These settings turn on once supabase/034_settings.sql has been run in Supabase → SQL Editor.";
 /** Shared email services. A workspace can't let everyone at one of these in. */
 const SHARED_EMAIL = new Set([
   "gmail.com",
@@ -44,10 +44,14 @@ const SHARED_EMAIL = new Set([
 /** The workspace's settings, loaded once. undefined while loading, null before the migration. */
 function useSettings(sb: SupabaseClient, ws: Workspace) {
   const [s, setS] = useState<WorkspaceSettings | null | undefined>(undefined);
+  const [failed, setFailed] = useState("");
+  const load = useCallback(() => getWorkspaceSettings(sb, ws.id).then(setS, (e) => setFailed(errorText(e))), [sb, ws.id]);
   useEffect(() => {
-    getWorkspaceSettings(sb, ws.id).then(setS);
-  }, [sb, ws.id]);
-  return [s, setS] as const;
+    void load();
+  }, [load]);
+  /** Shown in place of the settings when they didn't load, so nobody edits blanks. */
+  const unread = failed ? <ErrorNote error={failed} onRetry={() => (setFailed(""), void load())} /> : null;
+  return [s, setS, unread] as const;
 }
 
 function Status({ error, saved }: { error: string; saved: string }) {
@@ -58,7 +62,7 @@ function Status({ error, saved }: { error: string; saved: string }) {
 
 /** The time zone dates and times use across the workspace. */
 export function TimezoneSetting({ sb, ws }: { sb: SupabaseClient; ws: Workspace }) {
-  const [s, setS] = useSettings(sb, ws);
+  const [s, setS, unread] = useSettings(sb, ws);
   const [error, setError] = useState("");
   const isAdmin = atLeast(ws.role, "admin");
   const zones = useMemo(() => {
@@ -83,11 +87,12 @@ export function TimezoneSetting({ sb, ws }: { sb: SupabaseClient; ws: Workspace 
     }
   }
 
+  if (unread) return unread;
   return (
-    <section className="flex max-w-3xl flex-col gap-3">
+    <section className="flex flex-col gap-3">
       <span className="aw-label mb-0">Time zone</span>
       {s === null ? (
-        <p className="aw-small">{NOT_RUN}</p>
+        <p className="aw-small">{NOT_READY}</p>
       ) : (
         <>
           <div className="max-w-sm">
@@ -149,8 +154,9 @@ const AI_FIELDS: {
 
 /** Notes the AI reads before it writes a brief or helps in the writer. */
 export function AiSettingsPage({ sb, ws }: { sb: SupabaseClient; ws: Workspace }) {
-  const [s, setS] = useSettings(sb, ws);
-  const [draft, setDraft] = useState<AiSettings | null>(null);
+  const [s, setS, unread] = useSettings(sb, ws);
+  // Kept while you look at another page, until you save or discard it.
+  const [draft, setDraft] = useStash<AiSettings | null>(`ai-notes:${ws.id}`, null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
@@ -179,10 +185,11 @@ export function AiSettingsPage({ sb, ws }: { sb: SupabaseClient; ws: Workspace }
     }
   }
 
-  if (s === null) return <p className="aw-callout max-w-xl text-read">{NOT_RUN}</p>;
+  if (unread) return unread;
+  if (s === null) return <p className="aw-callout text-read">{NOT_READY}</p>;
   return (
     <form
-      className="flex max-w-2xl flex-col gap-6"
+      className="flex flex-col gap-6"
       onSubmit={(e) => {
         e.preventDefault();
         if (draft && s) save(draft, s.ai_settings, "AI notes saved. The writer uses them from now on.");
@@ -229,7 +236,7 @@ export function AiSettingsPage({ sb, ws }: { sb: SupabaseClient; ws: Workspace }
 
 /** Let people with a company email join on their own. */
 export function AccessSettings({ sb, ws, email }: { sb: SupabaseClient; ws: Workspace; email: string }) {
-  const [s, setS] = useSettings(sb, ws);
+  const [s, setS, unread] = useSettings(sb, ws);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
@@ -259,14 +266,15 @@ export function AccessSettings({ sb, ws, email }: { sb: SupabaseClient; ws: Work
     }
   }
 
-  if (s === null) return <p className="aw-callout max-w-xl text-read">{NOT_RUN}</p>;
+  if (unread) return unread;
+  if (s === null) return <p className="aw-callout text-read">{NOT_READY}</p>;
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <Status error={error} saved={saved} />
       <section className="flex flex-col gap-4 rounded-aw border border-rule p-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h3 className="aw-h4">Email domain access</h3>
+            <h2 className="aw-h4">Email domain access</h2>
             <p className="aw-small mt-1">
               {shared
                 ? `You sign in with ${domain}, which anyone can sign up for. An admin with a company email can turn this on.`
@@ -314,9 +322,9 @@ export function AccessSettings({ sb, ws, email }: { sb: SupabaseClient; ws: Work
       </section>
       {!isAdmin ? <p className="aw-small">Only admins can change who gets in.</p> : null}
       <section className="flex flex-col gap-2">
-        <h3 className="aw-h4">Single sign-on (SAML)</h3>
+        <h2 className="aw-h4">Single sign-on (SAML)</h2>
         <p className="aw-small">
-          Sign in through Okta, Microsoft Entra or Google Workspace comes with Enterprise. Write to <a href="mailto:sales@arrowsterr.com">sales@arrowsterr.com</a> to set it up.
+          Sign in through Okta, Microsoft Entra or Google Workspace comes with Enterprise. Write to <a className="underline" href="mailto:sales@arrowsterr.com">sales@arrowsterr.com</a> to set it up.
         </p>
       </section>
     </div>
@@ -335,12 +343,12 @@ export function RetentionSettings({ plan }: { plan: PlanUsage | null }) {
         : "Charts reach back as far as your plan allows. Older results stay saved.",
     ],
     ["Prompts, topics and competitors", "Kept until you remove them or the brand."],
-    ["Content Plan and drafts", "Kept until you delete them."],
+    ["Content plan and drafts", "Kept until you delete them."],
     ["Keyword research and bulk analyses", "Saved runs are kept until you delete them."],
     ["Members and invites", "Kept while the person is in the workspace. Removing someone ends their access right away."],
   ];
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div className="aw-table-wrap">
         <table className="aw-table">
           <thead>
@@ -360,12 +368,12 @@ export function RetentionSettings({ plan }: { plan: PlanUsage | null }) {
         </table>
       </div>
       <section className="flex flex-col gap-2">
-        <h3 className="aw-h4">Data removal</h3>
+        <h2 className="aw-h4">Data removal</h2>
         <ul className="aw-list aw-list--tight">
           <li className="text-read">Removing a brand deletes all of its answers and history.</li>
           <li className="text-read">
             <span>
-              To delete the whole workspace or your account, write to <a href="mailto:support@arrowsterr.com">support@arrowsterr.com</a> from your account email.
+              To delete the whole workspace or your account, write to <a className="underline" href="mailto:support@arrowsterr.com">support@arrowsterr.com</a> from your account email.
             </span>
           </li>
         </ul>

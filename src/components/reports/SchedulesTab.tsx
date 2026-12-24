@@ -124,7 +124,7 @@ export function SchedulesTab({
   const addButton =
     canEdit && max > 0 ? (
       <Button variant="primary" size="sm" className="self-start" onClick={() => setEditing("new")}>
-        New schedule
+        New emailed report
       </Button>
     ) : null;
 
@@ -137,8 +137,8 @@ export function SchedulesTab({
         </div>
       ) : null}
       {!list.length ? (
-        <EmptyScreen figure="slow" title="Scheduled reports" fill={false} action={max > 0 ? addButton : canEdit ? upgrade : undefined}>
-          {max > 0 ? "Pick a brand, its pages and who gets them." : "Scheduled reports are on Starter and up."}
+        <EmptyScreen figure="slow" title="Emailed reports" fill={false} action={max > 0 ? addButton : canEdit ? upgrade : undefined}>
+          {max > 0 ? "Pick a brand, its pages and who gets them." : "Emailed reports are on Starter and up."}
         </EmptyScreen>
       ) : (
         <>
@@ -293,12 +293,12 @@ function Editor({
   ) : null;
   const saveButton = (last: boolean) => (
     <Button variant={last ? "primary" : "ghost"} disabled={busy || !ready} onClick={save}>
-      {busy ? "Saving…" : start || !last ? "Save" : "Add schedule"}
+      {busy ? "Saving…" : start || !last ? "Save" : "Add emailed report"}
     </Button>
   );
   const page = {
     icon: "calendar",
-    name: start ? "Edit schedule" : "New schedule",
+    name: start ? "Edit emailed report" : "New emailed report",
     about: brand?.name,
     step,
     of: 3,

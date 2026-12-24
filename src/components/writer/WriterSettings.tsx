@@ -6,6 +6,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { putStash, useStash } from "@/lib/stash";
 import { askConfirm } from "@/components/Dialogs";
 import { NOT_READY, errorText } from "@/lib/errors";
 import { HOUSE_RULES } from "@/lib/houseRules";
@@ -28,6 +29,7 @@ import {
 import { FILE_TYPES, I, Icon } from "../zippie/Cards";
 import { KnowledgeDoc, useKnowledgeAdd } from "../zippie/KnowledgePage";
 import { useZippie } from "../zippie/ZippieContext";
+import { useAutoSave } from "../useAutoSave";
 import { useShownBrand } from "@/lib/shownBrand";
 import { NavIcon } from "../NavIcon";
 import { Wizard } from "../Wizard";
@@ -41,8 +43,10 @@ export function useWriterSettings(sb: SupabaseClient, brand: Brand, workspaceId:
   const [settings, setSettings] = useState<WriterSettings | null>(null);
   const [setup, setSetup] = useState("");
   const [error, setError] = useState("");
-  const [state, setState] = useState<"" | "saving" | "saved">("");
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [state, setState] = useState<"" | "saving" | "saved" | "unsaved">("");
+  const [failed, setFailed] = useState("");
+  const [tries, setTries] = useState(0);
+  const saver = useAutoSave(600);
 
   useEffect(() => {
     let live = true;
@@ -53,37 +57,37 @@ export function useWriterSettings(sb: SupabaseClient, brand: Brand, workspaceId:
       .then(({ data, error: e }) => {
         if (!live) return;
         // Before 115 runs the table is missing: show the defaults, and say saving waits for the update.
-        if (e) setSetup(/writer_settings/.test(e.message) ? NOT_READY : errorText(e));
+        // Any other error shows no settings at all, or the next change would save the defaults over the real ones.
+        const missing = Boolean(e && /writer_settings/.test(e.message));
+        setFailed(e && !missing ? errorText(e) : "");
+        if (e && !missing) return;
+        setSetup(missing ? NOT_READY : "");
         setSettings(data ? cleanSettings((data as { settings: unknown }).settings) : EMPTY_SETTINGS);
       });
     return () => {
       live = false;
     };
-  }, [sb, brand.id]);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  }, [sb, brand.id, tries]);
 
   const change = useCallback(
     (next: WriterSettings) => {
       const clean = cleanSettings(next);
       setSettings(next);
       setState("saving");
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(async () => {
+      saver.queue(async () => {
         const { error: e } = await sb.from("writer_settings").upsert({ brand_id: brand.id, workspace_id: workspaceId, settings: clean, updated_at: new Date().toISOString() });
         if (e) {
           setError(errorText(e));
-          setState("");
-        } else setState("saved");
-      }, 600);
+          setState("unsaved");
+          throw e;
+        }
+        setError("");
+        setState("saved");
+      });
     },
-    [sb, brand.id, workspaceId],
+    [sb, brand.id, workspaceId, saver],
   );
-  return { settings, change, setup, error, setError, state };
+  return { brandId: brand.id, settings, change, setup, error, setError, state, failed, retry: () => setTries((n) => n + 1), save: () => void saver.flush().catch(() => {}) };
 }
 
 export type WriterSettingsApi = ReturnType<typeof useWriterSettings>;
@@ -91,16 +95,21 @@ export type WriterSettingsApi = ReturnType<typeof useWriterSettings>;
 function SaveState({ api }: { api: WriterSettingsApi }) {
   return (
     <span className="text-note text-faint" aria-live="polite">
-      {api.state === "saving" ? "Saving…" : api.state === "saved" ? "Saved" : ""}
+      {api.state === "saving" ? "Saving…" : api.state === "saved" ? "Saved" : api.state === "unsaved" ? "Not saved" : ""}
     </span>
   );
+}
+
+/** Instead of a list that didn't load or is still loading. */
+function Loading({ api, text }: { api: WriterSettingsApi; text: string }) {
+  return api.failed ? <ErrorNote error={api.failed} onRetry={api.retry} /> : <Thinking text={text} />;
 }
 
 function Notes({ api }: { api: WriterSettingsApi }) {
   return (
     <>
       {api.setup ? <ErrorNote error={api.setup} /> : null}
-      {api.error ? <ErrorNote error={api.error} onClose={() => api.setError("")} /> : null}
+      {api.error ? <ErrorNote error={api.error} onRetry={api.save} onClose={() => api.setError("")} /> : null}
     </>
   );
 }
@@ -109,11 +118,11 @@ function Notes({ api }: { api: WriterSettingsApi }) {
 function Group({ icon, title, count, children, onNew, newLabel = "New" }: { icon: string; title: string; count?: number; children: React.ReactNode; onNew?: () => void; newLabel?: string }) {
   return (
     <section className="wr-group">
-      <h3 className="wr-group__head">
+      <h2 className="wr-group__head">
         <Icon d={icon} size={16} />
         {title}
         {count !== undefined ? <span className="wr-group__count">{count}</span> : null}
-      </h3>
+      </h2>
       <div className="aw-table-wrap">
         <table className="aw-table wr-table">
           <thead>
@@ -165,7 +174,7 @@ function Row({ title, line, tags, on, locked, disabled, onToggle, onOpen }: { ti
 export function WriterRules({ api, canEdit }: { api: WriterSettingsApi; canEdit: boolean }) {
   const [editing, setEditing] = useState<CustomRule | null>(null);
   const s = api.settings;
-  if (!s) return <Thinking text="Loading the rules" />;
+  if (!s) return <Loading api={api} text="Loading the rules" />;
   const toggle = (id: string, on: boolean) => api.change({ ...s, rulesOff: on ? s.rulesOff.filter((x) => x !== id) : [...s.rulesOff, id] });
   const save = (r: CustomRule) => {
     const has = s.custom.some((x) => x.id === r.id);
@@ -211,10 +220,11 @@ export function WriterRules({ api, canEdit }: { api: WriterSettingsApi; canEdit:
       </Group>
       {editing ? (
         <RuleEditor
+          brandId={api.brandId}
           rule={editing}
           canEdit={canEdit}
           isNew={!s.custom.some((x) => x.id === editing.id)}
-          onSave={(r) => (save(r), setEditing(null))}
+          onSave={(r) => (save(r), api.save(), setEditing(null))}
           onDelete={() => (api.change({ ...s, custom: s.custom.filter((x) => x.id !== editing.id) }), setEditing(null))}
           onClose={() => setEditing(null)}
         />
@@ -223,10 +233,12 @@ export function WriterRules({ api, canEdit }: { api: WriterSettingsApi; canEdit:
   );
 }
 
-function RuleEditor({ rule, canEdit, isNew, onSave, onDelete, onClose }: { rule: CustomRule; canEdit: boolean; isNew: boolean; onSave: (r: CustomRule) => void; onDelete: () => void; onClose: () => void }) {
-  const [label, setLabel] = useState(rule.label);
-  const [prompt, setPrompt] = useState(rule.prompt);
+function RuleEditor({ brandId, rule, canEdit, isNew, onSave, onDelete, onClose }: { brandId: string; rule: CustomRule; canEdit: boolean; isNew: boolean; onSave: (r: CustomRule) => void; onDelete: () => void; onClose: () => void }) {
   const brand = useShownBrand();
+  // What's typed stays if you leave before saving, and is there when you come back.
+  const kept = `rule:${brandId}:${isNew ? "new" : rule.id}`;
+  const [typed, setTyped] = useStash<{ label: string; prompt: string } | null>(kept, null);
+  const { label, prompt } = typed ?? rule;
   return (
     <Wizard
       icon="check"
@@ -238,7 +250,7 @@ function RuleEditor({ rule, canEdit, isNew, onSave, onDelete, onClose }: { rule:
       footer={
         canEdit ? (
           <>
-            <Button variant="primary" disabled={!prompt.trim()} onClick={() => onSave({ ...rule, label: label.trim() || prompt.trim().slice(0, 48), prompt: prompt.trim() })}>
+            <Button variant="primary" disabled={!prompt.trim()} onClick={() => (putStash(kept, null), onSave({ ...rule, label: label.trim() || prompt.trim().slice(0, 48), prompt: prompt.trim() }))}>
               Save rule
             </Button>
             {!isNew ? (
@@ -256,10 +268,10 @@ function RuleEditor({ rule, canEdit, isNew, onSave, onDelete, onClose }: { rule:
       }
     >
         <Field label="Name" hint="A short name, so you can find it in the list.">
-          <Input value={label} maxLength={MAX_RULE_LABEL} disabled={!canEdit} placeholder="Prices" onChange={(e) => setLabel(e.target.value)} />
+          <Input value={label} maxLength={MAX_RULE_LABEL} disabled={!canEdit} placeholder="Prices" onChange={(e) => setTyped({ label: e.target.value, prompt })} />
         </Field>
         <Field label="The rule" hint="Write it the way you'd tell a new writer on your team. It helps to say why, so the writer gets the edge cases right.">
-          <TextArea rows={7} value={prompt} maxLength={MAX_RULE_PROMPT} disabled={!canEdit} placeholder="Write prices with the currency and no cents, like $49, so they read the same as on our pricing page." onChange={(e) => setPrompt(e.target.value)} />
+          <TextArea rows={7} value={prompt} maxLength={MAX_RULE_PROMPT} disabled={!canEdit} placeholder="Write prices with the currency and no cents, like $49, so they read the same as on our pricing page." onChange={(e) => setTyped({ label, prompt: e.target.value })} />
         </Field>
     </Wizard>
   );
@@ -269,7 +281,7 @@ function RuleEditor({ rule, canEdit, isNew, onSave, onDelete, onClose }: { rule:
 
 export function WriterSkills({ api, canEdit }: { api: WriterSettingsApi; canEdit: boolean }) {
   const s = api.settings;
-  if (!s) return <Thinking text="Loading the skills" />;
+  if (!s) return <Loading api={api} text="Loading the skills" />;
   const toggle = (id: string, on: boolean) => api.change({ ...s, skills: { ...s.skills, [id]: on } });
   return (
     <div className="wr-page">
@@ -314,7 +326,7 @@ export function WriterKnowledge({ api, canEdit }: { api: WriterSettingsApi; canE
   const s = api.settings;
   const pages = z.lib.knowledge.filter((d) => d.scope === "workspace");
   const doc = z.lib.knowledge.find((d) => d.id === open) ?? null;
-  if (!s) return <Thinking text="Loading Knowledge" />;
+  if (!s) return <Loading api={api} text="Loading Knowledge" />;
   const toggle = (id: string, on: boolean) => api.change({ ...s, knowledgeOff: on ? s.knowledgeOff.filter((x) => x !== id) : [...s.knowledgeOff, id] });
   return (
     <div className="wr-page">

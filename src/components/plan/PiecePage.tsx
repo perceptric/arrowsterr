@@ -22,7 +22,7 @@ import { OutlineView } from "../writer/OutlineView";
 import { useZippieMaybe, useZippieRecord } from "../zippie/ZippieContext";
 import { MoreMenu, type MoreItem } from "./MoreMenu";
 import { KeptBox, UnsavedText } from "./KeptBox";
-import { Avatar, OwnerMark, PlanIcon, StatusPill } from "./parts";
+import { Avatar, OwnerMark, PieceStatus, PlanIcon } from "./parts";
 import { PieceArticle } from "./PieceArticle";
 import { PieceDetails } from "./PieceDetails";
 import { Comments } from "./PiecePanel";
@@ -122,7 +122,7 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
   const article = zippieWrites && draft?.status !== "ready" ? null : doc;
   const outlineId = p.write.kind === "review" || (p.write.kind === "draft" && !p.assignee_id) ? p.write.briefId : null;
   const waits = !written && !error;
-  const headline = brief?.brief?.h1 || p.keyword;
+  const headline = brief?.brief?.h1 || data.titleOf(p);
   useZippieRecord(article ? { id: article.id, kind: "draft", item: p.id, title: headline } : brief ? { id: brief.id, kind: "outline", item: p.id, title: headline } : { id: p.id, kind: "piece", item: p.id, title: headline });
 
   const save = (change: PieceChange) => void data.save(p, change);
@@ -175,7 +175,6 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
         </button>
         <span className="ml-auto flex items-center gap-1.5">
           <span ref={setToolsAt} className="aw-piece-tools" />
-          <MoreMenu items={menu} />
           {forZippie && skills ? (
             <Button variant="primary" disabled={skills.busy} onClick={() => skills.run("draft")}>
               {SKILLS.draft.label}
@@ -185,12 +184,13 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
               {p.next.label}
             </Button>
           ) : null}
+          <MoreMenu items={menu} />
         </span>
       </div>
       <header className="aw-piece-head">
         <NavIcon name="doc" />
         <h1 ref={setTitleAt} tabIndex={-1} className="text-display text-ink outline-none [overflow-wrap:anywhere]">
-          {articleOpen ? null : article || outlineId ? headline : p.keyword}
+          {articleOpen ? null : headline}
         </h1>
       </header>
       <div>
@@ -214,7 +214,7 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
       </div>
       <Comments sb={sb} item={p} people={data.people} workspaceId={auth.workspaceId} userId={userId} canEdit={canEdit} />
       <div ref={setCountAt} className="aw-piece-rule" />
-      {p.needs ? (
+      {p.needs && !stopped ? (
         <p className="aw-callout aw-callout--warn">
           <span className="font-medium">Needs attention: </span>
           {p.needs}
@@ -313,7 +313,7 @@ function Properties({ piece: p, data, canEdit, onSave }: { piece: PlanPiece; dat
     <div role="group" aria-label="Properties" className="aw-piece-fields">
       <Prop name="Status" icon="status">
         <span className="aw-piece-value flex items-center gap-3">
-          <StatusPill piece={p} />
+          <PieceStatus piece={p} />
           {live ? (
             <a className="aw-text-link" href={live} target="_blank" rel="noopener noreferrer">
               View post ↗
@@ -349,6 +349,7 @@ function Properties({ piece: p, data, canEdit, onSave }: { piece: PlanPiece; dat
       <Prop name="Searches" icon="trend">
         <span className="aw-piece-value">
           {p.volume === null ? "No data yet" : `${p.volume.toLocaleString("en-US")} a month`}
+          <span className="text-muted">{` for “${p.keyword}”`}</span>
           {p.difficulty === null ? null : <span className="text-muted">{` · ${difficultyWord(p.difficulty)} to rank for (${p.difficulty})`}</span>}
         </span>
       </Prop>

@@ -167,7 +167,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
   }
 
   const own = (report?.scope ?? "domain") === "domain" && report?.domain === site.domain.replace(/^www\./, "");
-  /** Add keywords to the Content Plan. skipped: picked pages left out for having no top keyword. */
+  /** Add keywords to the Content plan. skipped: picked pages left out for having no top keyword. */
   async function addToCalendar(rows: Keyword[], skipped = 0) {
     setError("");
     try {
@@ -192,7 +192,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
       const already = n < rows.length ? ` ${rows.length - n} were already in it.` : "";
       const left = skipped === 1 ? " 1 page has no top keyword, so it was skipped." : "";
       const leftMany = skipped > 1 ? ` ${skipped} pages have no top keyword, so they were skipped.` : "";
-      setNotice(`${n} added to the Content Plan.${already}${left}${leftMany}`);
+      setNotice(`${n} added to the Content plan.${already}${left}${leftMany}`);
       clearPicks();
     } catch (e) {
       setError(errorText(e));
@@ -423,14 +423,14 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
   );
 }
 
-/** The bar over a table with picked rows: how many, Add to calendar and Clear. */
+/** The bar over a table with picked rows: how many, Add to Content plan and Clear. */
 function PickedBar({ count, own, onAdd, onClear }: { count: number; own: boolean; onAdd: () => Promise<void>; onClear: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-rule-faint bg-brand-pale px-5 py-2.5">
       <span className="text-ui font-medium text-ink">{count} selected</span>
       <BusyButton className="aw-btn aw-btn--primary aw-btn--sm" onClick={onAdd} done={null}>
         <CalendarIcon />
-        {own ? "Add to calendar as page updates" : "Add to calendar"}
+        {own ? "Add to Content plan as page updates" : "Add to Content plan"}
       </BusyButton>
       <button type="button" className="aw-text-link text-ui" onClick={onClear}>
         Clear

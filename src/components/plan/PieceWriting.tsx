@@ -41,7 +41,7 @@ export function PieceWriting({ piece, brief, draft }: { piece: PlanPiece; brief:
         <Zippie size={ZIPPIE_SIZE} mood={stopped ? "idle" : "thinking"} />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p role="status" className={`text-read font-medium ${stopped ? "text-neg" : "text-ink"}`}>
-            {stopped ? "Zippie got stuck here" : line}
+            {stopped ? (piece.needs ?? "Zippie got stuck here.") : line}
           </p>
           {filling ? <Sections total={total} done={written} stopped={stopped} className="p-0" /> : null}
         </div>

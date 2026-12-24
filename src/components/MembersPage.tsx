@@ -6,7 +6,7 @@ import { recordUndo } from "@/lib/undo";
 import { IntegrationsSettings } from "./IntegrationsSettings";
 import type { RunAuth } from "@/lib/runner";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ErrorNote, Meter, SkeletonRows } from "./ui";
 import { WorkspaceAvatar, avatarFromFile } from "./WorkspaceAvatar";
 import {
@@ -86,6 +86,9 @@ export function MembersPage({
   const [made, setMade] = useState<Invite | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
+  const [busy, setBusy] = useState(false);
+  // Read at once, so a double click sends one invite even before the button dims.
+  const acting = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -105,6 +108,9 @@ export function MembersPage({
   }, [load]);
 
   async function act(fn: () => Promise<unknown>, done?: string) {
+    if (acting.current) return;
+    acting.current = true;
+    setBusy(true);
     setError("");
     setSaved("");
     try {
@@ -113,6 +119,9 @@ export function MembersPage({
       await load();
     } catch (e) {
       setError(errorText(e));
+    } finally {
+      acting.current = false;
+      setBusy(false);
     }
   }
 
@@ -125,8 +134,8 @@ export function MembersPage({
   }
 
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
-      {error ? <ErrorNote error={error} /> : null}
+    <div className="flex flex-col gap-8">
+      {error ? <ErrorNote error={error} onRetry={members ? undefined : () => (setError(""), void load())} /> : null}
       {saved ? <p className="aw-callout text-read">{saved}</p> : null}
 
       {section === "workspace" ? (
@@ -148,7 +157,7 @@ export function MembersPage({
             }}
           >
             <input id="ws-name" value={name} onChange={(e) => setName(e.target.value)} className="aw-input" required />
-            <Button type="submit" variant="secondary" disabled={name.trim() === ws.name}>
+            <Button type="submit" variant="secondary" disabled={busy || name.trim() === ws.name}>
               Save
             </Button>
           </form>
@@ -170,7 +179,7 @@ export function MembersPage({
                 <input
                   type="file"
                   accept="image/*"
-                  className="hidden"
+                  className="sr-only"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = "";
@@ -231,7 +240,9 @@ export function MembersPage({
               <tr>
                 <th>Email</th>
                 <th>Role</th>
-                <th></th>
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -319,7 +330,7 @@ export function MembersPage({
               className="aw-input"
             />
             <Dropdown<Role> label="Role" className="aw-dropdown--field sm:w-40" value={role} onChange={setRole} options={ROLES.filter((r) => r.id !== "owner").map((r) => ({ id: r.id, label: r.label }))} />
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" disabled={busy}>
               Create invite
             </Button>
           </form>
@@ -342,7 +353,9 @@ export function MembersPage({
                   <tr>
                     <th>Pending invite</th>
                     <th>Role</th>
-                    <th></th>
+                    <th>
+                  <span className="sr-only">Actions</span>
+                </th>
                   </tr>
                 </thead>
                 <tbody>

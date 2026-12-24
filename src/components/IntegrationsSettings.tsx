@@ -24,7 +24,7 @@ type State = { allowed: boolean; mcp?: boolean; setup?: string; slack?: boolean;
 function ChatHookCard({ kind, on, canEdit, act, ask, onConnect }: { kind: "teams" | "discord"; on: boolean; canEdit: boolean; act: (name: string, body: Record<string, unknown>, done?: string) => Promise<void>; ask: (a: Asking) => void; onConnect: () => void }) {
   const { name, logo } = CHANNELS[kind];
   return (
-    <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
+    <div className="aw-frame flex flex-col gap-3 p-5">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-read font-medium text-ink">
           <img src={logo} alt="" width={18} height={18} />
@@ -104,7 +104,7 @@ function McpCard({ off }: { off: boolean }) {
   const url = `${origin}/api/mcp`;
   const cursor = JSON.stringify({ mcpServers: { arrowsterr: { url } } }, null, 2);
   return (
-    <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
+    <div className="aw-frame flex flex-col gap-3 p-5">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-read font-medium text-ink">
           <img src="https://www.google.com/s2/favicons?domain=claude.ai&sz=64" alt="" width={18} height={18} />
@@ -113,13 +113,13 @@ function McpCard({ off }: { off: boolean }) {
         <span className="aw-chip">MCP</span>
       </div>
       <p className="text-ui text-muted">
-        Ask your AI app about your AI visibility, competitors and Content Plan, in plain words. &quot;How did our visibility change this week, and who passed us?&quot; Add this server address to any app that supports MCP.
+        Ask your AI app about your AI visibility, competitors and Content plan, in plain words. &quot;How did our visibility change this week, and who passed us?&quot; Add this server address to any app that supports MCP.
       </p>
       {off ? <p className="text-ui text-muted">Connecting AI apps is on Starter and up.</p> : null}
       <CopyRow value={url} label="MCP server address" />
       <div className="flex flex-col divide-y divide-rule-faint border-y border-rule-faint text-ui">
         <details className="py-2.5" open>
-          <summary className="cursor-pointer font-medium text-ink">Claude (web and desktop)</summary>
+          <summary className="cursor-pointer py-0.5 font-medium text-ink">Claude (web and desktop)</summary>
           <ol className="mt-2 ml-4 flex list-decimal flex-col gap-1 text-muted">
             <li>Open Settings → Connectors → Add custom connector.</li>
             <li>Name it Arrowsterr and paste the address above.</li>
@@ -127,18 +127,18 @@ function McpCard({ off }: { off: boolean }) {
           </ol>
         </details>
         <details className="py-2.5">
-          <summary className="cursor-pointer font-medium text-ink">ChatGPT</summary>
+          <summary className="cursor-pointer py-0.5 font-medium text-ink">ChatGPT</summary>
           <p className="mt-2 text-muted">In Settings → Apps and Connectors, turn on developer mode, create a connector with the address above and choose OAuth. ChatGPT sends you here to approve it.</p>
         </details>
         <details className="py-2.5">
-          <summary className="cursor-pointer font-medium text-ink">Claude Code</summary>
+          <summary className="cursor-pointer py-0.5 font-medium text-ink">Claude Code</summary>
           <div className="mt-2 flex flex-col gap-2 text-muted">
             <CopyRow value={`claude mcp add --transport http arrowsterr ${url}`} label="Claude Code command" />
             <span>Then type /mcp in Claude Code to sign in.</span>
           </div>
         </details>
         <details className="py-2.5">
-          <summary className="cursor-pointer font-medium text-ink">Cursor and other apps</summary>
+          <summary className="cursor-pointer py-0.5 font-medium text-ink">Cursor and other apps</summary>
           <div className="mt-2 flex flex-col gap-2 text-muted">
             <span>Add this to your MCP settings (in Cursor: ~/.cursor/mcp.json). The app opens a sign-in page the first time.</span>
             <pre className="overflow-x-auto rounded-aw-sm border border-rule bg-surface-2 p-2 text-note text-ink">{cursor}</pre>
@@ -146,7 +146,7 @@ function McpCard({ off }: { off: boolean }) {
           </div>
         </details>
         <details className="py-2.5">
-          <summary className="cursor-pointer font-medium text-ink">Tools</summary>
+          <summary className="cursor-pointer py-0.5 font-medium text-ink">Tools</summary>
           <ul className="mt-2 flex flex-col gap-1.5">
             {MCP_TOOLS.map(([k, v]) => (
               <li key={k}>
@@ -224,7 +224,7 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
   const groups = ["All", ...(s.groups ?? [...new Set(s.apps.map((a) => a.group))])].filter((g) => g === "All" || s.apps.some((a) => !a.connection && a.group === g));
   const canConnect = isAdmin && s.allowed;
   return (
-    <div className="aw-frame flex max-w-2xl flex-col gap-5 p-5">
+    <div className="aw-frame flex flex-col gap-5 p-5">
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-3">
           <span className="text-read font-medium text-ink">Apps for Zippie</span>
@@ -377,13 +377,12 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
   const off = !s.allowed;
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="aw-h4">Integrations</h2>
-        <p className="max-w-2xl text-lead text-muted">Use Arrowsterr from Claude, ChatGPT and Cursor, connect your apps to Zippie, get alerts in Slack, Teams or Discord, and connect Zapier or your own tools with the API.</p>
+      <div>
+        <p className="text-lead text-muted">Use Arrowsterr from Claude, ChatGPT and Cursor, connect your apps to Zippie, get alerts in Slack, Teams or Discord, and connect Zapier or your own tools with the API.</p>
       </div>
       {off && !s.mcp ? <div className="aw-callout max-w-2xl">AI apps are on Starter and up.</div> : null}
       {s.setup ? <div className="aw-callout max-w-2xl">{s.setup}</div> : null}
-      {error ? <ErrorNote error={error} className="max-w-2xl" /> : null}
+      {error ? <ErrorNote error={error} /> : null}
       {notice ? <div className="aw-callout max-w-2xl">{notice}</div> : null}
 
       <McpCard off={!s.mcp && off} />
@@ -394,7 +393,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
       ) : (
         <>
           {/* Slack */}
-          <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
+          <div className="aw-frame flex flex-col gap-3 p-5">
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2 text-read font-medium text-ink">
                 <img src={CHANNELS.slack.logo} alt="" width={18} height={18} />
@@ -437,7 +436,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
       {off ? <LockedNote id="api" /> : null}
       {/* API keys. Old keys stay listed on a lower plan, so they can still be revoked. */}
       {!off || s.keys?.length ? (
-        <div className="aw-frame flex max-w-2xl flex-col gap-3 p-5">
+        <div className="aw-frame flex flex-col gap-3 p-5">
           <span className="flex items-center gap-2 text-read font-medium text-ink">
             <img src="https://www.google.com/s2/favicons?domain=zapier.com&sz=64" alt="" width={18} height={18} />
             API keys and Zapier
@@ -502,7 +501,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
             </div>
           ) : null}
           <details className="text-ui">
-            <summary className="cursor-pointer font-medium text-ink">Endpoints and events</summary>
+            <summary className="cursor-pointer py-0.5 font-medium text-ink">Endpoints and events</summary>
             <ul className="mt-2 flex flex-col gap-1 font-mono text-note text-muted">
               <li>GET /me</li>
               <li>GET /brands</li>
@@ -525,7 +524,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
 
       {/* Webhooks made by Zapier or the API */}
       {!off && s.hooks?.length ? (
-        <div className="aw-frame flex max-w-2xl flex-col gap-2 p-5">
+        <div className="aw-frame flex flex-col gap-2 p-5">
           <span className="text-read font-medium text-ink">Webhooks</span>
           <ul className="flex flex-col divide-y divide-rule-faint">
             {s.hooks.map((h) => (

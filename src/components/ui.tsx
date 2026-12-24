@@ -1,7 +1,7 @@
 "use client";
 
 // Small pieces every page shares.
-import { Component, useEffect, useMemo, useRef, useState } from "react";
+import { cloneElement, Component, isValidElement, useEffect, useId, useMemo, useRef, useState } from "react";
 import { errorText, splitRef } from "@/lib/errors";
 import { THROB, THROB_BOX } from "@/lib/hairline/throbber";
 import { BrandLogo } from "./BrandLogo";
@@ -260,12 +260,16 @@ export function TextArea({ className = "", ...rest }: React.TextareaHTMLAttribut
 
 /** A label over its control, with an optional line of help under it. `row` puts the label beside it. */
 export function Field({ label, hint, row, htmlFor, className = "", children }: { label: React.ReactNode; hint?: React.ReactNode; row?: boolean; htmlFor?: string; className?: string; children: React.ReactNode }) {
+  // One plain control takes its name from the label on its own.
+  const auto = useId();
+  const one = !htmlFor && isValidElement<{ id?: string }>(children) && [Input, TextArea, "input", "textarea"].some((t) => t === children.type) ? children : null;
+  const id = htmlFor ?? (one ? (one.props.id ?? auto) : undefined);
   return (
     <div className={`flex ${row ? "items-center justify-between gap-4" : "flex-col gap-1.5"} ${className}`.trim()}>
-      <label className="aw-label" htmlFor={htmlFor}>
+      <label className="aw-label" htmlFor={id}>
         {label}
       </label>
-      {children}
+      {one ? cloneElement(one, { id }) : children}
       {hint ? <p className="aw-micro">{hint}</p> : null}
     </div>
   );
@@ -418,6 +422,38 @@ export function Switch({ on, onChange, label, disabled, children }: { on: boolea
  * A full height panel that slides in from the right, like the prompt deep dive. Escape or a click outside closes it.
  * `footer` stays pinned to the bottom: put the panel's actions there.
  */
+const CAN_FOCUS = "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1']), [contenteditable='true']";
+
+/** For a panel over the page: the keyboard goes into it as it opens, Tab stays inside, and closing goes back to where it was. */
+export function usePanelFocus() {
+  const box = useRef<HTMLDivElement>(null);
+  const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    if (!el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    const tab = (e: KeyboardEvent) => {
+      const at = document.activeElement;
+      // A menu or a setup page opened from the panel has its own keys.
+      if (e.key !== "Tab" || (at !== document.body && !el.contains(at))) return;
+      const all = [...el.querySelectorAll<HTMLElement>(CAN_FOCUS)].filter((x) => x.getClientRects().length);
+      const [first, last] = [all[0], all.at(-1)];
+      if (!first || !last) return;
+      if (e.shiftKey ? at === first || at === el : at === last || at === document.body) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
+    document.addEventListener("keydown", tab);
+    return () => {
+      document.removeEventListener("keydown", tab);
+      const at = document.activeElement;
+      if ((at === document.body || el.contains(at)) && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [opener]);
+  return box;
+}
+
 export function SidePanel({ title, kicker, onClose, children, footer, narrow = false }: { title: React.ReactNode; kicker?: React.ReactNode; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; narrow?: boolean }) {
   useEffect(() => {
     const keys = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -429,13 +465,15 @@ export function SidePanel({ title, kicker, onClose, children, footer, narrow = f
       document.body.style.overflow = overflow;
     };
   }, [onClose]);
+  const box = usePanelFocus();
+  const name = useId();
   return (
     <div className="tw-side-overlay print:hidden" onClick={onClose}>
-      <div role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} className={`tw-side-panel ${narrow ? "tw-side-panel--narrow" : ""}`}>
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={name} onClick={(e) => e.stopPropagation()} className={`tw-side-panel outline-none ${narrow ? "tw-side-panel--narrow" : ""}`}>
         <div className="tw-side-panel__bar">
           <div className="tw-side-panel__title">
             {kicker ? <span className="tw-side-panel__kicker">{kicker}</span> : null}
-            <h2>{title}</h2>
+            <h2 id={name}>{title}</h2>
           </div>
           <button type="button" aria-label="Close" title="Close (Esc)" onClick={onClose} className="aw-iconbtn shrink-0">
             <svg className="aw-icon" viewBox="0 0 24 24" aria-hidden="true">

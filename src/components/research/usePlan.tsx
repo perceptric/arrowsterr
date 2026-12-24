@@ -12,7 +12,7 @@ import type { NewPiece } from "./DayPanel";
 import { errorText } from "@/lib/errors";
 
 /**
- * The Content Plan's pieces for the Editorial Calendar's list and calendar views: load, edit with Undo, add,
+ * The Content plan's pieces for the Editorial Calendar's list and calendar views: load, edit with Undo, add,
  * delete with 10 seconds to undo, and Import to Library. Every view reads the same stash.
  */
 export function usePlan({ sb, auth, site }: { sb: SupabaseClient; auth: RunAuth; site: Site }) {

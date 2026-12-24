@@ -23,6 +23,8 @@ const PACES = [1, 2, 3].map((n) => ({ id: n, label: `${n} a week` }));
 /** How many pieces a day of the month shows before "2 more". */
 const DAY_PIECES = 3;
 const ADD_WIDTH = 240;
+/** How much of the day before today stays in sight on a phone, in pixels. */
+const TODAY_ROOM = 24;
 /** How many pieces with no date show before "Show more". */
 const NO_DATE_PAGE = 30;
 
@@ -130,6 +132,13 @@ export function PlanCalendar({
   useEffect(() => {
     openDay.current = anchor ? addDay : "";
   });
+  // Opens at today, which on a phone can be off to the right.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = scroller.current;
+    const day = box?.querySelector("[aria-current=date]");
+    if (box) box.scrollLeft = day ? box.scrollLeft + day.getBoundingClientRect().left - box.getBoundingClientRect().left - TODAY_ROOM : 0;
+  }, [mode, cursor]);
   const addPieces = async (day: string) => {
     const done = await drafts.add(day, (text) => onAdd(text, day));
     if (done && openDay.current === day) closeAdd();
@@ -151,7 +160,7 @@ export function PlanCalendar({
           <Seg label="Range" value={mode} options={MODES} onChange={(next) => go({ mode: next })} />
         </header>
         {/* On a phone the days scroll inside this box, never the page. */}
-        <div className="overflow-x-auto">
+        <div ref={scroller} className="overflow-x-auto">
           <div className="grid min-w-[840px] grid-cols-7">
             {WEEKDAYS.map((d) => (
               <span key={d} aria-hidden="true" className="border-b border-rule p-[7px] text-note text-muted">
@@ -180,7 +189,7 @@ export function PlanCalendar({
                     <span className={numberClass}>{number}</span>
                   )}
                   {shown.map((p) => (
-                    <Dated key={p.id} piece={p} source={source(p)} onOpen={() => onOpen(p.id)} />
+                    <Dated key={p.id} piece={p} title={data.titleOf(p)} source={source(p)} onOpen={() => onOpen(p.id)} />
                   ))}
                   {more ? (
                     <Button variant="ghost" size="sm" className="relative self-start px-1.5" aria-label={`${more} more on ${monthDay(c.day)}`} onClick={() => openWeek(c.day)}>
@@ -234,23 +243,23 @@ function DragCard({ piece: p, source, className, children }: { piece: PlanPiece;
   );
 }
 
-function Title({ piece: p, onOpen, hint = p.keyword, className = "" }: { piece: PlanPiece; onOpen: () => void; hint?: string; className?: string }) {
+function Title({ title, onOpen, hint = title, className = "" }: { title: string; onOpen: () => void; hint?: string; className?: string }) {
   return (
     // The second click of a double click can land here once cards have moved. It opens nothing.
     <button type="button" className={`aw-plan-card__title ${className}`} title={hint} onClick={(e) => e.detail <= 1 && onOpen()}>
-      {p.keyword}
+      {title}
     </button>
   );
 }
 
 /** A piece on its day. */
-function Dated({ piece: p, source, onOpen }: { piece: PlanPiece; source: Source; onOpen: () => void }) {
+function Dated({ piece: p, title, source, onOpen }: { piece: PlanPiece; title: string; source: Source; onOpen: () => void }) {
   const word = p.needs === null ? p.shown : "needs_attention";
   return (
     <DragCard piece={p} source={source} className="">
       <div className="flex gap-1 px-1.5 pt-[5px] pb-1.5">
         <StatusMark word={word} />
-        <Title piece={p} onOpen={onOpen} hint={`${p.keyword}\n${p.needs ?? wordOf(word)}`} className="line-clamp-4 text-note leading-4" />
+        <Title title={title} onOpen={onOpen} hint={`${title}\n${p.needs ?? wordOf(word)}`} className="line-clamp-4 text-note leading-4" />
       </div>
     </DragCard>
   );
@@ -304,7 +313,7 @@ function NoDate({
       {undated.slice(0, limit).map((p) => (
         <DragCard key={p.id} piece={p} source={source(p)} className="aw-plan-card--row">
           <div className="aw-plan-card__body">
-            <Title piece={p} onOpen={() => onOpen(p.id)} />
+            <Title title={data.titleOf(p)} onOpen={() => onOpen(p.id)} />
             <span className="aw-plan-card__foot">
               <Volume value={p.volume} />
               {p.shown === "planned" && p.needs === null ? null : <StatusPill piece={p} />}

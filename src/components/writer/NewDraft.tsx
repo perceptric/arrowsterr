@@ -9,7 +9,7 @@ import { Wizard } from "../Wizard";
 import { DocPicture } from "../WizardPictures";
 
 // New draft: a keyword in, the whole article started (api/agentic-writer, action start). The keyword goes on the
-// Content Plan like any other piece; the research, outline and draft run on their own, and the piece opens on its
+// Content plan like any other piece; the research, outline and draft run on their own, and the piece opens on its
 // page while Zippie writes it.
 
 /** The longest note the writer keeps (startBrief). */

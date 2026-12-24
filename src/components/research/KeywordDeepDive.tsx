@@ -182,7 +182,7 @@ export function KeywordDeepDive({
 
 /**
  * The piece's details: the four people change most in one card, a note for the writer, and the rest under More
- * details. Every row saves the way the Content Plan list does.
+ * details. Every row saves the way the Content plan list does.
  */
 function Details({ item, site, members, features, canEdit, onPatch }: { item: CalendarItem; site: Site; members: string[]; features: number | null; canEdit: boolean; onPatch: (p: Partial<CalendarItem>) => void }) {
   const [keyword, setKeyword] = useState(item.keyword);

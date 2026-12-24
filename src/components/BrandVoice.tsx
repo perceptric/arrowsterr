@@ -5,6 +5,7 @@ import { cleanVoice, MAX_URLS, sampleUrls, type BrandVoice, type VoiceRow } from
 import type { RunAuth } from "@/lib/runner";
 import { post } from "./research/shared";
 import { NavIcon } from "./NavIcon";
+import { useAutoSave } from "./useAutoSave";
 import { Button, ChipsInput, ErrorNote, IconButton, Prop, Thinking } from "./ui";
 import { errorText } from "@/lib/errors";
 
@@ -24,10 +25,10 @@ const savedNote = (status: Status, updatedAt: string | undefined) => {
   if (status) return STATUS_TEXT[status];
   return updatedAt ? `Saved ${new Date(updatedAt).toLocaleDateString()}` : "";
 };
-/** The Distill button's words: busy, first run, or again. */
+/** The Learn button's words: busy, first run, or again. */
 const distillLabel = (busy: boolean, hasVoice: boolean) => {
-  if (busy) return "Distilling...";
-  return hasVoice ? "Distill again" : "Distill from samples";
+  if (busy) return "Learning...";
+  return hasVoice ? "Learn again" : "Learn from samples";
 };
 
 /** Brand › Tone of voice, laid out like a Notion page: the voice as properties, the writing samples as the page body. Every change saves itself. */
@@ -43,6 +44,9 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
   const [status, setStatus] = useState<Status>("");
   const [error, setError] = useState("");
   const [skipped, setSkipped] = useState<{ url: string; error: string }[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+  const saver = useAutoSave(SAVE_AFTER_MS);
   // Bumped by every edit; the save below waits for a pause in typing, then sends what is there.
   const [rev, setRev] = useState(0);
   const distilled = useRef(false);
@@ -60,7 +64,8 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
         setVoice(r.row?.voice ? cleanVoice(r.row.voice) : empty());
       } catch (e) {
         if (!live) return;
-        setRow(null);
+        // No form without the saved voice, or the first edit would save blanks over it.
+        setFailed(true);
         setError(errorText(e));
       }
     };
@@ -68,11 +73,11 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
     return () => {
       live = false;
     };
-  }, [auth, brand.id]);
+  }, [auth, brand.id, tries]);
 
   useEffect(() => {
     if (!rev || !canEdit) return;
-    const timer = setTimeout(async () => {
+    saver.queue(async () => {
       setStatus("saving");
       setError("");
       try {
@@ -83,9 +88,9 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
       } catch (e) {
         setStatus("");
         setError(errorText(e));
+        throw e;
       }
-    }, SAVE_AFTER_MS);
-    return () => clearTimeout(timer);
+    });
     // Only an edit (rev) starts a save; the values are read as they are when it runs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rev]);
@@ -124,6 +129,17 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
     }
   }
 
+  if (failed)
+    return (
+      <ErrorNote
+        error={error}
+        onRetry={() => {
+          setFailed(false);
+          setError("");
+          setTries((n) => n + 1);
+        }}
+      />
+    );
   if (row === undefined) return <Thinking text="Getting the brand voice..." />;
   const hasVoice = Boolean(voice.tone.length || voice.reader || voice.sentences || voice.use.length);
   const noSamples = !urls.length && !text.trim();
@@ -132,24 +148,13 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
 
   return (
-    <section className="flex max-w-2xl flex-col gap-4">
+    <section className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <p className="flex-1 text-ui text-muted">How {brand.name} writes. Every article is written from it.</p>
         {saved ? <span className="text-note text-muted">{saved}</span> : null}
-        {canEdit ? (
-          <Button
-            variant={hasVoice ? "ghost" : "primary"}
-            size="sm"
-            disabled={distilling || Boolean(setup) || noSamples}
-            title={noSamples ? "Add a link or paste some writing first" : undefined}
-            onClick={distill}
-          >
-            {distillLabel(distilling, hasVoice)}
-          </Button>
-        ) : null}
       </div>
       {setup ? <div className="aw-callout">{setup}</div> : null}
-      {error ? <ErrorNote error={error} /> : null}
+      {error ? <ErrorNote error={error} onRetry={saver.unsaved() ? () => void saver.flush().catch(() => {}) : undefined} /> : null}
       {distilling ? <Thinking text="Reading your pages..." /> : null}
 
       <div className="aw-props-list">
@@ -173,13 +178,26 @@ export function BrandVoiceSettings({ auth, brand, canEdit }: { auth: RunAuth; br
         </Prop>
       </div>
 
-      <div className="flex items-baseline justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 aw-h4">
           <NavIcon name="doc" />
           Writing samples
         </h3>
-        <span className="aw-num text-note text-muted">
-          {urls.length} / {MAX_URLS} links
+        <span className="flex items-center gap-3">
+          <span className="aw-num text-note text-muted">
+            {urls.length} / {MAX_URLS} links
+          </span>
+          {canEdit ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={distilling || Boolean(setup) || noSamples}
+              title={noSamples ? "Add a link or paste some writing first" : undefined}
+              onClick={distill}
+            >
+              {distillLabel(distilling, hasVoice)}
+            </Button>
+          ) : null}
         </span>
       </div>
       <div className="flex flex-col">

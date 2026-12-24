@@ -8,11 +8,12 @@ import { FILE_TYPES, goTo, I, Icon, readFile } from "./Cards";
 import { useZippie, type KnowledgeRow } from "./ZippieContext";
 import { BusyButton, Button, ErrorNote, Seg, SidePanel } from "../ui";
 import { errorText } from "@/lib/errors";
+import { useAutoSave } from "../useAutoSave";
 
 export const TREE_W = 288;
 
 // Knowledge, laid out like Omniscient's: the pages on the left (the team's Workspace pages, then your Personal ones),
-// the open page on the right with Preview and Edit. Zippie reads every page; the writer reads the team pages that are on in Writer › Knowledge. Files and links become
+// the open page on the right with Preview and Edit. Zippie reads every page; the writer reads the team pages that are on in Settings → Writing → Knowledge. Files and links become
 // pages too; their text can be edited like any other.
 
 const ago = (iso: string) => {
@@ -185,6 +186,7 @@ export function KnowledgePage() {
 
   return (
     <div className="zp-split">
+      <h1 className="sr-only">Knowledge</h1>
       <aside className="zp-tree" style={{ width: TREE_W }} aria-label="Knowledge pages">
         <div className="flex gap-1 px-1 pt-3">
           <Button variant="secondary" size="sm" className="flex-1" onClick={() => fileInput.current?.click()} disabled={!z.canEdit || Boolean(busy)}>
@@ -197,7 +199,7 @@ export function KnowledgePage() {
         </div>
         {group("workspace", "Workspace")}
         {group("personal", "Personal")}
-        <p className="px-2 pt-4 text-note text-faint">Zippie reads every page, and the writer reads the team pages that are on in Writer › Knowledge. {total >= 1000 ? `${Math.round(total / 1000).toLocaleString("en-US")}K characters.` : null}</p>
+        <p className="px-2 pt-4 text-note text-faint">Zippie reads every page, and the writer reads the team pages that are on in Settings → Writing → Knowledge. {total >= 1000 ? `${Math.round(total / 1000).toLocaleString("en-US")}K characters.` : null}</p>
       </aside>
       <section className="zp-pane">
         {busy ? <p className="mx-6 mt-4 text-ui text-muted">{busy}...</p> : null}
@@ -233,7 +235,7 @@ export function KnowledgeDoc({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted:
   const [mode, setMode] = useState<"read" | "edit">("read");
   const [state, setState] = useState("");
   const [error, setError] = useState("");
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saver = useAutoSave(900);
   const editable = z.canEdit && (doc.scope === "workspace" || doc.owner_id === z.lib.me);
 
   useEffect(() => {
@@ -246,12 +248,10 @@ export function KnowledgeDoc({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted:
     // Once per page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.id]);
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
 
   const save = (next: { name: string; content: string }) => {
     setState("Not saved");
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
+    saver.queue(async () => {
       setState("Saving");
       try {
         await z.api("/api/ask/library", { action: "knowledge_save", id: doc.id, name: next.name, content: next.content });
@@ -261,8 +261,9 @@ export function KnowledgeDoc({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted:
       } catch (e) {
         setError(errorText(e));
         setState("Not saved");
+        throw e;
       }
-    }, 900);
+    });
   };
 
   return (
@@ -292,6 +293,7 @@ export function KnowledgeDoc({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted:
                 if (!(await askConfirm({ title: `Delete ${doc.name || "this page"}?`, text: "Zippie and the writer stop reading it.", action: "Delete", danger: true, about: { icon: "book", kind: "Knowledge", name: doc.name || undefined } }))) return;
                 try {
                   await z.api("/api/ask/library", { action: "knowledge_delete", id: doc.id });
+                  saver.drop();
                   onDeleted();
                 } catch (e) {
                   setError(errorText(e));
@@ -316,7 +318,7 @@ export function KnowledgeDoc({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted:
       />
       {error ? <ErrorNote error={error} className="mt-2" /> : null}
       <div className="zp-filebox">
-        {body === null ? (
+        {body === null && error ? null : body === null ? (
           <p className="px-5 py-4 text-ui text-muted">Opening...</p>
         ) : editable && mode === "edit" ? (
           <textarea

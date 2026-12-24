@@ -15,9 +15,10 @@ import { Gauge } from "./Donut";
 import { ENGINE_LOGOS, EngineName } from "./Engines";
 import { Markdown } from "./Markdown";
 import { NavIcon } from "./NavIcon";
+import { BrandButton } from "./BrandButton";
 import { cleanAnswer } from "@/lib/answerText";
 import { TrendChart } from "./TrendChart";
-import { BrandName, Button, Chevron, pct, Delta, favicon, IconButton, OTHER_COLORS, Seg, SkeletonRows, Tip, TIPS, YOU_COLOR } from "./ui";
+import { BrandName, Button, Chevron, pct, Delta, favicon, IconButton, OTHER_COLORS, Seg, SkeletonRows, Tip, TIPS, usePanelFocus, YOU_COLOR } from "./ui";
 
 type Props = {
   /** The period, topic and model pickers, under the title. */
@@ -43,6 +44,9 @@ export function PromptsPage(p: Props) {
   const shown = view.engines;
   const total = flatPrompts(all).length;
 
+  // Why the topic being typed can't be added, said before they press the button.
+  const topicProblem = all.some((t) => t.name.toLowerCase() === newTopic?.trim().toLowerCase()) ? "You already have that topic." : newTopic && total >= MAX_PROMPTS ? `You're tracking ${MAX_PROMPTS} prompts, the most there is. Remove one to add a topic.` : "";
+
   const save = (next: Topic[]) => p.onChange({ ...brand, topics: next, prompts: flatPrompts(next) });
   const edit: Editing | null = readOnly
     ? null
@@ -61,7 +65,7 @@ export function PromptsPage(p: Props) {
         <h1 className="aw-h2">Prompts</h1>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           {!readOnly ? (
-            <Button variant="primary" size="sm" onClick={() => setNewTopic("")} disabled={all.length >= MAX_TOPICS}>
+            <Button variant="primary" onClick={() => setNewTopic("")} disabled={all.length >= MAX_TOPICS}>
               <NavIcon name="plus" />
               Add topic
             </Button>
@@ -75,18 +79,23 @@ export function PromptsPage(p: Props) {
           onSubmit={(e) => {
             e.preventDefault();
             const v = newTopic.trim();
-            if (!v || all.some((t) => t.name === v) || total >= MAX_PROMPTS) return;
+            if (!v || topicProblem) return;
             save([...all, { name: v, prompts: [v] }]);
             setNewTopic(null);
           }}
         >
           <input autoFocus value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Topic name, like: review management software" aria-label="Topic name" className="aw-input min-w-64 flex-1 py-2 text-lead" />
-          <Button type="submit" variant="primary" size="sm" disabled={!newTopic.trim()}>
+          <Button type="submit" variant="primary" size="sm" disabled={!newTopic.trim() || Boolean(topicProblem)}>
             Add topic
           </Button>
           <button type="button" className="aw-text-link text-ui" onClick={() => setNewTopic(null)}>
             Cancel
           </button>
+          {topicProblem ? (
+            <p role="status" className="w-full text-note text-neg">
+              {topicProblem}
+            </p>
+          ) : null}
         </form>
       ) : null}
       <Scores view={view} loading={Boolean(p.checking?.some((c) => c.done < c.total))} />
@@ -117,7 +126,7 @@ type Editing = {
 /** A pen and a bin that show when the row is hovered. They lie over the end of the row, so the words keep its full width. */
 function RowTools({ label, className, onEdit, onRemove }: { label: string; className: string; onEdit: () => void; onRemove: () => void }) {
   return (
-    <span className={`${className} absolute top-1/2 inline-flex -translate-y-1/2 rounded-aw gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 print:hidden`}>
+    <span className={`${className} aw-row-tools print:hidden`}>
       <IconButton
         size="xs"
         label={`Edit ${label}`}
@@ -449,10 +458,10 @@ function Results({
                                   onCancel={() => setEditing(null)}
                                 />
                               ) : (
-                                <span className={`text-lead leading-snug ${paused?.has(r.prompt) ? "text-muted" : "text-ink"}`}>
+                                <button type="button" className={`text-left text-lead leading-snug ${paused?.has(r.prompt) ? "text-muted" : "text-ink"}`}>
                                   {r.prompt}
                                   {paused?.has(r.prompt) ? <span className="aw-chip ml-2 align-middle">Paused</span> : null}
-                                </span>
+                                </button>
                               )}
                               {edit && editing !== key ? <RowTools className="right-0 bg-paper" label="prompt" onEdit={() => setEditing(key)} onRemove={() => edit.removePrompt(t.name, r.prompt)} /> : null}
                             </span>
@@ -563,6 +572,7 @@ function Detail({
     };
   }, [onClose, onStep]);
 
+  const box = usePanelFocus();
   const cur = d.engines.find((e) => e.engine === tab) ?? d.engines[0];
   const st = stability(current, prompt, cur.engine, brand.name, filter);
   const last = d.engines.map((e) => e.at).filter(Boolean).sort().pop() ?? null;
@@ -573,11 +583,13 @@ function Detail({
   return (
     <div className="fixed inset-0 z-50 flex justify-end print:hidden" onClick={onClose}>
     <div
+      ref={box}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={prompt}
       onClick={(e) => e.stopPropagation()}
-      className="aw-side-panel"
+      className="aw-side-panel outline-none"
     >
       <div className="aw-side-panel__bar">
         <span className="flex min-w-0 items-center gap-1.5 text-muted">
@@ -706,7 +718,9 @@ function Detail({
                     <tr key={b.name} className={b.isYou ? "is-you" : "cursor-pointer"} onClick={() => !b.isYou && onCompetitor(b.name)}>
                       {scope === "latest" ? <td className="aw-num text-muted">{b.latest}</td> : null}
                       <td className="max-w-48">
-                        <BrandName name={b.name} domain={b.isYou ? brand.domain : b.domain} logo={b.isYou ? brand.logo : undefined} isYou={b.isYou} size={16} />
+                        <BrandButton open={!b.isYou}>
+                          <BrandName name={b.name} domain={b.isYou ? brand.domain : b.domain} logo={b.isYou ? brand.logo : undefined} isYou={b.isYou} size={16} />
+                        </BrandButton>
                       </td>
                       <td className="aw-num whitespace-nowrap">
                         {pct(b.rate)} · {b.seen}/{st.runs.length}

@@ -32,7 +32,7 @@ Title, search and one primary button, **Add piece**. Under it: Calendar (the fir
 
 ## 3. The piece page
 
-Opens at `/content-plan?item=<id>`, so the address can be shared and Back works. It reads like a page in Notion, with nothing in a box. From the top: a bar with the way back, the article's or outline's tools, the three-dot menu and the primary button; an icon and the title; the properties, a line each (status, owner, due date, searches with difficulty, page to update, cluster); **More properties**; comments; a thin line with the word count; then what the status needs:
+Opens at `/content-plan?item=<id>`, so the address can be shared and Back works. It reads like a page in Notion, with nothing in a box. From the top: a bar with the way back, the article's or outline's tools, the primary button and the three-dot menu, always last; an icon and the title; the properties, a line each (status, owner, due date, searches with difficulty, page to update, cluster); **More properties**; comments; a thin line with the word count; then what the status needs:
 
 - **Planned:** the notes for the writer as the page's own text, then what Zippie can start with.
 - **Writing:** "Zippie is writing part 4 of 6" and the outline filling in. A teammate's piece shows the editor.

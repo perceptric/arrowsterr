@@ -46,6 +46,9 @@ function Drawing({ name, play = false, label, className = "" }: FigureProps & { 
       .then((all) => {
         if (!live || !box.current) return;
         drawn.current = all[name](box.current, { play: playing.current, label });
+        // Some drawings take the keyboard. One that only decorates is hidden from screen readers, so Tab skips it too.
+        if (!label) box.current.querySelectorAll("[tabindex]").forEach((e) => e.removeAttribute("tabindex"));
+        if (!label) box.current.removeAttribute("tabindex");
       })
       // No picture is better than a broken page.
       .catch(() => {});

@@ -308,7 +308,6 @@ export function Composer({
             <Chip on={Boolean(menu)} onClick={() => setMenu(menu ? null : { q: "", i: 0 })} title="Skills (/)">
               <Icon d={I.box} size={14} />
               <span className="zp-cbox__word">Skills</span>
-              {!dock && ready.length ? <span className="font-normal text-faint tabular-nums">{ready.length}</span> : null}
             </Chip>
           </span>
           {z ? (

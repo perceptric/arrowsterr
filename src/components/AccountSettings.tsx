@@ -9,8 +9,8 @@ import { avatarFromFile } from "./WorkspaceAvatar";
 import { getProfile, saveProfile, type UserProfile } from "@/lib/db";
 import { recordUndo } from "@/lib/undo";
 import { passwordProblem } from "@/lib/passwordCheck";
-import { BusyButton, Button, ErrorNote } from "./ui";
-import { errorText } from "@/lib/errors";
+import { BusyButton, Button, ErrorNote, Switch } from "./ui";
+import { NOT_READY, errorText } from "@/lib/errors";
 import { PLAYBOOK_ON } from "@/lib/playbookPlan";
 
 
@@ -57,7 +57,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
   const [saved, setSaved] = useState("");
 
   useEffect(() => {
-    getProfile(sb, user.id).then(setProfile);
+    getProfile(sb, user.id).then(setProfile, (e) => setError(errorText(e)));
   }, [sb, user.id]);
 
   const fullName = [first.trim(), last.trim()].filter(Boolean).join(" ");
@@ -88,7 +88,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
   }
 
   return (
-    <div className="flex max-w-xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <Status error={error} saved={saved} />
 
       <section className="flex flex-col gap-3">
@@ -96,7 +96,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
         <div className="flex items-center gap-4">
           <PersonAvatar src={profile?.avatar} name={fullName || email} size={56} />
           {profile === null ? (
-            <span className="text-ui text-muted">Photos turn on once supabase/034_settings.sql has been run.</span>
+            <span className="text-ui text-muted">{NOT_READY}</span>
           ) : (
             <>
               <label className="aw-btn aw-btn--secondary aw-btn--sm cursor-pointer">
@@ -104,7 +104,7 @@ export function ProfileSettings({ sb, user }: { sb: SupabaseClient; user: User }
                 <input
                   type="file"
                   accept="image/*"
-                  className="hidden"
+                  className="sr-only"
                   disabled={busy || profile === undefined}
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
@@ -233,9 +233,9 @@ function PasskeySection({ sb }: { sb: SupabaseClient }) {
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h3 className="aw-h4">
+        <h2 className="aw-h4">
           Passkeys <span className={`aw-tag ml-2 ${keys?.length ? "" : "text-muted"}`}>{keys === null ? "…" : keys.length ? `${keys.length} saved` : "None"}</span>
-        </h3>
+        </h2>
         <p className="aw-small mt-1">Sign in with Face ID, Touch ID, Windows Hello or a security key. No password to type, and nothing a fake site can steal.</p>
       </div>
       {error ? <ErrorNote error={error} /> : null}
@@ -286,7 +286,7 @@ function DeviceList({ sb, userId }: { sb: SupabaseClient; userId: string }) {
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h3 className="aw-h4">Recent sign-ins</h3>
+        <h2 className="aw-h4">Recent sign-ins</h2>
         <p className="aw-small mt-1">Devices that signed in to your account. Don&apos;t know one? Change your password, then sign out other devices below.</p>
       </div>
       <ul className="flex flex-col divide-y divide-rule-faint rounded-aw border border-rule-faint">
@@ -369,7 +369,7 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
   const on = Boolean(factors?.length);
 
   return (
-    <div className="flex max-w-xl flex-col gap-10">
+    <div className="flex flex-col gap-10">
       <Status error={error} saved={saved} />
 
       <form
@@ -388,7 +388,7 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
         }}
       >
         <div>
-          <h3 className="aw-h4">Password</h3>
+          <h2 className="aw-h4">Password</h2>
           <p className="aw-small mt-1">{google ? "You sign in with Google. Set a password to also sign in with your email." : "At least 8 characters."}</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -414,9 +414,9 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
 
       <section className="flex flex-col gap-4">
         <div>
-          <h3 className="aw-h4">
+          <h2 className="aw-h4">
             2-step sign-in <span className={`aw-tag ml-2 ${on ? "" : "text-muted"}`}>{factors === null ? "…" : on ? "On" : "Off"}</span>
-          </h3>
+          </h2>
           <p className="aw-small mt-1">After your password or Google, enter a 6-digit code from an app like Google Authenticator, 1Password or Authy.</p>
         </div>
         {setup ? (
@@ -506,7 +506,7 @@ export function SecuritySettings({ sb, user }: { sb: SupabaseClient; user: User 
 
       <section className="flex flex-col gap-4">
         <div>
-          <h3 className="aw-h4">Other devices</h3>
+          <h2 className="aw-h4">Other devices</h2>
           <p className="aw-small mt-1">Sign out on every other computer and phone. You stay signed in here.</p>
         </div>
         <div>
@@ -536,7 +536,7 @@ const LATER: (keyof Prefs)[] = ["tips", "milestones", "monthly", "updates", "pla
 const NOTIFY: { id: keyof Prefs; label: string; hint: string }[] = [
   { id: "weekly", label: "Weekly summary", hint: "Monday morning: each brand's AI visibility for the week, against the week before, and the brands AI named most." },
   { id: "alerts", label: "Visibility alerts", hint: "When a brand's AI visibility moves by your alert size, or a competitor overtakes it. Checked after each daily run." },
-  { id: "jobs", label: "Content Plan and drafts", hint: "When a Content Plan or a draft you started is ready, or didn't finish." },
+  { id: "jobs", label: "Content plan and drafts", hint: "When a Content plan or a draft you started is ready, or didn't finish." },
   { id: "tips", label: "Tips and features", hint: "If you made this workspace: getting started, then one feature a week for your first couple of months, picked from what you haven't tried yet." },
   { id: "milestones", label: "Milestones", hint: "Good news worth a moment: an AI names you for the first time, you pass a competitor, or you have your best week yet." },
   { id: "monthly", label: "Monthly recap", hint: "The first weekday of each month: your month in AI answers, and what Arrowsterr did for you." },
@@ -574,7 +574,7 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
 
   if (prefs === null) return <p className="aw-callout max-w-xl text-read">Email choices turn on once supabase/035_notifications.sql has been run in Supabase → SQL Editor. Until then, every email is on.</p>;
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <p className="text-read text-muted">
         Emails from <strong className="text-ink">{wsName}</strong>, sent to you only. Each person in the workspace picks their own.
       </p>
@@ -592,17 +592,14 @@ export function NotificationSettings({ sb, wsId, wsName, userId, alertsOnPlan }:
                   <div className="aw-small">{n.hint}</div>
                 </td>
                 <td className="w-24 text-right">
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-lead text-ink">
-                    <input type="checkbox" checked={prefs?.[n.id] ?? true} disabled={!prefs} onChange={(e) => prefs && set({ ...prefs, [n.id]: e.target.checked }, prefs)} />
-                    {(prefs?.[n.id] ?? true) ? "On" : "Off"}
-                  </label>
+                  <Switch label={n.label} on={prefs?.[n.id] ?? true} disabled={!prefs} onChange={(on) => prefs && set({ ...prefs, [n.id]: on }, prefs)} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="aw-small">Alerts go out when visibility moves 5 points or more, unless an admin picked another size under Integrations → Slack alerts. Every email has an unsubscribe link.</p>
+      <p className="aw-small">Alerts go out when visibility moves 5 points or more, unless an admin picked another size in Settings → Integrations. Every email has an unsubscribe link.</p>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { TASK_COST } from "@/lib/plans";
 import { requireRole } from "@/lib/serverAuth";
 import { errorResponse } from "@/lib/errorsServer";
 
-// SERP analysis for one Content Plan piece: Google's top 10 in the brand's market, every page read.
+// SERP analysis for one Content plan piece: Google's top 10 in the brand's market, every page read.
 // Saved on the piece. A brief written later reads it; a brief written before gets it copied in.
 //   { itemId }
 async function handle(request: Request) {
@@ -19,7 +19,7 @@ async function handle(request: Request) {
 
   const { data: item, error } = await auth.sb.from("calendar_items").select("id").eq("id", body.itemId).eq("workspace_id", body.workspaceId).maybeSingle();
   if (error) return errorResponse(error, "api/research/serp");
-  if (!item) return Response.json({ error: "Content Plan item not found." }, { status: 404 });
+  if (!item) return Response.json({ error: "Content plan item not found." }, { status: 404 });
 
   const took = await take(body.workspaceId, "tasks", TASK_COST.serp, { refundIfFree: false });
   if (!took.ok) return took.response;

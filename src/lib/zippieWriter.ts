@@ -41,7 +41,7 @@ async function findItem(ctx: ToolCtx, args: Record<string, unknown>): Promise<It
   const rows = (data ?? []) as Item[];
   const exact = rows.filter((r) => r.keyword.toLowerCase() === keyword);
   const pick = id ? rows : exact.length ? exact : rows;
-  if (!pick.length) throw new ToolError(`"${keyword || id}" isn't on the Editorial Calendar. Add it with add_to_content_plan first, then write it.`);
+  if (!pick.length) throw new ToolError(`"${keyword || id}" isn't in the Content plan. Add it with add_to_content_plan first, then write it.`);
   if (pick.length > 1) throw new ToolError(`More than one piece matches: ${pick.map((r) => `"${r.keyword}" (${r.id})`).join(", ")}. Ask which one, then pass its item_id.`);
   // Every writer tool finds its piece here, so this is where the chat records that it worked on it (writingChats.ts).
   await linkPiece(ctx.db, ctx.ws, ctx.threadId, pick[0].id, ctx.userId);
