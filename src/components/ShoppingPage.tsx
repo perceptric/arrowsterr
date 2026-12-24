@@ -11,7 +11,7 @@ import { post } from "./research/shared";
 import { NavIcon } from "./NavIcon";
 import { Wizard } from "./Wizard";
 import { appMark, ListPicture } from "./WizardPictures";
-import { Button, buttonClass, ErrorNote, favicon, Seg, Thinking } from "./ui";
+import { Button, buttonClass, ErrorNote, favicon, Thinking } from "./ui";
 import { ShoppingReport } from "./ShoppingReport";
 import { FeedHealth } from "./FeedHealth";
 import { errorText } from "@/lib/errors";
@@ -90,7 +90,7 @@ export function ShoppingSwitch({ auth, brand, canEdit }: { auth: RunAuth; brand:
         </div>
         <p className="aw-small">Product cards in ChatGPT and Google AI Mode.</p>
         <div className={busy || !canEdit ? "pointer-events-none opacity-60" : ""}>
-          <Seg label="AI Shopping" value={state.mode} onChange={pick} options={[{ id: "auto", label: "Auto" }, { id: "on", label: "On" }, { id: "off", label: "Off" }]} />
+          <Dropdown label="AI Shopping" className="aw-dropdown--bar" value={state.mode} onChange={pick} options={[{ id: "auto", label: "Auto" }, { id: "on", label: "On" }, { id: "off", label: "Off" }]} />
         </div>
         {state.mode === "auto" ? <span className="aw-small">{state.auto.on && state.auto.reason ? REASON[state.auto.reason] : state.auto.checkedAt ? "No products found" : "Checking"}</span> : null}
       </div>

@@ -82,9 +82,9 @@ export function PieceResults({ piece, view, canEdit }: { piece: PlanPiece; view:
   if (!live) return null;
   if (!link || !page) {
     const why = link ? "The live link isn't a full address, so its results can't be found." : "Results need the page's live link, and this piece has none yet.";
-    const fix = link ? " Fix it in Details." : " Add it in Details.";
+    const fix = link ? " Fix it under More properties." : " Add it under More properties.";
     return (
-      <section className="aw-frame aw-piece-tile" aria-label="Results">
+      <section className="aw-piece-tile" aria-label="Results">
         <p className="m-auto text-muted">
           {why}
           {canEdit ? fix : null}
@@ -110,7 +110,7 @@ export function PieceResults({ piece, view, canEdit }: { piece: PlanPiece; view:
 }
 
 function ClicksTile({ clicks, publishedAt, canEdit, onRetry }: { clicks: Clicks | null; publishedAt: string | null; canEdit: boolean; onRetry: () => void }) {
-  const tile = (body: ReactNode) => <div className="aw-frame aw-piece-tile aw-piece-tile--clicks">{body}</div>;
+  const tile = (body: ReactNode) => <div className="aw-piece-tile aw-piece-tile--clicks">{body}</div>;
   if (!clicks)
     return tile(
       <p className="m-auto flex items-center gap-2 text-muted" role="status">
@@ -229,7 +229,7 @@ function Citations({ view, address }: { view: View; address: string }) {
   const cited = citedBy(chats, address);
   const squares = cited.every((c) => c.answers <= PIPS);
   return (
-    <div className="aw-frame aw-piece-tile aw-piece-tile--ai">
+    <div className="aw-piece-tile aw-piece-tile--ai">
       <div>
         <h2 className="text-ui text-muted">AI answers that cite it</h2>
         {chats.length ? <p className="aw-micro">Last {plural(view.days, "day")}</p> : null}

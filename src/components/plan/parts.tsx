@@ -128,7 +128,7 @@ export function Due({ date, today, late }: { date: string | null; today: string;
 export function NextStep({ piece: p, onAct, className = "" }: { piece: PlanPiece; onAct: () => void; className?: string }) {
   if (!p.next) return null;
   return (
-    <Button size="sm" className={`${className} ${p.needs === null ? "" : "text-neg"}`} title={p.needs ?? undefined} aria-label={`${p.next.label}: ${p.keyword}`} onClick={onAct}>
+    <Button variant="ghost" size="sm" className={`${className} ${p.needs === null ? "" : "text-neg"}`} title={p.needs ?? undefined} aria-label={`${p.next.label}: ${p.keyword}`} onClick={onAct}>
       {p.next.label}
     </Button>
   );

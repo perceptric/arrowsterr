@@ -24,6 +24,8 @@
   --signal-rgb: 9 67 176; --on-signal: #FFFFFF; --night: #0B1B3F; --spark: #F5A70A;
   /* Paper: the page, the rail, a gray fill, a pressed fill */
   --panel: #FFFFFF; --canvas: #FBFBFB; --soft: #F5F5F5; --pressed: #EDEDED; --inverted: #0F0F0F;
+  /* A field, and the same field while it's pointed at or typed in. See-through, so it also shows on gray. */
+  --field: rgb(0 0 0 / 0.045); --field-on: rgb(0 0 0 / 0.08);
   /* Lines: around a box, between rows, around a field */
   --line: #E8E8E8; --line-light: #F1F1F1; --line-strong: #D4D4D4;
   /* Status: only ever good, careful and bad */
@@ -142,17 +144,17 @@
   /* Fields */
   input:not([type]), input[type="date"], input[type="email"], input[type="number"], input[type="password"], input[type="search"],
   input[type="tel"], input[type="text"], input[type="time"], input[type="url"], textarea, select {
-    min-height: 34px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--panel); font-size: 13px; line-height: 20px; color: var(--ink);
-    transition: border-color var(--t-fast) var(--ease-ui), box-shadow var(--t-fast) var(--ease-ui);
+    min-height: 34px; padding: 7px 12px; border: 0; border-radius: var(--r-md); background-color: var(--field); font-size: 13px; line-height: 20px; color: var(--ink);
+    transition: background-color var(--t-fast) var(--ease-ui);
   }
   select {
     padding-right: 32px; appearance: none; background-repeat: no-repeat; background-position: right 11px center; background-size: 12px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B6B6B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
   textarea { resize: vertical; }
-  :is(input, textarea, select):hover:not(:disabled) { border-color: #BDBDBD; }
-  :is(input, textarea, select):focus { outline: none; border-color: var(--signal); box-shadow: 0 0 0 3px rgb(var(--signal-rgb) / 0.14); }
-  :is(input, textarea, select):disabled { background: var(--soft); color: var(--faint); cursor: not-allowed; }
+  :is(input, textarea, select):hover:not(:disabled) { background-color: var(--field-on); }
+  :is(input, textarea, select):focus { outline: none; background-color: var(--field-on); }
+  :is(input, textarea, select):disabled { background-color: var(--field); color: var(--faint); cursor: not-allowed; }
   input[type="checkbox"] {
     appearance: none; display: inline-grid; flex: none; place-content: center; width: 16px; height: 16px; margin: 0; border: 1.5px solid #A3A3A3; border-radius: var(--r-xs); background: var(--panel);
     vertical-align: middle; cursor: pointer; transition: background-color var(--t-fast), border-color var(--t-fast);
@@ -356,11 +358,11 @@
 .aw-dropdown:hover:not(:disabled), .aw-dropdown[aria-expanded="true"], .aw-ctl:hover:not(:disabled), .aw-ctl[aria-expanded="true"] { background: var(--soft); }
 .aw-dropdown:disabled { opacity: 0.5; cursor: not-allowed; }
 .aw-dropdown--sm { min-height: 28px; }
-.aw-dropdown--field { min-height: 34px; padding: 0 12px; border: 1px solid var(--line-strong); background: var(--panel); }
-.aw-dropdown--field:hover:not(:disabled) { border-color: #BDBDBD; background: var(--panel); }
-.aw-dropdown--field[aria-expanded="true"] { border-color: var(--signal); background: var(--panel); box-shadow: 0 0 0 3px rgb(var(--signal-rgb) / 0.14); }
-/* Over results: a pill, so it reads as a choice about what you see. */
-.aw-dropdown--bar { min-height: 30px; padding: 0 12px; border-radius: var(--r-pill); box-shadow: var(--sh-plain); background: var(--panel); }
+.aw-dropdown--field { min-height: 34px; padding: 0 12px; background: var(--field); }
+.aw-dropdown--field:hover:not(:disabled), .aw-dropdown--field[aria-expanded="true"] { background: var(--field-on); }
+/* Over results: always filled, so it reads as a choice about what you see. */
+.aw-dropdown--bar { min-height: 32px; padding: 0 10px; background: var(--field); font-weight: var(--w-mid); }
+.aw-dropdown--bar:hover:not(:disabled), .aw-dropdown--bar[aria-expanded="true"] { background: var(--field-on); }
 .aw-dropdown__chev { flex: none; color: var(--faint); }
 .aw-chev, .aw-arrow { display: inline-block; flex: none; vertical-align: -2px; }
 
@@ -387,7 +389,7 @@
 .aw-prop__text--body { min-height: 160px; font-size: 14px; line-height: 22px; color: var(--body); }
 .aw-props { display: flex; flex-direction: column; padding: 6px 8px 10px; }
 .aw-props__row { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; }
-.aw-props__label { display: flex; flex: 0 0 120px; align-items: center; gap: 8px; color: var(--muted); }
+.aw-props__label { display: flex; flex: 0 0 173px; align-items: center; gap: 8px; color: var(--muted); }
 
 /* ── Picking one of a few ── */
 .aw-seg { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-height: 34px; padding: 3px; overflow-x: auto; border-radius: var(--r-pill); background: var(--soft); scrollbar-width: none; }
@@ -429,20 +431,22 @@
 .aw-tag--neg { background: var(--neg-soft); color: var(--neg); }
 .aw-tag--muted { background: var(--soft); color: var(--muted); }
 
-.aw-chip, .aw-try, .zp-sugg button {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--panel); font-size: 12px; line-height: 16px; font-weight: var(--w-mid); color: var(--body); white-space: nowrap;
+.aw-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 10px; border-radius: var(--r-md); background: var(--soft); font-size: 12px; line-height: 16px; font-weight: var(--w-mid); color: var(--body); white-space: nowrap;
 }
-button.aw-chip, .aw-try, .zp-sugg button { transition: border-color var(--t) var(--ease-ui), color var(--t) var(--ease-ui); }
-button.aw-chip:hover, .aw-try:hover:not(:disabled), .zp-sugg button:hover { border-color: #BDBDBD; color: var(--ink); }
+button.aw-chip { transition: background-color var(--t-fast) var(--ease-ui); }
+button.aw-chip:hover { background: var(--pressed); color: var(--ink); }
 .aw-chip i { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: currentColor; }
 .aw-chip--btn { min-height: 30px; padding: 0 12px; font-size: 13px; }
-.aw-chip:is(.aw-chip--brand, .is-on, [aria-pressed="true"]), .aw-chip:is(.aw-chip--brand, .is-on, [aria-pressed="true"]):hover { border-color: var(--signal-pale); background: var(--signal-soft); color: var(--signal-strong); }
+.aw-chip:is(.aw-chip--brand, .is-on, [aria-pressed="true"]), .aw-chip:is(.aw-chip--brand, .is-on, [aria-pressed="true"]):hover { background: var(--signal-soft); color: var(--signal-strong); }
 .aw-chip--quiet { border-color: transparent; color: var(--muted); }
 .aw-chip--filter { min-height: 30px; padding: 0 5px 0 12px; font-size: 13px; font-weight: var(--w-text); white-space: normal; }
 .aw-chip:has(.aw-chip__x) { gap: 3px; padding-right: 5px; }
 .aw-chip__x { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--r-pill); color: var(--faint); }
 .aw-chip__x:hover { background: var(--pressed); color: var(--ink); }
-.aw-try { min-height: 28px; padding: 0 12px; font-size: 13px; font-weight: var(--w-text); }
+/* An example search: words to press, not a pill. */
+.aw-try { min-height: 28px; padding: 0 6px; border-radius: var(--r-sm); color: var(--signal); transition: background-color var(--t-fast) var(--ease-ui); }
+.aw-try:hover:not(:disabled) { background: var(--soft); }
 
 .aw-rank { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 26px; height: 22px; padding: 0 6px; border-radius: var(--r-sm); background: var(--soft); font-size: 12px; font-weight: var(--w-mid); color: var(--body); }
 .aw-ico { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--body); }
@@ -898,7 +902,7 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 
 /* ── Zippie: the chat box ── */
 .zp-cbox { border: 1px solid var(--line-strong); border-radius: 16px; background: var(--panel); transition: border-color var(--t) var(--ease-ui), box-shadow var(--t) var(--ease-ui); }
-.zp-cbox:focus-within { border-color: var(--signal); box-shadow: 0 0 0 3px rgb(var(--signal-rgb) / 0.12); }
+.zp-cbox:focus-within { box-shadow: var(--sh-lift); }
 .zp-cbox__chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; }
 .zp-cbox__input { display: block; width: 100%; min-height: 44px; max-height: 200px; padding: 12px 16px 4px; resize: none; font-size: 14px; line-height: 22px; color: var(--ink); }
 .zp-cbox__bar { display: flex; align-items: center; gap: 4px; padding: 4px 8px 8px; }
@@ -951,9 +955,11 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .zp-start:hover { border-color: #BDBDBD; }
 .zp-start .aw-fig-panel { height: 116px; border-radius: 10px; }
 .zp-start .aw-fig { width: 150px; }
-.zp-sugg { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 720px; }
-.zp-sugg--left { justify-content: flex-start; }
-.zp-sugg button { min-height: 32px; padding: 5px 14px; font-size: 13px; line-height: 20px; font-weight: var(--w-text); text-align: left; white-space: normal; }
+/* What to ask next: a line each. */
+.zp-sugg { display: flex; flex-direction: column; align-items: flex-start; width: 100%; max-width: 720px; }
+.zp-sugg button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 8px; border-radius: var(--r-md); font-size: 13px; line-height: 20px; color: var(--body); text-align: left; transition: background-color var(--t-fast) var(--ease-ui); }
+.zp-sugg button:hover { background: var(--soft); color: var(--ink); }
+.zp-sugg svg { flex: none; width: 16px; height: 16px; color: var(--faint); }
 
 /* --zp-dock is the room the floating chat box keeps, so the end of every page scrolls clear of it. */
 .aw-stack:has(> .zp-dock-wrap) { --zp-dock: calc(46px + max(14px, env(safe-area-inset-bottom, 0px))); }
@@ -1212,7 +1218,7 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-plan-status { gap: 6px; }
 .aw-plan-dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: currentColor; }
 .aw-plan-search { display: flex; align-items: center; gap: 8px; width: 170px; height: 34px; padding: 0 12px; border-radius: var(--r-pill); background: var(--soft); color: var(--muted); }
-.aw-plan-search:focus-within { box-shadow: var(--sh-focus); }
+.aw-plan-search:focus-within { background: var(--field-on); }
 .aw-plan-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; border-radius: var(--r-lg); background: var(--canvas); }
 .aw-plan-col.is-over { box-shadow: inset 0 0 0 1px var(--signal); }
 .aw-plan-col__head { display: flex; align-items: center; gap: 8px; padding: 2px; }
@@ -1261,7 +1267,9 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-plan-theirs { width: 100%; max-height: 160px; overflow-y: auto; padding: 8px 12px; border-radius: var(--r-md); background: var(--soft); color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 /* The List: one table, a group of rows for each cluster. */
 .aw-plan-list { --row: 48px; --row-y: 0px; width: 100%; }
-.aw-plan-list__col { border-bottom: 0; }
+.aw-plan-list__col { border-bottom: 1px solid var(--line); }
+.aw-plan-list__head { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+.aw-plan-list__head svg, .aw-plan-list__title svg { flex: none; width: 15px; height: 15px; color: var(--faint); }
 .aw-plan-list__group { height: 54px; padding-top: 12px; border-bottom: 0; }
 .aw-plan-list__name { overflow: hidden; height: 24px; padding: 0 8px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--tone) 12%, var(--panel)); font-size: 12px; line-height: 24px; font-weight: var(--w-mid); color: color-mix(in srgb, var(--tone) 55%, var(--ink)); white-space: nowrap; text-overflow: ellipsis; }
 button.aw-plan-list__name:hover { background: color-mix(in srgb, var(--tone) 22%, var(--panel)); }
@@ -1269,7 +1277,11 @@ button.aw-plan-list__name:hover { background: color-mix(in srgb, var(--tone) 22%
 .aw-plan-list__row:last-child > * { border-bottom: 1px solid var(--line-light); }
 .aw-plan-list__piece { height: 48px; border-color: var(--line-light); white-space: normal; }
 .aw-plan-list__row:hover .aw-plan-list__piece { background: var(--canvas); }
-.aw-plan-list__title { display: -webkit-box; overflow: hidden; font-size: 13px; line-height: 18px; font-weight: var(--w-mid); color: var(--ink); text-align: left; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.aw-plan-list__title { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 18px; font-weight: var(--w-mid); color: var(--ink); text-align: left; }
+.aw-plan-list__title svg { margin-top: 1px; }
+.aw-plan-list__title > span { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.aw-plan-list__add { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; font-size: 13px; color: var(--muted); text-align: left; transition: background-color var(--t-fast) var(--ease-ui); }
+.aw-plan-list__add:hover { background: var(--canvas); color: var(--ink); }
 /* A row's tick shows once it's pointed at, or once anything is ticked. */
 .aw-plan-list__pick { display: flex; align-items: center; justify-content: center; width: 32px; height: 40px; }
 .aw-plan-list__pick--row { opacity: 0; transition: opacity var(--t-fast) var(--ease-ui); }
@@ -1351,21 +1363,28 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 /* A piece's own page. The cover fills the page's width, over the padding of aw-page-body. */
 .aw-piece { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 816px; margin: 0 auto; padding: 0 28px; }
 @media (max-width: 767px) { .aw-piece { padding: 0 16px; } }
-.aw-piece-cluster { min-height: 24px; padding: 2px 10px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--tone, var(--faint)) 12%, var(--panel)); font-size: 12px; line-height: 18px; font-weight: var(--w-mid); color: var(--ink); }
-.aw-piece-bars { display: flex; flex: 1; align-items: flex-end; gap: 10px; }
-.aw-piece-bars__one { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 5px; min-width: 0; font-size: 12px; line-height: 18px; color: var(--muted); }
-.aw-piece-bars__one i { width: 100%; max-width: 34px; border-radius: var(--r-xs) var(--r-xs) 0 0; background: var(--signal-pale); }
-.aw-piece-bars__one.is-own { font-weight: var(--w-strong); color: var(--ink); }
-.aw-piece-bars__one.is-own i { background: var(--data-1); }
-.aw-piece-gauge { width: 176px; height: 96px; fill: none; stroke: var(--signal-soft); stroke-width: 8; stroke-linecap: round; }
-.aw-piece-gauge__on { stroke: var(--data-1); }
+/* The article or outline puts its tools here: they sit before the menu, their one filled button after it. */
+.aw-piece-tools { display: contents; }
+.aw-piece-tools .aw-btn--primary { order: 1; }
+.aw-piece-head { display: flex; flex-direction: column; gap: 10px; padding-top: 22px; }
+.aw-piece-head > svg { width: 40px; height: 40px; stroke-width: 1.4; color: var(--signal); }
+/* The line between the page's properties and its text. The article counts its words on it. */
+.aw-piece-rule { min-height: 1px; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 18px; color: var(--muted); text-align: right; }
+.aw-piece-rule:not(:empty) { padding-bottom: 8px; }
+.aw-piece-notes { min-height: 120px; resize: none; field-sizing: content; font-size: 15px; line-height: 24px; }
+/* A quiet line with an icon that does something: More properties, and what Zippie can start with. */
+.aw-piece-start { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; border-radius: var(--r-md); font-size: 13px; color: var(--muted); transition: background-color var(--t-fast) var(--ease-ui); }
+.aw-piece-start:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
+.aw-piece-start:disabled { opacity: 0.5; cursor: not-allowed; }
+.aw-piece-start svg { flex: none; width: 16px; height: 16px; }
+.aw-piece-dot { flex: none; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--tone, var(--faint)); }
 .aw-piece-line { display: block; height: 9px; border-radius: var(--r-pill); background: var(--pressed); }
 .aw-piece-line.is-now { background: var(--signal-pale); animation: aw-pulse 1.4s ease-in-out infinite; }
 .aw-plan-say { display: flex; align-items: center; gap: 9px; color: var(--muted); }
 .aw-plan-say .aw-icon { flex: none; width: 18px; height: 18px; }
 .aw-plan-say__input { flex: 1; min-width: 0; max-height: 200px; padding: 4px 0; resize: none; field-sizing: content; color: var(--ink); }
 .aw-composer { display: flex; align-items: flex-end; gap: 6px; padding: 4px 4px 4px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); }
-.aw-composer:focus-within { border-color: var(--signal); box-shadow: 0 0 0 3px rgb(var(--signal-rgb) / 0.14); }
+.aw-composer:focus-within { box-shadow: var(--sh-lift); }
 .aw-composer__input { flex: 1; min-width: 0; min-height: 32px; max-height: 200px; padding: 6px 0; resize: none; field-sizing: content; }
 
 /* ── Writer: the pages, the editor, what goes in an article ── */
@@ -1630,7 +1649,7 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 @keyframes zippie-twinkle { 50% { transform: scale(0.8) rotate(20deg); opacity: 0.85; } }
 
 /* ── A piece's results and details (PieceResults.tsx, PieceDetails.tsx) ── */
-.aw-piece-tile { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px 18px; }
+.aw-piece-tile { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px 18px; border-radius: var(--r-lg); background: var(--canvas); }
 .aw-piece-tile--clicks { flex: 3 1 340px; min-height: 236px; }
 .aw-piece-tile--ai { flex: 1 1 190px; }
 .aw-piece-pip { flex: none; width: 16px; height: 16px; border-radius: 5px; background: var(--signal-mid); }
@@ -1645,49 +1664,25 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .aw-piece-chart__end { position: absolute; left: 100%; margin: -9px 0 0 10px; font-size: 12px; line-height: 18px; font-weight: var(--w-mid); color: var(--ink); }
 .aw-piece-chart__tip { position: absolute; border-radius: var(--r-md); background: var(--panel); font-size: 12px; line-height: 18px; white-space: nowrap; }
 .aw-piece-chart__scrub { position: absolute; inset: 0; border-radius: var(--r-xs); touch-action: pan-y; }
-.aw-piece-details { border-top: 1px solid var(--line); }
-.aw-piece-details__head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; font-size: 13px; font-weight: var(--w-mid); color: var(--ink); text-align: left; }
-/* A piece's fields read as words. The box shows when someone points at one, and the ring when they're in it. */
+.aw-piece-details > .aw-piece-start { margin-left: -8px; }
+/* A piece's fields read as words. A soft gray shows behind one that's pointed at or typed in. */
 .aw-piece-fields { display: flex; flex-direction: column; gap: 2px; }
 .aw-piece-fields .aw-prop { margin: 0; padding: 0; }
 .aw-piece-fields .aw-prop:hover { background: transparent; }
 .aw-piece-fields .aw-prop__name svg { flex: none; width: 16px; height: 16px; color: var(--faint); }
 .aw-piece-value { min-width: 0; padding: 7px 9px; overflow-wrap: anywhere; }
-.aw-piece-field { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; min-height: 34px; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--r-md); text-align: left; transition: background-color var(--t-fast) var(--ease-ui); }
-.aw-piece-field:hover { background: var(--soft); }
-.aw-piece-field:focus-within { border-color: var(--signal); background: var(--panel); box-shadow: 0 0 0 3px rgb(var(--signal-rgb) / 0.12); }
+.aw-piece-field { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; min-height: 34px; padding: 6px 9px; border-radius: var(--r-md); text-align: left; transition: background-color var(--t-fast) var(--ease-ui); }
+.aw-piece-field:is(:hover, :focus-within) { background: var(--soft); }
 .aw-piece-field > .aw-bare { flex: 1; min-width: 0; resize: none; field-sizing: content; }
 .aw-piece-field.has-before { gap: 0; }
 .aw-piece-field.has-before > .aw-bare::placeholder { color: var(--ink); }
 .aw-piece-field__before { flex: none; color: var(--faint); }
-.aw-piece-fields .aw-dropdown--field { border-color: transparent; padding: 0 8px; background: transparent; }
-.aw-piece-fields .aw-dropdown--field:hover:not(:disabled) { border-color: transparent; background: var(--soft); }
+.aw-piece-fields .aw-dropdown--field { padding: 0 9px; background: transparent; }
+.aw-piece-fields .aw-dropdown--field:is(:hover:not(:disabled), [aria-expanded="true"]) { background: var(--soft); }
+.aw-piece-fields .aw-dropdown__chev { opacity: 0; }
+.aw-piece-fields .aw-dropdown:is(:hover, :focus-visible, [aria-expanded="true"]) .aw-dropdown__chev { opacity: 1; }
 .aw-piece-hint { display: none; padding-left: 9px; }
 :focus-within > .aw-piece-hint { display: block; }
-@media (max-width: 640px) { .aw-piece-fields .aw-prop__name { width: 124px; } .aw-piece-field__before, .aw-piece-field.has-before > .aw-tag { display: none; } }
+@media (max-width: 640px) { .aw-piece-fields .aw-prop__name { width: 124px; } .aw-props__label { flex-basis: 120px; } .aw-piece-field__before, .aw-piece-field.has-before > .aw-tag { display: none; } }
 
-/* Drafts: a card for each, with the top of its page showing. */
-.aw-drafts { display: grid; grid-template-columns: repeat(auto-fill, minmax(256px, 1fr)); gap: 14px; }
-.aw-draft { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 5px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel); transition: border-color var(--t) var(--ease-ui), box-shadow var(--t) var(--ease-ui); }
-.aw-draft:hover { border-color: #BDBDBD; box-shadow: var(--sh-lift); }
-.aw-draft:has(.aw-draft__title:focus-visible) { border-color: var(--signal); box-shadow: var(--sh-focus); }
-.aw-draft__art { height: 152px; padding: 18px 22px 0; overflow: hidden; border-radius: 9px; background: var(--mist); }
-.aw-draft__page { display: flex; flex-direction: column; gap: 5px; height: 200px; padding: 14px 16px; border-radius: 6px 6px 0 0; background: var(--panel); box-shadow: var(--sh-lift); font-size: 10px; line-height: 13px; color: var(--body); transition: translate var(--t) var(--ease-out); }
-.aw-draft__page > *, .aw-draft__page i { flex: none; }
-.aw-draft:hover .aw-draft__page { translate: 0 -4px; }
-.aw-draft__page b { display: -webkit-box; overflow: hidden; margin-bottom: 2px; font-size: 12px; line-height: 15px; font-weight: var(--w-mid); color: var(--ink); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.aw-draft__page span { display: flex; flex-direction: column; gap: 5px; margin-top: 3px; font-weight: var(--w-mid); }
-.aw-draft__page span.is-next { color: var(--faint); opacity: 0.6; }
-.aw-draft__page i { height: 4px; border-radius: var(--r-pill); background: var(--pressed); }
-.aw-draft__page i.is-now { background: var(--signal-pale); animation: aw-pulse 1.4s ease-in-out infinite; }
-.aw-draft__about { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 12px 9px 7px; }
-.aw-draft__title { display: -webkit-box; overflow: hidden; font-size: 14px; line-height: 20px; font-weight: var(--w-mid); color: var(--ink); text-align: left; overflow-wrap: anywhere; outline: none; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-/* The whole card opens the draft. Its tick and next step sit above this. */
-.aw-draft__title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-.aw-draft__why { display: -webkit-box; overflow: hidden; font-size: 12px; line-height: 18px; color: var(--neg); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.aw-draft__foot { display: flex; align-items: center; gap: 8px; min-height: 30px; margin-top: auto; padding-top: 8px; }
-.aw-draft__foot .aw-btn { position: relative; z-index: 1; }
-.aw-draft__pick { position: absolute; z-index: 1; top: 9px; left: 9px; display: grid; place-items: center; width: 32px; height: 32px; opacity: 0; transition: opacity var(--t-fast) var(--ease-ui); }
-.aw-drafts.has-ticks .aw-draft__pick, .aw-draft:hover .aw-draft__pick, .aw-draft__pick:focus-within { opacity: 1; }
-@media (hover: none) { .aw-draft__pick { opacity: 1; } }
 }

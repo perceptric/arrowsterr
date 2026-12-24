@@ -98,8 +98,9 @@ export function StatStrip({ stats, spark, extra }: { stats: StripStat[]; spark?:
   );
 }
 
-/** Pick one of a few options. `extra` sits at the end of the group, like a "More" button that opens a menu. */
-export function Seg<T extends string>({ value, options, onChange, label, extra }: { value: T; options: { id: T; label: React.ReactNode }[]; onChange: (v: T) => void; label: string; extra?: React.ReactNode }) {
+type SegOption<T extends string> = { id: T; label: React.ReactNode };
+/** A choice of two, side by side. Three or more go in a `Dropdown`, so the type takes exactly two. */
+export function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: readonly [SegOption<T>, SegOption<T>]; onChange: (v: T) => void; label: string }) {
   return (
     <div role="tablist" aria-label={label} className="aw-seg">
       {options.map((o) => (
@@ -113,7 +114,6 @@ export function Seg<T extends string>({ value, options, onChange, label, extra }
           {o.label}
         </button>
       ))}
-      {extra}
     </div>
   );
 }

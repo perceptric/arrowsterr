@@ -1,7 +1,8 @@
 "use client";
 
-// One piece of the Content plan as a page (docs/content-plan-rebuild.md, section 3): its title, what Zippie can do for
-// it, its properties and comments, then what its status needs. Its one primary button is the piece's next step.
+// One piece of the Content plan as a page, the way Notion shows one (docs/content-plan-rebuild.md, section 3): its icon
+// and title, its properties, its comments, then the text. Nothing sits in a box. Its one primary button is the piece's
+// next step, and the rest is in the menu beside it.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,19 +11,19 @@ import type { PieceChange } from "@/lib/contentPlanDb";
 import { pieceHref } from "@/lib/contentRoutes";
 import type { Site } from "@/lib/db";
 import { webAddress } from "@/lib/pieceDetails";
-import { clusterTone, dayLabel, type PlanPiece } from "@/lib/planView";
+import { clusterTone, dayLabel, difficultyWord, type PlanPiece } from "@/lib/planView";
 import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { EmptyNote } from "../Figure";
 import { DateField, Dropdown } from "../Pickers";
-import { Button, ErrorNote, Thinking, toast } from "../ui";
+import { NavIcon } from "../NavIcon";
+import { Button, ErrorNote, Prop, Thinking, toast } from "../ui";
 import { OutlineView } from "../writer/OutlineView";
 import { useZippieMaybe, useZippieRecord } from "../zippie/ZippieContext";
 import { MoreMenu, type MoreItem } from "./MoreMenu";
 import { KeptBox, UnsavedText } from "./KeptBox";
-import { Avatar, OwnerMark, PlanIcon, StatusPill, Volume } from "./parts";
+import { Avatar, OwnerMark, PlanIcon, StatusPill } from "./parts";
 import { PieceArticle } from "./PieceArticle";
-import { PieceBrief } from "./PieceBrief";
 import { PieceDetails } from "./PieceDetails";
 import { Comments } from "./PiecePanel";
 import { PieceResults } from "./PieceResults";
@@ -87,9 +88,11 @@ function NoPiece({ id, deleted, data, onBack }: { id: string; deleted: boolean; 
 function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, detailsOpen = false }: Shared & { piece: PlanPiece }) {
   const [titleAt, setTitleAt] = useState<HTMLElement | null>(null);
   const [factsAt, setFactsAt] = useState<HTMLElement | null>(null);
+  const [toolsAt, setToolsAt] = useState<HTMLElement | null>(null);
+  const [countAt, setCountAt] = useState<HTMLElement | null>(null);
   const [articleOpen, setArticleOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  /** "Add live link" was pressed, here or on the plan: Details opens at the link's field. */
+  /** "Add live link" was pressed, here or on the plan: More properties opens at the link's field. */
   const [linking, setLinking] = useState(detailsOpen);
   const heading = titleAt;
   const details = useRef<HTMLDivElement>(null);
@@ -105,7 +108,7 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
     const field = details.current?.querySelector<HTMLElement>(`[aria-label="${LIVE_LINK}"]`) ?? details.current;
     field?.scrollIntoView({ block: "center" });
     field?.focus({ preventScroll: true });
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- done, so the next press opens Details again
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- done, so the next press opens More properties again
     setLinking(false);
   }, [linking]);
 
@@ -124,7 +127,8 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
 
   const save = (change: PieceChange) => void data.save(p, change);
   // Nothing is written yet and no teammate has it, so Zippie can: his skills take the place of the Write button.
-  const forZippie = canEdit && !data.noWriter && p.write.kind === "outline" && !p.assignee_id;
+  const forZippie = canEdit && !data.noWriter && p.shown !== "published" && p.write.kind === "outline" && !p.assignee_id;
+  const skills = useSkills(p, notes.leave, data.reload);
   const act = () => {
     if (p.next?.id === "link") return setLinking(true);
     // The open editor has the newest words, so it publishes those.
@@ -143,6 +147,7 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
     );
   };
   const menu: MoreItem[] = [{ label: "Copy link", icon: "chain", run: copyLink }];
+  if (canEdit && skills && !forZippie && !zippieWrites && p.shown !== "published") menu.unshift({ label: SKILLS.research.label, icon: SKILLS.research.icon, disabled: skills.busy, run: () => skills.run("research") });
   if (canEdit)
     menu.push({
       label: "Delete piece",
@@ -157,34 +162,58 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
   const planned = !article && !zippieWrites && !stopped && !outlineId && p.shown !== "ready" && p.shown !== "published" && !writtenByHand(p);
   const unsaved = notes.state !== "saved";
   const writersNotes = canEdit ? (
-    <KeptBox label="Notes for the writer" kept={notes} noun="notes" canEdit placeholder="What to cover, what to leave out, who it's for" />
+    <KeptBox label="Notes for the writer" kept={notes} noun="notes" canEdit page={planned} placeholder={planned ? "Write notes for Zippie: what to cover, what to leave out, who it's for" : "What to cover, what to leave out, who it's for"} />
   ) : (
     <ReadNotes text={notes.saved} />
   );
   return (
     <div className="aw-piece">
-      <div className="flex min-h-[34px] items-center justify-between gap-3">
+      <div className="flex min-h-[34px] flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <button type="button" className="aw-page-title__group flex items-center gap-1 hover:text-ink" onClick={onBack}>
           <PlanIcon name="back" />
           Content plan
         </button>
-        <span className="flex items-center gap-2">
+        <span className="ml-auto flex items-center gap-1.5">
+          <span ref={setToolsAt} className="aw-piece-tools" />
           <MoreMenu items={menu} />
-          {p.next && !outlineId && !(forZippie && p.next.id === "write") ? (
+          {forZippie && skills ? (
+            <Button variant="primary" disabled={skills.busy} onClick={() => skills.run("draft")}>
+              {SKILLS.draft.label}
+            </Button>
+          ) : p.next && !outlineId ? (
             <Button variant="primary" disabled={p.next.id === "publish" && Boolean(article) && !articleOpen} onClick={act}>
               {p.next.label}
             </Button>
           ) : null}
         </span>
       </div>
-      <h1 ref={setTitleAt} tabIndex={-1} className="text-display text-ink outline-none [overflow-wrap:anywhere]">
-        {articleOpen ? null : article || outlineId ? headline : p.keyword}
-      </h1>
-      <Properties piece={p} data={data} canEdit={canEdit} onSave={save} />
-      {canEdit && !zippieWrites && p.shown !== "published" ? <Skills piece={p} canWrite={forZippie} ready={notes.leave} onDone={data.reload} /> : null}
-      <div className="border-b border-rule pb-4">
-        <Comments sb={sb} item={p} people={data.people} workspaceId={auth.workspaceId} userId={userId} canEdit={canEdit} />
+      <header className="aw-piece-head">
+        <NavIcon name="doc" />
+        <h1 ref={setTitleAt} tabIndex={-1} className="text-display text-ink outline-none [overflow-wrap:anywhere]">
+          {articleOpen ? null : article || outlineId ? headline : p.keyword}
+        </h1>
+      </header>
+      <div>
+        <Properties piece={p} data={data} canEdit={canEdit} onSave={save} />
+        <div ref={details} tabIndex={-1} className="scroll-mt-20 outline-none">
+          <PieceDetails
+            piece={p}
+            data={data}
+            view={view}
+            canEdit={canEdit}
+            // Notes that didn't save are never out of sight.
+            open={linking || (!planned && unsaved)}
+            extra={
+              <>
+                {article ? <dl ref={setFactsAt} className="aw-piece-fields" /> : null}
+                {!planned && (notes.saved || unsaved) ? writersNotes : null}
+              </>
+            }
+          />
+        </div>
       </div>
+      <Comments sb={sb} item={p} people={data.people} workspaceId={auth.workspaceId} userId={userId} canEdit={canEdit} />
+      <div ref={setCountAt} className="aw-piece-rule" />
       {p.needs ? (
         <p className="aw-callout aw-callout--warn">
           <span className="font-medium">Needs attention: </span>
@@ -194,10 +223,19 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
       {error ? <ErrorNote error={error} onRetry={load} /> : null}
       {waits && p.shown !== "planned" ? <Thinking text="Opening the piece" /> : null}
       {written && (zippieWrites || stopped) ? <PieceWriting piece={p} brief={brief} draft={draft} /> : null}
-      {planned ? <PieceBrief piece={p} pieces={data.pieces ?? []} /> : null}
       {planned ? writersNotes : null}
+      {planned && forZippie && skills ? (
+        <div role="group" aria-label="Start with" className="-ml-2 flex flex-col items-start">
+          {(["research", "outline"] as const).map((id) => (
+            <button key={id} type="button" className="aw-piece-start" disabled={skills.busy} onClick={() => skills.run(id)}>
+              <NavIcon name={SKILLS[id].icon} />
+              {SKILLS[id].label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {p.shown === "published" ? <PieceResults piece={p} view={view} canEdit={canEdit} /> : null}
-      {outlineId ? <OutlineView key={outlineId} frame="piece" sb={sb} auth={auth} id={outlineId} canEdit={canEdit} domain={site.domain} onBack={onBack} onDraft={() => void data.reload()} /> : null}
+      {outlineId ? <OutlineView key={outlineId} frame="piece" toolsAt={toolsAt} sb={sb} auth={auth} id={outlineId} canEdit={canEdit} domain={site.domain} onBack={onBack} onDraft={() => void data.reload()} /> : null}
       {article ? (
         <PieceArticle
           key={article.version}
@@ -213,28 +251,14 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
           onOpen={setArticleOpen}
           titleAt={titleAt}
           factsAt={factsAt}
+          toolsAt={toolsAt}
+          countAt={countAt}
           publishing={publishing}
           onPublishing={onPublishing}
         />
       ) : null}
       {written && !article && writtenByHand(p) && !canEdit ? <p className="text-muted">Nothing is written yet.</p> : null}
       {written && !article && p.shown === "ready" && !outlineId ? <p className="text-muted">There&apos;s no article here. Add its live link once it&apos;s on your site.</p> : null}
-      <div ref={details} tabIndex={-1} className="scroll-mt-20 outline-none">
-        <PieceDetails
-          piece={p}
-          data={data}
-          view={view}
-          canEdit={canEdit}
-          // Notes that didn't save are never out of sight.
-          open={linking || (!planned && unsaved)}
-          extra={
-            <>
-              {article ? <dl ref={setFactsAt} className="flex flex-col gap-1.5" /> : null}
-              {!planned && (notes.saved || unsaved) ? writersNotes : null}
-            </>
-          }
-        />
-      </div>
     </div>
   );
 }
@@ -249,9 +273,15 @@ function ReadNotes({ text }: { text: string | null }) {
   );
 }
 
-/** What Zippie can do for the piece, each a skill he runs in the chat beside it. `canWrite`: nothing is written yet, so
- *  he can write it. `ready` saves the notes first, since he reads them. */
-function Skills({ piece: p, canWrite, ready, onDone }: { piece: PlanPiece; canWrite: boolean; ready: () => Promise<boolean>; onDone: () => Promise<boolean> }) {
+/** What Zippie can do for the piece, each a skill he runs in the chat beside it. */
+const SKILLS = {
+  research: { label: "Research top 10 results", icon: "search", ask: "Research the top 10 results for", skill: "top-results" },
+  outline: { label: "Write outline", icon: "list", ask: "Write the outline for", skill: "write-outline" },
+  draft: { label: "Write draft", icon: "pen", ask: "Write the draft for", skill: "write-article" },
+};
+
+/** Runs a skill on the piece. `ready` saves the notes first, since he reads them. Null where there's no Zippie. */
+function useSkills(p: PlanPiece, ready: () => Promise<boolean>, onDone: () => Promise<boolean>) {
   const z = useZippieMaybe();
   const busy = z?.busy ?? false;
   const ran = useRef(false);
@@ -262,81 +292,96 @@ function Skills({ piece: p, canWrite, ready, onDone }: { piece: PlanPiece; canWr
     void onDone();
   }, [busy, onDone]);
   if (!z) return null;
-  const run = async (text: string, skill: string) => {
+  const start = async ({ ask, skill }: (typeof SKILLS)["draft"]) => {
     if (!(await ready())) return;
     ran.current = true;
-    await z.send(`${text} "${p.keyword}"`, `system:${skill}`);
+    await z.send(`${ask} "${p.keyword}"`, `system:${skill}`);
   };
-  return (
-    <div role="group" aria-label="Skills" className="flex flex-wrap items-center gap-2">
-      <Button disabled={busy} onClick={() => void run("Research the top 10 results for", "top-results")}>
-        <PlanIcon name="search" />
-        Research top 10 results
-      </Button>
-      {canWrite ? (
-        <>
-          <Button disabled={busy} onClick={() => void run("Write the outline for", "write-outline")}>
-            <PlanIcon name="list" />
-            Write outline
-          </Button>
-          <Button variant="primary" disabled={busy} onClick={() => void run("Write the draft for", "write-article")}>
-            <PlanIcon name="drafts" />
-            Write draft
-          </Button>
-        </>
-      ) : null}
-    </div>
-  );
+  return { busy, run: (id: keyof typeof SKILLS) => void start(SKILLS[id]) };
 }
 
-/** Status, owner, due date, volume, cluster and, once it's live, the way to the post. */
+/** What the piece is and who has it, a line each. The rest are under More properties (PieceDetails.tsx). */
 function Properties({ piece: p, data, canEdit, onSave }: { piece: PlanPiece; data: PlanData; canEdit: boolean; onSave: (change: PieceChange) => void }) {
   const { people, clusters, today } = data;
   const owner = assigneeKey(p);
   const live = p.shown === "published" ? webAddress(p.url) : null;
+  const update = webAddress(p.current_url);
   const cluster = clusters.find((c) => c.id === p.cluster_id);
   const owners = [{ id: "", label: "Nobody" }, { id: ZIPPIE, label: "Zippie" }, ...people.list.map((m) => ({ id: m.id, label: m.name }))];
+  const tone = `aw-tone--${clusterTone(p.cluster_id ?? null)}`;
   return (
-    <div role="group" aria-label="Properties" className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <StatusPill piece={p} />
-      {canEdit ? (
-        <span className="flex items-center gap-0.5">
-          <Avatar id={owner} people={people} />
-          {/* Zippie finishes what he's writing, so nobody takes it from him halfway. */}
-          <Dropdown label="Owner" className="aw-dropdown--sm" value={owner} options={owners} disabled={p.write.kind === "busy"} onChange={(id) => onSave({ assigned_zippie: id === ZIPPIE, assignee_id: id && id !== ZIPPIE ? id : null })} />
+    <div role="group" aria-label="Properties" className="aw-piece-fields">
+      <Prop name="Status" icon="status">
+        <span className="aw-piece-value flex items-center gap-3">
+          <StatusPill piece={p} />
+          {live ? (
+            <a className="aw-text-link" href={live} target="_blank" rel="noopener noreferrer">
+              View post ↗
+            </a>
+          ) : null}
         </span>
-      ) : (
-        <span className="flex items-center gap-1.5">
-          <OwnerMark piece={p} people={people} />
-          {owner ? people.name(p.assigned_zippie ? null : p.assignee_id) : "Nobody"}
+      </Prop>
+      <Prop name="Owner" icon="user">
+        {canEdit ? (
+          // Zippie finishes what he's writing, so nobody takes it from him halfway.
+          <Dropdown
+            label="Owner"
+            before={owner ? <Avatar id={owner} people={people} /> : undefined}
+            value={owner}
+            options={owners}
+            disabled={p.write.kind === "busy"}
+            onChange={(id) => onSave({ assigned_zippie: id === ZIPPIE, assignee_id: id && id !== ZIPPIE ? id : null })}
+          />
+        ) : (
+          <span className="aw-piece-value flex items-center gap-1.5">
+            <OwnerMark piece={p} people={people} />
+            {owner ? people.name(p.assigned_zippie ? null : p.assignee_id) : "Nobody"}
+          </span>
+        )}
+      </Prop>
+      <Prop name="Due date" icon="calendar">
+        {canEdit && p.shown !== "published" ? (
+          <DateField label="Due date" placeholder="Pick a date" value={p.due_date ?? ""} onChange={(due_date) => onSave({ due_date })} />
+        ) : (
+          <span className="aw-piece-value">{p.due_date ? dayLabel(p.due_date, today) : "No date"}</span>
+        )}
+      </Prop>
+      <Prop name="Searches" icon="trend">
+        <span className="aw-piece-value">
+          {p.volume === null ? "No data yet" : `${p.volume.toLocaleString("en-US")} a month`}
+          {p.difficulty === null ? null : <span className="text-muted">{` · ${difficultyWord(p.difficulty)} to rank for (${p.difficulty})`}</span>}
         </span>
-      )}
-      {canEdit && p.shown !== "published" ? (
-        <DateField label="Due date" className="aw-dropdown--sm" placeholder="No date" value={p.due_date ?? ""} onChange={(due_date) => onSave({ due_date })} />
-      ) : p.due_date ? (
-        <span className="aw-plan-meta">
-          <PlanIcon name="calendar" />
-          <span className="sr-only">Due date: </span>
-          {dayLabel(p.due_date, today)}
-        </span>
+      </Prop>
+      {p.shown === "planned" && p.current_url ? (
+        // Zippie rewrites this page instead of adding one, so it's never folded away.
+        <Prop name="Page to update" icon="globe">
+          <span className="aw-piece-value truncate">
+            {update ? (
+              <a className="aw-text-link" href={update} target="_blank" rel="noopener noreferrer">
+                {p.current_url} ↗
+              </a>
+            ) : (
+              p.current_url
+            )}
+          </span>
+        </Prop>
       ) : null}
-      <Volume value={p.volume} />
-      {canEdit ? (
-        <Dropdown
-          label="Cluster"
-          className={`aw-dropdown--sm aw-piece-cluster aw-tone--${clusterTone(p.cluster_id ?? null)}`}
-          value={cluster?.id ?? ""}
-          options={[{ id: "", label: "No cluster" }, ...clusters.map((c) => ({ id: c.id, label: c.name }))]}
-          onChange={(id) => onSave({ cluster_id: id || null })}
-        />
-      ) : cluster ? (
-        <span className={`aw-piece-cluster aw-tone--${clusterTone(cluster.id)}`}>{cluster.name}</span>
-      ) : null}
-      {live ? (
-        <a className="aw-text-link" href={live} target="_blank" rel="noopener noreferrer">
-          View post ↗
-        </a>
-      ) : null}
+      <Prop name="Cluster" icon="layers">
+        {canEdit ? (
+          <Dropdown
+            label="Cluster"
+            before={cluster ? <i className={`aw-piece-dot ${tone}`} aria-hidden="true" /> : undefined}
+            value={cluster?.id ?? ""}
+            options={[{ id: "", label: "No cluster" }, ...clusters.map((c) => ({ id: c.id, label: c.name }))]}
+            onChange={(id) => onSave({ cluster_id: id || null })}
+          />
+        ) : (
+          <span className="aw-piece-value flex items-center gap-1.5">
+            {cluster ? <i className={`aw-piece-dot ${tone}`} aria-hidden="true" /> : null}
+            {cluster?.name ?? "No cluster"}
+          </span>
+        )}
+      </Prop>
     </div>
   );
 }

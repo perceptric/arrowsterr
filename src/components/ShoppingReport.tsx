@@ -8,7 +8,8 @@ import { askConfirm } from "./Dialogs";
 import { EmptyScreen } from "./Figure";
 import { post } from "./research/shared";
 import { TrendChart, type Line } from "./TrendChart";
-import { Button, ErrorNote, favicon, toast, OTHER_COLORS, Seg, StatStrip, Thinking, YOU_COLOR } from "./ui";
+import { Dropdown } from "./Pickers";
+import { Button, ErrorNote, favicon, toast, OTHER_COLORS, StatStrip, Thinking, YOU_COLOR } from "./ui";
 import { errorText } from "@/lib/errors";
 
 // AI Shopping's tabs (docs/ai-shopping-plan.md, sections 6 to 8): Overview, Products, Prompts, Stores and Sources.
@@ -92,8 +93,8 @@ export function ShoppingReport({ auth, brand, canEdit, onCatalog }: { auth: RunA
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Seg label="AI" value={engine} onChange={setEngine} options={[{ id: "all", label: "Both" }, { id: "gpt", label: "ChatGPT" }, { id: "aim", label: "AI Mode" }]} />
-        <Seg label="Range" value={days} onChange={setDays} options={[{ id: "7", label: "7 days" }, { id: "30", label: "30 days" }, { id: "90", label: "90 days" }]} />
+        <Dropdown label="AI" className="aw-dropdown--bar" value={engine} onChange={setEngine} options={[{ id: "all", label: "Both AIs" }, { id: "gpt", label: "ChatGPT" }, { id: "aim", label: "AI Mode" }]} />
+        <Dropdown label="Range" className="aw-dropdown--bar" value={days} onChange={setDays} options={[{ id: "7", label: "Last 7 days" }, { id: "30", label: "Last 30 days" }, { id: "90", label: "Last 90 days" }]} />
         <Button variant="primary" onClick={onCatalog}>
           Catalog
         </Button>

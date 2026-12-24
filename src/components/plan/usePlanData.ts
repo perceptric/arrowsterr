@@ -55,7 +55,7 @@ export class PlanNotReady extends Error {
 /** The address part, and the mark on its history entry, for an open piece: /content-plan?item=<id>. */
 export const PIECE_PARAM = "item";
 
-/** Open one piece's page. `details` opens it with its Details unfolded. */
+/** Open one piece's page. `details` opens it with its More properties unfolded. */
 export function openPiece(id: string, details = false) {
   const params = new URLSearchParams(planClosed(window.location.search));
   params.set(PIECE_PARAM, id);

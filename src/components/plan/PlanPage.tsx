@@ -18,7 +18,7 @@ import { currentSupabase } from "@/lib/supa";
 import type { View } from "@/lib/view";
 import { EmptyNote, EmptyScreen } from "../Figure";
 import { downloadCsv, type WriterAccess } from "../research/shared";
-import { Button, ErrorNote, Seg, Thinking } from "../ui";
+import { Button, ErrorNote, Tabs, Thinking } from "../ui";
 import { AddPanel } from "../writer/AddContent";
 import { useBrandSite } from "../writer/parts";
 import { goTo } from "../zippie/Cards";
@@ -32,7 +32,7 @@ import { UnsavedText } from "./KeptBox";
 import { LinkedPiece } from "./LinkedPiece";
 import { PlanIcon, type PlanIconName } from "./parts";
 import { PiecePage } from "./PiecePage";
-import { DraftCards } from "./DraftCards";
+import { DraftsTable } from "./DraftsTable";
 import { MoreMenu } from "./MoreMenu";
 import { PlanCalendar } from "./PlanCalendar";
 import { PlanList } from "./PlanList";
@@ -332,22 +332,20 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer, onSites }: PlanP
         </EmptyScreen>
       ) : (
         <>
-          <div className="flex">
-            <Seg
-              label="View"
-              value={screen}
-              onChange={pickScreen}
-              options={SCREENS.map((s) => ({
-                id: s.id,
-                label: (
-                  <>
-                    <PlanIcon name={s.icon} />
-                    {s.label}
-                  </>
-                ),
-              }))}
-            />
-          </div>
+          <Tabs
+            label="View"
+            value={screen}
+            onChange={pickScreen}
+            options={SCREENS.map((s) => ({
+              id: s.id,
+              label: (
+                <>
+                  <PlanIcon name={s.icon} />
+                  {s.label}
+                </>
+              ),
+            }))}
+          />
           {adding ? addBox : null}
           {!shown.length && !filter.q.trim() ? (
             <EmptyNote figure="lockers">{screen === "drafts" ? "No drafts yet. Open a piece in the List and pick Write draft." : "No pieces yet."}</EmptyNote>
@@ -365,9 +363,9 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer, onSites }: PlanP
           ) : screen === "calendar" ? (
             <PlanCalendar data={data} pieces={shown} brandId={brandId} canEdit={editable} filtered={Boolean(filter.q.trim())} drafts={drafts} onAdd={addOn} onOpen={openPiece} />
           ) : screen === "drafts" ? (
-            <DraftCards sb={sb} data={data} pieces={shown} canEdit={editable} onOpen={openPiece} />
+            <DraftsTable sb={sb} data={data} pieces={shown} brandId={brandId} canEdit={editable} onOpen={openPiece} />
           ) : (
-            <PlanList data={data} pieces={shown} brandId={brandId} canEdit={editable} onOpen={openPiece} onCluster={openCluster.open} />
+            <PlanList data={data} pieces={shown} brandId={brandId} canEdit={editable} onOpen={openPiece} onCluster={openCluster.open} onAdd={startAdding} />
           )}
         </>
       )}

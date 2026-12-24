@@ -10,7 +10,7 @@ import type { RunAuth } from "@/lib/runner";
 import type { DocPublishMeta } from "@/lib/writerAgent";
 import { ConnectWizard } from "../ConnectWizard";
 import { CmsLogo } from "../CmsLogo";
-import { Button, buttonClass, ErrorNote, Field, Seg, Thinking } from "../ui";
+import { Button, buttonClass, ErrorNote, Field, Thinking } from "../ui";
 import { Choice, Wizard } from "../Wizard";
 import { BrowserPicture } from "../WizardPictures";
 import { useShownBrand } from "@/lib/shownBrand";
@@ -400,9 +400,7 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
         ) : null}
 
         <Field label="Publish as">
-          <div className="flex">
-            <Seg label="Publish as" value={mode} onChange={setMode} options={modes} />
-          </div>
+          <Dropdown label="Publish as" className="aw-dropdown--field w-full" value={mode} onChange={setMode} options={modes} />
         </Field>
         {mode === "schedule" ? (
           <div className="flex gap-2">

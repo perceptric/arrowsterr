@@ -1,17 +1,27 @@
 "use client";
 
 // The Content plan's List (docs/content-plan-rebuild.md, section 2): the pieces in one table, a group of rows for each
-// cluster. The volume and due headings sort inside each group. Ticked rows can be written or deleted together.
+// cluster. The volume and due headings sort inside each group. Ticked rows can be written or deleted together. Drafts
+// (DraftsTable.tsx) is the same table without groups, with each draft's own title, cluster and words.
 
 import { memo, useMemo, useState } from "react";
+import { draftGroup, type DraftPreview } from "@/lib/draftList";
 import { bulkWrite, clusterShare, clusterTone, listGroups, shownDay, sortsDown, type ListSort, type PlanPiece } from "@/lib/planView";
 import { useStash } from "@/lib/stash";
 import { Check } from "../research/shared";
-import { Button, IconButton, SortTh, type Sort } from "../ui";
+import { NavIcon } from "../NavIcon";
+import { Button, IconButton, SortTh, Tag, type Sort } from "../ui";
 import { Due, NextStep, OwnerMark, PlanIcon, StatusPill, Volume, type People } from "./parts";
 import type { PlanData } from "./usePlanData";
 
 const COLUMNS = 6;
+/** A heading on the left of its icon's column, as in Notion: the icon, then the name. */
+const Head = ({ icon, children }: { icon: string; children: string }) => (
+  <span className="aw-plan-list__head">
+    <NavIcon name={icon} />
+    {children}
+  </span>
+);
 const PLAN_ORDER: Sort = { key: "rank", desc: false };
 const NOTHING: ReadonlySet<string> = new Set();
 
@@ -22,6 +32,8 @@ export function PlanList({
   canEdit,
   onOpen,
   onCluster,
+  onAdd,
+  previews,
 }: {
   data: PlanData;
   /** The pieces that match the search and the picked cluster. */
@@ -31,10 +43,18 @@ export function PlanList({
   onOpen: (id: string) => void;
   /** Open a cluster's page. Left out on that page, which shows one cluster and needs no groups. */
   onCluster?: (id: string) => void;
+  /** Add a piece, from the row under the last one. */
+  onAdd?: () => void;
+  /** What's written so far, for Drafts. The pieces come in the order to show them. */
+  previews?: Map<string, DraftPreview>;
 }) {
-  const [sort, setSort] = useStash<Sort>(`plan:${brandId}:sort`, PLAN_ORDER);
+  const [sort, setSort] = useStash<Sort>(`plan:${brandId}:${previews ? "drafts:" : ""}sort`, PLAN_ORDER);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(NOTHING);
-  const groups = useMemo(() => listGroups(pieces, data.clusters, sort.key as ListSort, sort.desc), [pieces, data.clusters, sort]);
+  const drafts = Boolean(previews);
+  const groups = useMemo(() => {
+    if (drafts && sort.key === PLAN_ORDER.key) return [{ id: "", name: "", pieces }];
+    return listGroups(pieces, drafts ? [] : data.clusters, sort.key as ListSort, sort.desc);
+  }, [pieces, data.clusters, sort, drafts]);
 
   // A piece that leaves the list loses its tick, so nothing out of sight is ever written or deleted.
   const picked = canEdit ? pieces.filter((p) => ticked.has(p.id)) : [];
@@ -68,21 +88,28 @@ export function PlanList({
           <thead>
             <tr>
               {canEdit ? <th className="aw-plan-list__col w-8 p-0">{tickAll(pieces, "Select all pieces")}</th> : null}
-              <th className="aw-plan-list__col">
-                <span className="sr-only">Piece</span>
+              <th className={`aw-plan-list__col ${canEdit ? "pl-0" : ""}`}>
+                <Head icon="doc">Title</Head>
               </th>
-              <th className="aw-plan-list__col w-[15%] @max-2xl:hidden">
-                <span className="sr-only">Status</span>
+              <th className="aw-plan-list__col w-[17%] @max-2xl:hidden">
+                <Head icon="spark">Status</Head>
               </th>
-              <SortTh id="volume" sort={sort} onSort={sortBy} className="aw-plan-list__col w-[11%] @max-2xl:hidden">
-                Volume
+              {drafts ? (
+                <th className="aw-plan-list__col w-[13%] @max-2xl:hidden">
+                  <Head icon="layers">Cluster</Head>
+                </th>
+              ) : (
+                <SortTh id="volume" sort={sort} onSort={sortBy} className="aw-plan-list__col w-[11%] @max-2xl:hidden">
+                  <Head icon="search">Volume</Head>
+                </SortTh>
+              )}
+              <th className="aw-plan-list__col w-[9%] @max-2xl:hidden">
+                <Head icon="user">Owner</Head>
+              </th>
+              <SortTh id="due" sort={sort} onSort={sortBy} text ways={["soonest first", "latest first"]} className="aw-plan-list__col w-[10%] @max-2xl:hidden">
+                <Head icon="calendar">Due</Head>
               </SortTh>
-              <th className="aw-plan-list__col w-[7%] @max-2xl:hidden">
-                <span className="sr-only">Owner</span>
-              </th>
-              <SortTh id="due" sort={sort} onSort={sortBy} text ways={["soonest first", "latest first"]} className="aw-plan-list__col w-[11%] @max-2xl:hidden">
-                Due
-              </SortTh>
+              {drafts ? <th className="aw-plan-list__col w-[8%] text-right @max-2xl:hidden">Words</th> : null}
               <th className="aw-plan-list__col w-[13%]">
                 <span className="sr-only">Next step</span>
               </th>
@@ -103,11 +130,17 @@ export function PlanList({
                 </tr>
               ) : null}
               {g.pieces.map((p) => (
-                <Row key={p.id} piece={p} people={data.people} today={data.today} ticked={ticked.has(p.id)} onTick={canEdit ? tickOne : undefined} onAct={data.act} onOpen={onOpen} />
+                <Row key={p.id} piece={p} draft={previews ? (previews.get(p.id) ?? NO_PREVIEW) : undefined} cluster={previews && data.clusters.find((c) => c.id === p.cluster_id)?.name} people={data.people} today={data.today} ticked={ticked.has(p.id)} onTick={canEdit ? tickOne : undefined} onAct={data.act} onOpen={onOpen} />
               ))}
             </tbody>
           ))}
         </table>
+        {onAdd && canEdit ? (
+          <button type="button" className="aw-plan-list__add" onClick={onAdd}>
+            <PlanIcon name="plus" />
+            Add piece
+          </button>
+        ) : null}
       </div>
       <span className="sr-only" role="status">
         {picked.length ? `${picked.length} selected` : ""}
@@ -136,8 +169,26 @@ function Live({ id, pieces }: { id: string; pieces: PlanPiece[] }) {
   );
 }
 
+const NO_PREVIEW: DraftPreview = { title: null, headings: [], words: 0, written: null, at: null };
+
+/** Where a draft stands, in the words of what it needs next (DRAFT_GROUPS). */
+function DraftStatus({ piece: p }: { piece: PlanPiece }) {
+  if (p.write.kind === "busy")
+    return (
+      <Tag tone="warn">
+        <span className="aw-spin" aria-hidden="true" />
+        {p.write.label}
+      </Tag>
+    );
+  if (draftGroup(p) === "outline") return <Tag>Outline to review</Tag>;
+  return <StatusPill piece={p} />;
+}
+
 type RowProps = {
   piece: PlanPiece;
+  /** In Drafts only: what's written, and the cluster's name. */
+  draft?: DraftPreview;
+  cluster?: string;
   people: People;
   today: string;
   ticked: boolean;
@@ -147,8 +198,10 @@ type RowProps = {
 };
 
 /** One piece. A click anywhere but the tick and the next step opens it; its title is the button for the keyboard. */
-const Row = memo(function Row({ piece: p, people, today, ticked, onTick, onAct, onOpen }: RowProps) {
+const Row = memo(function Row({ piece: p, draft, cluster, people, today, ticked, onTick, onAct, onOpen }: RowProps) {
   const day = shownDay(p);
+  const title = draft?.title || p.keyword;
+  const status = draft ? <DraftStatus piece={p} /> : <StatusPill piece={p} />;
   const due = <Due date={day} today={today} late={Boolean(p.shown !== "published" && day && day < today)} />;
   return (
     // The second click of a double click on a next step can land here once rows have moved. It opens nothing.
@@ -162,24 +215,23 @@ const Row = memo(function Row({ piece: p, people, today, ticked, onTick, onAct, 
       ) : null}
       <th scope="row" className={`aw-plan-list__piece ${onTick ? "pl-0" : ""}`}>
         <span className="flex min-w-0 flex-col gap-1 @max-2xl:py-2">
-          <button type="button" className="aw-plan-list__title" title={p.keyword}>
-            {p.keyword}
+          <button type="button" className="aw-plan-list__title" title={title}>
+            <NavIcon name="doc" />
+            <span>{title}</span>
           </button>
           <span className="hidden flex-wrap items-center gap-x-2 gap-y-1 @max-2xl:flex">
-            <StatusPill piece={p} />
+            {status}
             {due}
           </span>
         </span>
       </th>
       <td className="@max-2xl:hidden">
-        <span className="flex">
-          <StatusPill piece={p} />
+        <span className="flex" title={p.needs ?? undefined}>
+          {status}
         </span>
       </td>
       <td className="@max-2xl:hidden">
-        <span className="flex">
-          <Volume value={p.volume} />
-        </span>
+        <span className="flex">{draft ? <span className="truncate text-muted">{cluster}</span> : <Volume value={p.volume} />}</span>
       </td>
       <td className="@max-2xl:hidden">
         <span className="flex">
@@ -189,6 +241,7 @@ const Row = memo(function Row({ piece: p, people, today, ticked, onTick, onAct, 
       <td className="@max-2xl:hidden">
         <span className="flex">{due}</span>
       </td>
+      {draft ? <td className="aw-num text-right text-muted @max-2xl:hidden">{draft.words ? draft.words.toLocaleString("en-US") : "–"}</td> : null}
       <td className="text-right @max-2xl:px-0" onClick={(e) => e.stopPropagation()}>
         <NextStep piece={p} onAct={() => onAct(p)} />
       </td>
@@ -197,7 +250,7 @@ const Row = memo(function Row({ piece: p, people, today, ticked, onTick, onAct, 
 });
 
 /** What to do with the ticked pieces. */
-export function Bulk({ picked, data, onClear }: { picked: PlanPiece[]; data: PlanData; onClear: () => void }) {
+function Bulk({ picked, data, onClear }: { picked: PlanPiece[]; data: PlanData; onClear: () => void }) {
   const ids = picked.map((p) => p.id);
   const { start, why } = bulkWrite(picked);
   const none = !start.length;

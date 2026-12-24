@@ -10,7 +10,7 @@ import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { BrandLogo } from "../BrandLogo";
 import { DateField, Dropdown, Pop, useAnchoredPop } from "../Pickers";
-import { Button, Chevron, ErrorNote, Seg, type Sort, sortRows, SortTh, Switch as UiSwitch, Tip, useSort } from "../ui";
+import { Button, Chevron, ErrorNote, type Sort, sortRows, SortTh, Switch as UiSwitch, Tip, useSort } from "../ui";
 import { useZippieMaybe } from "../zippie/ZippieContext";
 import type { CalendarPick, CalendarResult } from "./ResearchPanel";
 import { errorText } from "@/lib/errors";
@@ -328,30 +328,21 @@ export function GranPick({ weeks, onChange }: { weeks: boolean; onChange: (w: bo
 
 // ─────────────── Range, filters, switches ───────────────
 
-/** The range picker: the main ranges in a row, and More for longer ones or exact dates. */
-export function RangePicker({ main, more, value, custom, onChange }: { main: RangeId[]; more: RangeId[]; value: RangeId; custom: DateRange | null; onChange: (id: RangeId, custom?: DateRange) => void }) {
+/** The date range: one button that opens every range, with exact dates under them. */
+export function RangePicker({ ranges, value, custom, onChange }: { ranges: RangeId[]; value: RangeId; custom: DateRange | null; onChange: (id: RangeId, custom?: DateRange) => void }) {
   const pop = useAnchoredPop();
   const [from, setFrom] = useState(custom?.from ?? "");
   const [to, setTo] = useState(custom?.to ?? "");
-  const inMore = !main.includes(value);
-  const moreLabel = value === "custom" && custom ? `${shortKey(custom.from)} – ${shortKey(custom.to)}` : inMore ? RANGE_LABEL[value] : "More";
   return (
     <>
-      <Seg
-        label="Date range"
-        value={inMore ? ("" as RangeId) : value}
-        onChange={(id) => onChange(id)}
-        options={main.map((id) => ({ id, label: RANGE_LABEL[id] }))}
-        extra={
-          <button type="button" role="tab" aria-selected={inMore} aria-haspopup="dialog" onClick={(e) => pop.toggle(e.currentTarget)}>
-            {moreLabel} <Chevron size={12} />
-          </button>
-        }
-      />
+      <button type="button" className="aw-dropdown aw-dropdown--bar" aria-label="Date range" aria-haspopup="dialog" aria-expanded={Boolean(pop.anchor)} onClick={(e) => pop.toggle(e.currentTarget)}>
+        {value === "custom" && custom ? `${shortKey(custom.from)} – ${shortKey(custom.to)}` : RANGE_LABEL[value]}
+        <Chevron className="aw-dropdown__chev" />
+      </button>
       {pop.anchor ? (
-        <Pop anchor={pop.anchor} onClose={pop.close} label="More date ranges" width={280}>
+        <Pop anchor={pop.anchor} onClose={pop.close} label="Date range" width={280}>
           <div className="aw-pop__list">
-            {more.map((id) => (
+            {ranges.map((id) => (
               <button
                 key={id}
                 type="button"

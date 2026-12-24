@@ -383,7 +383,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Seg label="Match type" value={match} onChange={(m) => switchTo(m, a.questions)} options={MATCH_TYPES.map((m) => ({ id: m.id, label: m.label }))} />
+            <Dropdown label="Match type" className="aw-dropdown--bar" value={match} onChange={(m) => switchTo(m, a.questions)} options={MATCH_TYPES.map((m) => ({ id: m.id, label: m.label }))} />
             <Seg
               label="Questions"
               value={a.questions ? "questions" : "all"}
@@ -453,7 +453,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
     <div className="flex flex-col gap-5">
       <form
         ref={top}
-        className="aw-frame flex flex-wrap scroll-mt-6 items-center gap-3 p-3"
+        className="flex flex-wrap scroll-mt-6 items-center gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           analyze(query);

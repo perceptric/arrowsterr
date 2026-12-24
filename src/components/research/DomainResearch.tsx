@@ -232,7 +232,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
     <div className="flex flex-col gap-5">
       {modeBar}
       <form
-        className="aw-frame flex flex-wrap items-center gap-3 p-3"
+        className="flex flex-wrap items-center gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           analyze(domain);
@@ -302,8 +302,9 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
 
           <Card
             title={
-              <Seg
+              <Dropdown
                 label="Domain views"
+                className="aw-dropdown--bar"
                 value={tab}
                 onChange={(v) => {
                   setTab(v);

@@ -1,7 +1,7 @@
 "use client";
 
-// The closed Details fold of a piece (docs/content-plan-rebuild.md, section 3): the fields with no room at the top of its
-// page, what the page adds and the history. A field reads as plain words until someone points at it.
+// A piece's other properties (docs/content-plan-rebuild.md, section 3), closed under the ones its page always shows:
+// the rest of the fields, what the page adds and the history. A field reads as plain words until someone points at it.
 
 import { useCallback, useEffect, useId, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { activityText, ago, ZIPPIE, type Activity, type PlanItem } from "@/lib/contentPlan";
@@ -9,7 +9,7 @@ import { listActivity, type PieceChange } from "@/lib/contentPlanDb";
 import type { SheetColumn, Site } from "@/lib/db";
 import { storedText, type Kept } from "@/lib/keptText";
 import { detailRows, fieldIds, termsOf, webAddress } from "@/lib/pieceDetails";
-import type { PlanPiece } from "@/lib/planView";
+import { volumePeers, type PlanPiece } from "@/lib/planView";
 import { peek, useStash } from "@/lib/stash";
 import { currentSupabase } from "@/lib/supa";
 import type { View } from "@/lib/view";
@@ -99,26 +99,45 @@ function Fold({ piece, data, view, canEdit, open = false, extra }: Props) {
   const body = useId();
   return (
     <section className="aw-piece-details">
-      <h2>
-        <button type="button" className="aw-piece-details__head" aria-expanded={isOpen} aria-controls={body} onClick={() => setIsOpen(!isOpen)}>
-          <Chevron dir={isOpen ? "down" : "right"} />
-          Details
-        </button>
-      </h2>
+      <button type="button" className="aw-piece-start" aria-expanded={isOpen} aria-controls={body} onClick={() => setIsOpen(!isOpen)}>
+        <Chevron dir={isOpen ? "down" : "right"} />
+        {isOpen ? "Fewer properties" : "More properties"}
+      </button>
       <div id={body} hidden={!isOpen}>
         {isOpen ? (
-          <div className="flex flex-col gap-6 pb-4">
+          <div className="flex flex-col gap-5 pt-1">
             <div className="aw-piece-fields">
               {rows.map((id) => (
                 <Row key={id} id={id} piece={piece} data={data} domain={view.brand.domain} column={custom.find((c) => c.id === id)} canEdit={canEdit} save={save} onDiscard={redraw} />
               ))}
             </div>
+            <InCluster piece={piece} pieces={data.pieces ?? []} />
             {extra}
             <History piece={piece} people={data.people} />
           </div>
         ) : null}
       </div>
     </section>
+  );
+}
+
+/** The searches of the other pieces in its cluster, to see how this one compares. */
+function InCluster({ piece, pieces }: { piece: PlanPiece; pieces: PlanPiece[] }) {
+  const others = volumePeers(piece, pieces).filter((p) => p.id !== piece.id);
+  if (!others.length) return null;
+  return (
+    <div className="aw-piece-fields">
+      <Prop name="Same cluster" icon="trend" top>
+        <ul className="aw-piece-value flex flex-col gap-1">
+          {others.map((p) => (
+            <li key={p.id}>
+              {p.keyword}
+              <span className="text-muted">{` · ${p.volume!.toLocaleString("en-US")} searches a month`}</span>
+            </li>
+          ))}
+        </ul>
+      </Prop>
+    </div>
   );
 }
 

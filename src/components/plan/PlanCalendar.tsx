@@ -15,7 +15,7 @@ import type { DayDrafts } from "./useDayDrafts";
 import type { PlanData } from "./usePlanData";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const MODES: { id: CalendarMode; label: string }[] = [
+const MODES: [{ id: CalendarMode; label: string }, { id: CalendarMode; label: string }] = [
   { id: "month", label: "Month" },
   { id: "week", label: "Week" },
 ];

@@ -269,13 +269,7 @@ function AppsCard({ auth, isAdmin }: { auth: RunAuth; isAdmin: boolean }) {
         <section className="flex flex-col gap-3">
           <div className="flex flex-col gap-2">
             <h3 className="aw-int-head">{connected.length ? "More apps" : "Apps"}</h3>
-            <div className="flex flex-wrap gap-1.5">
-              {groups.map((g) => (
-                <button key={g} type="button" className={`aw-chip aw-chip--btn${g === group ? " is-on" : ""}`} onClick={() => setGroup(g)}>
-                  {g}
-                </button>
-              ))}
-            </div>
+            <Dropdown label="Kind of app" className="aw-dropdown--bar self-start" value={group} onChange={setGroup} options={groups.map((g) => ({ id: g, label: g }))} />
           </div>
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
             {rest.map((a) => (

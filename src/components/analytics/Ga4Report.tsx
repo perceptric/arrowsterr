@@ -732,8 +732,7 @@ export function Ga4Report({ status, call, view, auth, sb, canEdit, title, onSetu
       {head}
       <div className="aw-rep-bar">
         <RangePicker
-          main={["today", "7d", "28d", "3m"]}
-          more={["6m", "12m"]}
+          ranges={["today", "7d", "28d", "3m", "6m", "12m"]}
           value={rangeId}
           custom={custom}
           onChange={(id, c) => {

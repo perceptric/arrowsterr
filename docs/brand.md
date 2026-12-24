@@ -47,7 +47,7 @@ You can also change how tight a whole area feels. Put `data-density="compact"` o
 | Hover, tags, wells | `--soft` | `surface-2` | #F5F5F5 |
 | Line around a box | `--line` | `rule` | #E8E8E8 |
 | Line between rows | `--line-light` | `rule-faint` | #F1F1F1 |
-| Line around a field | `--line-strong` | `rule-strong` | #D4D4D4 |
+| Stronger line | `--line-strong` | `rule-strong` | #D4D4D4 |
 | Good / its fill | `--pos` / `--pos-soft` | `pos` / `pos-bg` | #086444 / #E3F4EC |
 | Careful / its fill | `--warn` / `--warn-soft` | `warn` / `warn-bg` | #8A4B00 / #FDF0DC |
 | Bad / its fill | `--neg` / `--neg-soft` | `neg` / `neg-bg` | #B42318 / #FDECEA |
@@ -91,7 +91,7 @@ Titles have tight spacing, as on the website. Labels stay in sentence case. A si
 
 ## Shape
 
-Corners grow with the thing: 4px marks (`rounded-aw-xs`), 6px tags (`rounded-aw-sm`), 8px fields and rows (`rounded-aw`), 10px boxes (`rounded-aw-lg`), 14px windows and large cards (`rounded-aw-xl`). Buttons, chips and switches are pills (`rounded-full`). Spacing sits on a 4px grid.
+Corners grow with the thing: 4px marks (`rounded-aw-xs`), 6px tags (`rounded-aw-sm`), 8px fields, dropdowns, chips and rows (`rounded-aw`), 10px boxes (`rounded-aw-lg`), 14px windows and large cards (`rounded-aw-xl`). Buttons and switches are pills (`rounded-full`). Spacing sits on a 4px grid.
 
 ## The frame
 
@@ -131,16 +131,15 @@ Use the component, and change it in place when it falls short. A second version 
 |---|---|---|
 | `Button` | `aw-btn` | A pill. `primary` is dark ink (one per screen), `secondary` is white with a ring, `ghost` is text, `danger` is red. Sizes `sm` 28px, `md` 34px, `lg` 40px. |
 | `IconButton` | `aw-iconbtn` | A 32px button with one icon and a name for screen readers. |
-| `Prop` | `aw-prop` | One property: an icon and its name, then the value. Inside `aw-piece-fields` a field reads as plain words, gets a gray box when you point at it and a blue line when you type. |
+| `Prop` | `aw-prop` | One property: an icon and its name, then the value. Inside `aw-piece-fields` a field reads as plain words, with a soft gray behind it when you point at it or type. |
 | `MoreMenu` | `aw-pop` | The three dots: a page's less used actions, with anything that deletes last and in red. |
-| `DraftCards` | `aw-draft` | A draft as the top of its page, over what it needs next. The whole card opens it. |
 | `Composer` | `zp-cbox` | The chat box. Floating over a page it's one line with icons, and its hint never wraps or gets cut off. It opens into the full box, with names on the buttons, when you type in it. |
 | Links to the app | `aw-applink` | A page of the app in Zippie's reply: its icon and its name. It opens beside the chat. |
 | `Tag` | `aw-tag` | A status, with a soft fill and deep text. |
-| `Chip` | `aw-chip` | A small white pill. With `onClick` it turns on and off, and the picked one goes soft blue. |
-| `Input`, `TextArea`, `Field` | `aw-input`, `aw-label` | White fields with one line that turns blue on focus. |
-| Pickers | `aw-dropdown` | Plain by default. `--field` in a form, `--bar` for the filters under a title. |
-| `Seg` | `aw-seg` | Two to five views of the same thing. |
+| `Chip` | `aw-chip` | A small soft gray tag. With `onClick` it turns on and off, and the picked one goes soft blue. Never a row of three or more to pick from: that is a `Dropdown`. |
+| `Input`, `TextArea`, `Field` | `aw-input`, `aw-label` | A soft gray fill (`--field`) with no line around it. It gets a little darker (`--field-on`) when you point at it or type. |
+| Pickers | `aw-dropdown` | Any choice of three or more. Plain by default, `--field` in a form, `--bar` for the filters under a title. All are filled, none has a line around it. |
+| `Seg` | `aw-seg` | A choice of two, side by side. The type takes exactly two; three or more go in a `Dropdown`, or in `Tabs` when they are pages. |
 | `Tabs` | `aw-tabs` | Pages inside a page, with an ink line under the open one. |
 | `Card` | `aw-frame` | A white box with one line. Inside a card, use `aw-well`, a soft gray area. |
 | `Flag`, `Hint` | `aw-flag`, `aw-hint` | A country as its flag with the name on hover. `Hint` is the small dark label, for anything shown as a picture only. |
@@ -195,7 +194,7 @@ Emails have their own scenes with Zippie, described in `docs/emails.md`.
 ## Accessibility
 
 - Body text meets 4.5:1 and large text 3:1.
-- Every control shows focus: a blue line and halo on fields, a 2px blue outline elsewhere, for the keyboard only.
+- Every control shows focus: a darker fill on fields, a 2px blue outline elsewhere, for the keyboard only.
 - Icon buttons have a name and a tooltip. A chart has a summary line or a table. Color always comes with a number, a name or a place.
 - "Reduce motion" stops every figure and transition.
 

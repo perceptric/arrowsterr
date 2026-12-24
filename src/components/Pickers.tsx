@@ -331,6 +331,7 @@ export function Dropdown<V extends string | number>({
   className = "aw-dropdown--field",
   disabled,
   placeholder = "Choose",
+  before,
 }: {
   value: V;
   options: { id: V; label: string; tone?: string; icon?: string; sub?: string }[];
@@ -339,6 +340,8 @@ export function Dropdown<V extends string | number>({
   className?: string;
   disabled?: boolean;
   placeholder?: string;
+  /** A mark in front of the picked one, such as a person's picture. */
+  before?: React.ReactNode;
 }) {
   const current = options.find((o) => o.id === value);
   return (
@@ -363,6 +366,7 @@ export function Dropdown<V extends string | number>({
         />
       )}
     >
+      {before}
       {current?.icon ? <OptIcon src={current.icon} /> : null}
       <span className={`truncate ${current ? "" : "text-muted"} ${current?.icon ? "flex-1" : ""}`}>{current?.label ?? placeholder}</span>
       <Chevron className="aw-dropdown__chev" />

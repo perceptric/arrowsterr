@@ -1,4 +1,4 @@
-// The Details fold of a piece (docs/content-plan-rebuild.md, section 3): which fields it shows, and what its typed ones accept.
+// The More properties fold of a piece (docs/content-plan-rebuild.md, section 3): which fields it shows, and what its typed ones accept.
 
 import type { PlanItem } from "./contentPlan.ts";
 

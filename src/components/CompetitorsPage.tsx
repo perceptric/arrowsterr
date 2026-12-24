@@ -12,7 +12,7 @@ import { B_COLOR, Bar, CompetitorPanel } from "./CompetitorPanel";
 import { EngineName } from "./Engines";
 import { NavIcon } from "./NavIcon";
 import { TrendChart } from "./TrendChart";
-import { BrandName, Button, Card, Chevron, pct, Delta, favicon, guessDomain, pos, score, Seg, SidePanel, sortRows, SortTh, Tip, TIPS, useSort, YOU_COLOR } from "./ui";
+import { BrandName, Button, Card, Chevron, pct, Delta, favicon, guessDomain, pos, score, SidePanel, sortRows, SortTh, Tip, TIPS, useSort, YOU_COLOR } from "./ui";
 
 const MAX_BRANDS = 50;
 const SHOWN = 10; // brands on the chart at first
@@ -566,8 +566,9 @@ function AiCompetitors({ view, auth = null, initial, limit, onTopic }: Props) {
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule px-6 py-4">
             <span className="aw-label">Visibility comparison</span>
-            <Seg
+            <Dropdown
               label="Compare by"
+              className="aw-dropdown--bar"
               value={split}
               onChange={setSplit}
               options={[
