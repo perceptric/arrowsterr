@@ -165,7 +165,7 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
   const planned = !article && !zippieWrites && !stopped && !outlineId && p.shown !== "ready" && p.shown !== "published" && !writtenByHand(p);
   const unsaved = notes.state !== "saved";
   const writersNotes = canEdit ? (
-    <KeptBox label="Notes for the writer" kept={notes} noun="notes" canEdit page={planned} placeholder={planned ? "Write notes for Zippie: what to cover, what to leave out, who it's for" : "What to cover, what to leave out, who it's for"} />
+    <KeptBox label="Notes for the writer" kept={notes} noun="notes" canEdit placeholder="What to cover, what to leave out, who it's for" />
   ) : (
     <ReadNotes text={notes.saved} />
   );
@@ -205,11 +205,11 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
             view={view}
             canEdit={canEdit}
             // Notes that didn't save are never out of sight.
-            open={linking || (!planned && unsaved)}
+            open={linking || unsaved}
             extra={
               <>
                 {article ? <dl ref={setFactsAt} className="aw-piece-fields" /> : null}
-                {!planned && (notes.saved || unsaved) ? writersNotes : null}
+                {notes.saved || unsaved ? writersNotes : null}
               </>
             }
           />
@@ -236,7 +236,6 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
           <StartPanel figure="plug" title="Write and publish from your AI" text="Write it in Claude, ChatGPT or Cursor, then send it to Drafts or your site." onStart={() => setOwnAi(true)} />
         </div>
       ) : null}
-      {planned ? writersNotes : null}
       {ownAi ? <OwnAiWizard auth={auth} brandId={view.brand.id} brand={view.brand.name} piece={{ keyword: p.keyword, title: headline }} onClose={() => setOwnAi(false)} /> : null}
       {p.shown === "published" ? <PieceResults piece={p} view={view} canEdit={canEdit} /> : null}
       {outlineId ? <OutlineView key={outlineId} frame="piece" toolsAt={toolsAt} sb={sb} auth={auth} id={outlineId} canEdit={canEdit} domain={site.domain} onBack={onBack} onDraft={() => void data.reload()} /> : null}

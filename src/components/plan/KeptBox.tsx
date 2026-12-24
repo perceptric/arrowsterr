@@ -17,9 +17,9 @@ const SAID = {
   notes: { changed: "The notes changed to this since:", emptied: "The notes were emptied since.", keep: "Keep these", keepEmpty: "Keep them empty" },
 };
 
-type Props = { label: string; kept: ReturnType<typeof useKeptText>; noun: keyof typeof SAID; canEdit: boolean; placeholder: string; /** The text of the page itself: no label over it and no fill. */ page?: boolean };
+type Props = { label: string; kept: ReturnType<typeof useKeptText>; noun: keyof typeof SAID; canEdit: boolean; placeholder: string };
 
-export function KeptBox({ label, kept, noun, canEdit, placeholder, page = false }: Props) {
+export function KeptBox({ label, kept, noun, canEdit, placeholder }: Props) {
   const id = useId();
   const box = useRef<HTMLTextAreaElement>(null);
   const said = SAID[noun];
@@ -29,10 +29,10 @@ export function KeptBox({ label, kept, noun, canEdit, placeholder, page = false 
   };
   return (
     <section className="flex flex-col gap-2">
-      <label htmlFor={id} className={page ? "sr-only" : "aw-label"}>
+      <label htmlFor={id} className="aw-label">
         {label}
       </label>
-      <TextArea ref={box} id={id} className={page ? "aw-bare aw-piece-notes" : undefined} rows={4} maxLength={TEXT_MAX} disabled={!canEdit} placeholder={placeholder} value={kept.text} onChange={(e) => kept.type(e.target.value)} onBlur={() => void kept.leave()} />
+      <TextArea ref={box} id={id} rows={4} maxLength={TEXT_MAX} disabled={!canEdit} placeholder={placeholder} value={kept.text} onChange={(e) => kept.type(e.target.value)} onBlur={() => void kept.leave()} />
       {kept.state === "changed" ? (
         <div className="flex flex-col items-start gap-2">
           <p role="status">Your words aren&apos;t saved. {kept.saved ? said.changed : said.emptied}</p>

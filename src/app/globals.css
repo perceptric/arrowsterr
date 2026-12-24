@@ -1411,7 +1411,6 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 /* The line between the page's properties and its text. The article counts its words on it. */
 .aw-piece-rule { min-height: 1px; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 18px; color: var(--muted); text-align: right; }
 .aw-piece-rule:not(:empty) { padding-bottom: 8px; }
-.aw-piece-notes { min-height: 120px; resize: none; field-sizing: content; font-size: 15px; line-height: 24px; }
 /* A quiet line with an icon that does something: More properties. */
 .aw-piece-start { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; border-radius: var(--r-md); font-size: 13px; color: var(--muted); transition: background-color var(--t-fast) var(--ease-ui); }
 .aw-piece-start:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
