@@ -6,9 +6,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { byRank, localIsoDay, memberName, type PlanItem } from "@/lib/contentPlan";
-import { listPlan, inBatches, savePiece, savePieceNotes, StaleError, type PieceChange } from "@/lib/contentPlanDb";
+import { listPlan, savePiece, savePieceNotes, StaleError, type PieceChange } from "@/lib/contentPlanDb";
 import { CONTENT_SLUGS } from "@/lib/contentRoutes";
 import { addCalendarItems, deleteCalendarItems, listMembers, restoreCalendarItems, type Member, type Site } from "@/lib/db";
+import { docsFromOutside, stateOf, type Known, type Writer } from "@/lib/draftList";
 import { errorText } from "@/lib/errors";
 import { readMark } from "@/lib/keptText";
 import { statusUpdate } from "@/lib/piece";
@@ -18,8 +19,8 @@ import { ranksBefore } from "@/lib/rank";
 import { planClosed } from "@/lib/researchUrl";
 import type { RunAuth } from "@/lib/runner";
 import { recordUndo } from "@/lib/undo";
-import { writeState, type WriteState } from "@/lib/writeFlow";
-import { docsForItems, writerStates, type BriefLite, type DraftLite } from "@/lib/writerLibrary";
+import type { WriteState } from "@/lib/writeFlow";
+import { writerStates } from "@/lib/writerLibrary";
 import { askConfirm } from "../Dialogs";
 import type { WriterAccess } from "../research/shared";
 import { toast } from "../ui";
@@ -37,9 +38,6 @@ const DELETE_FREELY = 10;
 /** After a next step starts, others wait this long: cards move, so a double click would hit whatever took the button's place. */
 const ACT_PAUSE_MS = 600;
 
-type Writer = Map<string, { brief: BriefLite | null; draft: DraftLite | null }>;
-/** What the writer has made: its briefs and drafts by piece id, and the articles from outside it. */
-type Known = { writer: Writer; docs: Map<string, string> };
 /** `deleting` is the request once it's sent, true when the pieces are gone. `back` is the way back once someone asks. */
 type Deletion = { rows: PlanItem[]; timer: ReturnType<typeof setTimeout>; deleting: Promise<boolean> | null; back: Promise<void> | null };
 type ClusterChange = Partial<Pick<PlanCluster, "owner_id" | "launch_on" | "brief">>;
@@ -81,20 +79,6 @@ function keptWhy(errors: unknown[], kept: number): string {
 }
 
 const without = (set: Set<string>, ids: string[]) => new Set([...set].filter((id) => !ids.includes(id)));
-
-/** The articles the writer didn't make: written by hand, uploads, Google Docs and your AI's drafts. A piece whose own
- *  draft stopped can have one too. A blank one doesn't count: a teammate's piece gets it the first time it opens. */
-async function docsFromOutside(sb: SupabaseClient, items: PlanItem[], writer: Writer): Promise<Map<string, string>> {
-  const ids = items.filter((i) => i.status !== "published" && writer.get(i.id)?.draft?.status !== "ready").map((i) => i.id);
-  const found = await inBatches(ids, (batch) => docsForItems(sb, batch));
-  return new Map(found.flatMap((docs) => [...docs].filter(([, doc]) => doc.words > 0).map(([itemId, doc]) => [itemId, doc.id] as const)));
-}
-
-/** Where the writer stands on a piece. */
-function stateOf(i: PlanItem, { writer, docs }: Known): WriteState {
-  const w = writer.get(i.id);
-  return writeState({ item: i, brief: w?.brief ?? null, draft: w?.draft ?? null, docId: docs.get(i.id) });
-}
 
 export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }: { sb: SupabaseClient; auth: RunAuth; site: Site; brandId: string; canEdit: boolean; writer?: WriterAccess }) {
   const { workspaceId } = auth;

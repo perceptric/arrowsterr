@@ -9,7 +9,7 @@ import { LockedNote, PlanTag } from "../Locked";
 import { Button, ErrorNote } from "../ui";
 
 // A shared link's password and expiry date (docs/reports.md, section 32.7). Adding either is on Pro and up;
-// removing works on every plan. Used in the Share window and in Reports → Links.
+// removing works on every plan. Used in the Share window and in Settings › Imports and exports › Shared links.
 
 export type LinkLock = { id: string; locked: boolean; expires_at: string | null };
 

@@ -197,7 +197,7 @@ const Row = memo(function Row({ piece: p, people, today, ticked, onTick, onAct, 
 });
 
 /** What to do with the ticked pieces. */
-function Bulk({ picked, data, onClear }: { picked: PlanPiece[]; data: PlanData; onClear: () => void }) {
+export function Bulk({ picked, data, onClear }: { picked: PlanPiece[]; data: PlanData; onClear: () => void }) {
   const ids = picked.map((p) => p.id);
   const { start, why } = bulkWrite(picked);
   const none = !start.length;

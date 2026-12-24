@@ -155,7 +155,7 @@ export function ZippieDock({ offset = 0 }: { offset?: number }) {
           onPending={z.setPending}
           onStop={z.stop}
           onSend={(t, k, withHere, files) => z.send(t, k, { here: withHere, files })}
-          slim
+          dock
         />
       </div>
     </div>
@@ -309,7 +309,7 @@ export function ZippieHome({
   if (!z.messages.length)
     return (
       <div className="zp-home">
-        <Figure name="zippie" className="w-64" label="Zippie" />
+        <Figure name="zippie" play className="w-72" label="Zippie" />
         <h1 className="zp-hello">{hello}</h1>
         <p className="max-w-md text-center text-lead text-muted">{intro}</p>
         <div className="w-full max-w-2xl">

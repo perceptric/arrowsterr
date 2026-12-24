@@ -50,7 +50,7 @@ const abs = (src: string, page: string) => {
 
 async function connection(db: SupabaseClient, ws: string, id: string): Promise<Conn> {
   const { data } = await db.from("cms_connections").select("id, kind, name, config").eq("id", id).eq("workspace_id", ws).maybeSingle();
-  if (!data) throw new Error("That CMS connection is gone. Connect it again in Settings → Publishing.");
+  if (!data) throw new Error("That CMS connection is gone. Connect it again in Content plan → Publishing sites.");
   return { ...data, config: openConfig(data.config) } as Conn;
 }
 

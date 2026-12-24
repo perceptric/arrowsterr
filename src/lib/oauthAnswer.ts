@@ -1,9 +1,10 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { openConfig, sealConfig } from "./cmsSecrets";
+import { SITES_SLUG } from "./contentRoutes";
 
 // The page a CMS sign-in window lands on (Webflow, Shopify, HubSpot): it tells the connect wizard how it went and
-// closes. Opened on its own (no wizard behind it), it goes back to Settings › Publishing sites.
+// closes. Opened on its own (no wizard behind it), it goes back to Content plan › Publishing sites.
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const LABEL: Record<string, string> = { webflow: "Webflow", shopify: "Shopify", hubspot: "HubSpot" };
@@ -12,7 +13,7 @@ export function oauthAnswer(base: string, kind: string, msg: { ok: boolean; reas
   const name = LABEL[kind] ?? kind;
   const text = msg.ok ? `${name} is connected. You can close this window.` : (msg.reason ?? `Could not connect ${name}.`);
   const payload = JSON.stringify({ type: `arrowsterr:${kind}`, ...msg }).replace(/</g, "\\u003c");
-  const back = `${base}/settings/publishing?${new URLSearchParams({ [kind]: msg.ok ? "connected" : "error", ...(msg.reason ? { reason: msg.reason } : {}) })}`;
+  const back = `${base}${SITES_SLUG}?${new URLSearchParams({ [kind]: msg.ok ? "connected" : "error", ...(msg.reason ? { reason: msg.reason } : {}) })}`;
   const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(name)}</title><body style="font:14px/1.5 system-ui,sans-serif;padding:32px;color:#171717"><p>${esc(text)}</p><script>(function(){var m=${payload};if(window.opener){try{window.opener.postMessage(m,${JSON.stringify(base)})}catch(e){}setTimeout(function(){window.close()},400)}else{location.replace(${JSON.stringify(back)})}})()</script></body>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }

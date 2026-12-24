@@ -19,7 +19,7 @@ export const PDF_PAGES: { id: PdfPage; title: string }[] = [
 export const isPdfPage = (v: unknown): v is PdfPage => PDF_PAGES.some((p) => p.id === v);
 export const isAiPage = (v: unknown): v is AiPage => v === "prompts" || v === "competitors" || v === "sources";
 
-/** The short line under a file's name in Reports: its dates and filters, or what was researched. */
+/** The short line under a file's name in PDF downloads: its dates and filters, or what was researched. */
 export function fileLine(page: string, params: Record<string, unknown>): string {
   const s = (v: unknown) => (typeof v === "string" && v ? v : "");
   if (page === "keywords" || page === "domain") {

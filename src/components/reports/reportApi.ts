@@ -33,3 +33,6 @@ export async function openFile(auth: RunAuth, fileId: string): Promise<string | 
   }
   return s.status === "failed" ? (s.error ?? "That PDF failed.") : "That PDF is still being made. Try again in a minute.";
 }
+
+/** A brand as schedules and shared links show it. */
+export type ReportBrand = { id: string; name: string; domain: string; logo: string };

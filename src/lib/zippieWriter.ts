@@ -7,6 +7,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { autopilotDue, cleanAutopilot, rankPicks, type Autopilot, type OutlineSection, type PieceStatus, type Pick, type WriterCard } from "./contentPicks";
+import { DRAFT_GROUPS, draftGroups, loadDrafts } from "./draftList";
 import { dfsReady } from "./dataforseo";
 import { runSerp } from "./brief";
 import { entitlement, requireActive, requireTrack, requireWriter, take } from "./entitlements";
@@ -174,7 +175,42 @@ function card(emit: ToolEmit, c: WriterCard) {
   return c;
 }
 
+/** How many drafts Zippie reads at once. The card shows them all. */
+const DRAFTS_READ = 60;
+
 export const WRITER_TOOLS: ZippieTool[] = [
+  {
+    name: "show_drafts",
+    label: "Opening Drafts",
+    description:
+      "Every draft in progress for a brand, as a live card in this chat: outlines to review, drafts ready to publish, ones being written and ones that need attention, each opening with one click. Also gives you each one's title, words, due date and next step. Use it whenever someone asks to see, list or check their drafts, asks what's ready or what waits on them, or types /drafts. The card shows the list, so don't repeat it: say what matters most and what to do first.",
+    input_schema: {
+      type: "object",
+      properties: { brand: { type: "string" }, group: { type: "string", enum: DRAFT_GROUPS.map((g) => g.id), description: "Only these: attention, outline (to review), ready (to publish) or writing. All of them by default." } },
+    },
+    async run(ctx, args, emit) {
+      const brand = await brandOf(ctx, args.brand);
+      const site = await siteOf(ctx.db, ctx.ws, brand.id);
+      const { pieces, previews } = await loadDrafts(ctx.db, site.id);
+      const group = DRAFT_GROUPS.find((g) => g.id === args.group)?.id ?? null;
+      const groups = draftGroups(pieces).filter((g) => !group || g.id === group);
+      if (!groups.length) return { brand: brand.name, drafts: [], note: "No drafts here. Offer pick_content to choose what to write next." };
+      const drafts = groups.flatMap((g) =>
+        g.pieces.map((p) => ({
+          item_id: p.id,
+          title: previews.get(p.id)?.title ?? p.keyword,
+          keyword: p.keyword,
+          group: g.label,
+          words: previews.get(p.id)?.words || null,
+          due: p.due_date,
+          late: Boolean(p.due_date && p.due_date < today()),
+          problem: p.needs,
+          next_step: p.next?.label ?? null,
+        })),
+      );
+      return { brand: brand.name, total: drafts.length, drafts: drafts.slice(0, DRAFTS_READ), writer_card: card(emit, { view: "drafts", brand: brand.name, site_id: site.id, group }) };
+    },
+  },
   {
     name: "pick_content",
     label: "Picking from the Calendar",

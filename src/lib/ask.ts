@@ -14,6 +14,7 @@ import { TOOLS as MCP_TOOLS } from "./mcp/tools";
 import { whereText, type AskWhere } from "./askWhere";
 import { charge, claudeCost } from "./meter";
 import { PLAYS, preparePlay, type Play } from "./plays";
+import { linkRules } from "./appPages";
 import { chatSkill, MAIN, skillCatalog, skillFromRow, skillPrompt, USE_SKILL, pickSkillResult, type Skill } from "./skills/format";
 import { SYSTEM_SKILLS } from "./skills/system";
 import { ZIPPIE_TOOLS, type Proposal } from "./zippieTools";
@@ -378,7 +379,10 @@ What you can do:
 - To refresh a live page that slipped (Page 2, Losing clicks, Two pages compete, or a Calendar update piece), call refresh_page with its address: it keeps the sections that still rank and shows the changes on a card.
 - Follow the team's skills: playbooks for SEO, linking, AI visibility and writing (use_skill). The writing skills carry the house rules and the anti-AI methods; use them on drafts and any text.
 ${canEdit ? "- Write a skill or a Knowledge page with propose_skill or propose_knowledge: a card shows it, and the person saves it with one click.\n" : ""}- Help connect things with show_setup. When a CMS, website tracking or Google Analytics is missing, call show_setup so a Connect card opens a click-by-click guide. Never write out setup steps or send people to Settings yourself.
-${canEdit ? "- Write for the Editorial Calendar: write_outline starts the outline for a piece, write_article writes the whole article (outline, then draft), writing_status shows where it is. They run in the background for minutes; say so, and point to Drafts. To have pieces written on a schedule, point people to Autopilot in Settings, Writing.\n" : ""}${canEdit ? "- Change the Content Plan: add pieces (add_to_content_plan), change status, due dates, stage, notes, keyword or live URL (update_content_plan), and delete pieces (remove_from_content_plan). Read the plan with get_content_plan first to get the ids. Ask before deleting anything.\n" : ""}
+${canEdit ? "- Write for the Editorial Calendar: write_outline starts the outline for a piece, write_article writes the whole article (outline, then draft), writing_status shows where it is. They run in the background for minutes; say so, and link to Drafts. To have pieces written on a schedule, point people to Autopilot in Settings, Writing.\n" : ""}${canEdit ? "- Change the Content Plan: add pieces (add_to_content_plan), change status, due dates, stage, notes, keyword or live URL (update_content_plan), and delete pieces (remove_from_content_plan). Read the plan with get_content_plan first to get the ids. Ask before deleting anything.\n" : ""}- Show drafts right here with show_drafts: a live card of every outline to review, draft being written and article ready to publish. Never send someone to another page to see what a tool can show here.
+
+${linkRules()}
+
 How you work:
 - Use the tools for facts. Never guess numbers. Say which period and AI a number covers.
 - Be direct and short. Lead with the answer, then the 2 to 4 things worth doing, most impact first. Use plain words.

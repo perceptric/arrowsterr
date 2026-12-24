@@ -454,6 +454,11 @@ button.aw-chip:hover, .aw-try:hover:not(:disabled), .zp-sugg button:hover { bord
 .aw-live::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--pos); animation: aw-pulse 2.4s var(--ease-out) infinite; }
 .aw-cite { display: inline-flex; align-items: center; gap: 4px; height: 20px; margin-left: 2px; padding: 0 6px; border-radius: var(--r-sm); background: var(--soft); font-size: 11px; line-height: 1; font-weight: var(--w-mid); color: var(--muted); vertical-align: 1px; white-space: nowrap; }
 .aw-cite:hover { background: var(--signal-soft); color: var(--signal); }
+/* A page of the app in Zippie's words. */
+.aw-applink { font-weight: var(--w-mid); color: var(--signal); }
+.aw-applink svg { display: inline-block; width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
+.aw-applink > span { text-decoration: underline; text-decoration-color: var(--signal-pale); text-underline-offset: 3px; }
+.aw-applink:hover > span { text-decoration-color: currentColor; }
 .aw-cite__more { color: var(--faint); }
 .aw-logo { display: block; width: auto; object-fit: contain; }
 .aw-logo--sm { height: 24px; }
@@ -776,6 +781,8 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
   --hairline-plate: var(--fig-on, var(--panel)); --hairline-hi: var(--signal); --hairline-edge: var(--fig-edge); --hairline-mid: var(--fig-mid); --hairline-lo: var(--fig-lo); --hairline-stroke: 1;
 }
 .aw-fig > div { width: 100%; animation: aw-fade var(--t-slow) var(--ease-ui) both; }
+.aw-fig > canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; animation: aw-fade var(--t-slow) var(--ease-ui) both; }
+.aw-fig__flat { display: block; width: auto; height: 88%; margin: 4% auto 0; }
 .aw-fig-panel { --fig-on: var(--mist); display: grid; place-items: center; overflow: hidden; border-radius: var(--r-lg); background: var(--mist); }
 .aw-fig-panel > .aw-fig { width: min(100%, 300px); }
 
@@ -817,8 +824,12 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .aw-error__ref:hover { opacity: 1; text-decoration: underline; }
 .aw-error__act { flex: none; align-self: center; }
 .aw-think { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 48px 24px; text-align: center; }
-/* Room for Zippie's whole turn, spark included. */
-.aw-think__mark { display: flex; align-items: center; justify-content: center; width: 72px; height: 72px; }
+.aw-think__mark { display: flex; align-items: center; justify-content: center; width: 84px; height: 72px; }
+/* The blocks lift in a wave from the back corner (src/lib/hairline/throbber.ts). A lifted lid turns blue. */
+.aw-throb { flex: none; width: 84px; height: 84px; overflow: visible; }
+.aw-throb g { animation: aw-lift 1.7s var(--ease-ui) calc(var(--wave) * 0.13s - 1.7s) infinite; }
+.aw-throb path { fill: var(--panel); stroke: var(--fig-edge); stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.aw-throb .aw-throb__lip { stroke: var(--fig-mid); animation: aw-lit 1.7s var(--ease-ui) calc(var(--wave) * 0.13s - 1.7s) infinite; }
 .aw-think__done { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--r-pill); background: var(--pos-soft); color: var(--pos); }
 .aw-think__done svg { width: 20px; height: 20px; }
 .aw-spin { display: inline-block; flex: none; width: 13px; height: 13px; border: 2px solid var(--signal-pale); border-top-color: var(--signal); border-radius: var(--r-pill); animation: aw-spin 0.8s linear infinite; }
@@ -860,6 +871,19 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .zp-send:disabled { background: var(--pressed); color: var(--faint); cursor: default; }
 .zp-hello { font-size: 34px; line-height: 40px; font-weight: var(--w-mid); letter-spacing: -0.035em; color: var(--ink); text-align: center; text-wrap: balance; }
 .zp-card { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
+/* Drafts in a chat: rows in groups, each opening beside it. */
+.zp-drafts { overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); }
+.zp-drafts__group { display: flex; gap: 6px; padding: 12px 14px 4px; font-size: 12px; line-height: 16px; font-weight: var(--w-mid); color: var(--muted); }
+.zp-drafts__group .aw-num { font-weight: var(--w-text); }
+.zp-drafts__row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 7px 12px 7px 14px; font-size: 13px; text-align: left; transition: background-color var(--t-fast) var(--ease-ui); }
+.zp-drafts__row:hover { background: var(--canvas); }
+.zp-drafts__row:focus-visible { outline-offset: -2px; }
+.zp-drafts__row > svg:last-child { flex: none; color: var(--faint); }
+.zp-drafts__title { overflow: hidden; font-weight: var(--w-mid); color: var(--ink); white-space: nowrap; text-overflow: ellipsis; }
+.zp-drafts__next { flex: none; font-size: 12px; color: var(--muted); }
+.zp-drafts__row:hover .zp-drafts__next { color: var(--signal); }
+.zp-drafts__foot { display: flex; gap: 12px; margin-top: 6px; padding: 10px 14px; border-top: 1px solid var(--line-light); font-size: 13px; }
+.zp-drafts__foot:empty { display: none; }
 .zp-card__icon, .zp-node__icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: var(--r-md); color: var(--body); }
 .zp-node__icon--signal { border-color: transparent; background: var(--signal-soft); color: var(--signal); }
 .zp-setup-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
@@ -881,16 +905,25 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .zp-cbox--big .zp-cbox__input { min-height: 72px; padding: 16px 18px 4px; font-size: 15px; line-height: 24px; }
 /* One line high, floating over the foot of a page. */
 .zp-cbox--slim { display: flex; align-items: center; gap: 4px; min-height: 46px; padding: 0 7px 0 4px; border-color: transparent; border-radius: 23px; box-shadow: var(--sh-pop); }
-.zp-cbox--slim .zp-cbox__chips { flex: none; flex-wrap: nowrap; padding: 0 0 0 8px; }
-.zp-cbox--slim .zp-cbox__input { flex: 1; min-width: 0; min-height: 40px; padding: 9px 8px; }
+.zp-cbox--slim .zp-cbox__chips { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; max-width: 34%; padding: 0 0 0 8px; }
+.zp-cbox--slim .zp-cbox__input { flex: 1; min-width: 0; min-height: 40px; height: 40px; padding: 9px 8px; overflow: hidden; }
+.zp-cbox__input::placeholder { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .zp-cbox--slim .zp-cbox__bar { flex: none; padding: 0; }
 .zp-cbox--slim .zp-cbox__bar > .flex-1 { display: none; }
-/* On a phone the small box keeps its words, files and Send. Typing / still opens the skills. */
+.zp-cbox--slim .zp-cbox__word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.zp-cbox--slim .aw-chip { justify-content: center; width: 32px; height: 32px; padding: 0; border-color: transparent; box-shadow: none; background: transparent; color: var(--muted); }
+.zp-cbox--slim .aw-chip svg { width: 16px; height: 16px; }
+.zp-cbox--slim .aw-chip:is(:hover, [aria-pressed="true"]) { background: var(--soft); color: var(--ink); }
+.zp-cbox--slim .zp-send { margin-left: 4px; }
+/* On a phone the small box keeps its words, files and Send. A tap opens the rest. */
 @media (max-width: 640px) { .zp-cbox--slim .zp-cbox__chips, .zp-cbox--slim .aw-chip, .zp-cbox .aw-chip > .tabular-nums { display: none; } }
 .zp-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 24px; padding: 2px 3px 2px 8px; border-radius: var(--r-sm); background: var(--soft); font-size: 12px; line-height: 16px; color: var(--body); }
+.zp-chip--here { min-width: 0; }
+.zp-chip--here > svg { flex: none; }
+.zp-chip--here > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .zp-chip--skill { background: var(--signal-soft); font-weight: var(--w-mid); color: var(--signal); }
 .zp-chip:not(:has(button)) { padding-right: 8px; }
-.zp-chip button { display: grid; place-items: center; width: 20px; height: 20px; border-radius: var(--r-xs); opacity: 0.7; }
+.zp-chip button { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: var(--r-xs); opacity: 0.7; }
 .zp-chip button:hover { background: rgb(0 0 0 / 0.07); opacity: 1; }
 /* The skills list that / opens: names on the left, the picked skill's figure and facts on the right. */
 .zp-slash { position: absolute; right: 0; bottom: calc(100% + 8px); left: 0; z-index: 40; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-height: min(440px, 58vh); overflow: hidden; border-radius: var(--r-xl); background: var(--panel); box-shadow: var(--sh-pop); animation: aw-pop-in var(--t-fast) var(--ease-out) both; }
@@ -903,6 +936,7 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .zp-slash__prev b { font-size: 14px; }
 .zp-slash__prev .aw-fig-panel { flex: none; height: 168px; }
 .zp-slash__prev .aw-fig { width: 200px; }
+.zp-slash__opt .aw-icon { width: 14px; height: 14px; }
 .zp-slash__foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; height: 41px; padding: 0 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 @media (max-width: 640px) { .zp-slash { grid-template-columns: 1fr; } .zp-slash__prev { display: none; } }
 .zp-dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--neg); box-shadow: 0 0 0 2px var(--panel); }
@@ -1210,7 +1244,7 @@ tr:hover .aw-rep-act, .aw-rep-act:focus-within { opacity: 1; }
 .aw-plan-card__busy .aw-spin { width: 10px; height: 10px; }
 .aw-plan-card__due { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
 .aw-plan-card__due.is-late { font-weight: var(--w-mid); color: var(--neg); }
-.aw-plan-meta { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 18px; color: var(--muted); white-space: nowrap; }
+.aw-plan-meta { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 18px; color: var(--muted); white-space: nowrap; }
 .aw-plan-meta .aw-icon { width: 13px; height: 13px; }
 .aw-plan-meta.is-late { font-weight: var(--w-mid); color: var(--neg); }
 .aw-plan-signal { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
@@ -1270,8 +1304,12 @@ button.aw-plan-list__name:hover { background: color-mix(in srgb, var(--tone) 22%
 .aw-plan-zippie { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
 .aw-plan-cmt { display: flex; align-items: flex-start; gap: 9px; }
 .aw-plan-cmt__body { flex: 1; min-width: 0; color: var(--body); white-space: pre-wrap; overflow-wrap: anywhere; }
-.aw-plan-history { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--body); }
-.aw-plan-history li { display: flex; justify-content: space-between; gap: 12px; }
+.aw-plan-history { display: flex; flex-direction: column; font-size: 13px; line-height: 20px; color: var(--body); }
+.aw-plan-history li { position: relative; display: flex; align-items: flex-start; gap: 10px; padding-bottom: 14px; }
+.aw-plan-history li:last-child { padding-bottom: 0; }
+.aw-plan-history li > :last-child { margin-left: auto; font-size: 12px; }
+/* The line from each change down to the one before it. */
+.aw-plan-history li:not(:last-child)::before { content: ""; position: absolute; top: 23px; bottom: 3px; left: 10px; width: 1px; background: var(--line); }
 .aw-plan-cover { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 24px; background: var(--mist); }
 .aw-plan-cover__progress { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; width: 220px; }
 .aw-plan-cover__progress .aw-micro { grid-column: 1 / -1; }
@@ -1571,11 +1609,6 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .zippie--thinking .zippie__spark { animation: aw-spin 1.1s linear infinite; }
 .zippie--thinking .zippie__body { animation-duration: 1.2s; }
 .zippie--happy .zippie__body { animation: zippie-hop 0.9s ease-out 2; }
-/* He turns about the middle of his body, with a beat upright each time so you see his face. */
-.zippie__turn { transform-origin: 60px 77px; }
-.zippie--spinning .zippie__turn { animation: zippie-turn 1.3s cubic-bezier(0.55, 0, 0.35, 1) infinite; }
-.zippie--spinning .zippie__body, .zippie--spinning .zippie__spark { animation: none; }
-.zippie--spinning .zippie__shadow { display: none; }
 
 /* Pointing with a mouse never draws the keyboard's focus ring. */
 [data-pointer]:root :is(:focus, :focus-visible) { outline: none; }
@@ -1590,7 +1623,8 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 @keyframes aw-shine { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 @keyframes aw-sweep { to { background-position: -200% 0; } }
 @keyframes zippie-bob { 50% { transform: translateY(-3%); } }
-@keyframes zippie-turn { 85%, 100% { transform: rotate(360deg); } }
+@keyframes aw-lift { 0%, 56%, 100% { transform: none; } 24% { transform: translateY(-11.5px); } }
+@keyframes aw-lit { 0%, 56%, 100% { stroke: var(--fig-mid); } 24% { fill: var(--signal-pale); stroke: var(--signal); } }
 @keyframes zippie-hop { 40% { transform: translateY(-9%); } }
 @keyframes zippie-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
 @keyframes zippie-twinkle { 50% { transform: scale(0.8) rotate(20deg); opacity: 0.85; } }
@@ -1613,6 +1647,47 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .aw-piece-chart__scrub { position: absolute; inset: 0; border-radius: var(--r-xs); touch-action: pan-y; }
 .aw-piece-details { border-top: 1px solid var(--line); }
 .aw-piece-details__head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; font-size: 13px; font-weight: var(--w-mid); color: var(--ink); text-align: left; }
-.aw-piece-value { min-width: 0; padding: 7px 0; overflow-wrap: anywhere; }
-.aw-piece-lines { flex: 1; min-width: 0; min-height: 34px; resize: none; field-sizing: content; }
+/* A piece's fields read as words. The box shows when someone points at one, and the ring when they're in it. */
+.aw-piece-fields { display: flex; flex-direction: column; gap: 2px; }
+.aw-piece-fields .aw-prop { margin: 0; padding: 0; }
+.aw-piece-fields .aw-prop:hover { background: transparent; }
+.aw-piece-fields .aw-prop__name svg { flex: none; width: 16px; height: 16px; color: var(--faint); }
+.aw-piece-value { min-width: 0; padding: 7px 9px; overflow-wrap: anywhere; }
+.aw-piece-field { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; min-height: 34px; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--r-md); text-align: left; transition: background-color var(--t-fast) var(--ease-ui); }
+.aw-piece-field:hover { background: var(--soft); }
+.aw-piece-field:focus-within { border-color: var(--signal); background: var(--panel); box-shadow: 0 0 0 3px rgb(var(--signal-rgb) / 0.12); }
+.aw-piece-field > .aw-bare { flex: 1; min-width: 0; resize: none; field-sizing: content; }
+.aw-piece-field.has-before { gap: 0; }
+.aw-piece-field.has-before > .aw-bare::placeholder { color: var(--ink); }
+.aw-piece-field__before { flex: none; color: var(--faint); }
+.aw-piece-fields .aw-dropdown--field { border-color: transparent; padding: 0 8px; background: transparent; }
+.aw-piece-fields .aw-dropdown--field:hover:not(:disabled) { border-color: transparent; background: var(--soft); }
+.aw-piece-hint { display: none; padding-left: 9px; }
+:focus-within > .aw-piece-hint { display: block; }
+@media (max-width: 640px) { .aw-piece-fields .aw-prop__name { width: 124px; } .aw-piece-field__before, .aw-piece-field.has-before > .aw-tag { display: none; } }
+
+/* Drafts: a card for each, with the top of its page showing. */
+.aw-drafts { display: grid; grid-template-columns: repeat(auto-fill, minmax(256px, 1fr)); gap: 14px; }
+.aw-draft { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 5px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--panel); transition: border-color var(--t) var(--ease-ui), box-shadow var(--t) var(--ease-ui); }
+.aw-draft:hover { border-color: #BDBDBD; box-shadow: var(--sh-lift); }
+.aw-draft:has(.aw-draft__title:focus-visible) { border-color: var(--signal); box-shadow: var(--sh-focus); }
+.aw-draft__art { height: 152px; padding: 18px 22px 0; overflow: hidden; border-radius: 9px; background: var(--mist); }
+.aw-draft__page { display: flex; flex-direction: column; gap: 5px; height: 200px; padding: 14px 16px; border-radius: 6px 6px 0 0; background: var(--panel); box-shadow: var(--sh-lift); font-size: 10px; line-height: 13px; color: var(--body); transition: translate var(--t) var(--ease-out); }
+.aw-draft__page > *, .aw-draft__page i { flex: none; }
+.aw-draft:hover .aw-draft__page { translate: 0 -4px; }
+.aw-draft__page b { display: -webkit-box; overflow: hidden; margin-bottom: 2px; font-size: 12px; line-height: 15px; font-weight: var(--w-mid); color: var(--ink); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.aw-draft__page span { display: flex; flex-direction: column; gap: 5px; margin-top: 3px; font-weight: var(--w-mid); }
+.aw-draft__page span.is-next { color: var(--faint); opacity: 0.6; }
+.aw-draft__page i { height: 4px; border-radius: var(--r-pill); background: var(--pressed); }
+.aw-draft__page i.is-now { background: var(--signal-pale); animation: aw-pulse 1.4s ease-in-out infinite; }
+.aw-draft__about { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 12px 9px 7px; }
+.aw-draft__title { display: -webkit-box; overflow: hidden; font-size: 14px; line-height: 20px; font-weight: var(--w-mid); color: var(--ink); text-align: left; overflow-wrap: anywhere; outline: none; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* The whole card opens the draft. Its tick and next step sit above this. */
+.aw-draft__title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.aw-draft__why { display: -webkit-box; overflow: hidden; font-size: 12px; line-height: 18px; color: var(--neg); -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.aw-draft__foot { display: flex; align-items: center; gap: 8px; min-height: 30px; margin-top: auto; padding-top: 8px; }
+.aw-draft__foot .aw-btn { position: relative; z-index: 1; }
+.aw-draft__pick { position: absolute; z-index: 1; top: 9px; left: 9px; display: grid; place-items: center; width: 32px; height: 32px; opacity: 0; transition: opacity var(--t-fast) var(--ease-ui); }
+.aw-drafts.has-ticks .aw-draft__pick, .aw-draft:hover .aw-draft__pick, .aw-draft__pick:focus-within { opacity: 1; }
+@media (hover: none) { .aw-draft__pick { opacity: 1; } }
 }

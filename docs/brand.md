@@ -131,6 +131,11 @@ Use the component, and change it in place when it falls short. A second version 
 |---|---|---|
 | `Button` | `aw-btn` | A pill. `primary` is dark ink (one per screen), `secondary` is white with a ring, `ghost` is text, `danger` is red. Sizes `sm` 28px, `md` 34px, `lg` 40px. |
 | `IconButton` | `aw-iconbtn` | A 32px button with one icon and a name for screen readers. |
+| `Prop` | `aw-prop` | One property: an icon and its name, then the value. Inside `aw-piece-fields` a field reads as plain words, gets a gray box when you point at it and a blue line when you type. |
+| `MoreMenu` | `aw-pop` | The three dots: a page's less used actions, with anything that deletes last and in red. |
+| `DraftCards` | `aw-draft` | A draft as the top of its page, over what it needs next. The whole card opens it. |
+| `Composer` | `zp-cbox` | The chat box. Floating over a page it's one line with icons, and its hint never wraps or gets cut off. It opens into the full box, with names on the buttons, when you type in it. |
+| Links to the app | `aw-applink` | A page of the app in Zippie's reply: its icon and its name. It opens beside the chat. |
 | `Tag` | `aw-tag` | A status, with a soft fill and deep text. |
 | `Chip` | `aw-chip` | A small white pill. With `onClick` it turns on and off, and the picked one goes soft blue. |
 | `Input`, `TextArea`, `Field` | `aw-input`, `aw-label` | White fields with one line that turns blue on focus. |
@@ -145,7 +150,7 @@ Use the component, and change it in place when it falls short. A second version 
 | `Wizard` | `aw-wiz` | A setup page. See below. |
 | `Figure`, `EmptyScreen`, `EmptyNote` | `aw-fig`, `aw-empty` | A figure, alone or over an empty screen's title and first step. |
 | `LockedNote`, `LockedShowcase`, `PlanTag` | `aw-locked`, `aw-show` | What a higher plan adds. The note sits where the piece would be, and the showcase on Billing lists them all. Which ones show comes from the plan limits (`src/lib/locked.ts`). |
-| `Thinking`, `SkeletonRows`, `ErrorNote` | `aw-think`, `aw-skel`, `aw-error` | Loading and errors. Zippie spins while a page or box loads. Inside a button or a line of text, the small ring (`aw-spin`) stays, since he can't be read that small. |
+| `Thinking`, `SkeletonRows`, `ErrorNote` | `aw-think`, `aw-skel`, `aw-error` | Loading and errors. While a page or box loads, nine Hairline blocks lift in a wave (`src/lib/hairline/throbber.ts`). Inside a button or a line of text, the small ring (`aw-spin`) stays, since the blocks can't be read that small. |
 
 ### Setup pages
 
@@ -183,7 +188,7 @@ The **Climb and Spark**: an outer chevron in Signal Blue, an inner chevron in Sk
 
 ## Zippie
 
-Zippie is the AI assistant and the mascot. In a chat and on buttons, Zippie is the small blue character. On Home, empty screens and full-page messages such as the 404, Zippie is a figure: a drawn solid with eyes that follow the pointer. Zippie stays out of charts.
+Zippie is the AI assistant and the mascot. In a chat and on buttons, Zippie is the small blue character. On Home, empty screens and full-page messages such as the 404, he's the same character in 3D (`Zippie3d.tsx`): he turns to the pointer, blinks, and hops when pressed. He is never a line drawing, and he never stands in for a loading picture. `Figure name="zippie"` shows him, a small WebGL program draws him (`src/lib/zippie3d`), and `shape.ts` there holds his measures, so change both when the flat Zippie changes. Zippie stays out of charts.
 
 Emails have their own scenes with Zippie, described in `docs/emails.md`.
 

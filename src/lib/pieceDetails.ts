@@ -2,8 +2,8 @@
 
 import type { PlanItem } from "./contentPlan.ts";
 
-/** The fields every piece shows. */
-const BASICS = ["stage", "slug", "url", "secondary"];
+/** The fields every piece shows: where the page lives, then who it's for. */
+const BASICS = ["slug", "url", "stage", "secondary"];
 /** Fields from the old board and calendar, in order, with what each holds. */
 const OLD_FIELDS: { id: string; held: (p: PlanItem) => unknown }[] = [
   // The email the old calendar kept. A teammate's own name stands at the top of the page.

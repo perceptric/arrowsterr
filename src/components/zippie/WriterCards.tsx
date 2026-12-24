@@ -24,16 +24,11 @@ import { ArticleResults } from "../analytics/ArticleResults";
 import { I, Icon, type SendFn, type useApi } from "./Cards";
 import { pieceHref } from "@/lib/contentRoutes";
 import { errorText } from "@/lib/errors";
+import { useOpenInApp } from "./ZippieContext";
 import { Button, ErrorNote } from "../ui";
 
 const WRITE_ARTICLE = "system:write-article";
 const WRITE_OUTLINE = "system:write-outline";
-
-/** Open an app page in place, the way the sidebar does. A piece opens on its own page on the Content plan. */
-function goTo(path: string) {
-  window.history.pushState(null, "", path.includes("?") ? path : `${path}${window.location.search}`);
-  window.dispatchEvent(new PopStateEvent("popstate"));
-}
 
 const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "")}K` : String(n));
 
@@ -67,6 +62,7 @@ export function PicksCard({ picks, canEdit, onSend }: { picks: Pick[]; canEdit: 
 
 /** One piece, from research to the finished draft. Asks again every 5 seconds while the writer works. */
 export function PieceCard({ itemId, keyword, api, auth, canEdit, onSend, publish = false }: { itemId: string; keyword: string; api: ReturnType<typeof useApi>; auth: RunAuth; canEdit: boolean; onSend: SendFn; publish?: boolean }) {
+  const openInApp = useOpenInApp();
   const [piece, setPiece] = useState<PieceStatus | null>(null);
   const pub = usePublish(auth);
   const [error, setError] = useState("");
@@ -140,7 +136,7 @@ export function PieceCard({ itemId, keyword, api, auth, canEdit, onSend, publish
         </span>
         {publish ? <span className="pl-[42px] text-ui text-muted">Pick the site, draft or live, and the date. Nothing goes out until you press Publish there.</span> : null}
         <span className="flex gap-2 pl-[42px]">
-          <Button variant="secondary" size="sm" onClick={() => goTo(pieceHref(itemId))}>
+          <Button variant="secondary" size="sm" onClick={() => openInApp(pieceHref(itemId))}>
             Open
           </Button>
           {canEdit && d.doc_id ? (
@@ -178,6 +174,7 @@ const toDraft = (o: Outline): Draft[] => o.headings.map((h, i) => ({ from: i, h2
  * edit action (editBrief's sections), so the outline screen in Drafts shows the same thing.
  */
 function OutlineCard({ outline: o, title, itemId, keyword, auth, canEdit, onSend, onSaved }: { outline: Outline; title: string; itemId: string; keyword: string; auth: RunAuth; canEdit: boolean; onSend: SendFn; onSaved: () => Promise<void> }) {
+  const openInApp = useOpenInApp();
   const [edit, setEdit] = useState<Draft[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -320,7 +317,7 @@ function OutlineCard({ outline: o, title, itemId, keyword, auth, canEdit, onSend
                 Edit outline
               </Button>
             ) : null}
-            <Button variant="ghost" size="sm" onClick={() => goTo(pieceHref(itemId))}>
+            <Button variant="ghost" size="sm" onClick={() => openInApp(pieceHref(itemId))}>
               Open
             </Button>
             <span className="ml-auto text-note text-muted">The draft uses one of this month&apos;s drafts</span>
@@ -481,6 +478,7 @@ function usePublish(auth: RunAuth) {
  * and meta description, and then offers Publish so the refreshed page goes live through the usual Publish panel.
  */
 export function ReviseCard({ docId, title, edits, canEdit, refresh, auth }: { docId: string; title: string; edits: (DraftEdit & { why?: string })[]; canEdit: boolean; refresh?: RefreshInfo; auth?: RunAuth }) {
+  const openInApp = useOpenInApp();
   const [state, setState] = useState<"waiting" | "busy" | "done" | "dismissed">("waiting");
   const [note, setNote] = useState("");
   const [where, setWhere] = useState<{ siteId: string; brandId: string | null } | null>(null);
@@ -592,7 +590,7 @@ export function ReviseCard({ docId, title, edits, canEdit, refresh, auth }: { do
             <Button variant="primary" size="sm" disabled={pub.busy} onClick={() => void pub.open(docId, where.siteId, where.brandId)}>
               {pub.busy ? "Opening..." : "Publish"}
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => goTo(pieceHref(refresh.item_id))}>
+            <Button variant="secondary" size="sm" onClick={() => openInApp(pieceHref(refresh.item_id))}>
               Open piece
             </Button>
             <span className="text-ui text-pos">{note}</span>

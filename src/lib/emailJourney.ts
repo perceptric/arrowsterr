@@ -128,7 +128,7 @@ async function monthly(db: SupabaseClient, w: Ws, brands: BrandRow[], today: str
   const tip = untriedInTrial({ zippieChats: zippieChats ?? 0, contentPlans: contentPlans ?? 0, research: research ?? 0, drafts: allDrafts ?? 0 }, app())[0] ?? null;
   return once(db, w.id, "monthly", end.slice(0, 7), () =>
     emailMembers(db, w.id, "monthly", (f) =>
-      monthlyEmail({ workspace: w.name, month: monthName, brands: list, did: { answers, drafts: drafts ?? 0, published: published ?? 0, tasks: 0 }, tip, url: `${app()}/reports` }, f),
+      monthlyEmail({ workspace: w.name, month: monthName, brands: list, did: { answers, drafts: drafts ?? 0, published: published ?? 0, tasks: 0 }, tip, url: `${app()}/prompts` }, f),
     ),
   );
 }

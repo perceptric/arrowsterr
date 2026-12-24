@@ -1,10 +1,10 @@
 "use client";
 
 // The closed Details fold of a piece (docs/content-plan-rebuild.md, section 3): the fields with no room at the top of its
-// page, what the page adds, the history and Delete.
+// page, what the page adds and the history. A field reads as plain words until someone points at it.
 
 import { useCallback, useEffect, useId, useReducer, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
-import { activityText, ago, type Activity, type PlanItem } from "@/lib/contentPlan";
+import { activityText, ago, ZIPPIE, type Activity, type PlanItem } from "@/lib/contentPlan";
 import { listActivity, type PieceChange } from "@/lib/contentPlanDb";
 import type { SheetColumn, Site } from "@/lib/db";
 import { storedText, type Kept } from "@/lib/keptText";
@@ -16,7 +16,7 @@ import type { View } from "@/lib/view";
 import { DateField, Dropdown } from "../Pickers";
 import { slugify, slugOf, STAGE_LABEL } from "../research/shared";
 import { Button, Chevron, ErrorNote, Input, Prop, TextArea } from "../ui";
-import { PersonPicker, PriorityPicker, type People } from "./parts";
+import { Avatar, PersonPicker, PriorityPicker, type People } from "./parts";
 import { useKeptText } from "./useKeptText";
 import type { PlanData } from "./usePlanData";
 
@@ -25,6 +25,8 @@ const STAGES = [{ id: "" as const, label: "None" }, ...(["bofu", "mofu", "tofu"]
 const LABEL_MAX = 24;
 /** The longest blocked note the database takes. */
 const NOTE_MAX = 500;
+/** How much of the history shows before "Show all". */
+const HISTORY_FIRST = 5;
 const NO_COLUMNS: SheetColumn[] = [];
 
 /** Where a typed field's words wait until they're saved. */
@@ -53,14 +55,13 @@ type Props = {
   open?: boolean;
   /** What the page adds under the fields, such as the article's score. */
   extra?: ReactNode;
-  onDeleted: () => void;
 };
 
 export function PieceDetails(props: Props) {
   return <Fold key={props.piece.id} {...props} />;
 }
 
-function Fold({ piece, data, view, canEdit, open = false, extra, onDeleted }: Props) {
+function Fold({ piece, data, view, canEdit, open = false, extra }: Props) {
   // The plan page has read the site by the time a piece shows. Its custom columns are the ones the old calendar made.
   const [site] = useStash<Site | null | undefined>(`site:${view.brand.id}`, undefined);
   const custom = site?.profile.columns ?? NO_COLUMNS;
@@ -106,28 +107,14 @@ function Fold({ piece, data, view, canEdit, open = false, extra, onDeleted }: Pr
       </h2>
       <div id={body} hidden={!isOpen}>
         {isOpen ? (
-          <div className="flex flex-col gap-6 pt-2 pb-4">
-            <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-6 pb-4">
+            <div className="aw-piece-fields">
               {rows.map((id) => (
-                <Row key={id} id={id} piece={piece} data={data} column={custom.find((c) => c.id === id)} canEdit={canEdit} save={save} onDiscard={redraw} />
+                <Row key={id} id={id} piece={piece} data={data} domain={view.brand.domain} column={custom.find((c) => c.id === id)} canEdit={canEdit} save={save} onDiscard={redraw} />
               ))}
             </div>
             {extra}
             <History piece={piece} people={data.people} />
-            {canEdit ? (
-              <div>
-                <Button
-                  size="sm"
-                  className="text-neg"
-                  onClick={() => {
-                    void data.remove([piece.id]);
-                    onDeleted();
-                  }}
-                >
-                  Delete piece
-                </Button>
-              </div>
-            ) : null}
           </div>
         ) : null}
       </div>
@@ -135,14 +122,32 @@ function Fold({ piece, data, view, canEdit, open = false, extra, onDeleted }: Pr
   );
 }
 
+/** Each field's icon (NavIcon). A custom column of the old calendar takes the last one. */
+const ICONS: Record<string, string> = {
+  slug: "hash",
+  url: "globe",
+  stage: "target",
+  secondary: "search",
+  owner: "user",
+  reviewer: "eye",
+  start: "calendar",
+  priority: "alert",
+  labels: "tag",
+  waits: "clock",
+  blocked: "lock",
+  theme: "layers",
+  page: "doc",
+};
+const OTHER_ICON = "lines";
+
 type Save = (change: (p: PlanItem) => PieceChange) => Promise<boolean>;
 
 /** One field. */
-function Row({ id, piece: p, data, column, canEdit, save, onDiscard }: { id: string; piece: PlanPiece; data: PlanData; column: SheetColumn | undefined; canEdit: boolean; save: Save; onDiscard: () => void }) {
+function Row({ id, piece: p, data, domain, column, canEdit, save, onDiscard }: { id: string; piece: PlanPiece; data: PlanData; domain: string; column: SheetColumn | undefined; canEdit: boolean; save: Save; onDiscard: () => void }) {
   const disabled = !canEdit;
   /** A typed field. Someone who can't edit reads it as words. */
   const typed = (name: string, field: Omit<TypedField, "name" | "keyName" | "began" | "reread" | "onDiscard">, shown: ReactNode = field.saved) => (
-    <Prop name={name} top>
+    <Prop name={name} icon={ICONS[id] ?? OTHER_ICON} top>
       {canEdit ? <TypedInput name={name} keyName={textKey(p.id, id)} began={data.began.pieces.get(p.id) ?? 0} reread={() => void data.reload()} onDiscard={onDiscard} {...field} /> : <span className="aw-piece-value">{shown || "None"}</span>}
     </Prop>
   );
@@ -150,7 +155,7 @@ function Row({ id, piece: p, data, column, canEdit, save, onDiscard }: { id: str
   switch (id) {
     case "stage":
       return (
-        <Prop name="Stage">
+        <Prop name="Stage" icon={ICONS.stage}>
           <Dropdown<Exclude<Stage, null> | ""> label="Stage" value={p.stage ?? ""} options={STAGES} disabled={disabled} onChange={(v) => void save(() => ({ stage: v || null }))} />
         </Prop>
       );
@@ -160,18 +165,24 @@ function Row({ id, piece: p, data, column, canEdit, save, onDiscard }: { id: str
         {
           saved: storedText(String(p.extra.slug ?? "")),
           placeholder: slugOf({ ...p, extra: {} }),
+          before: domain,
+          after: p.extra.slug ? null : (
+            <span className="aw-tag" title="Made from the keyword. Type to change it.">
+              Auto
+            </span>
+          ),
           clean: (text) => (slugify(text) ? { text: `/${slugify(text)}` } : { problem: "Use letters or numbers in the slug." }),
           onSave: (text) => save((now) => ({ extra: { ...now.extra, slug: text } })),
         },
-        slugOf(p),
+        domain + slugOf(p),
       );
     case "url": {
       const goesLive = p.action === "new" && p.status !== "published";
       const field = {
         saved: storedText(p.url ?? ""),
-        placeholder: "https://",
+        placeholder: goesLive ? "Paste the link once it's live" : "https://",
         type: "url",
-        hint: goesLive ? "Adding the live link marks the piece Published." : undefined,
+        hint: goesLive ? "This marks the piece Published." : undefined,
         // A published piece can't go back, so words left in the box never publish it by themselves.
         ask: goesLive ? "Mark as published" : undefined,
         stopped: goesLive && p.write.kind === "busy" ? "Zippie is still writing this piece. Add its live link when the draft is done." : undefined,
@@ -185,40 +196,42 @@ function Row({ id, piece: p, data, column, canEdit, save, onDiscard }: { id: str
     case "secondary":
       return typed("Other keywords", {
         saved: storedText(p.secondary.join(", ")),
-        placeholder: "Separate them with commas",
+        placeholder: "Add a few, with commas between",
         lines: true,
+        terms: true,
         clean: (text) => ({ text: termsOf(text).join(", ") }),
         onSave: (text) => save(() => ({ secondary: termsOf(text ?? "") })),
       });
     case "owner":
       return (
-        <Prop name="Owner before">
+        <Prop name="Owner before" icon={ICONS.owner}>
           <span className="aw-piece-value">{p.owner || "None"}</span>
         </Prop>
       );
     case "reviewer":
       return (
-        <Prop name="Reviewer">
+        <Prop name="Reviewer" icon={ICONS.reviewer}>
           <PersonPicker label="Reviewer" value={p.reviewer_id} people={withPerson(data.people, p.reviewer_id)} disabled={disabled} onChange={(v) => void save(() => ({ reviewer_id: v }))} />
         </Prop>
       );
     case "start":
       return (
-        <Prop name="Start">
+        <Prop name="Start" icon={ICONS.start}>
           <DateField label="Start" value={p.start_date ?? ""} disabled={disabled} onChange={(v) => void save(() => ({ start_date: v }))} />
         </Prop>
       );
     case "priority":
       return (
-        <Prop name="Priority">
+        <Prop name="Priority" icon={ICONS.priority}>
           <PriorityPicker value={p.priority} disabled={disabled} onChange={(v) => void save(() => ({ priority: v }))} />
         </Prop>
       );
     case "labels":
       return typed("Labels", {
         saved: storedText(p.labels.join(", ")),
-        placeholder: "Separate them with commas",
+        placeholder: "Add a few, with commas between",
         lines: true,
+        terms: true,
         clean: (text) => (termsOf(text).some((t) => t.length > LABEL_MAX) ? { problem: `Keep each label to ${LABEL_MAX} letters or fewer.` } : { text: termsOf(text).join(", ") }),
         onSave: (text) => save(() => ({ labels: termsOf(text ?? "") })),
       });
@@ -226,7 +239,7 @@ function Row({ id, piece: p, data, column, canEdit, save, onDiscard }: { id: str
       const others = (data.pieces ?? []).filter((x) => x.id !== p.id).map((x) => ({ id: x.id, label: x.keyword }));
       const gone = p.waits_on && !others.some((x) => x.id === p.waits_on) ? [{ id: p.waits_on, label: "A deleted piece" }] : [];
       return (
-        <Prop name="Waits on">
+        <Prop name="Waits on" icon={ICONS.waits}>
           <Dropdown label="Waits on" value={p.waits_on ?? ""} options={[{ id: "", label: "Nothing" }, ...gone, ...others]} disabled={disabled} onChange={(v) => void save(() => ({ waits_on: v || null }))} />
         </Prop>
       );
@@ -242,13 +255,13 @@ function Row({ id, piece: p, data, column, canEdit, save, onDiscard }: { id: str
       });
     case "theme":
       return (
-        <Prop name="Theme">
+        <Prop name="Theme" icon={ICONS.theme}>
           <span className="aw-piece-value">{p.theme || "None"}</span>
         </Prop>
       );
     case "page":
       return (
-        <Prop name="Page to update">
+        <Prop name="Page to update" icon={ICONS.page}>
           <span className="aw-piece-value">{webAddress(p.current_url) ? <OpenLink address={p.current_url} full /> : p.current_url || "None"}</span>
         </Prop>
       );
@@ -260,7 +273,7 @@ function Row({ id, piece: p, data, column, canEdit, save, onDiscard }: { id: str
     const value = storedText(String(p.extra[key] ?? ""));
     if (type === "date")
       return (
-        <Prop name={name}>
+        <Prop name={name} icon={OTHER_ICON}>
           <DateField label={name} value={value ?? ""} disabled={disabled} onChange={(v) => void save((now) => ({ extra: { ...now.extra, [key]: v } }))} />
         </Prop>
       );
@@ -301,8 +314,13 @@ type TypedField = {
   type?: string;
   /** Room for more than one line. */
   lines?: boolean;
+  /** Said while the person is in the field. */
   hint?: string;
+  /** Plain words in front of the text, such as the domain a slug goes on. */
+  before?: string;
   after?: ReactNode;
+  /** The text is a list, shown as tags until someone edits it. */
+  terms?: boolean;
   /** The button for a save too big to happen by itself. With it, words save only on that button or Enter. */
   ask?: string;
   /** Why nothing can be saved here now. The words stay until the person discards them. */
@@ -315,7 +333,7 @@ type TypedField = {
 
 /** A text field that saves when the person leaves it or presses Enter. What they typed stays until it's saved: through a
  *  poll, a refused save, and closing the page. When someone else changed the field meanwhile, the person picks. */
-function TypedInput({ name, keyName, saved, began, reread, placeholder, type = "text", lines = false, hint, after, ask, stopped, onDiscard, clean, onSave }: TypedField) {
+function TypedInput({ name, keyName, saved, began, reread, placeholder, type = "text", lines = false, hint, before, after, terms = false, ask, stopped, onDiscard, clean, onSave }: TypedField) {
   const sending = useSyncExternalStore(onSends, () => sends.get(keyName), () => undefined);
   // The hook shows a change before the database has it, so the text counts as saved only once the save has ended.
   const [confirmed, setConfirmed] = useState(sending ? sending.before : saved);
@@ -369,6 +387,9 @@ function TypedInput({ name, keyName, saved, began, reread, placeholder, type = "
     onDiscard();
   };
 
+  const [editing, setEditing] = useState(false);
+  const asTags = terms && !editing && field.state === "saved" ? termsOf(field.text) : [];
+
   const note = useId();
   const waiting = field.state === "unsaved" && !sending;
   const why = field.state !== "saved" && stopped ? stopped : problem;
@@ -379,7 +400,10 @@ function TypedInput({ name, keyName, saved, began, reread, placeholder, type = "
     "aria-describedby": says || hint ? note : undefined,
     placeholder,
     value: field.text,
-    onBlur: () => commit(false),
+    onBlur: () => {
+      setEditing(false);
+      commit(false);
+    },
     onChange: (e: { target: { value: string } }) => {
       setProblem("");
       setFailed(false);
@@ -394,10 +418,21 @@ function TypedInput({ name, keyName, saved, began, reread, placeholder, type = "
   };
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-      <span className="flex items-center gap-3">
-        {lines ? <TextArea rows={1} {...shared} className="aw-piece-lines" /> : <Input type={type} {...shared} className="min-w-0 flex-1" />}
-        {after}
-      </span>
+      {asTags.length ? (
+        <button type="button" className="aw-piece-field flex-wrap" aria-label={`Edit ${name}: ${asTags.join(", ")}`} onClick={() => setEditing(true)}>
+          {asTags.map((term) => (
+            <span key={term} className="aw-tag">
+              {term}
+            </span>
+          ))}
+        </button>
+      ) : (
+        <span className={`aw-piece-field ${before ? "has-before" : ""}`}>
+          {before ? <span className="aw-piece-field__before">{before}</span> : null}
+          {lines ? <TextArea rows={1} {...shared} autoFocus={editing} className="aw-bare" /> : <Input type={type} {...shared} className="aw-bare" />}
+          {after}
+        </span>
+      )}
       {ask && waiting && !stopped && storedText(field.text) ? (
         <span>
           <Button size="sm" onClick={() => commit(true)}>
@@ -419,7 +454,7 @@ function TypedInput({ name, keyName, saved, began, reread, placeholder, type = "
           )}
         </span>
       ) : hint ? (
-        <span id={note} className="aw-micro">
+        <span id={note} className="aw-micro aw-piece-hint">
           {hint}
         </span>
       ) : null}
@@ -445,6 +480,7 @@ function History({ piece, people }: { piece: PlanPiece; people: People }) {
   const [list, setList] = useState<Activity[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [now, setNow] = useState(0);
+  const [all, setAll] = useState(false);
   const load = useCallback(async () => {
     try {
       const read = await listActivity(currentSupabase(), piece.id);
@@ -467,13 +503,19 @@ function History({ piece, people }: { piece: PlanPiece; people: People }) {
       <h3 className="aw-label">History</h3>
       {error ? <ErrorNote error={error} onRetry={() => void load()} /> : null}
       <ol className="aw-plan-history">
-        {list.map((a) => (
+        {(all ? list : list.slice(0, HISTORY_FIRST)).map((a) => (
           <li key={a.id}>
-            <span>{activityText(a, people.name)}</span>
-            <span className="text-faint">{ago(a.at, now)}</span>
+            <Avatar id={a.actor_id ?? ZIPPIE} people={people} />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{activityText(a, people.name)}</span>
+            <span className="flex-none text-faint">{ago(a.at, now)}</span>
           </li>
         ))}
       </ol>
+      {list.length > HISTORY_FIRST && !all ? (
+        <button type="button" className="aw-text-link self-start text-note" onClick={() => setAll(true)}>
+          Show all {list.length}
+        </button>
+      ) : null}
     </section>
   );
 }

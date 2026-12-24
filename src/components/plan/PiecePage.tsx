@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { assigneeKey, ZIPPIE } from "@/lib/contentPlan";
 import type { PieceChange } from "@/lib/contentPlanDb";
+import { pieceHref } from "@/lib/contentRoutes";
 import type { Site } from "@/lib/db";
 import { webAddress } from "@/lib/pieceDetails";
 import { clusterTone, dayLabel, type PlanPiece } from "@/lib/planView";
@@ -14,9 +15,10 @@ import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { EmptyNote } from "../Figure";
 import { DateField, Dropdown } from "../Pickers";
-import { Button, ErrorNote, Thinking } from "../ui";
+import { Button, ErrorNote, Thinking, toast } from "../ui";
 import { OutlineView } from "../writer/OutlineView";
 import { useZippieMaybe, useZippieRecord } from "../zippie/ZippieContext";
+import { MoreMenu, type MoreItem } from "./MoreMenu";
 import { KeptBox, UnsavedText } from "./KeptBox";
 import { Avatar, OwnerMark, PlanIcon, StatusPill, Volume } from "./parts";
 import { PieceArticle } from "./PieceArticle";
@@ -134,6 +136,24 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
     if (!open) void data.reload();
   };
 
+  const copyLink = () => {
+    navigator.clipboard.writeText(window.location.origin + pieceHref(p.id)).then(
+      () => toast("Link copied"),
+      () => toast("The link couldn't be copied.", "error"),
+    );
+  };
+  const menu: MoreItem[] = [{ label: "Copy link", icon: "chain", run: copyLink }];
+  if (canEdit)
+    menu.push({
+      label: "Delete piece",
+      icon: "bin",
+      danger: true,
+      run: () => {
+        void data.remove([p.id]);
+        onBack();
+      },
+    });
+
   const planned = !article && !zippieWrites && !stopped && !outlineId && p.shown !== "ready" && p.shown !== "published" && !writtenByHand(p);
   const unsaved = notes.state !== "saved";
   const writersNotes = canEdit ? (
@@ -148,11 +168,14 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
           <PlanIcon name="back" />
           Content plan
         </button>
-        {p.next && !outlineId && !(forZippie && p.next.id === "write") ? (
-          <Button variant="primary" disabled={p.next.id === "publish" && Boolean(article) && !articleOpen} onClick={act}>
-            {p.next.label}
-          </Button>
-        ) : null}
+        <span className="flex items-center gap-2">
+          <MoreMenu items={menu} />
+          {p.next && !outlineId && !(forZippie && p.next.id === "write") ? (
+            <Button variant="primary" disabled={p.next.id === "publish" && Boolean(article) && !articleOpen} onClick={act}>
+              {p.next.label}
+            </Button>
+          ) : null}
+        </span>
       </div>
       <h1 ref={setTitleAt} tabIndex={-1} className="text-display text-ink outline-none [overflow-wrap:anywhere]">
         {articleOpen ? null : article || outlineId ? headline : p.keyword}
@@ -210,7 +233,6 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
               {!planned && (notes.saved || unsaved) ? writersNotes : null}
             </>
           }
-          onDeleted={onBack}
         />
       </div>
     </div>

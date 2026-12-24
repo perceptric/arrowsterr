@@ -2,12 +2,13 @@
 
 import { EmptyScreen } from "./Figure";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Dropdown } from "./Pickers";
 import { downloadCsv } from "./research/shared";
 import { atLeast, getUsage, getWorkspaceSettings, topicsOf, type Brand, type Workspace } from "@/lib/db";
 import { mergePrompts, promptsFromCsv } from "@/lib/csvImport";
-import { BusyButton, Button, ErrorNote, SkeletonRows } from "./ui";
+import { BusyButton, Button, ErrorNote, SkeletonRows, Tabs } from "./ui";
+import { useShow } from "./useShow";
 import { errorText } from "@/lib/errors";
 
 const day = () => new Date().toISOString().slice(0, 10);
@@ -23,8 +24,30 @@ function Status({ error, saved }: { error: string; saved: string }) {
   return null;
 }
 
+/** Imports and exports: CSV files in and out, the PDFs made from the app, and the links shared from it. */
+export function ExportsSettings({ files, links, ...data }: DataProps & { files: ReactNode; links: ReactNode }) {
+  const [tab, setTab] = useShow(["data", "files", "links"]);
+  return (
+    <div className="flex flex-col gap-6">
+      <Tabs
+        label="Imports and exports"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { id: "data", label: "Data" },
+          { id: "files", label: "PDF downloads" },
+          { id: "links", label: "Shared links" },
+        ]}
+      />
+      {tab === "files" ? files : tab === "links" ? links : <DataFiles {...data} />}
+    </div>
+  );
+}
+
+type DataProps = { sb: SupabaseClient; ws: Workspace; brands: Brand[]; onBrand: (b: Brand) => Promise<void> };
+
 /** Bring prompts in from a CSV, and take prompts, answers and the Content Plan out as CSV. */
-export function ExportsSettings({ sb, ws, brands, onBrand }: { sb: SupabaseClient; ws: Workspace; brands: Brand[]; onBrand: (b: Brand) => Promise<void> }) {
+function DataFiles({ sb, ws, brands, onBrand }: DataProps) {
   const canEdit = atLeast(ws.role, "editor");
   const [brandId, setBrandId] = useState(brands[0]?.id ?? "");
   const [days, setDays] = useState(30);

@@ -4,7 +4,7 @@
 // title, search and Add piece sit on top, then the three views: Calendar, List and Drafts.
 // A cluster's or a piece's page takes the plan's place, with its id in the address.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CONTENT_SLUGS, OPEN_TASK_EVENT, planViewKey, type PlanScreen } from "@/lib/contentRoutes";
 import { localIsoDay } from "@/lib/contentPlan";
 import type { Site } from "@/lib/db";
@@ -17,19 +17,23 @@ import type { Refresh } from "@/lib/planBuild";
 import { currentSupabase } from "@/lib/supa";
 import type { View } from "@/lib/view";
 import { EmptyNote, EmptyScreen } from "../Figure";
-import { Pop, useAnchoredPop } from "../Pickers";
 import { downloadCsv, type WriterAccess } from "../research/shared";
-import { Button, ErrorNote, IconButton, Seg, Thinking } from "../ui";
+import { Button, ErrorNote, Seg, Thinking } from "../ui";
 import { AddPanel } from "../writer/AddContent";
 import { useBrandSite } from "../writer/parts";
 import { goTo } from "../zippie/Cards";
 import { AddBox } from "./AddPiece";
 import { usePlanBuild, type PlanBuild } from "./BuildPlan";
+import { CmsLogo } from "../CmsLogo";
+import { NavIcon } from "../NavIcon";
+import { useZippie } from "../zippie/ZippieContext";
 import { briefKey, ClusterPage } from "./ClusterPage";
 import { UnsavedText } from "./KeptBox";
 import { LinkedPiece } from "./LinkedPiece";
 import { PlanIcon, type PlanIconName } from "./parts";
 import { PiecePage } from "./PiecePage";
+import { DraftCards } from "./DraftCards";
+import { MoreMenu } from "./MoreMenu";
 import { PlanCalendar } from "./PlanCalendar";
 import { PlanList } from "./PlanList";
 import { useDayDrafts } from "./useDayDrafts";
@@ -47,6 +51,9 @@ const screenOf = (saved: string): PlanScreen => SCREENS.find((s) => s.id === (sa
 /** The address part, and the mark on its history entry, for an open cluster: /content-plan?cluster=<id>. */
 const CLUSTER_PARAM = "cluster";
 
+/** How many site logos fit on the Publishing sites button. */
+const SITE_LOGOS = 3;
+
 /** Add piece's own box, among the words typed for the Calendar's days. The name is the one its kept words have. */
 const ADD_BOX = "board";
 
@@ -58,9 +65,11 @@ type Props = {
   writer?: WriterAccess;
   /** Show another brand of the workspace, for a link to its piece. False when there's no such brand. */
   onBrand: (id: string) => boolean;
+  /** Opens the sites this brand publishes to. */
+  onSites: () => void;
 };
 
-export function PlanPage({ view, auth, canEdit, refresh, writer, onBrand }: Props) {
+export function PlanPage({ view, auth, canEdit, refresh, writer, onBrand, onSites }: Props) {
   const [sb] = useState(() => currentSupabase());
   const { site, error } = useBrandSite(sb, view.brand, canEdit);
   if (site === undefined) return <Thinking text="Opening the content plan" />;
@@ -74,7 +83,7 @@ export function PlanPage({ view, auth, canEdit, refresh, writer, onBrand }: Prop
     );
   return (
     <LinkedPiece sb={sb} auth={auth} site={site} brandId={view.brand.id} canEdit={canEdit} onBrand={onBrand}>
-      <Plan sb={sb} auth={auth} site={site} view={view} canEdit={canEdit} refresh={refresh} writer={writer} />
+      <Plan sb={sb} auth={auth} site={site} view={view} canEdit={canEdit} refresh={refresh} writer={writer} onSites={onSites} />
     </LinkedPiece>
   );
 }
@@ -155,9 +164,9 @@ function useUserId(sb: ReturnType<typeof currentSupabase>) {
   return id;
 }
 
-type PlanProps = { sb: ReturnType<typeof currentSupabase>; auth: RunAuth; site: Site; view: View } & Pick<Props, "canEdit" | "refresh" | "writer">;
+type PlanProps = { sb: ReturnType<typeof currentSupabase>; auth: RunAuth; site: Site; view: View } & Pick<Props, "canEdit" | "refresh" | "writer" | "onSites">;
 
-function Plan({ sb, auth, site, view, canEdit, refresh, writer }: PlanProps) {
+function Plan({ sb, auth, site, view, canEdit, refresh, writer, onSites }: PlanProps) {
   const brandId = view.brand.id;
   const data = usePlanData({ sb, auth, site, brandId, canEdit, writer });
   const [lastScreen, setScreen] = useStash<string>(planViewKey(brandId), "calendar");
@@ -278,13 +287,16 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer }: PlanProps) {
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="aw-h2">Content plan</h1>
-        {empty ? null : (
+        {empty ? (
+          <SitesButton onOpen={onSites} />
+        ) : (
           <div className="flex items-center gap-2 max-md:w-full">
             <label className="aw-plan-search max-md:flex-1">
               <PlanIcon name="search" />
               <input type="search" className="aw-bare w-full" aria-label="Search pieces" placeholder="Search" value={filter.q} onChange={(e) => setFilter({ q: e.target.value })} />
             </label>
-            <MoreMenu items={[{ label: "Export CSV", run: exportCsv, disabled: !shown.length }]} />
+            <SitesButton onOpen={onSites} />
+            <MoreMenu items={[{ label: "Export CSV", icon: "download", run: exportCsv, disabled: !shown.length }]} />
             {editable ? (
               <Button variant="primary" onClick={startAdding}>
                 <PlanIcon name="plus" />
@@ -352,6 +364,8 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer }: PlanProps) {
             </EmptyNote>
           ) : screen === "calendar" ? (
             <PlanCalendar data={data} pieces={shown} brandId={brandId} canEdit={editable} filtered={Boolean(filter.q.trim())} drafts={drafts} onAdd={addOn} onOpen={openPiece} />
+          ) : screen === "drafts" ? (
+            <DraftCards sb={sb} data={data} pieces={shown} canEdit={editable} onOpen={openPiece} />
           ) : (
             <PlanList data={data} pieces={shown} brandId={brandId} canEdit={editable} onOpen={openPiece} onCluster={openCluster.open} />
           )}
@@ -413,41 +427,14 @@ function EmptyPlanLink({ plan, today, paid }: { plan: PlanBuild; today: string; 
   return <BuildLink plan={plan} today={today} />;
 }
 
-/** The page's less used actions, behind three dots. */
-function MoreMenu({ items }: { items: { label: string; run: () => void; disabled?: boolean }[] }) {
-  const { anchor, toggle, close } = useAnchoredPop();
-  const button = useRef<HTMLButtonElement>(null);
-  const leave = useCallback(() => {
-    close();
-    button.current?.focus();
-  }, [close]);
+/** Where the plan's pieces go live: the logos of the brand's connected sites, or a plug until there's one. */
+function SitesButton({ onOpen }: { onOpen: () => void }) {
+  const sites = useZippie().links?.sites ?? [];
+  const kinds = [...new Set(sites.map((s) => s.kind))].slice(0, SITE_LOGOS);
   return (
-    <>
-      <IconButton ref={button} label="More" aria-haspopup="menu" aria-expanded={Boolean(anchor)} onClick={(e) => toggle(e.currentTarget)}>
-        <PlanIcon name="more" />
-      </IconButton>
-      {anchor ? (
-        <Pop anchor={anchor} onClose={leave} width={180} label="More" align="end">
-          <div className="aw-pop__list" role="menu">
-            {items.map((item, i) => (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                className="aw-pop__opt disabled:opacity-50"
-                autoFocus={i === 0}
-                disabled={item.disabled}
-                onClick={() => {
-                  leave();
-                  item.run();
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </Pop>
-      ) : null}
-    </>
+    <Button onClick={onOpen} title={sites.length ? sites.map((s) => s.name).join(", ") : "Connect the site your pieces go live on"}>
+      {kinds.length ? kinds.map((k) => <CmsLogo key={k} kind={k} size={18} />) : <NavIcon name="plug" />}
+      <span className="max-md:sr-only">Publishing sites</span>
+    </Button>
   );
 }

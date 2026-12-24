@@ -13,11 +13,10 @@ import { Button, Chip, ErrorNote, Field, Input, Seg, TextArea, Thinking } from "
 import { Wizard } from "../Wizard";
 import { MailPicture } from "../WizardPictures";
 import { Confirm } from "../Dialogs";
-import { openFile, post } from "./reportApi";
+import { openFile, post, type ReportBrand } from "./reportApi";
 import { errorText } from "@/lib/errors";
-import type { ReportBrand } from "./ReportsPage";
 
-// Reports → Schedules (docs/reports.md, section 32.4): a brand's pages emailed weekly or monthly as PDFs, one email
+// Zippie › Automations › Emailed reports (docs/reports.md, section 32.4): a brand's pages emailed weekly or monthly as PDFs, one email
 // per send. Editors add, change, pause and delete; everyone sees the history. Research pages are download-only.
 
 type Schedule = {
@@ -218,7 +217,7 @@ export function SchedulesTab({
       ) : null}
       {history ? <History sb={sb} auth={auth} schedule={history} brand={brands.find((b) => b.id === history.brand_id)} onClose={() => setHistory(null)} /> : null}
       {deleting ? (
-        <Confirm title="Delete this schedule?" text="No more emails go out from it. PDFs it already made stay in Downloads." action="Delete" about={{ icon: "calendar", kind: "Schedule", name: deleting.name }} busy={busy === deleting.id} onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} />
+        <Confirm title="Delete this schedule?" text="No more emails go out from it. PDFs it already made stay in Settings, under Imports and exports." action="Delete" about={{ icon: "calendar", kind: "Schedule", name: deleting.name }} busy={busy === deleting.id} onConfirm={() => remove(deleting)} onClose={() => setDeleting(null)} />
       ) : null}
     </>
   );

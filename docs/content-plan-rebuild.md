@@ -24,7 +24,7 @@ Title, search and one primary button, **Add piece**. Under it: Calendar (the fir
 
 **List.** Pieces grouped by cluster: keyword, status, volume, owner, due date, one action. The volume and due headings sort. Ticking rows offers Write and Delete. A cluster's name opens its page (owner, launch date, brief), as today. Export CSV sits in the More menu.
 
-**Drafts.** The same list, holding only the pieces that have been started and aren't live yet, also one with only an outline.
+**Drafts.** A card for each piece, with the top of its page (title and headings) showing, in the order they need someone: needs attention, outlines to review, ready to publish, being written. A row of chips shows one kind at a time. It holds only the pieces that have been started and aren't live yet, also one with only an outline.
 
 **Calendar.** Month or week. Pieces sit on their day. "No date" on the right holds the rest, with a pace (1, 2 or 3 a week) and Auto-schedule, which can be undone.
 
@@ -41,7 +41,7 @@ Opens at `/content-plan?item=<id>`, so the address can be shared and Back works.
 
 **Skills.** Research top 10 results, Write outline and Write draft each run a skill in the Zippie panel (`top-results`, `write-outline`, `write-article`). The research is there until the piece is live. The two writing ones show while nothing is written and no teammate has the piece, so nobody's work is replaced.
 
-The one primary button is the piece's next step. A closed **Details** fold holds what has no room above: stage, slug, live link, other keywords, reviewer, start, priority, labels, waits on, custom columns, history and Delete. An empty field from the old board stays hidden, so no saved information is lost.
+The one primary button is the piece's next step. A closed **Details** fold holds what has no room above: slug, live link, stage, other keywords, reviewer, start, priority, labels, waits on, custom columns and history. Copy link and Delete are in the three-dot menu at the top. An empty field from the old board stays hidden, so no saved information is lost.
 
 ## 4. Cluster colors
 

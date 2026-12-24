@@ -1,5 +1,5 @@
 // Which moving picture each of Zippie's skills gets. Most are Hairline's own figures (@lucasmarkes/hairline); the
-// sheet, chain, flags, stamp, mark, Visitors and Zippie ones are ours (src/lib/hairline). A new system skill needs a line here:
+// sheet, chain, flags, stamp, mark and Visitors ones are ours (src/lib/hairline), and Zippie is himself in 3D (src/lib/zippie3d). A new system skill needs a line here:
 // tests/skillFigures.test.ts checks that each has one.
 
 import type { Skill } from "./skills/format";
@@ -11,11 +11,13 @@ export const STOCK = [
 ] as const;
 /** Our own. The second line sets up Visitors; the last sixteen are one page of text, each doing what its skill does. */
 export const OWN = [
-  "zippie", "mark", "chain", "flags", "stamp",
+  "mark", "chain", "flags", "stamp",
   "site", "build", "tag", "mail", "visits",
   "write", "lead", "vary", "scan", "repeat", "reorder", "check", "plain", "edit", "ring", "trim", "index", "brief", "columns", "picture", "chart",
 ] as const;
-export type FigureName = (typeof STOCK)[number] | (typeof OWN)[number];
+export type DrawingName = (typeof STOCK)[number] | (typeof OWN)[number];
+/** Zippie is a figure too, but in 3D and not a drawing (src/lib/zippie3d). */
+export type FigureName = DrawingName | "zippie";
 
 export const SKILL_FIGURES: Record<string, FigureName> = {
   // Technical SEO
@@ -42,6 +44,7 @@ export const SKILL_FIGURES: Record<string, FigureName> = {
   "top-results": "scan",
   "write-outline": "rebuild",
   "write-article": "write",
+  "drafts-to-review": "stack",
   "meta-writer": "keyboard",
   "faq-builder": "query",
   "content-refresh": "turntable",

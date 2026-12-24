@@ -1347,12 +1347,13 @@ Zippie has no PDF.
 - Research PDFs need the Organic Research toolset, like the pages. They are download-only.
 - `tests/researchPdf.test.ts` checks the numbers.
 
-### 32.4 Reports
-- **Downloads tab:** every file, with its report, brand, dates, design and when it was made. Download again or delete (editors). Files are kept for a year.
-- **Schedules tab (phase 4, built):**
+### 32.4 Downloads and schedules
+Reports is no longer a page of its own. Downloads and shared links are tabs of Settings › Imports and exports (`/settings/imports-exports?show=files` and `?show=links`), and schedules are a tab of Zippie's Automations (`/automations?show=reports`). `/reports` opens Imports and exports. Download PDF links to past downloads, and Share links to all shared links.
+- **PDF downloads tab (`DownloadsTab.tsx`):** every file, with its report, brand, dates, design and when it was made. Download again or delete (editors). Files are kept for a year.
+- **Emailed reports tab (phase 4, built):**
   - Brand, pages, dates, design, weekly or monthly, the day, the hour and time zone, the email addresses (up to 25) and an optional subject (`SchedulesTab.tsx`).
   - One email per send, with a PDF for each page attached (`src/lib/reportEmail.ts`). In the brand design the email carries the kit's name and color and is sent under the kit's name. Replies go to the person who made the schedule.
-  - Send history with each send's PDFs, pause and resume, edit and delete. Files a schedule makes also show in Downloads, tagged Scheduled.
+  - Send history with each send's PDFs, pause and resume, edit and delete. Files a schedule makes also show in PDF downloads, tagged Scheduled.
   - Schedules per plan: Free 0, Starter 2, Pro 10, Agency unlimited (`reportLimits(plan).schedules`). `/api/schedules` checks it when a schedule is added or turned back on. A downgrade stops new ones; schedules already on keep sending unless the plan has none.
   - Research pages are download-only.
 - **How a send works** (`src/lib/scheduleServer.ts`, rules in `src/lib/schedules.ts`):
@@ -1388,4 +1389,4 @@ Email attachments count toward Resend's 40 MB limit per email (check). A send wi
 - `/api/reports/share` checks the snapshot (`shareProblem`), checks the brand is in the workspace, and saves a frozen `report_links` row (`043_reports.sql`). Anyone with `/r/<token>` sees it drawn by `PromptsDoc` or `CompetitorsDoc`. Links have no expiry, password or revoke screen yet.
 - `tests/shareSnapshot.test.ts` checks the numbers match the page, filters, empty data, size trimming and what the route accepts.
 - Running cost: one small database row per link (a few KB to 3 MB of JSON) inside Postgres on the VPS, no AI and no worker. Beta (50 teams): $0 (check). Growth (500 teams): $0 (check).
-- **Password, expiry and revoke (built):** the Share window and Reports → Links (`LinksTab.tsx`, `LinkSettings.tsx`) set a password and an expiry date on a link, or revoke it so it stops opening at once. Links lists every link with its views and state (Open, Expired, Revoked). `/api/reports/links` saves them; adding a password or an expiry date is on Pro and up, and removing one works on every plan (`linkSettingsProblem`, tested in `tests/reportLinks.test.ts`). A link expires at the end of its day (UTC). `/r/<token>` and `/api/r/unlock` already enforce all three. Running cost: $0 at both stages.
+- **Password, expiry and revoke (built):** the Share window and the Shared links tab (`LinksTab.tsx`, `LinkSettings.tsx`) set a password and an expiry date on a link, or revoke it so it stops opening at once. Links lists every link with its views and state (Open, Expired, Revoked). `/api/reports/links` saves them; adding a password or an expiry date is on Pro and up, and removing one works on every plan (`linkSettingsProblem`, tested in `tests/reportLinks.test.ts`). A link expires at the end of its day (UTC). `/r/<token>` and `/api/r/unlock` already enforce all three. Running cost: $0 at both stages.
