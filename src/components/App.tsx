@@ -1567,7 +1567,7 @@ const TIMEFRAMES = [7, 30, 60, 90];
 /** Where a page sits in the sidebar, for the page header: "AI Visibility / Prompts". */
 function pageTitle(page: Page): { group: string; label: string } {
   if (isZippie(page)) return { group: "", label: ZIPPIE_LABEL[page] };
-  if (isSettings(page)) return { group: "Settings", label: page === "settings" ? "Workspace" : (SETTINGS_TABS.find((t) => t.id === page)?.label ?? page) };
+  if (isSettings(page)) return { group: "Settings", label: page === "settings" ? "General" : (SETTINGS_TABS.find((t) => t.id === page)?.label ?? page) };
   for (const g of NAV) {
     const item = g.items.find((i) => i.id === page || i.also?.includes(page));
     if (item) return { group: g.group, label: item.label };
@@ -1647,7 +1647,8 @@ function TopBar(p: {
         {p.share}
         {p.download === undefined ? (
           <Button size="sm" onClick={() => window.print()} title="Download this page as a PDF">
-            Download PDF
+            <NavIcon name="download" />
+            <span className="max-md:sr-only">Download PDF</span>
           </Button>
         ) : (
           p.download

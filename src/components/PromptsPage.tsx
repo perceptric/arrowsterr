@@ -14,9 +14,10 @@ import { BrandLogo } from "./BrandLogo";
 import { Gauge } from "./Donut";
 import { ENGINE_LOGOS, EngineName } from "./Engines";
 import { Markdown } from "./Markdown";
+import { NavIcon } from "./NavIcon";
 import { cleanAnswer } from "@/lib/answerText";
 import { TrendChart } from "./TrendChart";
-import { BrandName, Button, Chevron, pct, Delta, favicon, OTHER_COLORS, Seg, SkeletonRows, Tip, TIPS, YOU_COLOR } from "./ui";
+import { BrandName, Button, Chevron, pct, Delta, favicon, IconButton, OTHER_COLORS, Seg, SkeletonRows, Tip, TIPS, YOU_COLOR } from "./ui";
 
 type Props = {
   /** The period, topic and model pickers, under the title. */
@@ -61,7 +62,8 @@ export function PromptsPage(p: Props) {
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           {!readOnly ? (
             <Button variant="primary" size="sm" onClick={() => setNewTopic("")} disabled={all.length >= MAX_TOPICS}>
-              + Add topic
+              <NavIcon name="plus" />
+              Add topic
             </Button>
           ) : null}
         </div>
@@ -112,34 +114,32 @@ type Editing = {
   removePrompt: (topic: string, text: string) => void;
 };
 
-/** A pen and a bin that show when the row is hovered. */
-function RowTools({ label, onEdit, onRemove }: { label: string; onEdit: () => void; onRemove: () => void }) {
+/** A pen and a bin that show when the row is hovered. They lie over the end of the row, so the words keep its full width. */
+function RowTools({ label, className, onEdit, onRemove }: { label: string; className: string; onEdit: () => void; onRemove: () => void }) {
   return (
-    <span className="ml-1 inline-flex shrink-0 gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 print:hidden">
-      <button
-        type="button"
-        aria-label={`Edit ${label}`}
+    <span className={`${className} absolute top-1/2 inline-flex -translate-y-1/2 rounded-aw gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 print:hidden`}>
+      <IconButton
+        size="xs"
+        label={`Edit ${label}`}
         title="Edit"
         onClick={(e) => {
           e.stopPropagation();
           onEdit();
         }}
-        className="px-1.5 text-lead text-brand hover:text-ink"
       >
-        ✎
-      </button>
-      <button
-        type="button"
-        aria-label={`Delete ${label}`}
+        <NavIcon name="pen" />
+      </IconButton>
+      <IconButton
+        size="xs"
+        label={`Delete ${label}`}
         title="Delete"
         onClick={(e) => {
           e.stopPropagation();
           onRemove();
         }}
-        className="px-1.5 text-read leading-none text-neg hover:text-ink"
       >
-        ×
-      </button>
+        <NavIcon name="bin" />
+      </IconButton>
     </span>
   );
 }
@@ -368,7 +368,7 @@ function Results({
             <tbody key={t.name}>
               <tr ref={focusTopic === t.name ? focusRef : undefined} className={`group bg-surface-2 ${focusTopic === t.name ? "is-you" : ""}`}>
                 <td>
-                  <span className="flex flex-wrap items-center gap-2">
+                  <span className="relative flex items-center gap-1">
                     {edit && editing === `t:${t.name}` ? (
                       <InlineInput
                         start={t.name}
@@ -389,13 +389,24 @@ function Results({
                         <span aria-hidden="true" className="text-muted">
                           <Chevron dir={isClosed ? "right" : "down"} />
                         </span>
-                        {t.name}
-                        <span className="font-normal text-muted">· {t.prompts.length} prompts</span>
+                        <span>
+                          {t.name}
+                          <span className="ml-2 text-ui font-normal whitespace-nowrap text-muted">
+                            {t.prompts.length} {t.prompts.length === 1 ? "prompt" : "prompts"}
+                          </span>
+                        </span>
                       </button>
                     )}
-                    {edit && editing !== `t:${t.name}` ? <RowTools label={`topic ${t.name}`} onEdit={() => setEditing(`t:${t.name}`)} onRemove={() => edit.removeTopic(t.name)} /> : null}
-                    <button type="button" className={`aw-chip aw-chip--btn aw-chip--quiet ${showChart ? "is-on" : ""}`} onClick={() => setCharts((s) => flip(s, t.name))} aria-pressed={showChart}>
-                      {showChart ? "Hide trend" : "Show trend"}
+                    {edit && editing !== `t:${t.name}` ? <RowTools className="right-20 bg-surface-2" label={`topic ${t.name}`} onEdit={() => setEditing(`t:${t.name}`)} onRemove={() => edit.removeTopic(t.name)} /> : null}
+                    <button
+                      type="button"
+                      className="aw-tool ml-auto shrink-0 gap-1.5 print:hidden"
+                      onClick={() => setCharts((s) => flip(s, t.name))}
+                      aria-pressed={showChart}
+                      title={showChart ? "Hide trend" : "Show trend"}
+                    >
+                      <NavIcon name="trend" />
+                      Trend
                     </button>
                   </span>
                 </td>
@@ -423,7 +434,7 @@ function Results({
                       <Fragment key={r.prompt}>
                         <tr onClick={() => editing !== key && setOpen(r.prompt)} className={`group cursor-pointer hover:bg-paper ${isOpen ? "bg-paper" : ""}`}>
                           <td>
-                            <span className="flex items-start gap-2 pl-5">
+                            <span className="relative flex items-start gap-2 pl-5">
                               <span aria-hidden="true" className="text-muted">
                                 <Chevron dir="right" />
                               </span>
@@ -443,7 +454,7 @@ function Results({
                                   {paused?.has(r.prompt) ? <span className="aw-chip ml-2 align-middle">Paused</span> : null}
                                 </span>
                               )}
-                              {edit && editing !== key ? <RowTools label="prompt" onEdit={() => setEditing(key)} onRemove={() => edit.removePrompt(t.name, r.prompt)} /> : null}
+                              {edit && editing !== key ? <RowTools className="right-0 bg-paper" label="prompt" onEdit={() => setEditing(key)} onRemove={() => edit.removePrompt(t.name, r.prompt)} /> : null}
                             </span>
                           </td>
                           <td className="aw-num">{pct(r.visibility)}</td>

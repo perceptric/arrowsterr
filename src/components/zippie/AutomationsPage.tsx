@@ -121,6 +121,11 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
   const [list, setList] = useState<{ automations: ZippieTask[]; setup?: string } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [tries, setTries] = useState(0);
+  const retry = () => {
+    setError("");
+    setTries((n) => n + 1);
+  };
 
   useEffect(() => {
     let live = true;
@@ -131,7 +136,7 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
     return () => {
       live = false;
     };
-  }, [api]);
+  }, [api, tries]);
 
   const create = async (automation: Partial<Automation> & { name?: string } = {}) => {
     setBusy("new");
@@ -172,9 +177,9 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
             </div>
             {list?.automations.length ? add : null}
           </div>
-          {error ? <ErrorNote error={error} onClose={() => setError("")} className="mt-4" /> : null}
+          {error ? <ErrorNote error={error} onRetry={list ? undefined : retry} onClose={list ? () => setError("") : undefined} className="mt-4" /> : null}
           {list?.setup ? <ErrorNote error={list.setup} className="mt-4" /> : null}
-          {!list ? (
+          {!list && error ? null : !list ? (
             <div className="mt-10 flex justify-center">
               <Thinking text="Loading your automations" />
             </div>

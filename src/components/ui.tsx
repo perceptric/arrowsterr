@@ -642,7 +642,7 @@ export function Meter({ label, used, limit }: { label: string; used: number; lim
     <div className="aw-card-stat">
       <span className="aw-small">{label}</span>
       <span className="aw-num">
-        {used} <span className="text-read font-normal text-muted">of {limit}</span>
+        {used.toLocaleString("en-US")} <span className="text-lead font-normal tracking-normal text-muted">of {limit.toLocaleString("en-US")}</span>
       </span>
       <div
         className="h-2 overflow-hidden rounded-full bg-rule-faint"
@@ -652,7 +652,7 @@ export function Meter({ label, used, limit }: { label: string; used: number; lim
         aria-valuemin={0}
         aria-valuemax={limit}
       >
-        <div className={`h-full ${full ? "bg-neg" : "bg-brand"}`} style={{ width: `${pct}%` }} />
+        <div className={`h-full rounded-full ${full ? "bg-neg" : "bg-brand"}`} style={{ width: `${pct}%` }} />
       </div>
       {full ? <span className="text-ui font-medium text-neg">Limit reached</span> : null}
     </div>

@@ -208,9 +208,9 @@ export function Check({ checked, some = false, onChange, label, disabled = false
 
 /** A small input or select for toolbars and table cells. */
 /** A select that sits in a search bar, as tall as the search box next to it. */
-export const BAR_FIELD = "aw-dropdown--bare h-12 bg-paper px-3.5 text-read text-ink focus:outline-none disabled:bg-surface-2 disabled:text-muted";
-export const BAR_INPUT = "aw-input h-12 min-w-56 flex-1 py-0";
-export const BAR_BUTTON = "aw-btn aw-btn--primary h-12 py-0";
+export const BAR_FIELD = "aw-dropdown--bare h-10 bg-paper px-3 text-lead text-ink focus:outline-none disabled:bg-surface-2 disabled:text-muted";
+export const BAR_INPUT = "aw-input h-10 min-w-56 flex-1 py-0";
+export const BAR_BUTTON = "aw-btn aw-btn--primary aw-btn--lg max-md:flex-1";
 
 /** Opens Keyword Research and researches a keyword. Set by the Research page. */
 export const ResearchKeyword = createContext<((keyword: string) => void) | null>(null);

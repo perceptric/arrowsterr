@@ -13,6 +13,7 @@ import { domainHref, keywordHref, plainClick, setUrl, urlParams } from "@/lib/re
 import { useStash } from "@/lib/stash";
 import { BrandLogo } from "../BrandLogo";
 import { Sheet } from "../Sheet";
+import { NavIcon } from "../NavIcon";
 import { BusyButton, Button, CalendarIcon, ErrorNote, favicon, Thinking } from "../ui";
 import { flag, KdDot, short } from "./KeywordOverview";
 import { BAR_BUTTON, BAR_FIELD, downloadCsv, fmtCpc, post, Sparkline } from "./shared";
@@ -294,9 +295,10 @@ export function BulkKeywords({
           </button>
           <span className="text-note text-muted">{costNote(list.length)}</span>
           {onSingle ? (
-            <button type="button" className="aw-text-link ml-auto text-ui" onClick={onSingle}>
+            <Button variant="secondary" size="lg" className="max-md:w-full md:ml-auto" onClick={onSingle}>
+              <NavIcon name="search" />
               Single keyword
-            </button>
+            </Button>
           ) : null}
         </div>
         <RecentRuns runs={saved.recent} current={result?.id} noun="keywords" path="/keywords" onOpen={(id) => saved.open(id, true)} />

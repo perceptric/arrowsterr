@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { CompetitorsSnapshot } from "@/lib/reportTypes";
 import { BrandLogo } from "../BrandLogo";
 import { Quadrant, type Dot } from "../CompetitorsPage";
+import { NavIcon } from "../NavIcon";
 
 const pct = (n: number) => `${Math.round(n)}%`;
 const favicon = (d: string) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=64`;
@@ -65,10 +66,10 @@ export function CompetitorsDoc({ r }: { r: CompetitorsSnapshot }) {
               <td className="aw-num text-muted">{i + 1}</td>
               <td>
                 <span className="flex items-center gap-2 font-medium text-ink">
-                  {best === x.name ? <span aria-label="Best brand">👑</span> : null}
                   <BrandLogo src={logoOf(x)} name={x.name} size={20} />
                   {x.name}
                   {x.isYou ? <span className="aw-tag aw-tag--brand">You</span> : null}
+                  {best === x.name ? <span role="img" aria-label="Best brand"><NavIcon name="crown" /></span> : null}
                 </span>
               </td>
               <td className="aw-num">{pct(x.visibility)}</td>

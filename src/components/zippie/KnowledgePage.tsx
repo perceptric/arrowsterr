@@ -197,7 +197,7 @@ export function KnowledgePage() {
         </div>
         {group("workspace", "Workspace")}
         {group("personal", "Personal")}
-        <p className="px-2 pt-4 text-note text-faint">Zippie reads every page, and the writer reads the team pages that are on in Writer › Knowledge. {Math.round(total / 1000).toLocaleString("en-US")}K characters.</p>
+        <p className="px-2 pt-4 text-note text-faint">Zippie reads every page, and the writer reads the team pages that are on in Writer › Knowledge. {total >= 1000 ? `${Math.round(total / 1000).toLocaleString("en-US")}K characters.` : null}</p>
       </aside>
       <section className="zp-pane">
         {busy ? <p className="mx-6 mt-4 text-ui text-muted">{busy}...</p> : null}

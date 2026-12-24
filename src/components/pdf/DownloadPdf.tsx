@@ -12,6 +12,7 @@ import { post } from "../reports/reportApi";
 import { errorText } from "@/lib/errors";
 import { Figure } from "../Figure";
 import { openPlans, PlanTag } from "../Locked";
+import { NavIcon } from "../NavIcon";
 import { Button, ErrorNote } from "../ui";
 import { Wizard } from "../Wizard";
 import { CoverPicture } from "../WizardPictures";
@@ -94,16 +95,17 @@ export function DownloadPdf({
 
   return (
     <>
-      <button
-        type="button"
-        className="aw-ctl"
+      <Button
+        size="sm"
+        title="Download this page as a PDF"
         onClick={() => {
           setWhat(target());
           setOpen(true);
         }}
       >
-        Download PDF
-      </button>
+        <NavIcon name="download" />
+        <span className="max-md:sr-only">Download PDF</span>
+      </Button>
       {open ? (
         <Wizard
           icon="report"

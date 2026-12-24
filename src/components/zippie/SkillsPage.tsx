@@ -197,7 +197,7 @@ function Explore({ list, onOpen, onUse, onNew }: { list: Skill[]; onOpen: (key: 
           {group === "workspace" ? "Skills you make for the whole team show up here." : "Skills only you can see show up here."}
         </EmptyNote>
       ) : (
-        <p className="py-10 text-center text-ui text-muted">No skills match {`"${q.trim()}"`}.</p>
+        <p className="py-10 text-center text-ui text-muted">{q.trim() ? `No skills match "${q.trim()}".` : "No skills here yet."}</p>
       )}
     </div>
   );
