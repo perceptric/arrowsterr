@@ -215,7 +215,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
     name: "pick_content",
     label: "Picking from the Calendar",
     description:
-      "The best pieces on the brand's Editorial Calendar to write next, best first, with a short reason each: not written yet, weighed by searches, how easy they are to rank for, funnel stage and how soon they're due. Shows them as a card with Write buttons. Use it whenever someone wants to write without naming a keyword.",
+      "The best pieces on the brand's Content plan to write next, best first, with a short reason each: not written yet, weighed by searches, how easy they are to rank for, funnel stage and how soon they're due. Shows them as a card with Write buttons. Use it whenever someone wants to write without naming a keyword.",
     input_schema: { type: "object", properties: { brand: { type: "string" }, count: { type: "integer", minimum: 1, maximum: 10, description: "How many picks, 3 by default." } } },
     async run(ctx, args, emit) {
       const brand = await brandOf(ctx, args.brand);
@@ -229,7 +229,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
     name: "top_results",
     label: "Reading Google's top 10 results",
     description:
-      "Google's top 10 results now for one piece from the Editorial Calendar, in the brand's market, with every page read: its headings, length and what it uses, plus the questions people ask, related searches and the AI Overview. Saved on the piece. Pass the piece's keyword or item_id. Uses 20 tasks.",
+      "Google's top 10 results now for one piece from the Content plan, in the brand's market, with every page read: its headings, length and what it uses, plus the questions people ask, related searches and the AI Overview. Saved on the piece. Pass the piece's keyword or item_id. Uses 20 tasks.",
     input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" } } },
     async run(ctx, args) {
       if (!ctx.canEdit) throw new ToolError("Only editors and admins can research a piece.");
@@ -252,7 +252,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
     name: "write_outline",
     label: "Starting the outline",
     description:
-      "Start the writer on one piece from the Editorial Calendar: it researches Google's top pages, People Also Ask and the searches people make, then writes an outline whose headings come from those searches, with interactive blocks where they help. Takes a few minutes and runs in the background; the outline lands in Drafts for review. Pass the piece's keyword or item_id. A note steers it (\"focus on restaurants\"). Writing it again replaces the outline.",
+      "Start the writer on one piece from the Content plan: it researches Google's top pages, People Also Ask and the searches people make, then writes an outline whose headings come from those searches, with interactive blocks where they help. Takes a few minutes and runs in the background; the outline lands in Drafts for review. Pass the piece's keyword or item_id. A note steers it (\"focus on restaurants\"). Writing it again replaces the outline.",
     input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" }, note: { type: "string", description: "One line to steer the outline." } } },
     async run(ctx, args, emit) {
       await canWrite(ctx);
@@ -265,7 +265,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
     name: "write_article",
     label: "Starting the article",
     description:
-      "Write a whole article for one piece from the Editorial Calendar. With no outline yet, it writes the outline first and then the draft, without stopping. With an outline ready, it writes the draft from it. Runs in the background (about 10 to 20 minutes from scratch) and counts as one of the month's drafts; the article lands in Drafts. Pass the keyword or item_id. A note steers the draft.",
+      "Write a whole article for one piece from the Content plan. With no outline yet, it writes the outline first and then the draft, without stopping. With an outline ready, it writes the draft from it. Runs in the background (about 10 to 20 minutes from scratch) and counts as one of the month's drafts; the article lands in Drafts. Pass the keyword or item_id. A note steers the draft.",
     input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" }, note: { type: "string", description: "One line to steer the draft." } } },
     async run(ctx, args, emit) {
       await canWrite(ctx);
@@ -300,7 +300,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
   {
     name: "writing_status",
     label: "Checking the writer",
-    description: "Where the writer is on one piece from the Editorial Calendar: the outline (its headings, the searches each answers, its subheadings and planned blocks) and the draft (step and words). Shows a card that keeps updating. Pass the keyword or item_id.",
+    description: "Where the writer is on one piece from the Content plan: the outline (its headings, the searches each answers, its subheadings and planned blocks) and the draft (step and words). Shows a card that keeps updating. Pass the keyword or item_id.",
     input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" } } },
     async run(ctx, args, emit) {
       const item = await findItem(ctx, args);

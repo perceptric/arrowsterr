@@ -32,7 +32,7 @@ export const PAGE: Def[] = [
     result: "Outline in Drafts",
     tools: ["pick_content", "get_content_plan", "add_to_content_plan", "write_outline", "writing_status", "edit_outline"],
     description:
-      'Starts the writer on a piece from the Editorial Calendar: it researches the top pages and what people search, then writes an outline whose headings come from those searches. Use it when someone says "outline X", "write the outline for X" or "start the outline for the next post".',
+      'Starts the writer on a piece from the Content plan: it researches the top pages and what people search, then writes an outline whose headings come from those searches. Use it when someone says "outline X", "write the outline for X" or "start the outline for the next post".',
     intro: "Picks the piece from the calendar and starts its outline. The writer does the research and the headings.",
     use: ["Someone names a keyword or says \"the next one\" on the calendar and wants its outline.", "Someone wants to review the headings before the article is written."],
     notFor: ["A whole article in one go: use write-article.", "A brief to talk through in chat: use content-brief."],
@@ -56,7 +56,7 @@ export const PAGE: Def[] = [
     result: "Article in Drafts",
     tools: ["pick_content", "get_content_plan", "add_to_content_plan", "write_article", "writing_status", "read_draft", "revise_draft", "publish_article"],
     description:
-      'Writes a whole article for a piece from the Editorial Calendar: the outline from real searches, then the draft, without stopping. Use it when someone says "write X", "write the article for X", "write the next post" or "draft this one".',
+      'Writes a whole article for a piece from the Content plan: the outline from real searches, then the draft, without stopping. Use it when someone says "write X", "write the article for X", "write the next post" or "draft this one".',
     intro: "Picks the piece from the calendar and writes it start to finish. It uses one of the month's drafts.",
     use: ["Someone names a keyword or says \"the next one\" and wants the article.", "An outline is ready and the person wants the draft."],
     notFor: ["Reviewing headings first: use write-outline.", "Changing a draft that's already written: read it with read_draft and use the writing skills."],

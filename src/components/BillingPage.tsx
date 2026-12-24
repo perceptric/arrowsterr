@@ -183,7 +183,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
           </div>
           {plan.plan === "foundation" && plan.track ? (
             <p className="text-lead text-muted">
-              Your Starter plan, at its earlier price, opens <strong>{TRACKS[plan.track].label}</strong>. Choose Starter again below to get both toolsets, the Agentic Writer and MCP, or tick one toolset for a lower price.
+              Your Starter plan, at its earlier price, opens <strong>{TRACKS[plan.track].label}</strong>. Choose Starter again below to get both toolsets, the AI Writer and MCP, or tick one toolset for a lower price.
             </p>
           ) : null}
           <div className="grid gap-3 sm:grid-cols-3">

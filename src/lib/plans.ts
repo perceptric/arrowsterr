@@ -80,7 +80,7 @@ export const PLANS_V7: Partial<Record<PlanId, Plan>> = {
  */
 export const PLANS_V5: Partial<Record<PlanId, Plan>> = {
   foundation: { ...base, id: "foundation", name: "Starter", tagline: "One toolset: AI Visibility or Organic Research", price: 39, annual: 33, prompts: 50, brands: 3, seats: 2, competitors: 10, historyDays: 180, checkEvery: 1, checkNowPerDay: 3, plansPerMonth: 1, tasksPerMonth: 3_000, pageviewsPerMonth: 25_000, writer: "none", mcp: false, reports: "templates", alerts: false },
-  scale: { ...base, id: "scale", name: "Pro", tagline: "Both toolsets, with the Agentic Writer", price: 179, annual: 152, prompts: 150, brands: 10, seats: 5, competitors: 15, historyDays: 365, checkEvery: 1, checkNowPerDay: 10, plansPerMonth: 1, tasksPerMonth: 8_000, pageviewsPerMonth: 250_000, writer: "full", draftsPerBrand: DRAFTS_PER_BRAND, mcp: true, reports: "templates", alerts: true },
+  scale: { ...base, id: "scale", name: "Pro", tagline: "Both toolsets, with the AI Writer", price: 179, annual: 152, prompts: 150, brands: 10, seats: 5, competitors: 15, historyDays: 365, checkEvery: 1, checkNowPerDay: 10, plansPerMonth: 1, tasksPerMonth: 8_000, pageviewsPerMonth: 250_000, writer: "full", draftsPerBrand: DRAFTS_PER_BRAND, mcp: true, reports: "templates", alerts: true },
   agency: { ...base, id: "agency", name: "Agency", tagline: "Every client, your brand on the report", price: 499, annual: 424, prompts: 400, brands: UNLIMITED, seats: 15, competitors: 25, historyDays: 730, checkEvery: 1, checkNowPerDay: 30, plansPerMonth: 1, tasksPerMonth: 20_000, pageviewsPerMonth: 2_000_000, writer: "full", draftsPerBrand: DRAFTS_PER_BRAND, mcp: true, reports: "whitelabel", alerts: true },
 };
 
@@ -145,7 +145,7 @@ export const TASK_COST = {
 export type Track = "visibility" | "seo";
 export const TRACKS: Record<Track, { label: string; short: string; text: string }> = {
   visibility: { label: "AI Visibility", short: "AI Visibility", text: "Prompts checked daily across AI, competitors and reports" },
-  seo: { label: "SEO Research", short: "SEO Research", text: "Keyword, domain and competitive research, Content Plan, the Editorial Calendar and the Agentic Writer" },
+  seo: { label: "SEO Research", short: "SEO Research", text: "Keyword, domain and competitive research, the Content plan and the AI Writer" },
 };
 
 /** What a v7 or v8 subscriber ticked on the pricing card: both toolsets, or one. */

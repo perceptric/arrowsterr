@@ -121,7 +121,7 @@ const samples: Record<string, Email | { subject: string; html: string; text: str
       briefs: 6,
       plans: [
         { name: "Starter", tagline: "One toolset: AI Visibility or Organic Research", price: 39 },
-        { name: "Pro", tagline: "Both toolsets, with the Agentic Writer", price: 179 },
+        { name: "Pro", tagline: "Both toolsets, with the AI Writer", price: 179 },
       ],
       untried: [
         { title: "Ask Zippie", meta: "Ask why AI picks a competitor and get an answer from your own data", url: `${app}/home` },
