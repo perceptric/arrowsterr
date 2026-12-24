@@ -23,7 +23,7 @@ import { VisualSketch } from "../writer/VisualSketch";
 import { ArticleResults } from "../analytics/ArticleResults";
 import { I, Icon, type SendFn, type useApi } from "./Cards";
 import { pieceHref } from "@/lib/contentRoutes";
-import { errorText } from "@/lib/errors";
+import { errorText, friendly } from "@/lib/errors";
 import { useOpenInApp } from "./ZippieContext";
 import { Button, ErrorNote } from "../ui";
 
@@ -108,7 +108,7 @@ export function PieceCard({ itemId, keyword, api, auth, canEdit, onSend, publish
   const failed = (what: string, why: string | null, again: () => void) => (
     <div className={`${frame} gap-3 px-4 py-4`}>
       <span className="text-lead text-ink">
-        The {what} for <strong>{keyword}</strong> stopped{why ? `: ${why}` : "."}
+        The {what} for <strong>{keyword}</strong> stopped{why ? `: ${friendly(why).message}` : "."}
       </span>
       {canEdit ? (
         <Button variant="secondary" size="sm" className="self-start" onClick={again}>

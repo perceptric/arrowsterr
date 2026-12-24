@@ -22,7 +22,7 @@ test("a ready or approved outline with no draft offers Write draft", () => {
 });
 
 test("a failed outline offers Try again with the reason", () => {
-  assert.deepEqual(writeState({ item, brief: brief("failed", "research", "No pages"), draft: null }), { kind: "retry", target: "outline", error: "No pages", briefId: "b1" });
+  assert.deepEqual(writeState({ item, brief: brief("failed", "research", "No pages were found."), draft: null }), { kind: "retry", target: "outline", error: "No pages were found.", briefId: "b1" });
   const blank = writeState({ item, brief: brief("failed"), draft: null });
   assert.equal(blank.kind === "retry" && blank.error.length > 0, true);
 });
@@ -59,7 +59,7 @@ test("a ready draft whose doc is not saved yet stays busy", () => {
 
 test("a failed draft over a ready or approved outline is Try again on the draft", () => {
   for (const s of ["ready", "approved"] as const)
-    assert.deepEqual(writeState({ item, brief: brief(s), draft: draft("failed", "check", null, "Claude timed out") }), { kind: "retry", target: "draft", error: "Claude timed out", briefId: "b1" });
+    assert.deepEqual(writeState({ item, brief: brief(s), draft: draft("failed", "check", null, "The sources are gone.") }), { kind: "retry", target: "draft", error: "The sources are gone.", briefId: "b1" });
 });
 
 test("a regenerated outline under a failed draft still shows the draft's Try again", () => {
@@ -109,11 +109,18 @@ test("a piece whose doc came from outside offers Publish, and the writer's own w
 test("an article someone wrote by hand is published, even after the writer's own draft stopped", () => {
   const own = { kind: "publish", docId: "doc9", draftId: null, briefId: null };
   assert.deepEqual(writeState({ item, brief: brief("approved"), draft: draft("failed", "sections", null, "No reply"), docId: "doc9" }), own);
-  assert.deepEqual(writeState({ item, brief: brief("failed", "research", "No pages"), draft: null, docId: "doc9" }), own);
+  assert.deepEqual(writeState({ item, brief: brief("failed", "research", "No pages were found."), draft: null, docId: "doc9" }), own);
   assert.deepEqual(writeState({ item, brief: brief("ready"), draft: null, docId: "doc9" }), own);
   // The writer's own article, from a draft that failed while it was being written again, still offers Try again.
   assert.equal(writeState({ item, brief: brief("approved"), draft: draft("failed", "sections", "d1", "No reply"), docId: "d1" }).kind, "retry");
   // A new draft on its way, or one that's done, comes first.
   assert.equal(writeState({ item, brief: brief("approved"), draft: draft("generating", "sections", null), docId: "doc9" }).kind, "busy");
   assert.deepEqual(writeState({ item, brief: brief("approved"), draft: draft("ready"), docId: "doc9" }), { kind: "publish", docId: "d1", draftId: "dr1", briefId: "b1" });
+});
+
+test("a saved error with code in it never reaches the screen, and reads the same on every look", () => {
+  const raw = 'Unexpected character "{" at position 25';
+  const look = () => writeState({ item, brief: brief("approved"), draft: draft("failed", "style", null, raw) });
+  assert.deepEqual(look(), { kind: "retry", target: "draft", error: "Zippie couldn't finish this draft. Try again.", briefId: "b1" });
+  assert.deepEqual(look(), look());
 });

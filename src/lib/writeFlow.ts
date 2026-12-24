@@ -3,6 +3,11 @@
 // starts from it on its own) and its draft (writer_drafts). The Calendar, the Day panel, the Drafts list and the
 // Keyword Deep Dive all read it here, so they always show the same button. Pure.
 
+import { friendly } from "./errors.ts";
+
+/** Why the writer stopped, in words for a screen. The row keeps the raw error (writerServer.ts), so it can hold code. */
+const whyStopped = (error: string | null, what: string) => (error ? friendly(error, what).message : what);
+
 type Brief = { id: string; status: "generating" | "ready" | "approved" | "failed"; step: string; error: string | null };
 /** visuals: how the doc's visual agent run stands (visuals/server.ts visualsOf), when the screen read it. */
 type Draft = { id: string; brief_id: string; doc_id: string | null; status: "generating" | "ready" | "failed"; step: string; error: string | null; visuals?: string };
@@ -40,13 +45,13 @@ export function writeState({ item, brief, draft, docId }: { item: { status: stri
     if (draft.status === "ready" && draft.visuals === "running") return { kind: "busy", label: stepLabel("draft", "visuals") };
     if (draft.status === "ready" && draft.doc_id) return { kind: "publish", docId: draft.doc_id, draftId: draft.id, briefId: draft.brief_id };
     if (docId && docId !== draft.doc_id) return own;
-    return { kind: "retry", target: "draft", error: draft.error || "The draft stopped.", briefId: draft.brief_id };
+    return { kind: "retry", target: "draft", error: whyStopped(draft.error, "Zippie couldn't finish this draft."), briefId: draft.brief_id };
   }
   if (brief) {
     if (brief.status === "generating") return { kind: "busy", label: stepLabel("brief", brief.step) };
     if (docId) return own;
-    if (brief.status === "failed") return { kind: "retry", target: "outline", error: brief.error || "The draft stopped while researching.", briefId: brief.id };
-    if (brief.error) return { kind: "retry", target: "draft", error: brief.error, briefId: brief.id };
+    if (brief.status === "failed") return { kind: "retry", target: "outline", error: whyStopped(brief.error, "Zippie couldn't finish the outline."), briefId: brief.id };
+    if (brief.error) return { kind: "retry", target: "draft", error: whyStopped(brief.error, "Zippie couldn't start this draft."), briefId: brief.id };
     // A written outline with no draft: one Zippie was asked to stop at, or an older one, waits on its screen; one
     // that was approved without a draft (the month was full) offers Write draft again.
     return brief.status === "ready" ? { kind: "review", briefId: brief.id } : { kind: "draft", briefId: brief.id };

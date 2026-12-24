@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { drive, runBrief, WRITER_ROUNDS, type BriefDeps, type BriefRow, type BriefStore, type Outcome, type ResearchPack, type WriterBrief, type WriterContext } from "../src/lib/writerBrief.ts";
 import { applyCheck, buildDoc, chainDraft, planSections, requestDraft, runDraft, type ChainStore, type DraftDeps, type DraftRef, type DraftRow, type DraftStore, type QuotaStore, type Section } from "../src/lib/writerDraft.ts";
 import { validateModule, wrapModule } from "../src/lib/writerModules.ts";
+import { UnreadableReply } from "../src/lib/claudeRequest.ts";
 
 // ─────────────── fixtures ───────────────
 const pack: ResearchPack = {
@@ -539,4 +540,23 @@ test("the draft runs the flow pass, the score round and the judge's check, and s
   assert.equal(typeof db.row.styled?.score, "number");
   assert.equal(db.row.styled?.proof?.verdict !== undefined, true);
   assert.equal(db.docs.length, 1);
+});
+
+test("a scrambled reply in every improving step still gives a finished draft; the fact check is never skipped", async () => {
+  const brief = await approvedBrief();
+  const bad = async () => {
+    throw new UnreadableReply(new Error("position 25"));
+  };
+  const log = console.error;
+  console.error = () => {};
+  try {
+    const { db, store } = draftMemory(brief);
+    const deps: DraftDeps = { ...draftDeps({ section: 0, check: 0, module: 0 }), flow: bad, styleReview: bad, styleFix: bad, polish: bad, gain: bad };
+    assert.deepEqual(await runDraft(store, deps, "d1", 1), { state: "done" });
+    assert.equal(db.docs.length, 1);
+    const second = draftMemory(brief);
+    await assert.rejects(runDraft(second.store, { ...deps, check: bad }, "d1", 1), UnreadableReply);
+  } finally {
+    console.error = log;
+  }
 });
