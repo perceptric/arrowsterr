@@ -4,7 +4,7 @@ Most pictures in the app come straight from the `@lucasmarkes/hairline` package.
 
 - `core/` is Hairline's drawing code, copied as it is from version 0.5.1 (MIT, see `core/LICENSE`), because the package doesn't export it. It's best left alone, so a newer copy can drop in.
 - `mount.ts` turns a figure into something a page can show. It's a shorter version of the package's own `mount.ts`.
-- `figures/` holds one file per figure. `sheet.ts` is a page of text with many answers, one per writing skill. `visits.ts` holds the five that set up Visitors.
+- `figures/` holds one file per figure. `sheet.ts` is a page of text with many answers, for the writing skills. `visits.ts` holds the five that set up Visitors.
 - `throbber.ts` is the loading picture, nine blocks that lift in a wave. It has no script of its own: the stylesheet moves it.
 
 `src/lib/skillFigures.ts` says which figure each skill gets, and `src/components/Figure.tsx` shows it.

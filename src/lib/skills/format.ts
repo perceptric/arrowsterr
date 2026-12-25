@@ -3,6 +3,8 @@
 // Markdown. System skills ship with the app (system.ts); Workspace and Personal skills are rows in `ask_skills`.
 // Pure, so the Skills page, the / menu, the Ask route and the tests all read skills the same way.
 
+import { GROUPS } from "./defs/shared.ts";
+
 export type Scope = "system" | "workspace" | "personal";
 export type Speed = "quick" | "deep";
 
@@ -203,7 +205,7 @@ export function skillPrompt(s: Pick<Skill, "title" | "files">): string {
 
 // Zippie picks a skill on its own: every usable skill's key, title and description go into the prompt, and the
 // use_skill tool loads the one that fits. Up to CATALOG_MAX skills, each description cut to MAX_DESCRIPTION (1,000) characters.
-export const CATALOG_MAX = 80; // the 50 system skills and the team's own
+export const CATALOG_MAX = 130; // the 99 system skills Zippie picks from, and room for the team's own
 
 /** The list of skills Zippie can pick from, or "" when there are none. */
 export function skillCatalog(list: Pick<Skill, "key" | "slug" | "title" | "description" | "ready">[], picked?: string | null): string {
@@ -236,16 +238,17 @@ export function pickSkillResult(list: Pick<Skill, "key" | "slug" | "title" | "fi
   return { ok: true, title: s.title, text: `Use the skill "${s.title}" for this request. ${FOLLOW}\n\n${skillText(s)}` };
 }
 
-/** Skills that match what's typed after "/", best first: title start, then word start, then anywhere. */
-export function matchSkills<T extends Pick<Skill, "title" | "description">>(list: T[], q: string): T[] {
+/** Skills that match what's typed after "/", best first: title start, then word start, then anywhere, then its group's name. */
+export function matchSkills<T extends Pick<Skill, "title" | "description"> & { group?: string }>(list: T[], q: string): T[] {
   const s = q.trim().toLowerCase();
   if (!s) return list;
+  const groups = GROUPS.filter((g) => g.label.toLowerCase().includes(s)).map((g) => g.key as string);
   const score = (x: T) => {
     const t = x.title.toLowerCase();
     if (t.startsWith(s)) return 0;
     if (t.split(/\s+/).some((w) => w.startsWith(s))) return 1;
     if (t.includes(s)) return 2;
-    if (x.description.toLowerCase().includes(s)) return 3;
+    if ((x.group && groups.includes(x.group)) || x.description.toLowerCase().includes(s)) return 3;
     return 9;
   };
   return list

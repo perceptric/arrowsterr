@@ -175,3 +175,32 @@ export const picture = sheet("picture", {
 });
 /** A page of results: the columns rise as you pass. */
 export const chart = sheet("chart", { ask: "near", reach: 60, tour: [[20, 100], [50, 100], [78, 100]], items: [title(), ...rows(3).map((i) => bar({ u0: L, u1: ENDS[i], v: row(i) })), ...[0, 1, 2, 3, 4].map((k) => block(L + k * 15.4, 76, L + 11 + k * 15.4, 112, [12, 20, 17, 29, 38][k]))] });
+/** Each line turns round, so its second half leads. */
+export const swap = sheet("swap", { ask: "near", reach: 7, items: [title(), ...rows().flatMap((i) => { const m = [38, 32, 44, 30, 40, 35, 46, 33, 28][i], e = ENDS[i]; return [bar({ u0: L, u1: m, v: row(i) }, { u0: e - (m - L), u1: e, z: 7 }), bar({ u0: m + 4, u1: e, v: row(i), w: 2.4 }, { u0: L, u1: L + e - m - 4, z: 2 })]; })] });
+/** Two people talking: lines take their sides. */
+export const talk = sheet("talk", { ask: "upto", items: rows(6).flatMap((i) => { const v = 16 + i * 19, own = i % 2 === 0, a = own ? L : R - 44, w = [44, 38, 44, 30, 40, 44][i]; const u0 = own ? L : R - w; return [bar({ u0: L, u1: R - 8, v: v - 2.6 }, { u0, u1: u0 + w, z: 5 }), bar({ u0: L, u1: 60, v: v + 3.8 }, { u0: own ? L : a, u1: own ? L + w - 14 : a + 24, z: 5 })]; }) });
+/** Thin lines grow sure of themselves. */
+export const bold = sheet("bold", { ask: "near", reach: 24, items: [title(60, { w: 5 }), ...rows(6).map((i) => bar({ u0: L, u1: [84, 76, 85, 70, 80, 54][i], v: 33 + i * 16, w: 0.9 }, { w: 4, u1: [70, 62, 74, 58, 66, 44][i], z: 3 }))] });
+/** The shape on the left is copied on the right. */
+export const twin = sheet("twin", { ask: "upto", items: rows(10).flatMap((i) => { const v = 14 + i * 11.2, w = [30, 22, 34, 16, 28, 34, 20, 31, 25, 14][i]; return [bar({ u0: L, u1: L + w, v, w: 2 }), bar({ u0: 52, u1: 85, v, w: 1.2 }, { u1: 52 + w, w: 2, z: 5 })]; }) });
+/** A story rises, turns and settles as you follow it. */
+export const arc = sheet("arc", {
+  ask: "all", tour: [[48, 60]],
+  items: [title(), ...rows(4).map((i) => bar({ u0: L, u1: ENDS[i], v: 78 + i * 11 })), stroke(48, 50, (t) => Array.from({ length: 49 }, (_, k) => { const x = k / 48; return [lerp(L, R, x), 62, TOP + t * 46 * Math.sin(Math.PI * Math.pow(x, 1.5))] as Vec3; }), "hi"), ...[0.18, 0.44, 0.63, 0.86].map((x) => { const u = lerp(L, R, x); return stroke(u, 62, (t) => [[u, 62, TOP], [u, 62, TOP + t * 46 * Math.sin(Math.PI * Math.pow(x, 1.5))]], "lo"); })],
+});
+/** Links drop in where one paragraph meets the next. */
+export const bridge = sheet("bridge", { ask: "near", reach: 22, tour: [[48, 44], [48, 82]], items: [0, 1, 2].flatMap((s) => { const v = 16 + s * 39; return [...[0, 1, 2].map((k) => bar({ u0: L, u1: [85, 78, 60][k], v: v + k * 8 })), ...(s < 2 ? [stroke(30, v + 27, (t) => (t < 0.03 ? [] : Array.from({ length: 21 }, (_, k) => { const x = (k / 20) * t; return [lerp(58, 14, x), v + 18 + x * 19, TOP + 2 + Math.sin(Math.PI * x) * 13] as Vec3; })), "hi")] : [])]; }) });
+/** Headings slide in over their sections. */
+export const heads = sheet("heads", { ask: "near", reach: 20, tour: [[48, 22], [48, 60], [48, 100]], items: [0, 1, 2].flatMap((s) => { const v = 14 + s * 40; return [bar({ u0: L, u1: L, v, w: 3.2 }, { u1: [58, 48, 64][s], z: 6 }), ...[0, 1, 2].map((k) => bar({ u0: L, u1: [85, 80, 56][k], v: v + 10 + k * 8 }, { v: v + 11 + k * 8 }))]; }) });
+/** A wall of text breaks into a list. */
+export const list = sheet("list", { ask: "all", tour: [[48, 66]], items: rows(12).flatMap((i) => { const v = 13 + i * 9, to = 16 + i * 8.8, g = Math.floor(i / 3) * 1.4, head = i % 3 === 0; return [bar({ u0: L, u1: i === 11 ? 60 : R, v }, head ? { u1: 52, v: to + g, w: 2.6, z: 3 } : { u0: 24, u1: [0, 78, 66][i % 3], v: to + g }), ...(head ? [] : [bar({ u0: 15, u1: 15, v: to + g, w: 1.8 }, { u1: 18.6, z: 3 })])]; }) });
+/** Notes in the margin, each pointing at its line. */
+export const notes = sheet("notes", { ask: "near", reach: 8, items: [bar({ u0: L, u1: 44, v: 15, w: 3 }), ...rows().map((i) => bar({ u0: L, u1: [60, 54, 61, 48, 58, 61, 52, 57, 40][i], v: row(i) })), ...[0, 2, 4, 6, 8].flatMap((i) => [stroke(66, row(i), (t) => (t < 0.05 ? [] : [[70, row(i), TOP + 3], [lerp(70, 63, t), row(i), TOP + 3]]), "hi"), bar({ u0: 72, u1: 74, v: row(i), w: 3 }, { u1: 90, z: 6 })])] });
+/** The button at the end of the page rises to be pressed. */
+export const button = sheet("button", { ask: "all", tour: [[48, 100]], items: [title(), ...rows(5).map((i) => bar({ u0: L, u1: ENDS[i], v: row(i) })), block(22, 90, 74, 110, 16, 9), bar({ u0: 36, u1: 60, v: 100, z: 1.6 }, { z: 16.6 })] });
+/** One text deals itself out into several cards. */
+export const deal = sheet("deal", { ask: "all", tour: [[48, 64]], items: [0, 1, 2, 3].flatMap((k) => { const u = 8 + (k % 2) * 42, v = 8 + Math.floor(k / 2) * 58; return [block(u, v, u + 38, v + 52, 6 + k * 7, 4), ...[0, 1, 2].map((n) => bar({ u0: u + 6, u1: u + [30, 32, 22][n], v: v + 14 + n * 12, z: 1.6 }, { z: 6.6 + k * 7 }))]; }) });
+/** Emails leave one after the other, each a step higher. */
+export const steps = sheet("steps", { ask: "upto", tour: [[48, 24], [48, 64], [48, 108]], items: [0, 1, 2].flatMap((k) => { const v = 7 + k * 40, h = 10 + k * 13; return [block(14, v, 82, v + 34, h, 4), stroke(48, v + 17, (t) => { const z = TOP + lerp(1, h, t) + 0.2; return [[18, v + 5, z], [48, v + 21, z], [78, v + 5, z]]; }, "mid")]; }) });
+/** What's on screen beside what's said, scene by scene. */
+export const scenes = sheet("scenes", { ask: "near", reach: 16, tour: [[30, 24], [30, 64], [30, 104]], items: [0, 1, 2].flatMap((k) => { const v = 8 + k * 40; return [block(L, v, 44, v + 30, 12, 3), stroke(28, v + 15, (t) => { const z = TOP + lerp(1, 12, t) + 0.2; return [[23, v + 9, z], [35, v + 15, z], [23, v + 21, z], [23, v + 9, z]]; }, "hi"), ...[0, 1, 2].map((n) => bar({ u0: 52, u1: [84, 78, 66][n], v: v + 6 + n * 9 }))]; }) });

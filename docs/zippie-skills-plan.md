@@ -154,6 +154,8 @@ Create a skill, Add to Knowledge (pages by kind: "Competitor: Acme", "Product: G
 
 That's 52 skills in all: 12 technical SEO, 6 internal linking, 7 on-page, 5 AI visibility, 4 research and reporting, 16 writing, 2 helpers.
 
+**Update, December 25, 2026:** There are 100 now. Writing has 11 more for parts of a piece (`defs/writing.ts`): headlines, introductions, endings, subheadings, transitions, calls to action, layout, reader questions, counterarguments, repetition and summaries. Two groups are new. Writing style (`defs/style.ts`, 18) changes how a text sounds: a style guide, AP, Chicago, US and UK English, tone, rhythm, active voice and so on. Writing formats (`defs/formats.ts`, 18) drafts one kind of text, such as a newsletter, a case study or an ad, and now holds Business writing and Press release. Typing a group's name after / lists all of its skills, and Zippie's own list has room for 130 (`CATALOG_MAX`).
+
 ---
 
 ### 3.x Automations and the chats sidebar
