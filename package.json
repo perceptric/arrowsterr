@@ -43,12 +43,14 @@
     "posthog-js": "^1.438.13",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "roughjs": "^4.6.6",
     "server-only": "^0.0.1",
     "undici": "^7.30.0",
     "unpdf": "^1.8.1"
   },
   "devDependencies": {
     "@lucasmarkes/hairline": "^0.5.1",
+    "@phosphor-icons/core": "^2.1.1",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
