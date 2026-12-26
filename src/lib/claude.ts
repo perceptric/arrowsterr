@@ -18,15 +18,17 @@ export function claudeModel() {
  * Ask Claude one question. With `searches` above 0, Claude can search the web that many times.
  * `prefix` is a long, stable start (a brand and its research) sent before the prompt and cached, so calls that
  * share it pay a tenth for those tokens after the first. `system` is a stable system prompt (the writing skills),
- * cached on its own, so it is shared by every call that sends the same text. The request is built in claudeRequest.ts.
+ * cached on its own, so it is shared by every call that sends the same text. `cut` is true when the reply ran out of
+ * tokens before it ended. The request is built in claudeRequest.ts.
  */
-export async function askClaude(prompt: string, opts: AskOpts = {}): Promise<{ text: string; sources: Source[] }> {
+export async function askClaude(prompt: string, opts: AskOpts = {}): Promise<{ text: string; sources: Source[]; cut: boolean }> {
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const model = opts.model ?? claudeModel();
   let off = thinkingOff.get(model) ?? thinkingOffFor(model);
   let body = requestBody(prompt, opts, model, off);
   const messages = body.messages as Anthropic.MessageParam[];
   let text = "";
+  let cut = false;
   const sources: Source[] = [];
   // A long web search turn can pause. Send it back so Claude can finish (a few times at most).
   for (let turn = 0; turn < 4; turn++) {
@@ -45,6 +47,7 @@ export async function askClaude(prompt: string, opts: AskOpts = {}): Promise<{ t
     const u = msg.usage;
     charge("claude", claudeCost(model, (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) * 0.1 + (u.cache_creation_input_tokens ?? 0) * 1.25, u.output_tokens ?? 0, u.server_tool_use?.web_search_requests ?? 0));
     text += replyText(msg);
+    cut = msg.stop_reason === "max_tokens";
     for (const block of msg.content) {
       if (block.type !== "text") continue;
       for (const c of block.citations ?? []) {
@@ -54,7 +57,7 @@ export async function askClaude(prompt: string, opts: AskOpts = {}): Promise<{ t
     if (msg.stop_reason !== "pause_turn") break;
     messages.push({ role: "assistant", content: msg.content });
   }
-  return { text, sources };
+  return { text, sources, cut };
 }
 
 /** Ask Claude for JSON in a fixed shape. No web search: structured replies cannot carry search citations. */

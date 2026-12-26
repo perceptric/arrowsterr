@@ -155,6 +155,16 @@ The writing skills live in `skills/` (MIT or Apache 2.0, each with its LICENSE, 
 
 Each pass's system prompt is the skills that are on, as numbered methods, then the house rules that are on. It's cached once and shared by every article that uses the same settings. `node scripts/skills.mjs` rebuilds `src/lib/skillText.ts` from `skills/`, and `WRITING_SKILLS` in `src/lib/writerSettings.ts` lists which pass each skill joins and whether it starts on.
 
+### Writing from samples
+
+A brand with **Write from samples** on (Settings › Writing style, `/settings/writing-style`) skips everything above. It has up to 10 sample articles (`style_samples`, migration 120), added as links or pasted writing, in the app or by asking Zippie. Until it has one, the starter articles in `src/lib/styleSamples.ts` are used, read from their own sites and cached for 90 days. The switch is `writer_settings.settings.samples`, off until someone turns it on.
+
+- **Outline:** a light plan (`samplesBriefPrompt` in `writerSamples.ts`): what to cover and which facts it can use. Headings aren't checked against searches.
+- **Draft:** one call reads every sample and writes the whole article in Markdown (`articlePrompt`). No house rules, skills, style passes, length round or score round.
+- **Kept:** the team's own rules, brand facts, approved proof, the fact check, images, modules and the proof for unfinished text.
+- **New:** a line that repeats 12 words in a row from a sample is reworded, or cut.
+- **Everywhere else:** Zippie's chat hides the writing skills and reads the samples with `get_writing_samples`; section rewrites, page refreshes and the MCP server's `get_brand_voice` use them too.
+
 ### Writer settings: how a team trains its writer
 
 Zippie is the content writer, so there is no Writer page. Settings holds what the writer works from, with a table per group and a switch per row. Rules, Skills, Knowledge and Autopilot are in Settings › Writing (`/settings/writing`):

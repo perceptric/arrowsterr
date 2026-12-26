@@ -30,11 +30,13 @@ const cadenceLabel = (a: Autopilot) => (a.cadence === "weekdays" ? "Weekdays" : 
 export function WritingSettings({ sb, brand, canEdit, workspaceId }: { sb: SupabaseClient; brand: Brand; canEdit: boolean; workspaceId: string }) {
   const [part, setPart] = useState<Part>("rules");
   const cfg = useWriterSettings(sb, brand, workspaceId);
+  // A brand that writes from sample articles has no editing skills to set.
+  const parts = cfg.settings?.samples ? PARTS.filter((p) => p.id !== "skills") : PARTS;
   const View = part === "rules" ? WriterRules : part === "skills" ? WriterSkills : WriterKnowledge;
   return (
     <div className="flex flex-col gap-6">
       <AutopilotRow sb={sb} brand={brand} canEdit={canEdit} workspaceId={workspaceId} />
-      <Tabs label="Writing" value={part} options={PARTS} onChange={setPart} />
+      <Tabs label="Writing" value={part} options={parts} onChange={setPart} />
       <View api={cfg} canEdit={canEdit} />
     </div>
   );

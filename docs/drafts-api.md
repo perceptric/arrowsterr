@@ -44,7 +44,7 @@ Every tool takes `brand` first, so a brand key only reaches its own brand's draf
 
 | Tool | Does |
 |---|---|
-| `get_brand_voice` | Tone, words to use and avoid, reader, writer persona, guidelines, house rules, banned words and a sample. |
+| `get_brand_voice` | The sample articles the brand writes like, when it writes from samples. Otherwise its tone, words to use and avoid, reader, writer persona, guidelines, house rules, banned words and a sample. |
 | `get_brief` | A piece's brief as Markdown, by draft, piece id or keyword. |
 | `list_drafts` | The brand's drafts, newest change first. |
 | `get_draft` | One draft as Markdown or HTML, with its meta and a `visuals` field: `none`, `running`, `done` or `failed`, with how many visuals went in and how many notes were left. |

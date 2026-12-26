@@ -1,12 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { askJson } from "./claude";
+import { askClaude, askJson } from "./claude";
 import type { PmNode } from "./docHtml";
 import { kindOf } from "./moduleCatalog";
 import { contextPrefix, type BriefRow, type PlannedModule, type WriterContext } from "./writerBrief";
 import { briefText, cellPlan, cleanSection, imageNotes, MODULE_TRIES, sectionNodes, sectionPrompt, sourcesFor, SECTION_SCHEMA, sectionPlain } from "./writerDraft";
 import { MODULE_SCHEMA, modulePrompt, moduleStyle, validateModule, wrapModule } from "./writerModules";
 import { loadResearch, loadWriterContext, writerModel } from "./writerServer";
+import { markdownBlocks, sectionAgainPrompt } from "./writerSamples";
 import { trimLinks } from "./linkBudget";
 import { EMPTY_SETTINGS, ruleOn } from "./writerSettings";
 
@@ -22,7 +23,8 @@ async function setup(db: SupabaseClient, b: BriefRow) {
   if (!b.research_run_id) throw new Error("This article's brief has no research. Regenerate the brief.");
   const [ctx, pack] = await Promise.all([loadWriterContext(db, b.site_id, b.brand_id, b.keyword), loadResearch(db, b.research_run_id)]);
   const sources = sourcesFor(b.brief, pack);
-  return { ctx, brief: b.brief, prefix: `${contextPrefix(ctx, pack, sources)}\n\n${briefText(b.brief, b.notes)}`, sources };
+  const start = contextPrefix(ctx, pack, sources);
+  return { ctx, brief: b.brief, prefix: ctx.samples ? start : `${start}\n\n${briefText(b.brief, b.notes)}`, sources, samples: ctx.samples ?? null };
 }
 
 /** The brand context, for the review screen's check (brandMissing in articleGrid.ts). */
@@ -34,12 +36,13 @@ export const brandOf = (db: SupabaseClient, b: Pick<BriefRow, "site_id" | "brand
  * A module that fails its checks twice is left out and named in moduleError; the text still comes back.
  */
 export async function generateSection(db: SupabaseClient, b: BriefRow, ask: SectionAsk): Promise<{ nodes: PmNode[]; moduleError: string | null }> {
-  const { ctx, brief, prefix, sources } = await setup(db, b);
+  const { ctx, brief, prefix, sources, samples } = await setup(db, b);
   const { plan, i } = cellPlan(brief, ask.part, ask.points);
   const note = [ask.note.trim(), ask.current.trim() ? `The writer's text so far, to keep what works:\n${ask.current.trim().slice(0, 8000)}` : ""].filter(Boolean).join("\n\n");
-  const raw = await askJson(sectionPrompt(plan, i, brief, sources, null, note || null), SECTION_SCHEMA, { prefix, model: writerModel(), maxTokens: 4000 });
-  const section = cleanSection(raw, plan[i]);
-  if (ruleOn(ctx.settings ?? EMPTY_SETTINGS, "links")) section.blocks = trimLinks([section], { domain: ctx.brand.domain, examples: brief.examples, sources: sources.map((s) => s.url) }).sections[0].blocks;
+  const section = samples
+    ? { key: plan[i].key, h2: plan[i].h2, blocks: markdownBlocks((await askClaude(sectionAgainPrompt(brief, plan[i].h2, plan[i].points, b.notes, note || null), { prefix, model: writerModel(), maxTokens: 6000 })).text) }
+    : cleanSection(await askJson(sectionPrompt(plan, i, brief, sources, null, note || null), SECTION_SCHEMA, { prefix, model: writerModel(), maxTokens: 4000 }), plan[i]);
+  if (!samples && ruleOn(ctx.settings ?? EMPTY_SETTINGS, "links")) section.blocks = trimLinks([section], { domain: ctx.brand.domain, examples: brief.examples, sources: sources.map((s) => s.url) }).sections[0].blocks;
   if (!section.blocks.length) throw new Error("The writer came back empty. Try again, or change the points.");
   const nodes = [...sectionNodes(section), ...imageNotes(brief, plan[i].kind === "intro" ? "" : plan[i].h2)] as PmNode[];
   const kind = ask.module ? kindOf(ask.module) : null;

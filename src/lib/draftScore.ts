@@ -81,14 +81,15 @@ function findingText(sections: LintSection[], id: string): string {
   return (sentences[Number(k)] ?? b.text).replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*/g, "");
 }
 
-/** Score a draft against the house style and, when there is one, its brief. */
-export function scoreDraft(content: PmNode, brief: Pick<WriterBrief, "wordTarget" | "outline" | "entities"> | null, allow: string[] = []): DraftScore {
+/** Score a draft against the house style and, when there is one, its brief. style false: the brand writes from its own
+ * sample articles (styleSamples.ts), so the house style says nothing about it. */
+export function scoreDraft(content: PmNode, brief: Pick<WriterBrief, "wordTarget" | "outline" | "entities"> | null, allow: string[] = [], opts: { style?: boolean } = {}): DraftScore {
   const text = plainOf(content);
   const words = text.split(/\s+/).filter(Boolean).length;
   const h2s = (content.content ?? []).filter((n) => n.type === "heading" && Number(n.attrs?.level) === 2).map((n) => plainOf(n).trim());
   const links = countLinks(content);
   const sections = lintSections(content);
-  const findings = lintDraft(sections, [], allow);
+  const findings = opts.style === false ? [] : lintDraft(sections, [], allow);
   const style = findings.slice(0, MAX_STYLE).map((f) => ({ rule: f.rule, why: f.why, section: sections[Number(f.id.split(".")[0])]?.h2 || "Intro", text: findingText(sections, f.id).slice(0, 240) }));
   const target = brief?.wordTarget && brief.wordTarget > 0 ? brief.wordTarget : null;
 

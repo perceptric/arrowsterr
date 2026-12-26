@@ -6,11 +6,13 @@
 import type { BrandKit } from "./brandKit.ts";
 import { voiceText, type BrandVoice } from "./brandVoice.ts";
 import { personaText, type WriterPersona } from "./writerPersona.ts";
+import { samplesBriefPrompt } from "./writerSamples.ts";
 import { isListicle, listicleRules, listicleSlug, listSize, MAX_OPTIONS, optionCount, skeletonHeading } from "./listicle.ts";
 import { kindLabel, kindsForPrompt, MODULE_IDS } from "./moduleCatalog.ts";
 import { TEMPLATE_KINDS } from "./interactiveTemplates.ts";
 import { HEADING_STYLE, rulesText, sampleText } from "./houseRules.ts";
-import { activeRules, type WriterSettings } from "./writerSettings.ts";
+import { samplesText, type StyleSample } from "./styleSamples.ts";
+import { activeRules, ownRulesText, type WriterSettings } from "./writerSettings.ts";
 import { IMAGE_KINDS } from "./writerImageTypes.ts";
 import type { BriefImage, ImageKind } from "./writerImageTypes.ts";
 import { domainOf } from "./sources.ts";
@@ -151,6 +153,8 @@ export type WriterContext = {
   voice: BrandVoice | null;
   kit: BrandKit | null;
   guidelines: { body: string; links: string[] } | null;
+  /** Set when the brand writes from its sample articles (styleSamples.ts): they replace the voice, the rules and the skills. */
+  samples?: StyleSample[];
   /** The brand's voice sample (brand_voices.sample_text): how its writing sounds. */
   sample?: string;
   /** The writer persona from onboarding: who writes, the point of view, approved proof, claims to never make. */
@@ -244,8 +248,29 @@ export const numbered = (pages: SourcePage[]): ResearchSource[] =>
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).replace(/\s+\S*$/, "")} …` : s);
 
+/** The brand for a writer that works from sample articles: facts about it and what the team asked for, then the samples. */
+function brandFromSamples(c: WriterContext, samples: StyleSample[]): string {
+  const k = c.kit;
+  return [
+    `Brand: ${c.brand.name} (${c.brand.domain})`,
+    c.voice?.naming ? `Names: ${c.voice.naming}` : "",
+    c.voice?.reader ? `Reader: ${c.voice.reader}` : "",
+    c.persona ? personaText(c.persona) : "",
+    k ? `Brand Kit: colors primary ${k.colors.primary}, secondary ${k.colors.secondary}, ink ${k.colors.ink}, text ${k.colors.text}; fonts ${k.fonts.heading} for headings, ${k.fonts.body} for text.` : "",
+    c.guidelines?.body ? `Brand guidelines:\n${clip(c.guidelines.body, 6000)}` : "",
+    c.profile ? `Brand facts (from ${c.brand.name}'s profile; true, and the only facts about ${c.brand.name} itself you may state):\n${clip(c.profile, 6000)}` : "",
+    aiText(c.brand.name, c.ai),
+    c.knowledge ?? "",
+    ownRulesText(c.settings),
+    samplesText(samples),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 /** The brand, in the words every prompt starts with. */
 export function brandText(c: WriterContext): string {
+  if (c.samples) return brandFromSamples(c, c.samples);
   const k = c.kit;
   return [
     `Brand: ${c.brand.name} (${c.brand.domain})`,
@@ -300,7 +325,7 @@ export const draftPrefix = (c: WriterContext, pack: ResearchPack, sources: Sourc
  * repairs a sentence from the pages themselves, and the information gain check compares the draft with them.
  */
 export const judgePrefix = (c: WriterContext, pack: ResearchPack, sources: SourcePage[], b: Pick<WriterBrief, "notes" | "research">) =>
-  `${contextPrefix(c, pack, sources, JUDGE_EXCERPT).replace(/^You are the senior content strategist and writer for/, "You are the senior editor and fact checker for")}${b.notes ? `\n\n${notesText(b.notes, b.research.sources)}` : ""}`;
+  `${contextPrefix(c.samples ? { ...c, samples: [] } : c, pack, sources, JUDGE_EXCERPT).replace(/^You are the senior content strategist and writer for/, "You are the senior editor and fact checker for")}${b.notes ? `\n\n${notesText(b.notes, b.research.sources)}` : ""}`;
 
 // ─────────────── the brief call ───────────────
 const S = { type: "string" } as const;
@@ -640,14 +665,15 @@ export async function runBrief(store: BriefStore, deps: BriefDeps, id: string, v
   };
   const meta = { model: deps.model, at: new Date(now()).toISOString(), keyword: b.keyword, stage: ctx.stage, ...(notes ? { notes: notes.notes, notesDropped: notes.dropped } : {}) };
   const schema = notes ? BRIEF_NOTES_SCHEMA : BRIEF_SCHEMA;
-  const prompt = briefPrompt(b, ctx, sources.length, factNotes, groups, sources);
+  const prompt = ctx.samples && factNotes ? samplesBriefPrompt(b, ctx, factNotes, groups, sources) : briefPrompt(b, ctx, sources.length, factNotes, groups, sources);
   const headings = sources.filter((p) => p.kind === "serp").slice(0, 5).map((p) => p.headings);
   // A listicle's fixed H2s (quick overview, compared, each "N. Name", how to choose) follow its shape, not searches.
   const listicle = isListicle(b.keyword, ctx.stage);
   const offOf = (outline: OutlinePart[]) => offSearchHeadings(listicle ? outline.filter((o) => !skeletonHeading(o.h2)) : outline, headings, ctx.brand.name, b.keyword);
   let brief = cleanBrief(await deps.write(prefix, prompt, schema), research, ctx.sitemap, meta);
   // An H2 that matches no search and no heading the top pages share goes back once, named, to be replaced.
-  const off = offOf(brief.outline);
+  // A brand that writes from samples titles its sections the way they do, so its headings are left alone.
+  const off = ctx.samples ? [] : offOf(brief.outline);
   if (off.length && brief.outline.length) {
     const again = cleanBrief(await deps.write(prefix, `${prompt}\n\n${retryNote(off)}`, schema), research, ctx.sitemap, meta);
     if (again.outline.length && offOf(again.outline).length < off.length) brief = again;

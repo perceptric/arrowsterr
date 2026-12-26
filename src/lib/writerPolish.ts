@@ -154,7 +154,7 @@ const DOUBLED = /\b([a-z]+)\s+\1\b/g;
 const plainText = (t: string) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*?([^*]+)\*\*?/g, "$1");
 
 /** The proof: Ship, or Hold with every reason. lint is what the house lint still finds, for the record. */
-export function proofDraft(sections: Section[], opts: { examples?: { name: string }[]; allow?: string[] } = {}): Proof {
+export function proofDraft(sections: Section[], opts: { examples?: { name: string }[]; allow?: string[]; style?: boolean } = {}): Proof {
   const reasons: string[] = [];
   const where = (s: Section) => (s.h2 ? `"${s.h2}"` : "the intro");
   const seenParas = new Map<string, string>();
@@ -185,7 +185,7 @@ export function proofDraft(sections: Section[], opts: { examples?: { name: strin
       }
     });
   }
-  const lint = lintDraft(sections, opts.examples ?? [], opts.allow ?? []).length;
+  const lint = opts.style === false ? 0 : lintDraft(sections, opts.examples ?? [], opts.allow ?? []).length;
   return { verdict: reasons.length ? "Hold" : "Ship", reasons: [...new Set(reasons)].slice(0, 30), lint };
 }
 

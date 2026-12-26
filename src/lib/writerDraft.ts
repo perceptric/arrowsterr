@@ -22,6 +22,7 @@ import { allowedTerms } from "./houseLint.ts";
 import { tidy } from "./tidy.ts";
 import { applyEdits, auditSection, cleanEdits, polishLines, polishPrompt, proofDraft, type Proof } from "./writerPolish.ts";
 import { personaText } from "./writerPersona.ts";
+import { articlePrompt, articleSections, copied, rewordFixes, rewordPrompt } from "./writerSamples.ts";
 import { modulePrompt, moduleStyle, validateModule, wrapModule, type Validation } from "./writerModules.ts";
 import type { ImagesOut, MissingImage, PlacedImage } from "./writerImageTypes.ts";
 import { splitSentences } from "./sentences.ts";
@@ -71,6 +72,10 @@ export type Styled = {
   review?: Review;
   /** The score (draftScore.ts) on the finished draft. */
   score?: number;
+  /** Written from the brand's sample articles (writerSamples.ts): the style passes, the score round and the lint don't apply. */
+  samples?: boolean;
+  /** Lines that repeated a sample and were reworded or cut. */
+  copied?: { id: string; why: string }[];
   done?: boolean;
 };
 
@@ -113,6 +118,10 @@ export type DraftStore = {
 export type DraftDeps = {
   context(d: DraftRow, b: BriefRow): Promise<{ ctx: WriterContext; pack: ResearchPack }>;
   writeSection(prefix: string, prompt: string): Promise<unknown>;
+  /** The whole article as Markdown, for a brand that writes from sample articles (writerSamples.ts). */
+  writeArticle?: (prefix: string, prompt: string) => Promise<string>;
+  /** New words for lines that repeat a sample (REWORD_SCHEMA). Without it, those lines are cut. */
+  reword?: (prefix: string, prompt: string) => Promise<unknown>;
   /** The flow pass over the whole draft (FLOW_SCHEMA). Without it, the style passes start from the sections as written. */
   flow?: (prefix: string, prompt: string) => Promise<unknown>;
   /** The fact check, by the judge, reading the source pages at length (judgePrefix). */
@@ -325,9 +334,7 @@ export const CHECK_SCHEMA = {
 };
 
 export function checkPrompt(sections: Section[], method = CLAIM_METHOD): string {
-  return `${method}
-
-Check this draft against the numbered sources above. A claim is supported when a source above says it, or it is common knowledge, or it is the brand describing itself in the Brand Voice.
+  return `${method ? `${method}\n\n` : ""}Check this draft against the numbered sources above. A claim is supported when a source above says it, or it is common knowledge, or it is the brand describing itself in the Brand Voice.
 
 List the id of every sentence, list item or table row that makes a claim the sources don't support: a number, a fact, a quote, a study, a product detail or a link to a page that doesn't say it. Opinions, advice, transitions and questions are fine, and so is a made-up example the text calls an example, as long as it says nothing about a real company. When in doubt about a number, name it.
 
@@ -344,9 +351,9 @@ Reply with cut: [{id, why, fix}], and an empty list when everything is supported
 /**
  * Repair or cut what the check named, and unlink every link that isn't a saved source, an internal link or the
  * brand's site. A repair is kept when every value it adds is in the sources (corpus) and the house lint finds no more
- * in it than in the line it replaces; otherwise the line is cut.
+ * in it than in the line it replaces (style false: the house style doesn't apply); otherwise the line is cut.
  */
-export function applyCheck(sections: Section[], named: { id: string; why: string; fix?: string }[], allowed: { urls: string[]; domain: string }, opts: { corpus?: string; allow?: string[] } = {}): Checked {
+export function applyCheck(sections: Section[], named: { id: string; why: string; fix?: string }[], allowed: { urls: string[]; domain: string }, opts: { corpus?: string; allow?: string[]; style?: boolean } = {}): Checked {
   const have = new Set(values(opts.corpus ?? ""));
   const repairs = new Map<string, string>();
   const fixed: NonNullable<Checked["fixed"]> = [];
@@ -356,7 +363,7 @@ export function applyCheck(sections: Section[], named: { id: string; why: string
     if (!c || !fix || fix === old) return null;
     const before = new Set(values(old));
     if (values(fix).some((v) => !before.has(v) && !have.has(v))) return null;
-    if (lintText(fix, { inList, allow: opts.allow }).length > lintText(old, { inList, allow: opts.allow }).length) return null;
+    if (opts.style !== false && lintText(fix, { inList, allow: opts.allow }).length > lintText(old, { inList, allow: opts.allow }).length) return null;
     repairs.set(id, fix);
     fixed.push({ id, before: old, after: fix, why: c.why });
     return fix;
@@ -584,6 +591,8 @@ export function cleanSection(x: unknown, plan: SectionPlan): Section {
   return { key: plan.key, h2: plan.h2, blocks };
 }
 
+const linksIn = (t: string) => [...t.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]);
+
 /** The pages behind the brief, in the brief's numbering. */
 export function sourcesFor(b: WriterBrief, pack: ResearchPack): SourcePage[] {
   return b.research.sources.map((s) => {
@@ -619,8 +628,11 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   const brief = b.brief;
   const { ctx, pack } = await deps.context(d, b);
   const sources = sourcesFor(brief, pack);
+  // From sample articles or from the rules: a draft keeps the way it started, even when the setting changes midway.
+  const samples = d.styled ? (d.styled.samples ? (ctx.samples ?? []) : null) : deps.writeArticle ? (ctx.samples ?? null) : null;
   // The stable start of every call for this draft, cached by Claude: the brand, the research and the brief.
-  const prefix = `${draftPrefix(ctx, pack, sources, brief)}\n\n${briefText(brief, b.notes)}`;
+  const start0 = draftPrefix(ctx, pack, sources, brief);
+  const prefix = samples ? start0 : `${start0}\n\n${briefText(brief, b.notes)}`;
   // The judge reads the source pages at length, for the fact check's repairs and the information gain check.
   const judge = judgePrefix(ctx, pack, sources, brief);
   // Everything a new value may come from: the pages, the notes and the brand facts.
@@ -636,9 +648,36 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   const agent: { on?: Promise<boolean> } = {};
   const visualAgent = () => (agent.on ??= deps.visuals ? deps.visuals.on(workspaceId) : Promise.resolve(false));
 
+  // From samples: the whole article in one go, then new words for any line that repeats a sample. The style passes and
+  // the score round below don't run.
+  if (samples && deps.writeArticle && !d.styled?.done) {
+    let st = d.styled;
+    if (!st) {
+      const secs = articleSections(await deps.writeArticle(prefix, articlePrompt(brief, ctx.brand.name, b.notes, d.note)), brief);
+      if (secs.length < 2) throw new Error("The article came back without its sections.");
+      st = { samples: true, sections: secs, fixed: [], left: [], proofread: [] };
+      await save({ sections: secs, styled: st, step: "style" });
+    }
+    let secs = st.sections;
+    const notes: NonNullable<Styled["copied"]> = [];
+    const hits = copied(secs, samples);
+    if (hits.length) {
+      if (over()) return later;
+      const fixes = rewordFixes(deps.reword ? await orSkip(deps.reword(prefix, rewordPrompt(secs, hits))) : null, hits);
+      const all = secs.flatMap((s) => s.blocks.flatMap((x) => [x.text, ...x.items, ...x.rows.flat()])).join("\n");
+      const allowed = { urls: linksIn(all), domain: ctx.brand.domain };
+      secs = applyCheck(secs, fixes, allowed, { corpus: all, style: false }).sections;
+      // A new wording that still repeats a sample goes.
+      const again = copied(secs, samples);
+      if (again.length) secs = applyCheck(secs, again.map((h) => ({ id: h.id, why: h.title })), allowed, { style: false }).sections;
+      notes.push(...fixes.map((f) => ({ id: f.id, why: f.why })));
+    }
+    await save({ styled: { ...st, sections: secs, copied: notes, done: true }, step: "check" });
+  }
+
   // Step 1: sections, one call each, saved one by one.
   const sections = [...d.sections];
-  for (let i = 0; i < plan.length; i++) {
+  for (let i = 0; !samples && i < plan.length; i++) {
     if (sections[i]) continue;
     if (over()) return later;
     const raw = await deps.writeSection(prefix, sectionPrompt(plan, i, brief, sources, sections.slice(0, i).filter((x): x is Section => Boolean(x)), d.note));
@@ -646,7 +685,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
     await save({ sections, step: i === plan.length - 1 ? "style" : "sections" });
   }
   // The passes below keep every link they find, so the spare ones go before them, and again after the fact check.
-  const trim = (list: Section[]) => (ruleOn(ctx.settings ?? EMPTY_SETTINGS, "links") ? trimLinks(list, { domain: ctx.brand.domain, examples: brief.examples, sources: brief.research.sources.map((s) => s.url) }).sections : list);
+  const trim = (list: Section[]) => (!samples && ruleOn(ctx.settings ?? EMPTY_SETTINGS, "links") ? trimLinks(list, { domain: ctx.brand.domain, examples: brief.examples, sources: brief.research.sources.map((s) => s.url) }).sections : list);
   const written = trim(sections.filter((s): s is Section => Boolean(s)));
 
   // Step 2: the style passes (docs/zippie-skills-plan.md, section 2). The lint is free; the review is one call; each
@@ -765,7 +804,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
 
   // The score round: the draft's score (draftScore.ts) and, from the judge, its information gain over the top pages.
   // Below either bar, the sections they name are revised once, each rewrite audited, before the fact check.
-  if (d.styled && !d.styled.review?.done) {
+  if (d.styled && !samples && !d.styled.review?.done) {
     let st: Styled = d.styled;
     const scoreOf = (secs: Section[]) => scoreDraft(buildDoc(brief, secs, []).content as PmNode, brief, allow);
     let rv = st.review;
@@ -810,12 +849,12 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   // sources don't support is repaired from them when it can be, and cut when it can't. Then the lint runs again.
   if (!d.checked) {
     if (late()) return later;
-    const raw = (await deps.check(judge, checkPrompt(styled, systems?.claims))) as { cut?: unknown };
+    const raw = (await deps.check(judge, checkPrompt(styled, samples ? "" : systems?.claims))) as { cut?: unknown };
     const field = (c: unknown, k: string, n: number) => str((c as Record<string, unknown> | null)?.[k], n);
     const named = (Array.isArray(raw?.cut) ? raw.cut : []).map((c) => ({ id: field(c, "id", 40), why: field(c, "why", 300), fix: field(c, "fix", 1200) })).filter((c) => c.id);
-    const checked = applyCheck(styled, named, { urls, domain: ctx.brand.domain }, { corpus, allow });
+    const checked = applyCheck(styled, named, { urls, domain: ctx.brand.domain }, { corpus, allow, style: !samples });
     checked.sections = trim(checked.sections);
-    await save({ checked: { ...checked, lint: lintDraft(checked.sections, examples, allow).length }, check_at: new Date(now()).toISOString(), step: "images" });
+    await save({ checked: { ...checked, lint: samples ? 0 : lintDraft(checked.sections, examples, allow).length }, check_at: new Date(now()).toISOString(), step: "images" });
   }
   const final = d.checked!.sections;
 
@@ -859,7 +898,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
   }
 
   // The proof on the finished text: Ship, or Hold with the reasons. Free.
-  if (d.styled && !d.styled.proof) await save({ styled: { ...d.styled, proof: proofDraft(final, { examples, allow }), score: scoreDraft(buildDoc(brief, final, []).content as PmNode, brief, allow).score } });
+  if (d.styled && !d.styled.proof) await save({ styled: { ...d.styled, proof: proofDraft(final, { examples, allow, style: !samples }), score: scoreDraft(buildDoc(brief, final, []).content as PmNode, brief, allow, { style: !samples }).score } });
 
   // Step 4: into the doc. Free, and safe to repeat.
   const built = brief.modules.map((module, j) => ({ module, html: mods[j]?.status === "ok" ? mods[j]!.html! : "", text: mods[j]?.text })).filter((m) => m.html);

@@ -1426,6 +1426,67 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .aw-composer:focus-within { box-shadow: var(--sh-lift); }
 .aw-composer__input { flex: 1; min-width: 0; min-height: 32px; max-height: 200px; padding: 6px 0; resize: none; field-sizing: content; }
 
+/* ── Brand › Writing style: the box articles go in, and each article as a page (StyleSamples.tsx) ── */
+.ws-page { display: flex; flex-direction: column; gap: 32px; max-width: 1080px; }
+.ws-switch { display: flex; align-items: center; gap: 16px; padding: 14px 18px; }
+.ws-switch__pages { display: flex; flex: none; }
+.ws-switch__pages > span { display: grid; place-items: center; width: 32px; height: 40px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); box-shadow: var(--sh-lift); }
+.ws-switch__pages > span:nth-child(1) { rotate: -5deg; }
+.ws-switch__pages > span:nth-child(2) { z-index: 1; margin-left: -12px; translate: 0 -2px; }
+.ws-switch__pages > span:nth-child(3) { margin-left: -12px; rotate: 5deg; }
+.ws-add { display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 14px 20px; border: 1px solid var(--line-strong); border-radius: var(--r-xl); background: var(--panel); transition: border-color var(--t) var(--ease-ui), box-shadow var(--t) var(--ease-ui); }
+.ws-add:focus-within { border-color: var(--signal); box-shadow: var(--sh-focus); }
+.ws-add__text { width: 100%; min-height: 52px; max-height: 260px; resize: none; field-sizing: content; font-size: 15px; line-height: 26px; color: var(--ink); }
+.ws-add__end { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ws-posts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ws-posts .aw-chip { max-width: 280px; }
+.ws-missed { display: flex; flex-direction: column; margin-top: -18px; }
+.ws-missed li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--r-lg); background: var(--warn-soft); font-size: 13px; line-height: 20px; color: var(--warn); }
+.ws-missed li + li { margin-top: 6px; }
+.ws-missed b { display: block; overflow: hidden; font-weight: var(--w-mid); text-overflow: ellipsis; white-space: nowrap; }
+.ws-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.ws-head__tip { font-size: 13px; line-height: 20px; color: var(--muted); }
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 14px; }
+.ws-card { position: relative; display: flex; flex-direction: column; gap: 10px; height: 252px; padding: 20px 20px 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--panel); transition: border-color var(--t) var(--ease-ui), box-shadow var(--t) var(--ease-ui); }
+.ws-card:has(.ws-card__title):hover { border-color: #BDBDBD; box-shadow: var(--sh-lift); }
+.ws-card:has(.ws-card__title button:focus-visible) { border-color: var(--signal); box-shadow: var(--sh-focus); }
+.ws-card__title { font-size: 15px; line-height: 21px; font-weight: var(--w-mid); letter-spacing: -0.01em; color: var(--ink); text-wrap: balance; }
+.ws-card__title button { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-align: left; outline: none; }
+.ws-card__title button::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-lg); }
+.ws-card__text { flex: 1; min-height: 0; overflow: hidden; font-size: 13px; line-height: 21px; color: var(--muted); mask-image: linear-gradient(#000 45%, transparent); }
+.ws-card__end { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
+.ws-card__end > .text-note { flex: none; }
+.ws-card__foot { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; line-height: 18px; color: var(--body); }
+.ws-card__foot > :first-child { flex: none; }
+.ws-card__foot .aw-icon { width: 16px; height: 16px; }
+.ws-card__keep { position: relative; z-index: 1; flex: none; }
+.ws-card.is-quiet { background: var(--canvas); }
+.ws-card--bad .ws-card__text { mask-image: none; color: var(--warn); }
+.ws-card--reading { justify-content: space-between; }
+.ws-lines { display: flex; flex-direction: column; gap: 11px; }
+.ws-lines i { height: 9px; border-radius: var(--r-pill); background: var(--pressed); animation: aw-pulse 1.4s ease-in-out infinite; }
+.ws-lines i:nth-child(1) { width: 72%; height: 13px; margin-bottom: 5px; }
+.ws-lines i:nth-child(3) { width: 94%; animation-delay: 120ms; }
+.ws-lines i:nth-child(4) { animation-delay: 240ms; }
+.ws-lines i:nth-child(5) { width: 58%; animation-delay: 360ms; }
+.ws-try { display: flex; flex-direction: column; gap: 14px; padding: var(--box); }
+.ws-try__row { display: flex; gap: 8px; }
+.ws-try__row .aw-btn { flex: none; }
+.ws-try__out { padding: 28px var(--box) 32px; border-top: 1px solid var(--line-light); font-size: 15px; line-height: 26px; }
+.ws-try__out > div { display: flex; flex-direction: column; gap: 14px; max-width: 62ch; margin-inline: auto; }
+.ws-try__out p { color: var(--body); }
+.ws-try__out.is-busy { opacity: 0.5; }
+.ws-read { display: flex; flex-direction: column; gap: 14px; max-width: 64ch; font-size: 15px; line-height: 26px; color: var(--body); }
+.ws-read h3 { margin-top: 16px; font-size: 18px; line-height: 26px; font-weight: var(--w-mid); letter-spacing: -0.015em; color: var(--ink); }
+.ws-read h4 { margin-top: 6px; font-size: 15px; line-height: 24px; font-weight: var(--w-mid); color: var(--ink); }
+.ws-read .is-item { position: relative; margin-top: -6px; padding-left: 18px; }
+.ws-read .is-item::before { content: ""; position: absolute; top: 11px; left: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
+@media (max-width: 639px) {
+  .ws-switch { align-items: flex-start; }
+  .ws-switch__pages { display: none; }
+  .ws-try__row { flex-direction: column; }
+}
+
 /* ── Writer: the pages, the editor, what goes in an article ── */
 .wr-page { display: flex; flex-direction: column; gap: 24px; max-width: 880px; }
 .wr-page__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }

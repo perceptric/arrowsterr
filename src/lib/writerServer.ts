@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { startArticleResearch } from "./articleResearchServer";
 import { loadBrandContext } from "./brandContext";
 import { brandOfPage } from "./brandKnowledge";
-import { askJson, claudeModel } from "./claude";
+import { askClaude, askJson, claudeModel } from "./claude";
 import { enqueue, finish, retry, type Job } from "./jobs";
 import { NOTES_SCHEMA } from "./articleNotes";
 import { allSuggestions } from "./kwReport";
@@ -21,6 +21,8 @@ import { pageText } from "./pageText";
 import { safeFetch } from "./safeFetch";
 import { POLISH_SCHEMA, POLISH_SYSTEM } from "./writerPolish";
 import { REVIEW_SCHEMA, STYLE_SYSTEM } from "./writerStyle";
+import { REWORD_SCHEMA } from "./writerSamples";
+import { samplesFor } from "./styleSamplesServer";
 import { draftImages } from "./writerImagesServer";
 import { visualAgentOn } from "./aiSettings";
 import { cleanSettings, knowledgeBlock, type WriterSettings } from "./writerSettings";
@@ -36,6 +38,7 @@ export const writerModel = () => process.env.WRITER_MODEL?.trim() || claudeModel
  * temperature, so the judge's steadiness comes from effort "high" and a JSON schema.
  */
 export const judgeModel = () => process.env.JUDGE_MODEL?.trim() || "claude-opus-5-5";
+const ARTICLE_TOKENS = 16_000; // the longest article written in one go (MAX_ONE_GO), and room to think
 const judge = () => ({ model: judgeModel(), effort: "high" as const });
 
 const must = <T>(r: { data: T; error: { message: string } | null }) => {
@@ -175,6 +178,7 @@ export async function loadWriterContext(db: SupabaseClient, siteId: string, bran
     ai,
     settings,
     knowledge: knowledge || undefined,
+    ...(id && settings?.samples ? { samples: await samplesFor(db, id) } : {}),
   };
 }
 
@@ -250,6 +254,13 @@ const draftDeps = (db: SupabaseClient): DraftDeps => ({
     return { ctx, pack };
   },
   writeSection: (prefix, prompt) => askJson(prompt, SECTION_SCHEMA, { prefix, model: writerModel(), maxTokens: 4000 }),
+  // A brand that writes from sample articles: the whole article in one go (writerSamples.ts).
+  async writeArticle(prefix, prompt) {
+    const { text, cut } = await askClaude(prompt, { prefix, model: writerModel(), maxTokens: ARTICLE_TOKENS });
+    if (cut) throw new Error("The article ran out of room before it ended.");
+    return text;
+  },
+  reword: (prefix, prompt) => askJson(prompt, REWORD_SCHEMA, { prefix, model: writerModel(), maxTokens: 4000 }),
   // The whole-draft pass for flow and repeats, right after the sections (writerFlow.ts).
   flow: (prefix, prompt) => askJson(prompt, FLOW_SCHEMA, { prefix, model: writerModel(), maxTokens: 6000 }),
   // The judge's calls. Opus 5.5 always thinks, so they get room for it.

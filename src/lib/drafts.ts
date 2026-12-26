@@ -19,6 +19,8 @@ import { CONTENT_SLUGS, pieceHref } from "./contentRoutes";
 import { htmlToDoc, markdownToDoc, type Converted } from "./draftConvert";
 import { errorResponse } from "./errorsServer";
 import { scoreDraft, type DraftScore } from "./draftScore";
+import { CHAT_SAMPLES, samplesText } from "./styleSamples";
+import { samplesFor, samplesOn } from "./styleSamplesServer";
 import { allowedTerms } from "./houseLint";
 import { BANNED, rulesText } from "./houseRules";
 import { pieceTitle } from "./planTitles";
@@ -318,9 +320,9 @@ async function briefOf(s: DraftScope, itemId: string | null): Promise<WriterBrie
 /** Score a draft: house style, length, and the brief's sections and entities when its piece has a brief. */
 export async function scoreOf(s: DraftScope, ref: string): Promise<{ draft: DraftSummary; score: DraftScore }> {
   const { row, site } = await mustFind(s, ref);
-  const [brief, brand] = await Promise.all([briefOf(s, row.calendar_item_id), site.brand_id ? s.db.from("brands").select("name, domain").eq("id", site.brand_id).maybeSingle() : Promise.resolve({ data: null })]);
+  const [brief, fromSamples, brand] = await Promise.all([briefOf(s, row.calendar_item_id), site.brand_id ? samplesOn(s.db, site.brand_id) : false, site.brand_id ? s.db.from("brands").select("name, domain").eq("id", site.brand_id).maybeSingle() : Promise.resolve({ data: null })]);
   const b = brand.data as { name: string; domain: string } | null;
-  return { draft: summary(row, site.brand_id), score: scoreDraft(row.content ?? { type: "doc", content: [] }, brief, allowedTerms([b?.name, b?.domain, row.title])) };
+  return { draft: summary(row, site.brand_id), score: scoreDraft(row.content ?? { type: "doc", content: [] }, brief, allowedTerms([b?.name, b?.domain, row.title]), { style: !fromSamples }) };
 }
 
 /** Send a draft to the brand's connected site, as a draft there or live. Returns what happened, in a line. */
@@ -354,9 +356,19 @@ export async function getBrief(s: DraftScope, ref: { draft?: string | null; item
   return { item_id: itemId, keyword, title: pieceTitle({ keyword, extra: item.extra ?? {} }), brief, markdown: brief ? briefMarkdown(keyword, brief) : null };
 }
 
-/** How the brand writes: its voice, persona, written guidelines, a sample and the house rules, as one text. */
+/** How the brand writes, as one text: the sample articles it writes like, or its voice, persona, guidelines, a sample and the house rules. */
 export async function brandVoiceText(s: DraftScope, brand: { id: string; name: string }): Promise<string> {
   const c = await loadBrandContext(s.db, brand.id);
+  if (await samplesOn(s.db, brand.id))
+    return [
+      `# How ${brand.name} writes`,
+      samplesText(await samplesFor(s.db, brand.id), CHAT_SAMPLES),
+      c.voice?.naming ? `## Names\n${c.voice.naming}` : "",
+      c.persona ? `## About ${brand.name}\n${personaText(c.persona)}` : "",
+      c.guidelines?.body ? `## Brand guidelines\n${c.guidelines.body.slice(0, 6000)}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
   const parts = [
     `# How ${brand.name} writes`,
     c.voice ? `## Voice\n${voiceText(c.voice)}` : "## Voice\nNo voice set up yet. Use the house rules and the sample below.",

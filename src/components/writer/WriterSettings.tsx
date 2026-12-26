@@ -184,11 +184,11 @@ export function WriterRules({ api, canEdit }: { api: WriterSettingsApi; canEdit:
   return (
     <div className="wr-page">
       <div className="wr-page__head">
-        <p className="wr-page__lead">The rules every brief and draft follows. Turn off a house rule your brand writes differently, and add your own in plain words.</p>
+        <p className="wr-page__lead">{s.samples ? "Your articles are written like the samples in Writing style, so the house rules are off. Rules of your own still count." : "The rules every brief and draft follows. Turn off a house rule your brand writes differently, and add your own in plain words."}</p>
         <SaveState api={api} />
       </div>
       <Notes api={api} />
-      {RULE_GROUPS.map((g) => {
+      {(s.samples ? [] : RULE_GROUPS).map((g) => {
         const rules = g.rules.map((id) => HOUSE_RULES.find((r) => r.id === id)!).filter(Boolean);
         return (
           <Group key={g.id} icon={g.id === "facts" ? I.check : g.id === "shape" ? I.note : I.edit} title={g.label} count={rules.filter((r) => ruleOn(s, r.id)).length}>
@@ -214,7 +214,7 @@ export function WriterRules({ api, canEdit }: { api: WriterSettingsApi; canEdit:
         ) : (
           <tr>
             <td colSpan={2} className="wr-table__none">
-              No rules of your own yet. Add one for anything the house rules don&apos;t cover, like how you write prices or which words you always use.
+              No rules of your own yet. Add one for anything {s.samples ? "the samples can't show" : "the house rules don't cover"}, like how you write prices or which words you always use.
             </td>
           </tr>
         )}

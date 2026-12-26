@@ -17,16 +17,18 @@ import { BrandLogo } from "./BrandLogo";
 import { BrandGuidelines } from "./BrandGuidelines";
 import { BrandKitPanel } from "./BrandKit";
 import { BrandVoiceSettings } from "./BrandVoice";
+import { StyleSamples } from "./StyleSamples";
 import { WriterPersonaSettings } from "./WriterPersona";
 import { Button, ErrorNote, favicon, Thinking } from "./ui";
 import { WritingSettings } from "./writer/WritingSettings";
+import { useWriterSettings } from "./writer/WriterSettings";
 import { ShoppingSwitch } from "./ShoppingPage";
 import { errorText, httpError } from "@/lib/errors";
 
 type BrandRef = { id: string; name: string; domain: string; logo: string };
 
 /**
- * Settings › Brand: what each brand has of its own. Its tone of voice, Brand Kit, guidelines and writing settings (what
+ * Settings › Brand: what each brand has of its own. Its writing style, tone of voice, Brand Kit, guidelines and writing settings (what
  * Zippie writes from, read through loadBrandContext in src/lib/brandContext.ts), Google Analytics,
  * and its Slack channel and alert size. A picker on top switches the brand.
  */
@@ -60,8 +62,11 @@ export function BrandSettings({
           <Dropdown label="Brand" value={brand.id} onChange={onBrand} className="aw-dropdown--sm" options={brands.map((b) => ({ id: b.id, label: b.name }))} />
         </label>
       ) : null}
-      {tab === "voice" ? (
+      {tab === "style" ? (
+        <StyleSamples key={brand.id} sb={sb} auth={auth} brand={brand} canEdit={canEdit} />
+      ) : tab === "voice" ? (
         <div className="flex flex-col gap-10">
+          <SamplesNote key={`n${brand.id}`} sb={sb} brand={brand} workspaceId={auth.workspaceId} />
           <WriterPersonaSettings key={`p${brand.id}`} auth={auth} brand={brand} canEdit={canEdit} />
           <BrandVoiceSettings key={brand.id} auth={auth} brand={brand} canEdit={canEdit} />
         </div>
@@ -78,6 +83,28 @@ export function BrandSettings({
       ) : (
         <BrandAlerts key={brand.id} auth={auth} brand={brand} isAdmin={isAdmin} />
       )}
+    </div>
+  );
+}
+
+/** On Tone of voice, for a brand that writes from sample articles: what on this page the writer still reads. */
+function SamplesNote({ sb, brand, workspaceId }: { sb: SupabaseClient; brand: Brand; workspaceId: string }) {
+  const { settings } = useWriterSettings(sb, brand, workspaceId);
+  if (!settings?.samples) return null;
+  return (
+    <div className="aw-callout">
+      {brand.name}&apos;s tone comes from the articles in{" "}
+      <button
+        type="button"
+        className="aw-text-link"
+        onClick={() => {
+          window.history.pushState(null, "", "/settings/writing-style");
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        }}
+      >
+        Writing style
+      </button>
+      . From this page, Zippie still reads the names, the reader, the approved proof and what never to claim.
     </div>
   );
 }

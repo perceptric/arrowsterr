@@ -61,7 +61,7 @@ export function draftTools(pickBrand: PickBrand): Tool[] {
     {
       name: "get_brand_voice",
       title: "Brand voice",
-      description: "How the brand writes: its tone, the words it uses and avoids, its reader, its writer persona and guidelines, the house rules every draft follows, banned words, and a sample. Read this before you write a draft.",
+      description: "How the brand writes. For a brand that writes from sample articles, the articles themselves: write the way they're written. For the rest, its tone, words, reader, persona, guidelines, house rules and a sample. Read this before you write a draft.",
       inputSchema: { type: "object", properties: { brand: brandArg } },
       annotations: { readOnlyHint: true, openWorldHint: false },
       async run(ctx, args) {

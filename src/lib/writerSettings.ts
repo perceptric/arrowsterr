@@ -16,9 +16,11 @@ export type WriterSettings = {
   skills: Record<string, boolean>;
   /** Workspace Knowledge pages the writer doesn't read, by id. Every other workspace page is read. */
   knowledgeOff: string[];
+  /** Write from the brand's sample articles (styleSamples.ts) instead of the house rules and the editing skills. */
+  samples: boolean;
 };
 
-export const EMPTY_SETTINGS: WriterSettings = { rulesOff: [], custom: [], skills: {}, knowledgeOff: [] };
+export const EMPTY_SETTINGS: WriterSettings = { rulesOff: [], custom: [], skills: {}, knowledgeOff: [], samples: false };
 
 /** Where a skill works in the draft (docs/agentic-writing.md, section 6). */
 export type SkillPass = "style" | "polish" | "claims";
@@ -90,6 +92,7 @@ export function cleanSettings(x: unknown): WriterSettings {
     custom,
     skills,
     knowledgeOff: ids(o.knowledgeOff, (id) => /^[0-9a-f-]{36}$/i.test(id), 500),
+    samples: o.samples === true,
   };
 }
 
@@ -103,6 +106,12 @@ export const skillOn = (s: WriterSettings, sk: WritingSkill) => s.skills[sk.id] 
 export function activeRules(s: WriterSettings | null | undefined): HouseRule[] {
   const set = s ?? EMPTY_SETTINGS;
   return [...HOUSE_RULES.filter((r) => ruleOn(set, r.id)), ...set.custom.filter((r) => r.on).map((r) => ({ id: r.id, label: r.label, prompt: r.prompt }))];
+}
+
+/** The team's own rules that are on, as one block. They still count when the brand writes from samples. */
+export function ownRulesText(s: WriterSettings | null | undefined): string {
+  const on = (s ?? EMPTY_SETTINGS).custom.filter((r) => r.on);
+  return on.length ? `The team asks for this in every article:\n${on.map((r) => `- ${r.prompt}`).join("\n")}` : "";
 }
 
 /** The skills on for a pass, in catalog order. */
