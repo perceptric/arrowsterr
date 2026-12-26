@@ -46,6 +46,9 @@ const path = (u: string) => {
   }
 };
 
+/** The whole address without https://, so a page on a subdomain is easy to tell apart. */
+const address = (u: string) => u.replace(/^https?:\/\//i, "");
+
 /** Any website on Google: how big it is, what it ranks for, its best pages and its competitors. */
 export type SeoStart = { target: string; scope: Scope };
 
@@ -469,11 +472,11 @@ function PagesTab({
       id: "url",
       label: "Page",
       type: "text",
-      value: (p) => path(p.url),
+      value: (p) => address(p.url),
       width: PAGE_COL,
       cell: (p) => (
-        <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="block max-w-60 truncate 2xl:max-w-72" title={p.url}>
-          {path(p.url)}
+        <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="block max-w-60 py-2 whitespace-normal wrap-anywhere 2xl:max-w-72">
+          {address(p.url)}
         </a>
       ),
     },
