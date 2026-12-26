@@ -1,5 +1,6 @@
 // Brand Kits (docs/reports.md, section 31): what the agent learns from a website, cleaned so a report can trust it.
 // Shared by the server and the browser.
+import { IMAGE_STYLES, isImageStyle, type ImageStyleId } from "./imageStyleList.ts";
 import { FONTS, fontStack, type Font, type ReportTheme } from "./reportTheme.ts";
 
 export type KitColors = {
@@ -30,6 +31,7 @@ export type BrandKit = {
   link: { color: string; underline: boolean };
   shadow: string; // a CSS box-shadow for cards, or "none"
   radius: number; // corner radius in px, 0 to 28
+  imageStyle?: ImageStyleId | ""; // how article images are drawn; empty picks the best fit (imageStyles.ts)
   footer: string; // one contact line for the bottom of each report
   voice: { tone: string[]; sample: string };
 };
@@ -96,6 +98,7 @@ export const DEFAULT_KIT: BrandKit = {
   link: { color: "#0943B0", underline: true },
   shadow: "none",
   radius: 8,
+  imageStyle: "",
   footer: "",
   voice: { tone: [], sample: "" },
 };
@@ -221,6 +224,7 @@ export function cleanKit(x: unknown, base: BrandKit = DEFAULT_KIT): BrandKit {
     link: { color: contrast(linkColor, surface) >= 3 ? linkColor : readableOn(surface, [primary, ink], 3), underline: typeof l.underline === "boolean" ? l.underline : linkBase.underline },
     shadow: cleanShadow(o.shadow, derived ? "none" : b.shadow),
     radius,
+    imageStyle: isImageStyle(o.imageStyle) ? o.imageStyle : o.imageStyle === "" ? "" : (base.imageStyle ?? ""),
     footer: str(o.footer, 140) || base.footer,
     voice: {
       tone: Array.isArray(v.tone) ? v.tone.map((t) => str(t, 24)).filter(Boolean).slice(0, 3) : base.voice.tone,
@@ -329,7 +333,7 @@ const BUTTON_SCHEMA = {
 export const KIT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["name", "logo", "logoOnDark", "footer", "colors", "fonts", "siteFonts", "type", "buttons", "link", "shadow", "radius", "voice", "why"],
+  required: ["name", "logo", "logoOnDark", "footer", "colors", "fonts", "siteFonts", "type", "buttons", "link", "shadow", "radius", "imageStyle", "voice", "why"],
   properties: {
     name: { type: "string" },
     logo: { type: "integer" },
@@ -358,6 +362,7 @@ export const KIT_SCHEMA = {
     link: { type: "object", additionalProperties: false, required: ["color", "underline"], properties: { color: { type: "string" }, underline: { type: "boolean" } } },
     shadow: { type: "string" },
     radius: { type: "integer" },
+    imageStyle: { type: "string", enum: IMAGE_STYLES.map((s) => s.id) },
     voice: {
       type: "object",
       additionalProperties: false,
