@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { LAYOUTS } from "../src/lib/imageLayouts.ts";
 import { cleanSpec, DRAWN_KINDS, FEATURED_HEIGHT, numberOf, renderFrame, renderImage, SHOT, SHOT_SLOT, WIDTH, type ImageSpec } from "../src/lib/imageTemplates.ts";
 import { DEFAULT_KIT } from "../src/lib/brandKit.ts";
 
@@ -79,6 +80,26 @@ test("every kind draws a 1600 wide canvas in the kit's colors and fonts, and the
   }
   const f = renderImage((cleanSpec(filled.featured) as { spec: ImageSpec }).spec, kit);
   assert.ok(f.includes(`height:${FEATURED_HEIGHT}px`));
+});
+
+test("a steps image takes the layout asked for with any number of parts it holds, and cards otherwise", () => {
+  const drawn = (layout: string, n: number, kind = "steps") => (cleanSpec(spec({ kind, layout, items: bars(n), source: "S" })) as { spec: ImageSpec }).spec;
+  for (const [id, lim] of Object.entries(LAYOUTS)) {
+    if (id === "cards") continue;
+    for (let n = lim.min; n <= lim.max; n++) {
+      const s = drawn(id, n);
+      assert.equal(s.layout, id);
+      s.items[0].label = "<img src=x>";
+      const html = renderImage(s, DEFAULT_KIT);
+      if (id !== "matrix") assert.match(html, /<path d="M/, `${id} ${n} has its shapes`);
+      assert.ok(!/undefined|NaN|<img src=x/.test(html), `${id} ${n}`);
+      for (const i of s.items.slice(1)) assert.ok(html.includes(i.label), `${id} ${n} shows ${i.label}`);
+      for (const m of html.matchAll(/font-size:(\d+)px/g)) assert.ok(Number(m[1]) >= 26, `${id}: ${m[0]}`);
+    }
+    assert.equal(drawn(id, lim.max + 1).layout, "cards");
+  }
+  assert.equal(drawn("nope", 3).layout, "cards");
+  assert.equal(drawn("funnel", 3, "checklist").layout, "cards");
 });
 
 test("a logo only comes from a web or data address, and a bad color falls back", () => {
