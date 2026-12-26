@@ -9,6 +9,7 @@ import { pieceHref } from "@/lib/contentRoutes";
 import { localIsoDay } from "@/lib/contentPlan";
 import { amountWritten, draftGroups, loadDrafts, type DraftGroupId } from "@/lib/draftList";
 import { errorText } from "@/lib/errors";
+import { pieceTitle } from "@/lib/planTitles";
 import { dayLabel } from "@/lib/planView";
 import { currentSupabase } from "@/lib/supa";
 import { StatusMark } from "../plan/parts";
@@ -71,7 +72,7 @@ export function DraftsCard({ brand, siteId, group }: { brand: string; siteId: st
                   <button type="button" className="zp-drafts__row" onClick={() => open(pieceHref(p.id))}>
                     <StatusMark word={p.needs === null ? p.shown : "needs_attention"} />
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="zp-drafts__title">{preview?.title || p.keyword}</span>
+                      <span className="zp-drafts__title">{preview?.title || pieceTitle(p)}</span>
                       <span className="truncate text-note text-muted">
                         {facts.join(" · ")}
                         {p.due_date ? (

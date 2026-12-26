@@ -21,6 +21,7 @@ import { errorResponse } from "./errorsServer";
 import { scoreDraft, type DraftScore } from "./draftScore";
 import { allowedTerms } from "./houseLint";
 import { BANNED, rulesText } from "./houseRules";
+import { pieceTitle } from "./planTitles";
 import { dispatch } from "./integrations";
 import { importPatch } from "./writerImport";
 import type { WriterBrief } from "./writerBrief";
@@ -346,11 +347,11 @@ export async function getBrief(s: DraftScope, ref: { draft?: string | null; item
     itemId = data.id as string;
   }
   if (!itemId) throw new DraftError("Say which draft, Content Plan piece or keyword.");
-  const { data: item } = await s.db.from("calendar_items").select("id, keyword, site_id, workspace_id").eq("id", itemId).eq("workspace_id", s.ws).maybeSingle();
+  const { data: item } = await s.db.from("calendar_items").select("id, keyword, site_id, workspace_id, extra").eq("id", itemId).eq("workspace_id", s.ws).maybeSingle();
   if (!item || !(await sitesIn(s)).has(item.site_id as string)) throw new DraftError("No Content Plan piece with that id.", 404);
   keyword = item.keyword as string;
   const brief = await briefOf(s, itemId);
-  return { item_id: itemId, keyword, brief, markdown: brief ? briefMarkdown(keyword, brief) : null };
+  return { item_id: itemId, keyword, title: pieceTitle({ keyword, extra: item.extra ?? {} }), brief, markdown: brief ? briefMarkdown(keyword, brief) : null };
 }
 
 /** How the brand writes: its voice, persona, written guidelines, a sample and the house rules, as one text. */

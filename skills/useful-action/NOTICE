@@ -1,0 +1,8 @@
+Useful action for Arrowsterr's Agentic Writer.
+
+Adapted from SEO Writers 0.13.0 by Flexim (https://github.com/flexim-io/seo-writers),
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Changes: audit-useful-action (skills/audit-useful-action/SKILL.md) was condensed into one editing method for a single
+article. Its modes, statuses, unit ids, coverage manifests and handoffs to other skills were removed,
+because the writer makes line edits and keeps its own record. The checks were kept and reworded.

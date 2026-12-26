@@ -70,3 +70,11 @@ test("lintSections reads the intro, one section per H2 with H3s inside it, lists
     ["faq", "Questions", ["table"]],
   ]);
 });
+
+test("a draft full of links loses points and hears how many to keep", () => {
+  const link = (i: number) => `${sentence} Read [this page](https://site${i}.com/a).`;
+  const md = `# T\n\n## One\n\n${Array.from({ length: 30 }, (_, i) => link(i)).join("\n\n")}`;
+  const r = scoreDraft(markdownToDoc(md).content, null);
+  assert.equal(r.links, 30);
+  assert.ok(r.fixes.some((f) => /Take out links: it has 30/.test(f)));
+});

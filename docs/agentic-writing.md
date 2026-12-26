@@ -66,6 +66,7 @@ The Brand Voice is a short summary (tone words, sentence length, use and avoid).
 - No "In conclusion" and no recap ending; end on a next step.
 - 9th grade words.
 - Facts only from the sources. A stat names its source. A made-up example reader is fine when the text says it's one.
+- Few links: the source of a statistic, a price or a quote, one a section and one per site, and each of the brand's own pages once. `trimLinks` in `linkBudget.ts` takes out the rest before the style passes and after the fact check, unless the brand turns the rule off.
 
 Headings have their own rule (`HEADING_STYLE`): plain labels, with 1 to 4 natural questions. The outline and Zippie's Subheadings skill share it. These come from the article rules in `CLAUDE.md`, so when those change, change these too (`tests/writerRules.test.ts`).
 
@@ -149,7 +150,7 @@ Each step saves its output before the next, as today, so a killed job starts whe
 The writing skills live in `skills/` (MIT or Apache 2.0, each with its LICENSE, and NOTICE where we changed one). Each one belongs to a pass:
 
 - **Style review and fixes** (`STYLE_SYSTEM` in `writerStyle.ts`): humanizer (v3.1.0), humanize-writing, anti-ai-writing, writing-enforcer with its AI pattern catalog, and proofread.
-- **Polish** (`POLISH_SYSTEM` in `writerPolish.ts`): proseshape, brand-review, plain-language, orwell, redline, answer-readiness, and copy-edit (off by default; it suits product-led posts best).
+- **Polish** (`POLISH_SYSTEM` in `writerPolish.ts`): proseshape, brand-review, plain-language, orwell, redline, answer-readiness, paragraph-structure, useful-action, and copy-edit (off by default; it suits product-led posts best).
 - **Claim check** (`CLAIM_METHOD`): claim-boundary-checker and copy-proof-check.
 
 Each pass's system prompt is the skills that are on, as numbered methods, then the house rules that are on. It's cached once and shared by every article that uses the same settings. `node scripts/skills.mjs` rebuilds `src/lib/skillText.ts` from `skills/`, and `WRITING_SKILLS` in `src/lib/writerSettings.ts` lists which pass each skill joins and whether it starts on.

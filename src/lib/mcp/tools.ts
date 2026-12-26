@@ -2,6 +2,7 @@ import "server-only";
 import { DAY, readCache, writeCache } from "../cache";
 import type { Chat, Run } from "../chats";
 import { addCalendarItems, flatPrompts, latestAnswers, listRuns, topicsOf, type Brand, type Topic } from "../db";
+import { writePrompt } from "../ownAi";
 import { dfsReady } from "../dataforseo";
 import { entitlement, requireTrack, take } from "../entitlements";
 import { research, Spend } from "../keywords";
@@ -733,6 +734,6 @@ export const PROMPTS = [
       { name: "brand", description: "Brand name or domain", required: false },
     ],
     text: (a: Record<string, string>) =>
-      `Write an article on "${a.keyword}" for ${a.brand || "my brand"}. First call get_brand_voice and get_brief (keyword "${a.keyword}"). Follow the brief's outline, word target and terms, and every house rule. Write the whole draft in Markdown with one # H1, then call create_draft with keyword "${a.keyword}". Call score_draft, fix what it lists with update_draft, and stop when the score is 85 or more. Show me the score and the draft's link. Don't publish it.`,
+      writePrompt({ keyword: a.keyword, brand: a.brand || "my brand" }),
   },
 ];

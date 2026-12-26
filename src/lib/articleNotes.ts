@@ -86,7 +86,7 @@ export function cleanNotes(x: unknown, sources: NoteSource[]): { notes: FactNote
 export function notesText(notes: FactNote[], sources: { n: number; url: string; title?: string }[]): string {
   if (!notes.length) return "Fact notes: none. Use no numbers, prices, dates or claims about named products.";
   const srcs = sources.map((s) => `[${s.n}] ${s.title ? `${s.title} ` : ""}${s.url}`).join("\n");
-  return `Sources:\n${srcs}\n\nFact notes (the only facts the article may use; cite each by its source's URL):\n${notes.map((n) => `${n.id} [${n.source}]: ${n.fact} Quote: "${n.quote}"`).join("\n")}`;
+  return `Sources:\n${srcs}\n\nFact notes (the only facts the article may use):\n${notes.map((n) => `${n.id} [${n.source}]: ${n.fact} Quote: "${n.quote}"`).join("\n")}`;
 }
 
 // ─────────────── cards ───────────────

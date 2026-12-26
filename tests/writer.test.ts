@@ -207,7 +207,7 @@ function draftDeps(calls: { section: number; check: number; module: number }, op
     writeSection: async (_p, prompt) => {
       calls.section++;
       if (opts.crashAt !== undefined && calls.section === opts.crashAt) throw new Error("killed");
-      return { blocks: [{ type: "p", text: `HubSpot has a free plan [per A](https://a.com/crm). See [this](https://random.org/x). ${prompt.slice(0, 20).replace(/[[\]()*]/g, "")}.`, items: [], rows: [] }] };
+      return { blocks: [{ type: "p", text: `Read [this 40% claim](https://random.org/x). HubSpot costs [$20 a month](https://a.com/crm). ${prompt.slice(0, 20).replace(/[[\]()*]/g, "")}.`, items: [], rows: [] }] };
     },
     check: async () => {
       calls.check++;
@@ -254,6 +254,7 @@ test("a killed draft job restarts without paying twice for finished sections", a
   const linked = JSON.stringify(content);
   assert.ok(linked.includes("https://a.com/crm"));
   assert.ok(!linked.includes("random.org"), "a link that isn't a saved source is removed");
+  assert.equal(linked.split("https://a.com/crm").length - 1, 1, "a site is linked once in the whole article");
 });
 
 test("a draft job stops after its time budget and picks up where it stopped", async () => {

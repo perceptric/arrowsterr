@@ -3,6 +3,7 @@ import test from "node:test";
 import { defaultVoice, fallbackGuidelines, guidelinesBody } from "../src/lib/brandSetup.ts";
 import { DEFAULT_SAMPLE, fixTitleCount, HOUSE_RULES, lintDraft, lintText, rulesText } from "../src/lib/houseRules.ts";
 import { SKILL_TEXT } from "../src/lib/skillText.ts";
+import { EMPTY_SETTINGS } from "../src/lib/writerSettings.ts";
 import { cleanBrief, readExamples, webUrl, withExampleShots, type BriefRow, type ResearchPack, type WriterBrief, type WriterContext } from "../src/lib/writerBrief.ts";
 import { buildDoc, exampleFor, runDraft, sourcesFor, type DraftDeps, type DraftRow, type DraftStore, type Section } from "../src/lib/writerDraft.ts";
 import { keepsFacts, mergeFindings, STYLE_SYSTEM } from "../src/lib/writerStyle.ts";
@@ -205,7 +206,8 @@ function memory() {
 function deps(calls: Record<string, number>, opts: { fix?: (prompt: string) => unknown; images?: () => ImagesOut; crashFix?: boolean } = {}): DraftDeps {
   const n = (k: string) => (calls[k] = (calls[k] ?? 0) + 1);
   return {
-    context: async () => ({ ctx, pack }),
+    // These test the style passes on lines with a link, so the rule that takes spare links out is off.
+    context: async () => ({ ctx: { ...ctx, settings: { ...EMPTY_SETTINGS, rulesOff: ["links"] } }, pack }),
     writeSection: async (_prefix, prompt) => {
       n("section");
       return prompt.includes("Write the intro")

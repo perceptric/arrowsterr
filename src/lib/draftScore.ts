@@ -6,6 +6,7 @@
 import { lintDraft, type LintBlock, type LintSection } from "./houseRules.ts";
 import type { PmNode } from "./docHtml.ts";
 import type { WriterBrief } from "./writerBrief.ts";
+import { maxLinks } from "./linkBudget.ts";
 
 export type DraftScore = {
   /** 0 to 100. */
@@ -143,6 +144,9 @@ export function scoreDraft(content: PmNode, brief: Pick<WriterBrief, "wordTarget
   if (!links) {
     score -= 5;
     fixes.push("Link to your sources and to related pages on your site.");
+  } else if (links > maxLinks(words)) {
+    score -= 10;
+    fixes.push(`Take out links: it has ${links}, and ${maxLinks(words)} is plenty for ${words} words. Keep the ones behind a statistic or a quote, and your own pages once each.`);
   }
   if (findings.length) {
     score -= Math.min(30, findings.length * 2);

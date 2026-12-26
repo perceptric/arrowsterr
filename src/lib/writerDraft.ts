@@ -17,7 +17,7 @@ import type { PmNode } from "./docHtml.ts";
 import { orSkip } from "./claudeRequest.ts";
 import { applyFlow, cleanGain, flowPrompt, gainPrompt, GAIN_MIN, reviseAsks, reviseAudit, revisePrompt, SCORE_MIN, type FlowOut, type Gain } from "./writerFlow.ts";
 import { CLAIM_METHOD, findingsFor, fixPrompt, lengthPrompt, mergeFindings, proofreadTitle, reviewPrompt, styleResult } from "./writerStyle.ts";
-import { activeRules, claimMethod, polishSystem, ruleOn, styleSystem } from "./writerSettings.ts";
+import { activeRules, claimMethod, EMPTY_SETTINGS, polishSystem, ruleOn, styleSystem } from "./writerSettings.ts";
 import { allowedTerms } from "./houseLint.ts";
 import { tidy } from "./tidy.ts";
 import { applyEdits, auditSection, cleanEdits, polishLines, polishPrompt, proofDraft, type Proof } from "./writerPolish.ts";
@@ -25,6 +25,7 @@ import { personaText } from "./writerPersona.ts";
 import { modulePrompt, moduleStyle, validateModule, wrapModule, type Validation } from "./writerModules.ts";
 import type { ImagesOut, MissingImage, PlacedImage } from "./writerImageTypes.ts";
 import { splitSentences } from "./sentences.ts";
+import { linkKey, onSite, trimLinks } from "./linkBudget.ts";
 import { buildTemplate, isTemplate, specPrompt, specSchema, type TextBlock as TemplateBlock } from "./interactiveTemplates.ts";
 import { kindLabel } from "./moduleCatalog.ts";
 
@@ -269,7 +270,7 @@ export function sectionPrompt(plan: SectionPlan[], i: number, b: WriterBrief, so
 
 The article's sections, for flow: ${plan.map((p) => (p.kind === "intro" ? "Intro" : p.h2)).join(" → ")}
 ${sofar ? `The draft so far. Build on it: never repeat a point, example, fact, definition or opening move it already uses, and pick up where it leaves off.\n${sofar}\n` : ""}
-Cite from:
+Facts come from:
 ${cite}
 ${example ? `This section features ${example.name} (${example.url}). Use its facts and its own page and pricing page (source ${example.sources.join(", ") || "above"}), and link to it once.${s.h3.some((h) => /^pros$/i.test(h.title)) ? `
 Write it the way the best comparison pages do:
@@ -283,7 +284,7 @@ Rules:
 - Write in the Brand Voice and the voice sample above, and follow every house rule. Plain words, no filler, no "in today's fast-paced world", no "delve".
 - Blocks: p (a paragraph), h3, ul or ol (items), quote, table (rows; the first row is the header). Fill only the field the block uses; leave the others empty.
 - Inline formatting: **bold** for a few key terms, and links as [anchor](url).
-- Cite a source for every fact, number or claim as a link on a few words of the sentence: [anchor](source url). Use only the source URLs above.
+- Most sentences have no link. Link a source only for a statistic, a price or a direct quote, at most once in this section and never to a site the draft already links to: [anchor](source url), on the 2 to 5 words that hold the number or the quote, never a whole clause. Any other fact is stated plainly, with its source named in words where that helps the reader. Advice, definitions and common knowledge never get a link. Use only the source URLs above.
 - Never invent numbers, quotes, studies or product details. If the sources don't say it, leave it out.
 - Never write "we tested", "we tried" or "our favorite" unless the brand facts say the team did. Say how you know instead: the help docs, the pricing page, user reviews.
 - When the intro has an example reader, bring them back where it helps, with no new facts about a real company.
@@ -330,7 +331,7 @@ Check this draft against the numbered sources above. A claim is supported when a
 
 List the id of every sentence, list item or table row that makes a claim the sources don't support: a number, a fact, a quote, a study, a product detail or a link to a page that doesn't say it. Opinions, advice, transitions and questions are fine, and so is a made-up example the text calls an example, as long as it says nothing about a real company. When in doubt about a number, name it.
 
-For each one, give fix: the line rewritten so a source page above supports every part of it. Read the page itself, not only the notes: correct the number, name or detail to what the page says, or soften the claim to what it does say, and cite it as [anchor](the page's URL). Keep the line's job in its paragraph, its length and the house rules. Leave fix empty when no page supports any version of the line; it is then cut.
+For each one, give fix: the line rewritten so a source page above supports every part of it. Read the page itself, not only the notes: correct the number, name or detail to what the page says, or soften the claim to what it does say. Keep a link the line already has, pointed at that page, and never add one. Keep the line's job in its paragraph, its length and the house rules. Leave fix empty when no page supports any version of the line; it is then cut.
 
 The draft (id: text, with links as <url>):
 ${claimLines(sections)
@@ -339,15 +340,6 @@ ${claimLines(sections)
 
 Reply with cut: [{id, why, fix}], and an empty list when everything is supported.`;
 }
-
-const linkKey = (u: string) => u.replace(/#.*$/, "").replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
-const hostOf = (u: string) => {
-  try {
-    return new URL(u).hostname.replace(/^www\./, "").toLowerCase();
-  } catch {
-    return "";
-  }
-};
 
 /**
  * Repair or cut what the check named, and unlink every link that isn't a saved source, an internal link or the
@@ -371,12 +363,10 @@ export function applyCheck(sections: Section[], named: { id: string; why: string
   };
   const ids = new Set(named.map((c) => c.id));
   const ok = new Set(allowed.urls.map(linkKey));
-  const domain = allowed.domain.replace(/^www\./, "").toLowerCase();
   let unlinked = 0;
   const fix = (t: string) =>
     t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (all, anchor: string, url: string) => {
-      const host = hostOf(url);
-      if (ok.has(linkKey(url)) || (domain && (host === domain || host.endsWith(`.${domain}`)))) return all;
+      if (ok.has(linkKey(url)) || onSite(url, allowed.domain)) return all;
       unlinked++;
       return anchor;
     });
@@ -655,7 +645,9 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
     sections[i] = cleanSection(raw, plan[i]);
     await save({ sections, step: i === plan.length - 1 ? "style" : "sections" });
   }
-  const written = sections.filter((s): s is Section => Boolean(s));
+  // The passes below keep every link they find, so the spare ones go before them, and again after the fact check.
+  const trim = (list: Section[]) => (ruleOn(ctx.settings ?? EMPTY_SETTINGS, "links") ? trimLinks(list, { domain: ctx.brand.domain, examples: brief.examples, sources: brief.research.sources.map((s) => s.url) }).sections : list);
+  const written = trim(sections.filter((s): s is Section => Boolean(s)));
 
   // Step 2: the style passes (docs/zippie-skills-plan.md, section 2). The lint is free; the review is one call; each
   // section with findings is rewritten once and saved as it lands, so a turn that runs out of time picks up at the
@@ -822,6 +814,7 @@ export async function runDraft(store: DraftStore, deps: DraftDeps, id: string, v
     const field = (c: unknown, k: string, n: number) => str((c as Record<string, unknown> | null)?.[k], n);
     const named = (Array.isArray(raw?.cut) ? raw.cut : []).map((c) => ({ id: field(c, "id", 40), why: field(c, "why", 300), fix: field(c, "fix", 1200) })).filter((c) => c.id);
     const checked = applyCheck(styled, named, { urls, domain: ctx.brand.domain }, { corpus, allow });
+    checked.sections = trim(checked.sections);
     await save({ checked: { ...checked, lint: lintDraft(checked.sections, examples, allow).length }, check_at: new Date(now()).toISOString(), step: "images" });
   }
   const final = d.checked!.sections;

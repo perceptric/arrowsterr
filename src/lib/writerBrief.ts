@@ -18,6 +18,7 @@ import { knowledgeText } from "./writerAgent.ts";
 import { cleanCards, cleanNotes, notesPrompt, notesText, type FactNote, type SectionCard, type Shape } from "./articleNotes.ts";
 import { groupSearches, offSearchHeadings, searchesText, type Search, type SearchGroup } from "./searchGroups.ts";
 import { barOf, type DraftBar } from "./draftTerms.ts";
+import { TITLE_MAX, TITLE_RULES } from "./planTitles.ts";
 
 // ─────────────── shapes ───────────────
 export type Outcome = { state: "done" } | { state: "failed"; error: string } | { state: "wait"; seconds: number; why: string };
@@ -382,7 +383,7 @@ ${b.notes ? `\nThe editor's notes:\n${b.notes}\n` : ""}${b.note ? `\nThe editor 
 ${links.length ? `The brand's own pages (internal links must come from this list):\n${links.join("\n")}\n` : "The brand's sitemap is not known: leave internalLinks empty.\n"}
 ${searches ? `${searches}\n` : ""}${bar ? `${bar}\n` : ""}
 Rules:
-- titles: 5 title options, under 65 characters, with the keyword or close to it. h1 is the one you'd pick.
+- titles: 5 title options, under ${TITLE_MAX} characters. ${TITLE_RULES} h1 is the one that matches the search best.
 - metaDescription: under 155 characters. slug: short, lowercase, hyphens.
 ${isListicle(b.keyword, c.stage) ? `${listicleRules(b.keyword, new Date().getFullYear(), c.brand.name, listSize(b.keyword, sources))}\n` : ""}
 - searchIntent: what the searcher wants and the format that serves it, in 1 or 2 sentences.
@@ -403,7 +404,7 @@ ${isListicle(b.keyword, c.stage) ? `${listicleRules(b.keyword, new Date().getFul
 - entities: the people, products, terms and concepts the article must name.
 - gaps: what the top pages miss or get wrong, that this article will cover.
 - faqs: 3 to 6 questions from People Also Ask and the AI answers, each written as a question that repeats no H2, with a one-line note on what the answer must say.
-- internalLinks: up to 6, each with its anchor text and the H2 it goes under.
+- internalLinks: up to 4 pages that truly help this reader, each with an anchor of 2 to 5 words and the H2 it goes under, never two under one H2.
 - cta: what the reader should do at the end, in ${c.brand.name}'s words, and where it goes.
 - modules: interactive modules, only where one does something text, a list or a plain table can't: lets the reader work out their own number, pick the right option or explore layers or a process step by step. Most articles need none or one; never more than two, and never two of the same kind. For each: type (one of the kinds below), a short title, its purpose, placement (the exact H2 it goes after), inputs and outputs (or, for a table, flow, pyramid, stats or matrix, the rows, steps, layers or items in data), and why it helps this reader more than text would. Leave the list empty when nothing earns a module. All data must come from the sources.
   Kinds:
@@ -419,7 +420,7 @@ ${factNotes ? `- job: what the reader can do or decide after reading, in one pla
 - leadingWord: leave it empty.
 - shape: usual is the structure the top pages share; others are two other shapes; picked is the usual one unless the searches above ask for a part the top pages miss; why names the searches or top pages it follows. Headings follow the rules above whatever the shape.
 - The intro opens on the reader's real task or situation, in second person ("If you need...", "You have five minutes before..."), never with a definition, a statistic dump or "In today's world". It says what the reader will get and, when there's a choice to make, what it depends on.
-- intro and each outline part are cards: job (what the reader gets from this section, one plain sentence under 15 words), points (2 to 4, written as the outline points are), facts (the ids of the fact notes the section stands on, like "n3"; only ids from the list above), words (its share of wordTarget), links (from the brand's pages or the sources, with anchor text). When notes disagree, settle it yourself: trust the most authoritative source (the official site, the vendor or a standards body over a blog or a roundup) and never flag the conflict. A point no note backs is left out.
+- intro and each outline part are cards: job (what the reader gets from this section, one plain sentence under 15 words), points (2 to 4, written as the outline points are), facts (the ids of the fact notes the section stands on, like "n3"; only ids from the list above), words (its share of wordTarget), links (one at most, from the brand's pages or the sources, with an anchor of 2 to 5 words; none is fine). When notes disagree, settle it yourself: trust the most authoritative source (the official site, the vendor or a standards body over a blog or a roundup) and never flag the conflict. A point no note backs is left out.
 - Every number, price, date or claim about a named product in points must come from a fact note cited in facts.
 ` : ""}- topPages: 3 to 5 sentences on what Google's top pages do: format, length, what they all cover.
 - aiAnswers: 2 to 4 sentences on what the AI answers say and which sites they cite.
