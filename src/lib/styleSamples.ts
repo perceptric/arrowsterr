@@ -1,6 +1,6 @@
 // Writing style from sample articles (Brand › Writing style). The writer reads whole articles and writes the way
-// they're written: no writing rules, no editing passes. A brand adds its own samples; until it does, the starter
-// articles below stand in. Pure, shared by the server, the browser and tests.
+// they're written: no writing rules, no editing passes. A brand adds its own samples; until it does, the
+// default ones below stand in, and nobody has to see or manage them. Pure, shared by the server, the browser and tests.
 
 /** One sample article: its writing as light Markdown, with where it came from. */
 export type StyleSample = { id: string; url: string; title: string; author: string; text: string; words: number };
@@ -18,7 +18,7 @@ export const MAX_ALL_CHARS = 120_000;
 export const CHAT_SAMPLES = 60_000;
 
 /**
- * The starter articles: named authors at Salt Water Digital and monday.com, first published before ChatGPT came out
+ * The default samples: named authors at Salt Water Digital and monday.com, first published before ChatGPT came out
  * (November 30, 2022), read one by one for signs of a later AI rewrite (dates after 2022, talk of AI, stock phrases).
  * Only the links live here. The app reads each article from its own site.
  */

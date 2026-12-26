@@ -1,6 +1,5 @@
 "use client";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { errorText } from "@/lib/errors";
 import type { RunAuth } from "@/lib/runner";
@@ -8,11 +7,10 @@ import { GOOD_SAMPLES, MAX_SAMPLES, MIN_WORDS, readPaste, sameSample, siteOf, wo
 import { BrandLogo } from "./BrandLogo";
 import { NavIcon } from "./NavIcon";
 import { post } from "./research/shared";
-import { Button, Chip, ErrorNote, favicon, IconButton, Input, SidePanel, Switch, Tag, Thinking } from "./ui";
-import { useWriterSettings } from "./writer/WriterSettings";
+import { Button, Chip, ErrorNote, favicon, IconButton, Input, SidePanel, Thinking } from "./ui";
 
 type Failed = { id: string; url: string; error: string };
-type Loaded = { samples: SampleCard[]; failed: Failed[]; starters: SampleCard[]; posts: { url: string; title: string }[]; setup?: string };
+type Loaded = { samples: SampleCard[]; failed: Failed[]; posts: { url: string; title: string }[]; setup?: string };
 type Added = { url: string; error?: string; sample?: SampleCard };
 
 const many = (n: number, one: string) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
@@ -20,10 +18,9 @@ const pathOf = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").replace
 
 /**
  * Brand › Writing style: the articles Zippie writes like (src/lib/styleSamples.ts). Links or pasted writing go in the
- * box and show up as pages below it. Until the brand has one, the starter articles are used.
+ * box and show up as pages below it. Until the brand has one, Zippie writes in its default style.
  */
-export function StyleSamples({ sb, auth, brand, canEdit }: { sb: SupabaseClient; auth: RunAuth; brand: { id: string; name: string }; canEdit: boolean }) {
-  const cfg = useWriterSettings(sb, brand, auth.workspaceId);
+export function StyleSamples({ auth, brand, canEdit }: { auth: RunAuth; brand: { id: string; name: string }; canEdit: boolean }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState("");
   const [tries, setTries] = useState(0);
@@ -76,47 +73,28 @@ export function StyleSamples({ sb, auth, brand, canEdit }: { sb: SupabaseClient;
     }
   }
 
-  if (failed || cfg.failed)
+  if (failed)
     return (
       <ErrorNote
-        error={failed || cfg.failed}
+        error={failed}
         onRetry={() => {
           setFailed("");
           setTries((n) => n + 1);
-          cfg.retry();
         }}
       />
     );
-  if (!data || !cfg.settings) return <Thinking text="Getting the writing samples..." />;
+  if (!data) return <Thinking text="Getting the writing samples..." />;
 
-  const settings = cfg.settings;
   const own = data.samples;
-  const using = own.length ? own : data.starters;
-  const starters = data.starters.filter((s) => !own.some((o) => sameSample(o.url, s.url)));
   const full = own.length + data.failed.length >= MAX_SAMPLES;
   const off = !canEdit || Boolean(data.setup);
   const short = GOOD_SAMPLES - own.length;
 
   return (
     <div className="ws-page">
-      <div className="aw-frame ws-switch">
-        <span className="ws-switch__pages" aria-hidden="true">
-          {using.slice(0, 3).map((s) => (
-            <span key={s.id}>{s.url ? <BrandLogo src={favicon(siteOf(s.url))} name={siteOf(s.url)} size={16} /> : <NavIcon name="doc" />}</span>
-          ))}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-read text-ink">Write from samples</span>
-          <span className="text-note text-muted">
-            {settings.samples ? `${brand.name}'s articles are written like the ${using.length === 1 ? "article" : `${using.length} articles`} below. The writing rules are off.` : `Zippie reads the articles below and writes ${brand.name}'s the same way. Until you turn this on, it follows the writing rules.`}
-          </span>
-        </span>
-        <Switch on={settings.samples} label="Write from samples" disabled={off} onChange={(samples) => cfg.change({ ...settings, samples })} />
-      </div>
       {data.setup ? <ErrorNote error={data.setup} /> : null}
-      {cfg.error ? <ErrorNote error={cfg.error} onRetry={cfg.save} /> : null}
 
-      {canEdit ? <AddBox brand={brand.name} full={full} disabled={off} busy={reading.length > 0} posts={full ? [] : data.posts} onAdd={add} /> : null}
+      {canEdit ? <AddBox brand={brand.name} full={full} disabled={off} busy={reading.length > 0} first={!own.length} posts={full ? [] : data.posts} onAdd={add} /> : own.length ? null : <p className="text-ui text-muted">{brand.name} has no samples of its own, so Zippie writes in its default style.</p>}
       {error ? <ErrorNote error={error} onClose={() => setError("")} /> : null}
       {missed.length ? (
         <ul className="ws-missed">
@@ -174,23 +152,8 @@ export function StyleSamples({ sb, auth, brand, canEdit }: { sb: SupabaseClient;
         </section>
       ) : null}
 
-      {starters.length ? (
-        <section className="flex flex-col gap-3">
-          <div className="ws-head">
-            <h2 className="aw-h3">Starter articles</h2>
-            {own.length ? null : <Tag tone="brand">In use</Tag>}
-            <span className="ws-head__tip">{own.length ? `Not in use, since ${brand.name} has its own.` : "Written by people at Salt Water Digital and monday.com. Add one of your own and these step aside."}</span>
-          </div>
-          <div className="ws-grid">
-            {starters.map((s) => (
-              <Page key={s.id} s={s} quiet={own.length > 0} onOpen={() => setOpen(s)} onKeep={canEdit && !off && !full && !reading.some((u) => sameSample(u, s.url)) ? () => void add(s.url) : undefined} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {canEdit && !off ? <TryIt auth={auth} brand={brand} like={using.length} /> : null}
-      {open ? <Reader auth={auth} brandId={brand.id} card={open} onClose={() => setOpen(null)} onRemove={canEdit && !open.id.startsWith("starter:") ? () => void remove(open.id) : undefined} /> : null}
+      {canEdit && !off ? <TryIt auth={auth} brand={brand} /> : null}
+      {open ? <Reader auth={auth} brandId={brand.id} card={open} onClose={() => setOpen(null)} onRemove={canEdit ? () => void remove(open.id) : undefined} /> : null}
     </div>
   );
 }
@@ -207,9 +170,9 @@ function Foot({ url, author, line }: { url: string; author?: string; line?: stri
 }
 
 /** A sample as a page: its title and opening lines, fading out where the page is cut. */
-function Page({ s, quiet, onOpen, onKeep }: { s: SampleCard; quiet?: boolean; onOpen: () => void; onKeep?: () => void }) {
+function Page({ s, onOpen }: { s: SampleCard; onOpen: () => void }) {
   return (
-    <article className={`ws-card ${quiet ? "is-quiet" : ""}`}>
+    <article className="ws-card">
       <h3 className="ws-card__title">
         <button type="button" onClick={onOpen}>
           {s.title}
@@ -218,20 +181,14 @@ function Page({ s, quiet, onOpen, onKeep }: { s: SampleCard; quiet?: boolean; on
       <p className="ws-card__text">{s.opening}</p>
       <div className="ws-card__end">
         <Foot url={s.url} author={s.author} />
-        {onKeep ? (
-          <Button size="sm" className="ws-card__keep" aria-label={`Add ${s.title} to your samples`} onClick={onKeep}>
-            Add
-          </Button>
-        ) : s.words ? (
-          <span className="aw-num text-note text-faint">{many(s.words, "word")}</span>
-        ) : null}
+        <span className="aw-num text-note text-faint">{many(s.words, "word")}</span>
       </div>
     </article>
   );
 }
 
 /** One box for links and for writing: it says what it sees as you type. */
-function AddBox({ brand, full, disabled, busy, posts, onAdd }: { brand: string; full: boolean; disabled: boolean; busy: boolean; posts: Loaded["posts"]; onAdd: (input: string) => Promise<boolean> }) {
+function AddBox({ brand, full, disabled, busy, first, posts, onAdd }: { brand: string; full: boolean; disabled: boolean; busy: boolean; first: boolean; posts: Loaded["posts"]; onAdd: (input: string) => Promise<boolean> }) {
   const [text, setText] = useState("");
   const seen = readPaste(text);
   const words = wordCount(seen.text);
@@ -252,6 +209,7 @@ function AddBox({ brand, full, disabled, busy, posts, onAdd }: { brand: string; 
         <label htmlFor="ws-add" className="aw-h3">
           Which articles should {brand} sound like?
         </label>
+        {first ? <p className="text-ui text-muted">Zippie reads them and writes the same way. Until you add one, it uses its own default style.</p> : null}
         <textarea
           id="ws-add"
           className="ws-add__text aw-bare"
@@ -291,7 +249,7 @@ function AddBox({ brand, full, disabled, busy, posts, onAdd }: { brand: string; 
 }
 
 /** A topic in, an opening out: the quickest way to hear the style. */
-function TryIt({ auth, brand, like }: { auth: RunAuth; brand: { id: string; name: string }; like: number }) {
+function TryIt({ auth, brand }: { auth: RunAuth; brand: { id: string; name: string } }) {
   const [topic, setTopic] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -316,7 +274,7 @@ function TryIt({ auth, brand, like }: { auth: RunAuth; brand: { id: string; name
       <div className="ws-try">
         <span className="flex flex-col">
           <h2 className="aw-h3">Hear it first</h2>
-          <span className="text-ui text-muted">Zippie writes an opening like the {like === 1 ? "article" : `${like} articles`} above. Uses 3 tasks.</span>
+          <span className="text-ui text-muted">Zippie writes an article&apos;s opening in {brand.name}&apos;s style. Uses 3 tasks.</span>
         </span>
         <form
           className="ws-try__row"

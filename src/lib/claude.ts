@@ -17,7 +17,7 @@ export function claudeModel() {
 /**
  * Ask Claude one question. With `searches` above 0, Claude can search the web that many times.
  * `prefix` is a long, stable start (a brand and its research) sent before the prompt and cached, so calls that
- * share it pay a tenth for those tokens after the first. `system` is a stable system prompt (the writing skills),
+ * share it pay a tenth for those tokens after the first. `system` is a stable system prompt (a skill),
  * cached on its own, so it is shared by every call that sends the same text. `cut` is true when the reply ran out of
  * tokens before it ended. The request is built in claudeRequest.ts.
  */

@@ -1,8 +1,8 @@
 // The 20 recorded topics (scripts/writer-record.mjs) as the writer reads them: the research pack and the brand.
-// Shared by the tests and scripts/writer-baseline.mjs. Offline: everything comes from tests/fixtures/writer.
+// Offline: everything comes from tests/fixtures/writer.
 import { existsSync, readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { DEFAULT_SAMPLE, DEFAULT_VOICE } from "../src/lib/houseRules.ts";
+import { DEFAULT_VOICE } from "../src/lib/brandSetup.ts";
 import { toPack, type ResearchPack, type WriterContext } from "../src/lib/writerBrief.ts";
 import type { Serp } from "../src/lib/articleResearch.ts";
 import type { Source } from "../src/lib/sources.ts";
@@ -46,14 +46,13 @@ export function packOf(f: Fixture): ResearchPack {
   return toPack({ run: { keyword: f.keyword, paa: f.serp.paa, ai_overview: f.serp.aiOverview }, pages: f.pages, answers: f.answers });
 }
 
-/** A new brand as the writer sees it after setup: the house voice and sample, a short guideline and the sitemap. */
+/** A new brand as the writer sees it after setup: the default voice, a short guideline and the sitemap. */
 export function contextOf(f: Fixture): WriterContext {
   return {
     brand: { name: f.brand.name, domain: f.brand.domain },
     voice: { ...DEFAULT_VOICE, naming: f.brand.name, reader: f.brand.reader },
     kit: null,
     guidelines: { body: `${f.brand.name} (${f.brand.domain}) writes for: ${f.brand.reader}.`, links: [] },
-    sample: DEFAULT_SAMPLE,
     sitemap: f.brand.sitemap,
     stage: f.stage,
   };

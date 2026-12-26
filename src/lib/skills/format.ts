@@ -38,10 +38,6 @@ export const JOB_SKILLS: readonly string[] = ["visual-planning"];
 /** True when Zippie can use the skill in a chat: it is ready and no job's. */
 export const chatSkill = (s: Pick<Skill, "ready" | "slug">) => s.ready && !JOB_SKILLS.includes(s.slug);
 
-/** System skills that teach how to write. A brand that writes from its sample articles (styleSamples.ts) has no use for them. */
-const WRITING_GROUPS = ["writing", "style", "formats"];
-export const teachesWriting = (s: Pick<Skill, "scope" | "slug" | "group">) => s.scope === "system" && WRITING_GROUPS.includes(s.group) && !JOB_SKILLS.includes(s.slug);
-
 export const MAX_FILES = 12;
 export const MAX_FILE_CHARS = 40_000;
 export const MAX_DESCRIPTION = 1000;

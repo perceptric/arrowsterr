@@ -26,6 +26,17 @@ function text(n: PmNode) {
 }
 
 const kids = (n: PmNode) => (n.content ?? []).map(render).join("");
+/** What's inside a list item or a cell, without the paragraph tags when it's one paragraph (and the lists under it). */
+const tight = (n: PmNode) => {
+  const [first, ...rest] = n.content ?? [];
+  return first?.type === "paragraph" && rest.every((r) => /List$/.test(r.type)) ? kids(first) + rest.map(render).join("") : kids(n);
+};
+/** A first row of header cells goes in the table's head. */
+function tableHtml(n: PmNode) {
+  const [first, ...rows] = n.content ?? [];
+  const head = first?.content?.length && first.content.every((c) => c.type === "tableHeader");
+  return head ? `<table><thead>${render(first)}</thead><tbody>${rows.map(render).join("")}</tbody></table>` : `<table><tbody>${kids(n)}</tbody></table>`;
+}
 
 function render(n: PmNode): string {
   const a = n.attrs ?? {};
@@ -43,9 +54,10 @@ function render(n: PmNode): string {
     case "bulletList":
       return `<ul>${kids(n)}</ul>`;
     case "orderedList":
-      return `<ol>${kids(n)}</ol>`;
+      return `<ol${Number(a.start) > 1 ? ` start="${Math.round(Number(a.start))}"` : ""}>${kids(n)}</ol>`;
     case "listItem":
-      return `<li>${kids(n)}</li>`;
+      // An item of one paragraph is tight, as people write lists; a second paragraph or a list inside keeps the tags.
+      return `<li>${tight(n)}</li>`;
     case "blockquote":
       return `<blockquote>${kids(n)}</blockquote>`;
     case "codeBlock":
@@ -63,14 +75,14 @@ function render(n: PmNode): string {
       return caption ? `<figure>${img}<figcaption>${esc(caption)}</figcaption></figure>` : img;
     }
     case "table":
-      return `<table><tbody>${kids(n)}</tbody></table>`;
+      return tableHtml(n);
     case "tableRow":
       return `<tr>${kids(n)}</tr>`;
     case "tableHeader":
     case "tableCell": {
       const tag = n.type === "tableHeader" ? "th" : "td";
       const span = ["colspan", "rowspan"].map((k) => (Number(a[k]) > 1 ? ` ${k}="${Number(a[k])}"` : "")).join("");
-      return `<${tag}${span}>${kids(n)}</${tag}>`;
+      return `<${tag}${span}>${tight(n)}</${tag}>`;
     }
     case "note":
       return "";

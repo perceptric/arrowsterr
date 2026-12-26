@@ -30,7 +30,7 @@ A keyword that already has a draft is refused with that draft's id (409), so not
 | File | What it does |
 |---|---|
 | `src/lib/draftConvert.ts` | Markdown (with front matter), HTML, Google Docs exports and Word files to the editor's document. Pure. |
-| `src/lib/draftScore.ts` | The score: house style lint, length against the brief's word target, the brief's H2s and entities, links, headings. Pure. |
+| `src/lib/draftScore.ts` | The score: length against the brief's word target, the brief's H2s and entities, links, headings and layout slips. Pure. |
 | `src/lib/drafts.ts` | The service: list, get, save (upsert), score, publish, brief, brand voice. Fires the `draft.created` and `draft.updated` webhooks. |
 | `src/lib/draftImport.ts` | File, Google Doc, page and Drive folder imports, and the daily `draft_sync` job. |
 | `src/lib/mcp/draftTools.ts` | The MCP tools. |
@@ -44,7 +44,7 @@ Every tool takes `brand` first, so a brand key only reaches its own brand's draf
 
 | Tool | Does |
 |---|---|
-| `get_brand_voice` | The sample articles the brand writes like, when it writes from samples. Otherwise its tone, words to use and avoid, reader, writer persona, guidelines, house rules, banned words and a sample. |
+| `get_brand_voice` | The sample articles the brand writes like (its own, or the default ones), its names, its persona and its guidelines. |
 | `get_brief` | A piece's brief as Markdown, by draft, piece id or keyword. |
 | `list_drafts` | The brand's drafts, newest change first. |
 | `get_draft` | One draft as Markdown or HTML, with its meta and a `visuals` field: `none`, `running`, `done` or `failed`, with how many visuals went in and how many notes were left. |

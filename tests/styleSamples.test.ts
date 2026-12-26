@@ -12,10 +12,8 @@ const { articleSample } = await import("../src/lib/pageText.ts");
 const { articleSections, markdownBlocks, planText, samplesBriefPrompt } = await import("../src/lib/writerSamples.ts");
 const { runDraft } = await import("../src/lib/writerDraft.ts");
 const { brandText } = await import("../src/lib/writerBrief.ts");
-const { cleanSettings, EMPTY_SETTINGS } = await import("../src/lib/writerSettings.ts");
-const { addSamples, chatSamplesOn, samplesFor } = await import("../src/lib/styleSamplesServer.ts");
-const { SYSTEM_SKILLS } = await import("../src/lib/skills/system.ts");
-const { chatSkill, teachesWriting } = await import("../src/lib/skills/format.ts");
+const { EMPTY_SETTINGS } = await import("../src/lib/writerSettings.ts");
+const { addSamples, samplesFor } = await import("../src/lib/styleSamplesServer.ts");
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const long = (n: number, w = "word") => Array.from({ length: n }, (_, i) => `${w}${i}`).join(" ");
@@ -81,15 +79,15 @@ test("the article's Markdown becomes the draft's sections, matched to the plan",
 
 const sample = { id: "s", url: "", title: "Loved article", author: "", text: `Here is how we like to write. ${long(60, "lifted")}`, words: 70 };
 const ctx = {
-  brand: { name: "Nova", domain: "nova.com" }, voice: { tone: ["bold"], sentences: "short", use: ["zing"], avoid: ["meh"], naming: "Nova, never NOVA", reader: "founders" }, kit: null, guidelines: null, sample: "OLD SAMPLE TEXT ".repeat(30), sitemap: [], stage: "bofu",
-  settings: { ...EMPTY_SETTINGS, samples: true, custom: [{ id: "r1", label: "Prices", prompt: "Write prices in euros.", on: true }] }, samples: [sample],
+  brand: { name: "Nova", domain: "nova.com" }, voice: { tone: ["bold"], sentences: "short", use: ["zing"], avoid: ["meh"], naming: "Nova, never NOVA", reader: "founders" }, kit: null, guidelines: null, sitemap: [], stage: "bofu",
+  settings: { ...EMPTY_SETTINGS, custom: [{ id: "r1", label: "Prices", prompt: "Write prices in euros.", on: true }] }, samples: [sample],
 } as unknown as WriterContext;
 const pack = { keyword: "best crm", pages: [{ url: "https://a.com/x", title: "A", domain: "a.com", kind: "serp", position: 1, words: 500, headings: [], body: "HubSpot has a free plan for 2 people." }], questions: [], aiOverview: null, answers: [] } as unknown as ResearchPack;
 
-test("a brand on samples is told its facts, its own rules and the samples, and none of the house rules", () => {
+test("the writer is told the brand's facts, its own rules and the samples, and no writing rules", () => {
   const t = brandText(ctx);
   for (const has of ["Loved article", "Write prices in euros.", "Nova, never NOVA", "the way they're written"]) assert.ok(t.includes(has), has);
-  for (const no of ["OLD SAMPLE", "zing", "House rules", "house rule", "Tone: bold"]) assert.ok(!t.includes(no), no);
+  for (const no of ["zing", "House rules", "house rule", "Tone: bold"]) assert.ok(!t.includes(no), no);
   const plan = samplesBriefPrompt({ keyword: "best crm", notes: "", note: null }, ctx, "n1: a fact", [], pack.pages);
   assert.ok(plan.includes("best crm") && !/em dash|house/i.test(plan));
   assert.ok(planText(brief, "").includes("How to pick one"));
@@ -110,14 +108,13 @@ const never = (what: string) => async () => assert.fail(`${what} ran`);
 const article = `You have leads in four places.\n\n## What a CRM does\n\nIt keeps them together. ${cap(long(14, "lifted"))}.\n\n## How to pick one\n\nHubSpot is free for 2 people. It costs $900 after that.`;
 const deps = (over: Partial<DraftDeps> = {}): DraftDeps => ({
   context: async () => ({ ctx, pack }),
-  writeSection: never("a section"), flow: never("the flow pass"), styleReview: never("the style review"), styleFix: never("a style fix"), polish: never("the polish"), gain: never("the gain check"),
   writeArticle: async () => article,
   reword: async (_p, prompt) => ({ lines: [{ id: /^(1\.0\.\d): Lifted0/m.exec(prompt)![1], text: "Every lead sits in one list." }] }),
   check: async (_p, prompt) => ({ cut: [{ id: /^(2\.0\.\d): It costs/m.exec(prompt)![1], why: "no source", fix: "" }] }),
   buildModule: never("a module"), model: "m", ...over,
 });
 
-test("the whole article is written in one call; copied lines get new words, unsupported ones go, and no style pass runs", async () => {
+test("the whole article is written in one call; copied lines get new words, unsupported ones go", async () => {
   const { row, docs, store } = setup();
   assert.deepEqual(await runDraft(store, deps(), "d1", 1), { state: "done" });
   const doc = JSON.stringify(docs[0]);
@@ -125,7 +122,6 @@ test("the whole article is written in one call; copied lines get new words, unsu
   assert.ok(doc.includes("HubSpot is free for 2 people.") && !doc.includes("$900"));
   assert.equal(row.styled?.copied?.[0].why, 'Repeats "Loved article"');
   assert.equal(row.styled?.proof?.verdict, "Ship");
-  assert.equal(row.styled?.proof?.lint, 0);
 });
 
 test("with no new words, or words that still copy, the line is cut", async () => {
@@ -137,17 +133,15 @@ test("with no new words, or words that still copy, the line is cut", async () =>
   }
 });
 
-test("a draft goes on the way it started, and a saved article is never paid for twice", async () => {
+test("a saved article is never paid for twice", async () => {
   const { row, store } = setup();
   await assert.rejects(runDraft(store, deps({ check: async () => Promise.reject(new Error("killed")) }), "d1", 1), /killed/);
   assert.equal(row.styled?.done, true);
-  // Turned off midway: still no style pass, and the article isn't written again.
-  const off = { ...ctx, samples: undefined, settings: EMPTY_SETTINGS } as WriterContext;
-  assert.deepEqual(await runDraft(store, deps({ context: async () => ({ ctx: off, pack }), writeArticle: never("the article") as never }), "d1", 1), { state: "done" });
+  assert.deepEqual(await runDraft(store, deps({ writeArticle: never("the article") as never }), "d1", 1), { state: "done" });
 });
 
-test("samples are saved with room for ten, never twice, and the setting is off until it's turned on", async () => {
-  const db = fakeDb({ style_samples: [{ id: "1", brand_id: "b", url: "https://a.com/x", title: "A", author: "", text: "t", words: 1, created_at: "1" }], brands: [{ id: "b", workspace_id: "w", name: "Nova" }, { id: "c", workspace_id: "w", name: "Other" }], writer_settings: [{ brand_id: "b", workspace_id: "w", settings: { samples: true } }] }) as never;
+test("samples are saved with room for ten, never twice, and they stand in for the default ones", async () => {
+  const db = fakeDb({ style_samples: [{ id: "1", brand_id: "b", url: "https://a.com/x", title: "A", author: "", text: "t", words: 1, created_at: "1" }], brands: [{ id: "b", workspace_id: "w", name: "Nova" }, { id: "c", workspace_id: "w", name: "Other" }] }) as never;
   const brand = { id: "b", workspace_id: "w" };
   assert.match((await addSamples(db, brand, { urls: ["https://www.a.com/x/"], text: "" }))[0].error!, /already here/);
   assert.match((await addSamples(db, brand, { urls: [], text: "too short" }))[0].error!, /at least 150 words/);
@@ -156,16 +150,4 @@ test("samples are saved with room for ten, never twice, and the setting is off u
   assert.deepEqual((await samplesFor(db, "b")).map((s) => s.title), ["A", "Our best post"]);
   for (let i = 0; i < 8; i++) await addSamples(db, brand, { urls: [], text: `Post ${i}\n\n${long(200)}` });
   assert.match((await addSamples(db, brand, { urls: [], text: long(200) }))[0].error!, /can have 10/);
-  assert.equal(await chatSamplesOn(db, "w", "nova"), true);
-  assert.equal(await chatSamplesOn(db, "w", "Other"), false);
-  assert.equal(await chatSamplesOn(db, "w", null), true);
-  assert.equal(cleanSettings({}).samples, false);
-  assert.equal(cleanSettings({ samples: true }).samples, true);
-});
-
-test("Zippie drops the 61 writing skills and keeps the rest", () => {
-  const gone = SYSTEM_SKILLS.filter(teachesWriting);
-  assert.equal(gone.length, 61);
-  assert.ok(!gone.some((s) => !chatSkill(s) && s.slug === "visual-planning"));
-  assert.ok(SYSTEM_SKILLS.some((s) => s.group === "page" && !teachesWriting(s)));
 });

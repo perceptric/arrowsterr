@@ -4,7 +4,6 @@ import { cached, DAY } from "./cache";
 import { articleSample } from "./pageText";
 import { safeFetch } from "./safeFetch";
 import { MAX_SAMPLE_CHARS, MAX_SAMPLES, MIN_WORDS, sameSample, STARTERS, wordCount, type StyleSample } from "./styleSamples";
-import { cleanSettings } from "./writerSettings";
 
 // A brand's writing samples (styleSamples.ts, 120_style_samples.sql): reading an article from its site, keeping the
 // brand's list, and handing the writer the articles it writes like.
@@ -21,7 +20,7 @@ export async function readArticle(url: string): Promise<Omit<StyleSample, "id">>
   return { url, ...a };
 }
 
-/** The starter articles, read from their own sites and kept for 90 days. One that can't be read is left out. */
+/** The default samples, read from their own sites and kept for 90 days. One that can't be read is left out. */
 export async function starterSamples(): Promise<StyleSample[]> {
   const read = await Promise.all(
     STARTERS.map((s) =>
@@ -55,9 +54,12 @@ export async function ownSamples(db: SupabaseClient, brandId: string): Promise<{
   return { samples: samples.filter((s) => s.text), failed };
 }
 
-/** The articles this brand's writing is written like: its own, or the starter articles until it has one. */
+/** The articles this brand's writing is written like: its own or, until it has one, the defaults. Before 120 runs, too. */
 export async function samplesFor(db: SupabaseClient, brandId: string): Promise<StyleSample[]> {
-  const { samples } = await ownSamples(db, brandId);
+  const { samples } = await ownSamples(db, brandId).catch((e) => {
+    if (e instanceof Error && /style_samples/.test(e.message)) return { samples: [] as StyleSample[] };
+    throw e;
+  });
   const list = samples.length ? samples : await starterSamples();
   if (!list.length) throw new Error("None of the writing samples could be read. Add one in Brand, Writing style.");
   return list;
@@ -80,21 +82,6 @@ export async function ownPosts(db: SupabaseClient, brandId: string): Promise<{ u
       const slug = url.replace(/[/?#]*$/, "").split("/").pop()!.replace(/\.\w+$/, "").replace(/-/g, " ").replace(SHORT, (w) => w.toUpperCase());
       return { url, title: slug.charAt(0).toUpperCase() + slug.slice(1) };
     });
-}
-
-/** Whether the brand writes from its samples, or still from the writing rules (writer_settings). */
-export async function samplesOn(db: SupabaseClient, brandId: string): Promise<boolean> {
-  const { data } = await db.from("writer_settings").select("settings").eq("brand_id", brandId).maybeSingle();
-  return cleanSettings((data as { settings?: unknown } | null)?.settings).samples;
-}
-
-/** Whether Zippie writes from samples in this chat: the brand on screen does or, with none picked, any brand does. */
-export async function chatSamplesOn(db: SupabaseClient, ws: string, brand: string | null): Promise<boolean> {
-  const [brands, rows] = await Promise.all([db.from("brands").select("id, name").eq("workspace_id", ws), db.from("writer_settings").select("brand_id, settings").eq("workspace_id", ws)]);
-  const on = new Set(((rows.data ?? []) as { brand_id: string; settings: unknown }[]).filter((r) => cleanSettings(r.settings).samples).map((r) => r.brand_id));
-  const all = (brands.data ?? []) as { id: string; name: string }[];
-  const picked = brand ? all.find((b) => b.name.toLowerCase() === brand.toLowerCase()) : undefined;
-  return picked ? on.has(picked.id) : all.some((b) => on.has(b.id));
 }
 
 export type Added = { sample?: StyleSample; url: string; error?: string };

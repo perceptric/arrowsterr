@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { drive, runBrief, WRITER_ROUNDS, type BriefDeps, type BriefRow, type BriefStore, type Outcome, type ResearchPack, type WriterBrief, type WriterContext } from "../src/lib/writerBrief.ts";
-import { applyCheck, buildDoc, chainDraft, planSections, requestDraft, runDraft, type ChainStore, type DraftDeps, type DraftRef, type DraftRow, type DraftStore, type QuotaStore, type Section } from "../src/lib/writerDraft.ts";
+import { applyCheck, buildDoc, chainDraft, requestDraft, runDraft, type ChainStore, type DraftDeps, type DraftRef, type DraftRow, type DraftStore, type QuotaStore, type Section } from "../src/lib/writerDraft.ts";
 import { validateModule, wrapModule } from "../src/lib/writerModules.ts";
 import { UnreadableReply } from "../src/lib/claudeRequest.ts";
 
@@ -117,21 +117,6 @@ test("the brief waits for its research without paying or using up attempts", asy
   assert.equal(calls.write, 1);
 });
 
-test("an outline with made-up H2s goes back once, and the better outline is kept", async () => {
-  const { db, store } = briefMemory(briefRow({ step: "writing", research_run_id: "run1" }));
-  const prompts: string[] = [];
-  const madeUp = { ...rawBrief, outline: [{ h2: "The soul of a pipeline", searches: [], points: ["Price"], h3: [], sources: [1] }, ...rawBrief.outline] };
-  const deps: BriefDeps = {
-    ...briefDeps(() => "done", { start: 0, write: 0 }),
-    write: async (_prefix, prompt) => (prompts.push(prompt), prompts.length === 1 ? madeUp : rawBrief),
-  };
-  await runBrief(store, deps, "b1", 1);
-  assert.equal(prompts.length, 2);
-  assert.match(prompts[0], /G1 \(500 a month\): best crm for startups \(500\)/, "the prompt lists the search groups");
-  assert.match(prompts[1], /"The soul of a pipeline"/, "the second try names the H2 to replace");
-  assert.deepEqual(db.row.brief!.outline.map((o) => o.h2), ["What to look for", "The options"]);
-});
-
 test("a brief whose research failed fails, and an older version's job stops", async () => {
   const calls = { start: 0, write: 0 };
   const failed = briefMemory(briefRow());
@@ -201,16 +186,32 @@ function draftMemory(brief: BriefRow, row = draftRow()) {
   return { db, store };
 }
 
-function draftDeps(calls: { section: number; check: number; module: number }, opts: { crashAt?: number; module?: string[] } = {}): DraftDeps {
+const ARTICLE = `You have leads in four places.
+
+## What to look for
+
+Read [this 40% claim](https://random.org/x). HubSpot costs [$20 a month](https://a.com/crm).
+
+## The options
+
+HubSpot costs [$20 a month](https://a.com/crm), and [our pricing](https://acme.com/pricing) is public.
+
+## Frequently asked questions
+
+### What is the cheapest CRM?
+
+HubSpot has a free plan.`;
+
+function draftDeps(calls: { article: number; check: number; module: number }, opts: { crashCheck?: boolean; module?: string[] } = {}): DraftDeps {
   return {
     context: async () => ({ ctx, pack }),
-    writeSection: async (_p, prompt) => {
-      calls.section++;
-      if (opts.crashAt !== undefined && calls.section === opts.crashAt) throw new Error("killed");
-      return { blocks: [{ type: "p", text: `Read [this 40% claim](https://random.org/x). HubSpot costs [$20 a month](https://a.com/crm). ${prompt.slice(0, 20).replace(/[[\]()*]/g, "")}.`, items: [], rows: [] }] };
+    writeArticle: async () => {
+      calls.article++;
+      return ARTICLE;
     },
     check: async () => {
       calls.check++;
+      if (opts.crashCheck) throw new Error("killed");
       return { cut: [] };
     },
     buildModule: async () => {
@@ -222,44 +223,55 @@ function draftDeps(calls: { section: number; check: number; module: number }, op
   };
 }
 
-test("a killed draft job restarts without paying twice for finished sections", async () => {
+test("a killed draft job restarts without paying twice for the article", async () => {
   const brief = await approvedBrief();
-  const sections = planSections(brief.brief!).length; // intro, 2 H2s, FAQ
-  assert.equal(sections, 4);
-  const calls = { section: 0, check: 0, module: 0 };
+  const calls = { article: 0, check: 0, module: 0 };
   const { db, store } = draftMemory(brief);
-
-  // The worker dies during the third section.
-  await assert.rejects(runDraft(store, draftDeps(calls, { crashAt: 3 }), "d1", 1), /killed/);
-  assert.equal(db.row.sections.filter(Boolean).length, 2, "the two finished sections were saved");
-
-  const out = await runDraft(store, draftDeps(calls), "d1", 1);
-  assert.deepEqual(out, { state: "done" });
-  assert.equal(calls.section, sections + 1, "only the section that was cut off is paid again");
-  assert.equal(calls.check, 1);
-  assert.equal(calls.module, 1);
+  await assert.rejects(runDraft(store, draftDeps(calls, { crashCheck: true }), "d1", 1), /killed/);
+  assert.equal(db.row.styled?.done, true, "the finished article was saved");
+  assert.deepEqual(await runDraft(store, draftDeps(calls), "d1", 1), { state: "done" });
+  assert.deepEqual(calls, { article: 1, check: 2, module: 1 });
   assert.equal(db.row.status, "ready");
-  assert.equal(db.docs.length, 1);
 
   // Running the finished job again pays nothing and makes no second doc.
   await runDraft(store, draftDeps(calls), "d1", 1);
-  assert.equal(calls.section, sections + 1);
+  assert.deepEqual(calls, { article: 1, check: 2, module: 1 });
   assert.equal(db.docs.length, 1);
 
-  // The module sits after its H2, and links outside the sources are unlinked.
-  const content = (db.docs[0].content as { content: { type: string; attrs?: Record<string, unknown>; content?: { text?: string; marks?: unknown[] }[] }[] }).content;
+  // The module sits after its section, links outside the sources are plain words, and a page is linked once.
+  const content = (db.docs[0].content as { content: { type: string; attrs?: Record<string, unknown>; content?: { text?: string }[] }[] }).content;
   const at = content.findIndex((n) => n.type === "heading" && n.content?.[0]?.text === "The options");
   assert.equal(content[at + 2].type, "embed");
   assert.match(String(content[at + 2].attrs?.html), /data-module="calculator"/);
   const linked = JSON.stringify(content);
-  assert.ok(linked.includes("https://a.com/crm"));
   assert.ok(!linked.includes("random.org"), "a link that isn't a saved source is removed");
-  assert.equal(linked.split("https://a.com/crm").length - 1, 1, "a site is linked once in the whole article");
+  assert.equal(linked.split("https://a.com/crm").length - 1, 1);
+  assert.ok(linked.includes("https://acme.com/pricing"));
+});
+
+test("a scrambled reply where lines get new words still gives a finished draft; the fact check is never skipped", async () => {
+  const brief = await approvedBrief();
+  const bad = async () => {
+    throw new UnreadableReply(new Error("position 25"));
+  };
+  const log = console.error;
+  console.error = () => {};
+  try {
+    const { db, store } = draftMemory(brief);
+    // The cut leaves the FAQ answer without its first line, so its second one is asked for new words.
+    const deps: DraftDeps = { ...draftDeps({ article: 0, check: 0, module: 0 }), writeArticle: async () => `${ARTICLE} It's simple.`, reword: bad, check: async () => ({ cut: [{ id: "3.1.0", why: "x", fix: "" }] }) };
+    assert.deepEqual(await runDraft(store, deps, "d1", 1), { state: "done" });
+    assert.ok(!JSON.stringify(db.docs[0].content).includes("cheapest CRM"), "a question with no answer left goes");
+    const second = draftMemory(brief);
+    await assert.rejects(runDraft(second.store, { ...deps, check: bad }, "d1", 1), UnreadableReply);
+  } finally {
+    console.error = log;
+  }
 });
 
 test("a draft job stops after its time budget and picks up where it stopped", async () => {
   const brief = await approvedBrief();
-  const calls = { section: 0, check: 0, module: 0 };
+  const calls = { article: 0, check: 0, module: 0 };
   const { db, store } = draftMemory(brief);
   let t = 0;
   const deps = { ...draftDeps(calls), now: () => (t += 100_000), budgetMs: 150_000 };
@@ -271,14 +283,14 @@ test("a draft job stops after its time budget and picks up where it stopped", as
   }
   assert.equal(out.state, "done");
   assert.ok(turns > 1);
-  assert.equal(calls.section, 4, "every section paid once across turns");
+  assert.equal(calls.article, 1, "the article is paid once across turns");
   assert.equal(calls.check, 1);
   assert.equal(db.row.status, "ready");
 });
 
 test("a module that fails its checks is retried once, then dropped", async () => {
   const brief = await approvedBrief();
-  const calls = { section: 0, check: 0, module: 0 };
+  const calls = { article: 0, check: 0, module: 0 };
   const bad = `<div><button>Go</button><script src="https://cdn.example.com/x.js"></script></div>`;
   const { db, store } = draftMemory(brief);
   await runDraft(store, draftDeps(calls, { module: [bad, bad] }), "d1");
@@ -288,7 +300,7 @@ test("a module that fails its checks is retried once, then dropped", async () =>
   assert.ok(!JSON.stringify(db.docs[0].content).includes('"embed"'));
 
   // A retry that fixes it is kept.
-  const calls2 = { section: 0, check: 0, module: 0 };
+  const calls2 = { article: 0, check: 0, module: 0 };
   const again = draftMemory(brief);
   await runDraft(again.store, draftDeps(calls2, { module: [bad, goodModule] }), "d1");
   assert.equal(again.db.row.modules[0]?.status, "ok");
@@ -488,76 +500,3 @@ test("a full month keeps the outline with the reason, and failed or missing outl
   assert.equal((await chainDraft(failed.store, quotaMemory().store, "nope", { limit: 10, period: "2026-11" })).state, "skipped");
 });
 
-test("the draft runs the flow pass, the score round and the judge's check, and saves the FAQ schema", async () => {
-  const brief = await approvedBrief();
-  const calls = { section: 0, check: 0, module: 0 };
-  const seen = { flow: 0, gain: 0, fix: 0, checkPrefix: "", gainPrefix: "", prompts: [] as string[] };
-  const base = draftDeps(calls);
-  const deps: DraftDeps = {
-    ...base,
-    writeSection: async (prefix, prompt) => {
-      seen.prompts.push(prompt);
-      if (prompt.startsWith("Write the FAQ")) return { blocks: [{ type: "h3", text: "What is the cheapest CRM?", items: [], rows: [] }, { type: "p", text: "HubSpot has a [free plan](https://a.com/crm).", items: [], rows: [] }] };
-      return base.writeSection(prefix, prompt);
-    },
-    flow: async () => {
-      seen.flow++;
-      return { edits: [], cut: [] };
-    },
-    gain: async (prefix) => {
-      seen.gain++;
-      seen.gainPrefix = prefix;
-      return { gain: 2, new: [], thin: [{ key: "h2-0", add: "Add what note n1 says." }] };
-    },
-    // The revise keeps the section and adds a sourced sentence.
-    styleFix: async (_p, prompt) => {
-      if (!prompt.includes("blocks as JSON):")) return { blocks: [] }; // a style fix: refused as empty, the text stays
-      seen.fix++;
-      const now = JSON.parse(prompt.split("blocks as JSON):\n")[1].split("\n\nReply")[0]) as { type: string; text: string }[];
-      return { blocks: now.map((b, i) => (i === 0 ? { ...b, text: `${b.text} Pipedrive starts at $14 a month, [per A](https://a.com/crm).` } : b)) };
-    },
-    check: async (prefix) => {
-      calls.check++;
-      seen.checkPrefix = prefix;
-      return { cut: [] };
-    },
-  };
-  const { db, store } = draftMemory(brief);
-  let meta: Record<string, unknown> = {};
-  const saveDoc = store.saveDoc;
-  store.saveDoc = (d, doc, at) => ((meta = doc.meta), saveDoc(d, doc, at));
-  const out = await runDraft(store, deps, "d1", 1);
-  assert.deepEqual(out, { state: "done" });
-  assert.equal(JSON.parse(String(meta.schema))["@type"], "FAQPage");
-  assert.equal(seen.flow, 1);
-  assert.equal(seen.gain, 1);
-  assert.ok(seen.fix >= 1, "the low gain sends its section to the revise");
-  assert.ok(seen.checkPrefix.includes("fact checker") && seen.gainPrefix.includes("fact checker"), "the judge reads its own prefix");
-  assert.ok(seen.prompts[2].includes("The draft so far"), "the third section reads the draft so far");
-  const review = db.row.styled?.review;
-  assert.equal(review?.done, true);
-  assert.equal(review?.gain?.gain, 2);
-  assert.ok(review?.revised.includes("h2-0"), `the revise passed the audit: $14 is in the sources (${JSON.stringify(review?.blocked)})`);
-  assert.equal(typeof db.row.styled?.score, "number");
-  assert.equal(db.row.styled?.proof?.verdict !== undefined, true);
-  assert.equal(db.docs.length, 1);
-});
-
-test("a scrambled reply in every improving step still gives a finished draft; the fact check is never skipped", async () => {
-  const brief = await approvedBrief();
-  const bad = async () => {
-    throw new UnreadableReply(new Error("position 25"));
-  };
-  const log = console.error;
-  console.error = () => {};
-  try {
-    const { db, store } = draftMemory(brief);
-    const deps: DraftDeps = { ...draftDeps({ section: 0, check: 0, module: 0 }), flow: bad, styleReview: bad, styleFix: bad, polish: bad, gain: bad };
-    assert.deepEqual(await runDraft(store, deps, "d1", 1), { state: "done" });
-    assert.equal(db.docs.length, 1);
-    const second = draftMemory(brief);
-    await assert.rejects(runDraft(second.store, { ...deps, check: bad }, "d1", 1), UnreadableReply);
-  } finally {
-    console.error = log;
-  }
-});

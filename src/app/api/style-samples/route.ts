@@ -6,8 +6,8 @@ import { meteredRoute } from "@/lib/meter";
 import { TASK_COST } from "@/lib/plans";
 import type { Profile } from "@/lib/db";
 import { requireRole, takeAnswer } from "@/lib/serverAuth";
-import { cardOf, MAX_SAMPLES, readPaste, sameSample, samplesText, STARTERS, tryPrompt } from "@/lib/styleSamples";
-import { addSamples, ownPosts, ownSamples, samplesFor, starterSamples } from "@/lib/styleSamplesServer";
+import { cardOf, MAX_SAMPLES, readPaste, sameSample, samplesText, tryPrompt } from "@/lib/styleSamples";
+import { addSamples, ownPosts, ownSamples, samplesFor } from "@/lib/styleSamplesServer";
 import { profileText } from "@/lib/writerBrief";
 import { writerModel } from "@/lib/writerServer";
 
@@ -17,7 +17,7 @@ const POSTS_SHOWN = 4;
 export const maxDuration = 120;
 
 // A brand's writing samples (src/lib/styleSamples.ts). Reads and writes go through the person's own access.
-//   get: { brandId }              viewers: the brand's samples and the starter articles, as cards, and a few of its own posts to add
+//   get: { brandId }              viewers: the brand's own samples, as cards, and a few of its own posts to add
 //   read: { brandId, id }         viewers: one sample's whole text
 //   add: { brandId, input }       editors: links or pasted writing; each comes back saved, or with why not
 //   remove: { brandId, id }       editors
@@ -33,13 +33,12 @@ async function handle(request: Request) {
 
   try {
     if (body.action === "get") {
-      const [own, starters, posts] = await Promise.all([ownSamples(auth.sb, brand.id), starterSamples(), ownPosts(auth.sb, brand.id)]);
+      const [own, posts] = await Promise.all([ownSamples(auth.sb, brand.id), ownPosts(auth.sb, brand.id)]);
       const have = [...own.samples, ...own.failed].map((s) => s.url);
-      return Response.json({ samples: own.samples.map(cardOf), failed: own.failed, starters: starters.map(cardOf), posts: posts.filter((p) => !have.some((h) => sameSample(h, p.url))).slice(0, POSTS_SHOWN) });
+      return Response.json({ samples: own.samples.map(cardOf), failed: own.failed, posts: posts.filter((p) => !have.some((h) => sameSample(h, p.url))).slice(0, POSTS_SHOWN) });
     }
     if (body.action === "read") {
-      const list = id.startsWith("starter:") ? await starterSamples() : (await ownSamples(auth.sb, brand.id)).samples;
-      const sample = list.find((s) => s.id === id);
+      const sample = (await ownSamples(auth.sb, brand.id)).samples.find((s) => s.id === id);
       return sample ? Response.json({ sample }) : err("That sample is gone.", 404);
     }
     if (body.action === "add") {
@@ -63,7 +62,7 @@ async function handle(request: Request) {
       if (!took.ok) return took.response;
       try {
         const { text } = await askClaude(tryPrompt(brand.name, topic, profileText((brand.profile ?? {}) as Profile)), { prefix: samplesText(samples), model: writerModel(), maxTokens: TRY_TOKENS });
-        return Response.json({ text: text.trim(), like: samples.length });
+        return Response.json({ text: text.trim() });
       } catch (e) {
         await took.giveBack();
         throw e;
@@ -71,8 +70,8 @@ async function handle(request: Request) {
     }
     return err("Unknown action.");
   } catch (e) {
-    // Before 120_style_samples.sql runs there's no table: the starter articles still show.
-    if (e instanceof Error && /style_samples/.test(e.message)) return Response.json({ samples: [], failed: [], posts: [], starters: STARTERS.map((s) => ({ id: `starter:${s.url}`, url: s.url, title: s.title, author: s.author, words: 0, opening: "" })), setup: NOT_READY });
+    // Before 120_style_samples.sql runs there's no table to save one in.
+    if (e instanceof Error && /style_samples/.test(e.message)) return Response.json({ samples: [], failed: [], posts: [], setup: NOT_READY });
     return errorResponse(e, "api/style-samples");
   }
 }

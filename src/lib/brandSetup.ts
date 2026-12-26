@@ -1,11 +1,20 @@
 // Automatic brand setup for Agentic Writing (docs/agentic-writing.md, section 3). Nobody has to fill in the Brand
-// page before writing: a brand without a voice gets the default voice (houseRules.ts) with its own name, a brand
+// page before writing: a brand without a voice gets the default voice (DEFAULT_VOICE) with its own name, a brand
 // without guidelines gets them written from its homepage, and a brand without a kit gets one learned from its site.
 // Pure: the prompt, the schema and the defaults. brandSetupServer.ts does the reading and saving.
-import { DEFAULT_VOICE } from "./houseRules.ts";
 import type { BrandVoice } from "./brandVoice.ts";
 
-/** The default voice for one brand: the Perceptric voice, with the brand's name and reader. */
+/** What a brand without its own voice starts from. How its articles read comes from its samples (styleSamples.ts). */
+export const DEFAULT_VOICE: BrandVoice = {
+  tone: ["friendly", "plain", "helpful", "professional"],
+  sentences: "Most 12 to 25 words, one idea each; paragraphs of 1 to 3 sentences; a list every 150 to 250 words",
+  use: ["you", "we", "for example", "as you can see", "why it works", "what you can borrow", "here's how"],
+  avoid: ["delve", "unlock", "leverage", "robust", "game-changer", "seamless", "cutting-edge", "in today's fast-paced world", "the catch", "falls short", "quietly"],
+  naming: "",
+  reader: "Marketing and business leaders who want practical steps they can use this week",
+};
+
+/** The default voice for one brand, with the brand's name and reader. */
 export function defaultVoice(brand: { name: string }, reader?: string): BrandVoice {
   const name = brand.name.trim() || "the brand";
   return { ...DEFAULT_VOICE, naming: `Write the brand's name as "${name}". Say "we" for ${name}.`, reader: reader?.trim() || DEFAULT_VOICE.reader };

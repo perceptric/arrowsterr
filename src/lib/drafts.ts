@@ -12,7 +12,6 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { articleStatus, docToMarkdown } from "./articles";
 import { loadBrandContext } from "./brandContext";
-import { voiceText } from "./brandVoice";
 import { briefMarkdown } from "./briefDoc";
 import { docToHtml, type PmNode } from "./docHtml";
 import { CONTENT_SLUGS, pieceHref } from "./contentRoutes";
@@ -20,9 +19,7 @@ import { htmlToDoc, markdownToDoc, type Converted } from "./draftConvert";
 import { errorResponse } from "./errorsServer";
 import { scoreDraft, type DraftScore } from "./draftScore";
 import { CHAT_SAMPLES, samplesText } from "./styleSamples";
-import { samplesFor, samplesOn } from "./styleSamplesServer";
-import { allowedTerms } from "./houseLint";
-import { BANNED, rulesText } from "./houseRules";
+import { samplesFor } from "./styleSamplesServer";
 import { pieceTitle } from "./planTitles";
 import { dispatch } from "./integrations";
 import { importPatch } from "./writerImport";
@@ -317,12 +314,11 @@ async function briefOf(s: DraftScope, itemId: string | null): Promise<WriterBrie
   return ((data as { brief: WriterBrief | null } | null)?.brief ?? null) as WriterBrief | null;
 }
 
-/** Score a draft: house style, length, and the brief's sections and entities when its piece has a brief. */
+/** Score a draft: length, links and, when its piece has a brief, the brief's sections and entities. */
 export async function scoreOf(s: DraftScope, ref: string): Promise<{ draft: DraftSummary; score: DraftScore }> {
   const { row, site } = await mustFind(s, ref);
-  const [brief, fromSamples, brand] = await Promise.all([briefOf(s, row.calendar_item_id), site.brand_id ? samplesOn(s.db, site.brand_id) : false, site.brand_id ? s.db.from("brands").select("name, domain").eq("id", site.brand_id).maybeSingle() : Promise.resolve({ data: null })]);
-  const b = brand.data as { name: string; domain: string } | null;
-  return { draft: summary(row, site.brand_id), score: scoreDraft(row.content ?? { type: "doc", content: [] }, brief, allowedTerms([b?.name, b?.domain, row.title]), { style: !fromSamples }) };
+  const brief = await briefOf(s, row.calendar_item_id);
+  return { draft: summary(row, site.brand_id), score: scoreDraft(row.content ?? { type: "doc", content: [] }, brief) };
 }
 
 /** Send a draft to the brand's connected site, as a draft there or live. Returns what happened, in a line. */
@@ -356,29 +352,18 @@ export async function getBrief(s: DraftScope, ref: { draft?: string | null; item
   return { item_id: itemId, keyword, title: pieceTitle({ keyword, extra: item.extra ?? {} }), brief, markdown: brief ? briefMarkdown(keyword, brief) : null };
 }
 
-/** How the brand writes, as one text: the sample articles it writes like, or its voice, persona, guidelines, a sample and the house rules. */
+/** How the brand writes, as one text: the articles it writes like, its names, its persona and its guidelines. */
 export async function brandVoiceText(s: DraftScope, brand: { id: string; name: string }): Promise<string> {
-  const c = await loadBrandContext(s.db, brand.id);
-  if (await samplesOn(s.db, brand.id))
-    return [
-      `# How ${brand.name} writes`,
-      samplesText(await samplesFor(s.db, brand.id), CHAT_SAMPLES),
-      c.voice?.naming ? `## Names\n${c.voice.naming}` : "",
-      c.persona ? `## About ${brand.name}\n${personaText(c.persona)}` : "",
-      c.guidelines?.body ? `## Brand guidelines\n${c.guidelines.body.slice(0, 6000)}` : "",
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-  const parts = [
+  const [c, samples] = await Promise.all([loadBrandContext(s.db, brand.id), samplesFor(s.db, brand.id)]);
+  return [
     `# How ${brand.name} writes`,
-    c.voice ? `## Voice\n${voiceText(c.voice)}` : "## Voice\nNo voice set up yet. Use the house rules and the sample below.",
-    c.persona ? `## Writer persona\n${personaText(c.persona)}` : "",
+    samplesText(samples, CHAT_SAMPLES),
+    c.voice?.naming ? `## Names\n${c.voice.naming}` : "",
+    c.persona ? `## About ${brand.name}\n${personaText(c.persona)}` : "",
     c.guidelines?.body ? `## Brand guidelines\n${c.guidelines.body.slice(0, 6000)}` : "",
-    `## ${rulesText()}`,
-    `## Words never to use\n${BANNED.join(", ")}`,
-    `## A sample of the voice\n${c.sample.slice(0, 2500)}`,
-  ];
-  return parts.filter(Boolean).join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 /** A REST answer for a failed draft call: the service's own message and status, or the usual server error. */

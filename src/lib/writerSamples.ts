@@ -1,7 +1,8 @@
-// The writer for a brand that writes from sample articles (styleSamples.ts). It plans lightly, then writes the whole
-// article in one go with every sample in view, the way a person reads a few articles they like and sits down to write.
-// No house rules, no editing skills, no style passes. What stays is about truth: the fact check (writerDraft.ts) and
-// a check that no sentence was lifted from a sample. Pure: the paid calls live in writerServer.ts.
+// How the writer writes: from sample articles (styleSamples.ts), the brand's own or the default ones. It plans
+// lightly, then writes the whole article in one go with every sample in view, the way a person reads a few articles
+// they like and sits down to write.
+// There are no writing rules and no editing passes. What stays is about truth: the fact check (writerDraft.ts) and a
+// check that no sentence was lifted from a sample. Pure: the paid calls live in writerServer.ts.
 import { claimLines, sectionPlain, type Block, type Section } from "./writerDraft.ts";
 import { barText, type BriefRow, type SourcePage, type WriterBrief, type WriterContext } from "./writerBrief.ts";
 import { searchesText, type SearchGroup } from "./searchGroups.ts";
@@ -9,21 +10,21 @@ import { isListicle } from "./listicle.ts";
 import { TEMPLATE_KINDS } from "./interactiveTemplates.ts";
 import { kindsForPrompt } from "./moduleCatalog.ts";
 import { TITLE_MAX } from "./planTitles.ts";
+import { backedBy } from "./factAudit.ts";
 import { copiedLines, type StyleSample } from "./styleSamples.ts";
+import type { Loose } from "./writerFormat.ts";
 
 /** The longest article written in one go: it has to fit one reply, inside one turn of the worker. */
 export const MAX_ONE_GO = 6000;
 const LINKS_SHOWN = 150;
 
 /** The light plan: what to cover and what's true. How it reads is left to the samples. */
-export function samplesBriefPrompt(b: Pick<BriefRow, "keyword" | "notes" | "note">, c: WriterContext, factNotes: string, groups: SearchGroup[], sources: SourcePage[]): string {
+export function samplesBriefPrompt(b: Pick<BriefRow, "keyword" | "notes" | "note">, c: WriterContext, factNotes: string | undefined, groups: SearchGroup[], sources: SourcePage[]): string {
   const searches = searchesText(groups);
   const bar = barText(sources);
   const links = c.sitemap.slice(0, LINKS_SHOWN);
   const options = isListicle(b.keyword, c.stage);
-  return `${factNotes}
-
-Plan an article on "${b.keyword}" for ${c.brand.name}. The plan says what the article covers and which facts it can use. The writer reads the sample articles above and decides how it reads, so keep points to short notes, never finished sentences to copy.
+  return `${factNotes ? `${factNotes}\n\n` : ""}Plan an article on "${b.keyword}" for ${c.brand.name}. The plan says what the article covers and which facts it can use. The writer reads the sample articles above and decides how it reads, so keep points to short notes, never finished sentences to copy.
 ${b.notes ? `\nThe editor's notes:\n${b.notes}\n` : ""}${b.note ? `\nThe editor asked for this change: ${b.note}\n` : ""}
 ${links.length ? `The brand's own pages (internal links must come from this list):\n${links.join("\n")}\n` : "The brand's sitemap is not known: leave internalLinks empty.\n"}
 ${searches ? `${searches}\n` : ""}${bar ? `${bar}\n` : ""}
@@ -64,7 +65,7 @@ export function planText(b: WriterBrief, notes: string): string {
     b.gaps.length ? `What other pages miss:\n${b.gaps.map((g) => `- ${g}`).join("\n")}` : "",
     options.length ? `What it features:\n\n${options.join("\n\n")}` : "",
     b.internalLinks.length ? `Pages to link to:\n${b.internalLinks.map((l) => `- [${l.anchor}](${l.url}), under "${l.where}"`).join("\n")}` : "",
-    b.cta.text ? `What the reader can do next: ${b.cta.text}` : "",
+    b.cta.text ? `What the reader can do next, said ${b.faqs.length ? "before the questions" : "at the end"}: ${b.cta.text}` : "",
     b.modules.length ? `Built separately, so don't write them: ${b.modules.map((m) => `${m.title}, after "${m.placement}"`).join("; ")}` : "",
     b.checks?.length ? `Not confirmed, so don't state these:\n${b.checks.map((x) => `- ${x}`).join("\n")}` : "",
     notes ? `The editor's notes:\n${notes}` : "",
@@ -82,7 +83,7 @@ Now write the whole article for ${brand}, the way the sample articles are writte
 
 Every number, price, date, quote and claim about a named product comes from the facts above. When they don't say, leave it out. Never write that the team tested or used something unless the facts say so. Link a source where you use its number or quote.
 
-Reply with the article in Markdown: start with the opening, without the title, and keep the plan's H2s as they're worded, since images are placed by them.`;
+Reply with the article in Markdown: start with the opening, without the title, and keep the plan's H2s as they're worded, since images are placed by them. Use Markdown's own lists, tables, quotes and bold where the article has them, and end on the last ${b.faqs.length ? "answer" : "section"}.`;
 
 /** One section written again on its own, for the review screen. */
 export const sectionAgainPrompt = (b: WriterBrief, h2: string, points: string[], notes: string, note: string | null) => `The plan:
@@ -107,7 +108,8 @@ const key = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim
 const block = (type: Block["type"], x: Partial<Block> = {}): Block => ({ type, text: "", items: [], rows: [], ...x });
 const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
 
-/** Markdown blocks as the draft's: paragraphs, H3s, lists, quotes and tables. */
+/** Markdown blocks as the draft's: paragraphs, H3s, lists, quotes and tables. Text in a code fence, such as an email to
+ * copy, is a quote with a paragraph for each line. */
 export function markdownBlocks(md: string): Block[] {
   const out: Block[] = [];
   let para: string[] = [];
@@ -115,8 +117,21 @@ export function markdownBlocks(md: string): Block[] {
     if (para.length) out.push(block("p", { text: para.join(" ") }));
     para = [];
   };
+  let fence = false;
+  let quoting = false;
   for (const line of md.replace(/\r/g, "").split("\n")) {
     const t = line.trim();
+    if (/^(```|~~~)/.test(t)) {
+      flush();
+      fence = !fence;
+      continue;
+    }
+    if (fence) {
+      if (t) out.push(block("quote", { text: t }));
+      continue;
+    }
+    const inQuote = quoting;
+    quoting = /^>\s?\S/.test(t);
     const last = out.at(-1);
     const head = t.match(HEADING);
     const item = line.match(BULLET) ?? line.match(NUMBER);
@@ -128,8 +143,9 @@ export function markdownBlocks(md: string): Block[] {
       const type = BULLET.test(line) ? "ul" : "ol";
       const open = !para.length;
       flush();
+      const n = Number(line.match(/^\s*(\d+)/)?.[1] ?? 1);
       if (open && last?.type === type) last.items.push(item[1]);
-      else out.push(block(type, { items: [item[1]] }));
+      else out.push(block(type, { items: [item[1]], ...(type === "ol" && n > 1 ? { start: n } : {}) }));
     } else if (ROW.test(line)) {
       flush();
       if (RULE_ROW.test(line)) continue;
@@ -138,7 +154,7 @@ export function markdownBlocks(md: string): Block[] {
     } else if (t.startsWith(">")) {
       flush();
       const text = t.replace(/^>\s?/, "");
-      if (last?.type === "quote") last.text = `${last.text} ${text}`.trim();
+      if (inQuote && text && last?.type === "quote") last.text = `${last.text} ${text}`.trim();
       else if (text) out.push(block("quote", { text }));
     } else if (!para.length && /^\s{2,}/.test(line) && (last?.type === "ul" || last?.type === "ol")) last.items[last.items.length - 1] += ` ${t}`;
     else para.push(t);
@@ -219,4 +235,41 @@ export function rewordFixes(raw: unknown, hits: { id: string; title: string }[])
   const list = (raw as { lines?: unknown } | null)?.lines;
   const byId = new Map((Array.isArray(list) ? list : []).map((l) => [String((l as { id?: unknown })?.id ?? ""), String((l as { text?: unknown })?.text ?? "").trim()]));
   return hits.map((h) => ({ id: h.id, why: `Repeats "${h.title}"`, fix: byId.get(h.id) ?? "" }));
+}
+
+// ─────────────── the lines around a cut ───────────────
+/** The fact check took lines out, and these no longer read right without them (writerFormat.ts looseLines). */
+export function mendPrompt(sections: Section[], loose: Loose[]): string {
+  const text = new Map(claimLines(sections).map((l) => [l.id, l.text]));
+  const touched = new Set(loose.map((l) => Number(l.id.split(".")[0])));
+  return `The fact check took some lines out of this article, and these lines no longer read right where they stand. Give each one new words so it does, the way the rest of the article talks. Add no fact, number or name that isn't already in its section, and keep its links. A line that's fine as it is comes back the same.
+
+${loose.map((l) => `${l.id}: ${text.get(l.id) ?? ""}\n(${l.why})`).join("\n\n")}
+
+Where they stand:
+${sections
+  .filter((_, i) => touched.has(i))
+  .map(sectionMarkdown)
+  .join("\n\n")}
+
+Reply with lines: [{id, text}], one for each line above.`;
+}
+
+/** A section as the model reads it, with its lists and headings in place. */
+const sectionMarkdown = (s: Section) =>
+  [s.h2 ? `## ${s.h2}` : "", ...s.blocks.map((b) => (b.type === "h3" ? `### ${b.text}` : b.items.length ? b.items.map((i) => `- ${i}`).join("\n") : b.rows.length ? b.rows.map((r) => r.join(" | ")).join("\n") : b.text))].filter(Boolean).join("\n\n");
+
+/** What the mend call returned, as repairs for applyCheck. New words that bring a value the sources don't have are
+ * dropped; a line that can't stay as it was is then cut, and any other stays. */
+export function mendFixes(raw: unknown, loose: Loose[], sections: Section[], known: string): { id: string; why: string; fix: string }[] {
+  const list = (raw as { lines?: unknown } | null)?.lines;
+  const said = new Map((Array.isArray(list) ? list : []).map((l) => [String((l as { id?: unknown })?.id ?? ""), String((l as { text?: unknown })?.text ?? "").trim()]));
+  const was = new Map(claimLines(sections).map((l) => [l.id, l.text]));
+  const backed = backedBy(known);
+  return loose.flatMap((l) => {
+    const fix = said.get(l.id) ?? "";
+    if (fix && fix === was.get(l.id)) return [];
+    if (fix && backed(fix)) return [{ id: l.id, why: l.why, fix }];
+    return l.must ? [{ id: l.id, why: l.why, fix: "" }] : [];
+  });
 }

@@ -54,17 +54,13 @@ test("a module follows the brand: its colors, fonts, corners and guidelines go i
   assert.match(modulePrompt({ ...base, type: "comparison" }, { keyword: "k", brand: "Acme", section: "s", style }), /Acme's style guide\. The module must look like it belongs on Acme's own site:\n.*primary #D73E33/);
 });
 
-test("the brief asks for modules only where they earn their place, and the writer puts lists in lists", async () => {
-  const { briefPrompt } = await import("../src/lib/writerBrief.ts");
-  const { sectionPrompt, planSections, imageNotes, buildDoc } = await import("../src/lib/writerDraft.ts");
+test("the brief asks for a module only where it earns its place, and image spots show as notes", async () => {
+  const { samplesBriefPrompt } = await import("../src/lib/writerSamples.ts");
+  const { imageNotes, buildDoc } = await import("../src/lib/writerDraft.ts");
   const ctx = { brand: { name: "Acme", domain: "acme.com" }, voice: null, kit: null, guidelines: null, sitemap: [] };
-  const p = briefPrompt({ keyword: "seo agency", notes: "", note: null }, ctx, 5);
-  assert.match(p, /Most articles need none or one; never more than two/);
-  assert.match(p, /images: a screenshot under every featured example \(one per option in a list\), plus 3 to 8 other places an image helps/);
+  const p = samplesBriefPrompt({ keyword: "seo agency", notes: "", note: null }, ctx, undefined, [], []);
+  assert.match(p, /modules: usually none/);
   const brief = { titles: ["T"], h1: "T", metaDescription: "", slug: "t", searchIntent: "", reader: "", angle: "", wordTarget: 1200, outline: [{ h2: "Pricing", points: ["Plans"], h3: [], sources: [] }], entities: [], gaps: [], faqs: [], internalLinks: [], cta: { text: "", where: "" }, modules: [], images: [{ placement: "Pricing", shows: "A chart of plan prices.", alt: "Plan prices" }, { placement: "intro", shows: "A hero diagram.", alt: "" }], research: { topPages: "", aiAnswers: "", sources: [], questions: [], engines: [] }, model: "m", at: "" };
-  const sp = sectionPrompt(planSections(brief), 1, brief, [], null, null);
-  assert.match(sp, /three or more parallel things .* put them in a ul block/);
-  assert.match(sp, /steps in order and rankings go in an ol block/);
   assert.deepEqual(imageNotes(brief, "pricing"), [{ type: "note", content: [{ type: "text", text: "Image: A chart of plan prices. Alt: Plan prices" }] }]);
   assert.equal(imageNotes(brief, "").length, 1);
   const doc = buildDoc(brief, [{ key: "intro", h2: "", blocks: [{ type: "p", text: "Hi.", items: [], rows: [] }] }, { key: "h2-0", h2: "Pricing", blocks: [{ type: "p", text: "From $9.", items: [], rows: [] }] }], []);

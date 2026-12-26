@@ -1,5 +1,7 @@
 # Draft and Write: build plan
 
+> **Replaced in December 2026.** The writing skills, house rules, style passes and their scripts described here are gone. Articles are now written like sample articles: see `docs/agentic-writing.md`. The rest of this page is kept as history.
+
 How we build what the Live Writer demo shows, step by step, on top of the writer we already run. `docs/draft-and-write-plan.md` says what the product does. This file says how we get there, in what order, and how we prove each step works. Written November 2026.
 
 Demo: https://claude.ai/artifact/BhD5pSWsuQbcfJbHAUGWKw

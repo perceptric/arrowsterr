@@ -10,31 +10,26 @@ import { allSuggestions } from "./kwReport";
 import { publishAfterDraft } from "./writerPublish";
 import { drive, profileText, WRITER_ROUNDS, promptsFor, runBrief, toPack, type AiView, type ResearchRows, type BriefDeps, type BriefRow, type BriefStore, type Outcome, type ResearchPack, type WriterContext } from "./writerBrief";
 import { latestAnswersFor, listRuns, type Profile } from "./db";
-import { FLOW_SCHEMA, GAIN_SCHEMA } from "./writerFlow";
-import { chainDraft, CHECK_SCHEMA, requestDraft, runDraft, SECTION_SCHEMA, type DraftAsk, type DraftDeps, type DraftRow, type DraftStore, type QuotaStore, type ChainStore } from "./writerDraft";
+import { chainDraft, CHECK_SCHEMA, requestDraft, runDraft, type DraftAsk, type DraftDeps, type DraftRow, type DraftStore, type QuotaStore, type ChainStore } from "./writerDraft";
 import { MODULE_SCHEMA } from "./writerModules";
 import { ensureBrandSetup } from "./brandSetupServer";
 import { entitlement, take } from "./entitlements";
 import { draftQuota, periodOf } from "./plans";
-import { DEFAULT_SAMPLE } from "./houseRules";
 import { pageText } from "./pageText";
 import { safeFetch } from "./safeFetch";
-import { POLISH_SCHEMA, POLISH_SYSTEM } from "./writerPolish";
-import { REVIEW_SCHEMA, STYLE_SYSTEM } from "./writerStyle";
 import { REWORD_SCHEMA } from "./writerSamples";
-import { samplesFor } from "./styleSamplesServer";
+import { samplesFor, starterSamples } from "./styleSamplesServer";
 import { draftImages } from "./writerImagesServer";
 import { visualAgentOn } from "./aiSettings";
 import { cleanSettings, knowledgeBlock, type WriterSettings } from "./writerSettings";
 
 // The database and paid calls behind the Agentic Writer (writerBrief.ts, writerDraft.ts) and its two jobs:
-// writer_brief (waits for the article research, then writes the brief) and writer_draft (sections, check, modules, doc).
+// writer_brief (waits for the article research, then writes the brief) and writer_draft (article, check, modules, doc).
 
 /** The model every writer call uses. Sonnet 5.5 unless WRITER_MODEL says otherwise. */
 export const writerModel = () => process.env.WRITER_MODEL?.trim() || claudeModel();
 /**
- * The judge: a stronger model than the writer for the calls that grade the draft (the style review, the fact check
- * and the information gain check). Opus 5.5 unless JUDGE_MODEL says otherwise. Opus 5.5 and Sonnet 5.5 refuse a
+ * The judge: a stronger model than the writer for the fact check. Opus 5.5 unless JUDGE_MODEL says otherwise. Opus 5.5 and Sonnet 5.5 refuse a
  * temperature, so the judge's steadiness comes from effort "high" and a JSON schema.
  */
 export const judgeModel = () => process.env.JUDGE_MODEL?.trim() || "claude-opus-5-5";
@@ -166,7 +161,7 @@ export async function loadWriterContext(db: SupabaseClient, siteId: string, bran
   if (!site) throw new Error("This topic's website was deleted.");
   const id = brandId ?? site.brand_id;
   const brand = id ? ((must(await db.from("brands").select("name, domain, prompts, profile").eq("id", id).maybeSingle()) as { name: string; domain: string; prompts: string[] | null; profile: Profile | null } | null) ?? null) : null;
-  const ctx = id ? await loadBrandContext(db, id) : { voice: null, kit: null, guidelines: null, sample: DEFAULT_SAMPLE };
+  const ctx = id ? await loadBrandContext(db, id) : { voice: null, kit: null, guidelines: null };
   const name = brand?.name || site.name;
   const ai = id && keyword ? await loadAiView(db, id, name, brand?.prompts ?? [], keyword).catch(() => null) : null;
   const { settings, knowledge } = id ? await loadWriterSettings(db, id) : { settings: null, knowledge: "" };
@@ -178,7 +173,7 @@ export async function loadWriterContext(db: SupabaseClient, siteId: string, bran
     ai,
     settings,
     knowledge: knowledge || undefined,
-    ...(id && settings?.samples ? { samples: await samplesFor(db, id) } : {}),
+    samples: id ? await samplesFor(db, id) : await starterSamples(),
   };
 }
 
@@ -253,25 +248,15 @@ const draftDeps = (db: SupabaseClient): DraftDeps => ({
     const [ctx, pack] = await Promise.all([loadWriterContext(db, d.site_id, d.brand_id, b.keyword), loadResearch(db, b.research_run_id)]);
     return { ctx, pack };
   },
-  writeSection: (prefix, prompt) => askJson(prompt, SECTION_SCHEMA, { prefix, model: writerModel(), maxTokens: 4000 }),
-  // A brand that writes from sample articles: the whole article in one go (writerSamples.ts).
+  // The whole article in one go (writerSamples.ts).
   async writeArticle(prefix, prompt) {
     const { text, cut } = await askClaude(prompt, { prefix, model: writerModel(), maxTokens: ARTICLE_TOKENS });
     if (cut) throw new Error("The article ran out of room before it ended.");
     return text;
   },
   reword: (prefix, prompt) => askJson(prompt, REWORD_SCHEMA, { prefix, model: writerModel(), maxTokens: 4000 }),
-  // The whole-draft pass for flow and repeats, right after the sections (writerFlow.ts).
-  flow: (prefix, prompt) => askJson(prompt, FLOW_SCHEMA, { prefix, model: writerModel(), maxTokens: 6000 }),
-  // The judge's calls. Opus 5.5 always thinks, so they get room for it.
+  // The judge's call. Opus 5.5 always thinks, so it gets room for it.
   check: (prefix, prompt) => askJson(prompt, CHECK_SCHEMA, { prefix, ...judge(), maxTokens: 16000 }),
-  gain: (prefix, prompt) => askJson(prompt, GAIN_SCHEMA, { prefix, ...judge(), maxTokens: 12000 }),
-  // The writing skills are the cached system prompt, shared by every article's review and fixes.
-  // A brand with its own Writer settings sends its own system prompt (writerSettings.ts); it's cached the same way.
-  styleReview: (prefix, prompt, system) => askJson(prompt, REVIEW_SCHEMA, { system: system ?? STYLE_SYSTEM, prefix, ...judge(), maxTokens: 16000 }),
-  styleFix: (prefix, prompt, system) => askJson(prompt, SECTION_SCHEMA, { system: system ?? STYLE_SYSTEM, prefix, model: writerModel(), maxTokens: 5000 }),
-  // The polish pass: five more writing skills as their own cached system prompt (writerPolish.ts).
-  polish: (prefix, prompt, system) => askJson(prompt, POLISH_SCHEMA, { system: system ?? POLISH_SYSTEM, prefix, model: writerModel(), maxTokens: 8000 }),
   buildModule: (prefix, prompt) => askJson(prompt, MODULE_SCHEMA, { prefix, model: writerModel(), maxTokens: 12000 }),
   // The picker and the calculator: a small spec, built into the block by code (interactiveTemplates.ts).
   spec: (prefix, prompt, schema) => askJson(prompt, schema, { prefix, model: writerModel(), maxTokens: 3000 }),
@@ -429,7 +414,7 @@ export async function autopilotAfterDraft(db: SupabaseClient, draftId: string) {
   await publishAfterDraft(db, draftId);
 }
 
-/** writer_draft: a few steps per turn (sections, check, modules, doc), each saved, until the draft is ready. */
+/** writer_draft: a few steps per turn (article, check, modules, doc), each saved, until the draft is ready. */
 export async function writerDraftJob(db: SupabaseClient, job: Job) {
   const { id = "", version } = payloadOf(job);
   const step = async (): Promise<Outcome> => {

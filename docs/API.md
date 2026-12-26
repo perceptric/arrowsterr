@@ -19,7 +19,7 @@ Send it in the `X-API-Key` header (or `Authorization: Bearer <key>`). Base URL: 
 | POST | `/drafts` | Add a draft: `{ "brand_id", "markdown" (or "html"), "title"?, "keyword"?, "external_id"?, "meta_title"?, "meta_description"?, "slug"? }`. With an `external_id` that's already there it updates that draft (200) instead of adding one (201). Needs SEO Research. |
 | GET | `/drafts/{id}?format=markdown` | One draft by its id or `external_id` (URL-encoded), with its text as `markdown`, `html` or `both`, and its meta. |
 | PATCH | `/drafts/{id}` | Replace what you send: `markdown` or `html`, `title`, `meta_title`, `meta_description`, `slug`. The old text stays in the draft's version history. |
-| GET | `/drafts/{id}/score` | A 0 to 100 score, words against the brief's target, the brief's sections and terms it covers or misses, house style problems and `fixes`. |
+| GET | `/drafts/{id}/score` | A 0 to 100 score, words against the brief's target, the brief's sections and terms it covers or misses, layout slips (`layout`) and `fixes`. |
 | GET | `/drafts/{id}/brief` | The brief for the draft's Content Plan piece, as JSON and Markdown. `brief` is null before there is one. |
 | POST | `/drafts/{id}/publish` | Send the draft to the brand's connected site: `{ "live": true }` publishes it, the default sends it as a draft there. |
 | GET | `/webhooks` | Webhook subscriptions and the list of events. |

@@ -1,6 +1,6 @@
 "use client";
 
-// Settings › Writing: Rules, Skills and Knowledge: how a brand's AI writer works (src/lib/writerSettings.ts, 115_writer_settings.sql).
+// Settings › Writing: Rules and Knowledge: how a brand's AI writer works (src/lib/writerSettings.ts, 115_writer_settings.sql).
 // Laid out like an agent's training pages: each list is a table with an On switch, and Rules has a New row for the
 // team's own. Changes save as you make them. The writer reads them the next time it writes a brief or a draft.
 
@@ -9,20 +9,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { putStash, useStash } from "@/lib/stash";
 import { askConfirm } from "@/components/Dialogs";
 import { NOT_READY, errorText } from "@/lib/errors";
-import { HOUSE_RULES } from "@/lib/houseRules";
 import {
   cleanSettings,
   EMPTY_SETTINGS,
-  LOCKED_RULES,
   MAX_CUSTOM,
   MAX_RULE_LABEL,
   MAX_RULE_PROMPT,
   newRule,
-  PASSES,
-  RULE_GROUPS,
-  ruleOn,
-  skillOn,
-  WRITING_SKILLS,
   type CustomRule,
   type WriterSettings,
 } from "@/lib/writerSettings";
@@ -35,7 +28,7 @@ import { useShownBrand } from "@/lib/shownBrand";
 import { NavIcon } from "../NavIcon";
 import { Wizard } from "../Wizard";
 import { ListPicture } from "../WizardPictures";
-import { Button, ErrorNote, Field, Input, SidePanel, Switch, Tag, TextArea, Thinking } from "../ui";
+import { Button, ErrorNote, Field, Input, SidePanel, Switch, TextArea, Thinking } from "../ui";
 
 type Brand = { id: string; name: string };
 
@@ -144,7 +137,7 @@ function Group({ icon, title, count, children, onNew, newLabel = "New" }: { icon
   );
 }
 
-function Row({ title, line, tags, on, locked, disabled, onToggle, onOpen }: { title: string; line: string; tags?: React.ReactNode; on: boolean; locked?: string; disabled?: boolean; onToggle: (on: boolean) => void; onOpen?: () => void }) {
+function Row({ title, line, tags, on, disabled, onToggle, onOpen }: { title: string; line: string; tags?: React.ReactNode; on: boolean; disabled?: boolean; onToggle: (on: boolean) => void; onOpen?: () => void }) {
   const name = (
     <>
       <span className="wr-row__title">
@@ -165,7 +158,7 @@ function Row({ title, line, tags, on, locked, disabled, onToggle, onOpen }: { ti
           <div className="wr-row">{name}</div>
         )}
       </td>
-      <td className="wr-table__on">{locked ? <Tag tone="muted">{locked}</Tag> : <Switch on={on} label={`${title}: ${on ? "on" : "off"}`} disabled={disabled} onChange={onToggle} />}</td>
+      <td className="wr-table__on"><Switch on={on} label={`${title}: ${on ? "on" : "off"}`} disabled={disabled} onChange={onToggle} /></td>
     </tr>
   );
 }
@@ -176,7 +169,6 @@ export function WriterRules({ api, canEdit }: { api: WriterSettingsApi; canEdit:
   const [editing, setEditing] = useState<CustomRule | null>(null);
   const s = api.settings;
   if (!s) return <Loading api={api} text="Loading the rules" />;
-  const toggle = (id: string, on: boolean) => api.change({ ...s, rulesOff: on ? s.rulesOff.filter((x) => x !== id) : [...s.rulesOff, id] });
   const save = (r: CustomRule) => {
     const has = s.custom.some((x) => x.id === r.id);
     api.change({ ...s, custom: has ? s.custom.map((x) => (x.id === r.id ? r : x)) : [...s.custom, r] });
@@ -184,20 +176,10 @@ export function WriterRules({ api, canEdit }: { api: WriterSettingsApi; canEdit:
   return (
     <div className="wr-page">
       <div className="wr-page__head">
-        <p className="wr-page__lead">{s.samples ? "Your articles are written like the samples in Writing style, so the house rules are off. Rules of your own still count." : "The rules every brief and draft follows. Turn off a house rule your brand writes differently, and add your own in plain words."}</p>
+        <p className="wr-page__lead">Anything your samples can&apos;t show, like how you write prices. Every brief and draft follows the rules you turn on.</p>
         <SaveState api={api} />
       </div>
       <Notes api={api} />
-      {(s.samples ? [] : RULE_GROUPS).map((g) => {
-        const rules = g.rules.map((id) => HOUSE_RULES.find((r) => r.id === id)!).filter(Boolean);
-        return (
-          <Group key={g.id} icon={g.id === "facts" ? I.check : g.id === "shape" ? I.note : I.edit} title={g.label} count={rules.filter((r) => ruleOn(s, r.id)).length}>
-            {rules.map((r) => (
-              <Row key={r.id} title={r.label} line={r.prompt} on={ruleOn(s, r.id)} locked={LOCKED_RULES.includes(r.id) ? "Always on" : undefined} disabled={!canEdit} onToggle={(on) => toggle(r.id, on)} />
-            ))}
-          </Group>
-        );
-      })}
       <Group icon={I.bolt} title="Your rules" count={s.custom.filter((r) => r.on).length} onNew={canEdit && s.custom.length < MAX_CUSTOM ? () => setEditing(newRule()) : undefined}>
         {s.custom.length ? (
           s.custom.map((r) => (
@@ -214,7 +196,7 @@ export function WriterRules({ api, canEdit }: { api: WriterSettingsApi; canEdit:
         ) : (
           <tr>
             <td colSpan={2} className="wr-table__none">
-              No rules of your own yet. Add one for anything {s.samples ? "the samples can't show" : "the house rules don't cover"}, like how you write prices or which words you always use.
+              No rules yet. Your writing style is enough for most brands.
             </td>
           </tr>
         )}
@@ -275,42 +257,6 @@ function RuleEditor({ brandId, rule, canEdit, isNew, onSave, onDelete, onClose }
           <TextArea rows={7} value={prompt} maxLength={MAX_RULE_PROMPT} disabled={!canEdit} placeholder="Write prices with the currency and no cents, like $49, so they read the same as on our pricing page." onChange={(e) => setTyped({ label, prompt: e.target.value })} />
         </Field>
     </Wizard>
-  );
-}
-
-// ─────────────── Skills ───────────────
-
-export function WriterSkills({ api, canEdit }: { api: WriterSettingsApi; canEdit: boolean }) {
-  const s = api.settings;
-  if (!s) return <Loading api={api} text="Loading the skills" />;
-  const toggle = (id: string, on: boolean) => api.change({ ...s, skills: { ...s.skills, [id]: on } });
-  return (
-    <div className="wr-page">
-      <div className="wr-page__head">
-        <p className="wr-page__lead">The editing methods the writer&apos;s editors use, from open-source writing skills. Each pass reads the whole draft, so a skill you turn on works on every article.</p>
-        <SaveState api={api} />
-      </div>
-      <Notes api={api} />
-      {PASSES.map((p) => {
-        const list = WRITING_SKILLS.filter((k) => k.pass === p.id);
-        return (
-          <Group key={p.id} icon={p.id === "claims" ? I.check : p.id === "polish" ? I.bolt : I.edit} title={p.label} count={list.filter((k) => skillOn(s, k)).length}>
-            {list.map((k) => (
-              <Row
-                key={k.id}
-                title={k.name}
-                line={`${k.what} ${k.by} · ${k.license}`}
-                tags={k.added ? <Tag tone="brand">New</Tag> : null}
-                on={skillOn(s, k)}
-                disabled={!canEdit}
-                onToggle={(on) => toggle(k.id, on)}
-              />
-            ))}
-          </Group>
-        );
-      })}
-      <p className="text-note leading-5 text-muted">Whatever you turn on, every edit still passes the fact check, so a skill can change the wording and never the facts, numbers or links.</p>
-    </div>
   );
 }
 

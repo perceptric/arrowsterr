@@ -1,8 +1,8 @@
 "use client";
 
 // Settings › Writing: how Zippie writes for a brand. Autopilot writes on a schedule from the Content plan, and its
-// settings live on the brand's site (contentPicks.ts). Under it are the rules, the editing skills and the Knowledge
-// every brief and draft works from (writerSettings.ts).
+// settings live on the brand's site (contentPicks.ts). Under it are the team's rules and the Knowledge every
+// brief and draft works from (writerSettings.ts).
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
@@ -16,12 +16,11 @@ import { Button, ErrorNote, Field, Tabs } from "../ui";
 import { Choice, Wizard } from "../Wizard";
 import { FlowPicture, iconMark } from "../WizardPictures";
 import { useBrandSite } from "./parts";
-import { useWriterSettings, WriterKnowledge, WriterRules, WriterSkills } from "./WriterSettings";
+import { useWriterSettings, WriterKnowledge, WriterRules } from "./WriterSettings";
 
-type Part = "rules" | "skills" | "knowledge";
+type Part = "rules" | "knowledge";
 const PARTS: { id: Part; label: string }[] = [
   { id: "rules", label: "Rules" },
-  { id: "skills", label: "Skills" },
   { id: "knowledge", label: "Knowledge" },
 ];
 
@@ -30,13 +29,11 @@ const cadenceLabel = (a: Autopilot) => (a.cadence === "weekdays" ? "Weekdays" : 
 export function WritingSettings({ sb, brand, canEdit, workspaceId }: { sb: SupabaseClient; brand: Brand; canEdit: boolean; workspaceId: string }) {
   const [part, setPart] = useState<Part>("rules");
   const cfg = useWriterSettings(sb, brand, workspaceId);
-  // A brand that writes from sample articles has no editing skills to set.
-  const parts = cfg.settings?.samples ? PARTS.filter((p) => p.id !== "skills") : PARTS;
-  const View = part === "rules" ? WriterRules : part === "skills" ? WriterSkills : WriterKnowledge;
+  const View = part === "rules" ? WriterRules : WriterKnowledge;
   return (
     <div className="flex flex-col gap-6">
       <AutopilotRow sb={sb} brand={brand} canEdit={canEdit} workspaceId={workspaceId} />
-      <Tabs label="Writing" value={part} options={parts} onChange={setPart} />
+      <Tabs label="Writing" value={part} options={PARTS} onChange={setPart} />
       <View api={cfg} canEdit={canEdit} />
     </div>
   );

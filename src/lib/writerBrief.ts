@@ -4,23 +4,21 @@
 // and the interactive modules to build. The research lives inside the brief.
 // Pure: the database and the paid calls come in as `store` and `deps` (writerServer.ts), so tests run it offline.
 import type { BrandKit } from "./brandKit.ts";
-import { voiceText, type BrandVoice } from "./brandVoice.ts";
+import type { BrandVoice } from "./brandVoice.ts";
 import { personaText, type WriterPersona } from "./writerPersona.ts";
 import { samplesBriefPrompt } from "./writerSamples.ts";
-import { isListicle, listicleRules, listicleSlug, listSize, MAX_OPTIONS, optionCount, skeletonHeading } from "./listicle.ts";
-import { kindLabel, kindsForPrompt, MODULE_IDS } from "./moduleCatalog.ts";
-import { TEMPLATE_KINDS } from "./interactiveTemplates.ts";
-import { HEADING_STYLE, rulesText, sampleText } from "./houseRules.ts";
+import { isListicle, listicleSlug, MAX_OPTIONS, optionCount } from "./listicle.ts";
+import { kindLabel, MODULE_IDS } from "./moduleCatalog.ts";
 import { samplesText, type StyleSample } from "./styleSamples.ts";
-import { activeRules, ownRulesText, type WriterSettings } from "./writerSettings.ts";
+import { ownRulesText, type WriterSettings } from "./writerSettings.ts";
+import { TEMPLATE_KINDS } from "./interactiveTemplates.ts";
 import { IMAGE_KINDS } from "./writerImageTypes.ts";
 import type { BriefImage, ImageKind } from "./writerImageTypes.ts";
 import { domainOf } from "./sources.ts";
 import { knowledgeText } from "./writerAgent.ts";
 import { cleanCards, cleanNotes, notesPrompt, notesText, type FactNote, type SectionCard, type Shape } from "./articleNotes.ts";
-import { groupSearches, offSearchHeadings, searchesText, type Search, type SearchGroup } from "./searchGroups.ts";
+import { groupSearches, type Search } from "./searchGroups.ts";
 import { barOf, type DraftBar } from "./draftTerms.ts";
-import { TITLE_MAX, TITLE_RULES } from "./planTitles.ts";
 
 // ─────────────── shapes ───────────────
 export type Outcome = { state: "done" } | { state: "failed"; error: string } | { state: "wait"; seconds: number; why: string };
@@ -153,10 +151,8 @@ export type WriterContext = {
   voice: BrandVoice | null;
   kit: BrandKit | null;
   guidelines: { body: string; links: string[] } | null;
-  /** Set when the brand writes from its sample articles (styleSamples.ts): they replace the voice, the rules and the skills. */
+  /** The articles the brand's writing is written like (styleSamples.ts). The fact checker's context has none. */
   samples?: StyleSample[];
-  /** The brand's voice sample (brand_voices.sample_text): how its writing sounds. */
-  sample?: string;
   /** The writer persona from onboarding: who writes, the point of view, approved proof, claims to never make. */
   persona?: WriterPersona | null;
   sitemap: string[]; // the brand's own pages, for internal links
@@ -166,7 +162,7 @@ export type WriterContext = {
   profile?: string;
   /** What AI answers say today for the brand's tracked prompts on this topic, and the pages they cite most. */
   ai?: AiView | null;
-  /** The brand's Writer settings (writerSettings.ts): its rules and writing skills. Null keeps the defaults. */
+  /** The brand's Writer settings (writerSettings.ts): the team's own rules. */
   settings?: WriterSettings | null;
   /** The workspace Knowledge pages the writer reads, as one block (knowledgeBlock in writerSettings.ts). */
   knowledge?: string;
@@ -233,7 +229,7 @@ export type BriefDeps = {
 export const POLL_S = 30; // how often the brief job looks at its research while it runs
 export const MAX_SOURCES = 16; // pages the prompts read
 export const EXCERPT = 4_500; // characters of each page the prompts read
-export const JUDGE_EXCERPT = 12_000; // characters of each page the fact check and the information gain check read
+export const JUDGE_EXCERPT = 12_000; // characters of each page the fact check reads
 
 // ─────────────── the research as text ───────────────
 /** The pages the brief and draft use, best first: Google's results by rank, then the pages AI answers cite. */
@@ -248,8 +244,8 @@ export const numbered = (pages: SourcePage[]): ResearchSource[] =>
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).replace(/\s+\S*$/, "")} …` : s);
 
-/** The brand for a writer that works from sample articles: facts about it and what the team asked for, then the samples. */
-function brandFromSamples(c: WriterContext, samples: StyleSample[]): string {
+/** The brand, in the words every prompt starts with: facts about it, what the team asked for, then the samples. */
+export function brandText(c: WriterContext): string {
   const k = c.kit;
   return [
     `Brand: ${c.brand.name} (${c.brand.domain})`,
@@ -262,27 +258,7 @@ function brandFromSamples(c: WriterContext, samples: StyleSample[]): string {
     aiText(c.brand.name, c.ai),
     c.knowledge ?? "",
     ownRulesText(c.settings),
-    samplesText(samples),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}
-
-/** The brand, in the words every prompt starts with. */
-export function brandText(c: WriterContext): string {
-  if (c.samples) return brandFromSamples(c, c.samples);
-  const k = c.kit;
-  return [
-    `Brand: ${c.brand.name} (${c.brand.domain})`,
-    c.voice ? `Brand Voice:\n${voiceText(c.voice)}` : "Brand Voice: not set. Write plainly and confidently, for a smart reader in a hurry.",
-    c.persona ? `Writer persona:\n${personaText(c.persona)}` : "",
-    k ? `Brand Kit: colors primary ${k.colors.primary}, secondary ${k.colors.secondary}, ink ${k.colors.ink}, text ${k.colors.text}; fonts ${k.fonts.heading} for headings, ${k.fonts.body} for text.` : "",
-    c.guidelines?.body ? `Brand guidelines:\n${clip(c.guidelines.body, 6000)}` : "",
-    c.profile ? `Brand facts (from ${c.brand.name}'s profile; true, and the only facts about ${c.brand.name} itself you may state):\n${clip(c.profile, 6000)}` : "",
-    aiText(c.brand.name, c.ai),
-    c.knowledge ?? "",
-    sampleText(c.sample ?? ""),
-    rulesText(activeRules(c.settings)),
+    c.samples?.length ? samplesText(c.samples) : "",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -322,10 +298,10 @@ export const draftPrefix = (c: WriterContext, pack: ResearchPack, sources: Sourc
 
 /**
  * The judge's stable start: the brand, the source pages at length and, with fact notes, the notes. The fact check
- * repairs a sentence from the pages themselves, and the information gain check compares the draft with them.
+ * repairs a sentence from the pages themselves.
  */
 export const judgePrefix = (c: WriterContext, pack: ResearchPack, sources: SourcePage[], b: Pick<WriterBrief, "notes" | "research">) =>
-  `${contextPrefix(c.samples ? { ...c, samples: [] } : c, pack, sources, JUDGE_EXCERPT).replace(/^You are the senior content strategist and writer for/, "You are the senior editor and fact checker for")}${b.notes ? `\n\n${notesText(b.notes, b.research.sources)}` : ""}`;
+  `${contextPrefix({ ...c, samples: [] }, pack, sources, JUDGE_EXCERPT).replace(/^You are the senior content strategist and writer for/, "You are the senior editor and fact checker for")}${b.notes ? `\n\n${notesText(b.notes, b.research.sources)}` : ""}`;
 
 // ─────────────── the brief call ───────────────
 const S = { type: "string" } as const;
@@ -396,61 +372,6 @@ export function barText(sources: SourcePage[]): string {
   return `The bar to beat (Google's top pages for this keyword):\n${lines.join("\n")}`;
 }
 
-/** The instructions for the brief, after the cached brand and research. */
-export function briefPrompt(b: Pick<BriefRow, "keyword" | "notes" | "note">, c: WriterContext, sourceCount: number, factNotes?: string, groups: SearchGroup[] = [], sources: SourcePage[] = []): string {
-  const searches = searchesText(groups);
-  const bar = barText(sources);
-  const links = c.sitemap.slice(0, 150);
-  return `${factNotes ? `${factNotes}
-
-` : ""}Write the content brief for an article on "${b.keyword}" for ${c.brand.name}. A writer and an AI will write the draft from it, so it must be complete and exact.
-${b.notes ? `\nThe editor's notes:\n${b.notes}\n` : ""}${b.note ? `\nThe editor asked for this change: ${b.note}\n` : ""}
-${links.length ? `The brand's own pages (internal links must come from this list):\n${links.join("\n")}\n` : "The brand's sitemap is not known: leave internalLinks empty.\n"}
-${searches ? `${searches}\n` : ""}${bar ? `${bar}\n` : ""}
-Rules:
-- titles: 5 title options, under ${TITLE_MAX} characters. ${TITLE_RULES} h1 is the one that matches the search best.
-- metaDescription: under 155 characters. slug: short, lowercase, hyphens.
-${isListicle(b.keyword, c.stage) ? `${listicleRules(b.keyword, new Date().getFullYear(), c.brand.name, listSize(b.keyword, sources))}\n` : ""}
-- searchIntent: what the searcher wants and the format that serves it, in 1 or 2 sentences.
-- reader: who reads this, what they know, and what they want to do next.
-- angle: the point of view that makes this article better than the top pages, in 1 or 2 sentences.
-- wordTarget: a number, at least what the top pages above use to cover the topic, plus what they miss.
-- outline: as many H2s as it takes to match or beat the top pages above: cover every topic most of them cover, plus the gaps, and no padding (a listicle has one H2 per option plus its fixed sections). List them in order, each with 2 to 4 key points (short plain phrases under 12 words that say what the section covers, never source names or "per X"), H3s where useful, and the numbers of the sources [1..${sourceCount}] that back it. Every H2 cites at least one source when one fits. The intro is not an H2.
-  Headings are built from what people search, so the page ranks for those searches:
-  - Every H2 is one of two things. (a) A search group${searches ? " from the list above" : " from People Also Ask"}: word it as the plainest grammatical form of the group's biggest search, keeping its main words ("what are ai agent" becomes "What are AI agents?", "what are the best practices for lead capture" becomes "Lead capture best practices"), and list the exact searches it answers in searches, copied from the list. (b) A topic that at least 2 of the top Google pages give its own heading: word it the way they do ("Benefits of AI agents", "Types of AI agents"), and leave searches empty.
-  - ${HEADING_STYLE}
-  - Put the keyword or a close form of it in a few H2s, where it reads naturally.
-  - The one exception: a last H2 about ${c.brand.name} (how ${c.brand.name} helps, or uses it), with searches empty, when the brand has something real to say.
-  - Never a clever, vague or made-up heading, and never one that names an idea nobody searches ("The parts inside an agentic system", "Where it needs a human"). Write "Key components of agentic AI" or "Challenges of agentic AI" instead.
-  - Cover the biggest search groups first. Two groups that ask the same thing in other words share one H2.
-  - Order the H2s the way the top pages do: what it is, how it works, its types or parts, benefits, challenges, how to do it or get started, then the brand. (A listicle follows its own shape below.)
-  - H3s: the named items the section lists (each type, step, feature or benefit, by name), or smaller searches from the list and People Also Ask.
-  - The first point of every H2 is its heading's direct answer in under 25 words, so the draft opens each section with it.
-- entities: the people, products, terms and concepts the article must name.
-- gaps: what the top pages miss or get wrong, that this article will cover.
-- faqs: 3 to 6 questions from People Also Ask and the AI answers, each written as a question that repeats no H2, with a one-line note on what the answer must say.
-- internalLinks: up to 4 pages that truly help this reader, each with an anchor of 2 to 5 words and the H2 it goes under, never two under one H2.
-- cta: what the reader should do at the end, in ${c.brand.name}'s words, and where it goes.
-- modules: interactive modules, only where one does something text, a list or a plain table can't: lets the reader work out their own number, pick the right option or explore layers or a process step by step. Most articles need none or one; never more than two, and never two of the same kind. For each: type (one of the kinds below), a short title, its purpose, placement (the exact H2 it goes after), inputs and outputs (or, for a table, flow, pyramid, stats or matrix, the rows, steps, layers or items in data), and why it helps this reader more than text would. Leave the list empty when nothing earns a module. All data must come from the sources.
-  Kinds:
-${kindsForPrompt(factNotes ? TEMPLATE_KINDS : undefined)
-  .split("\n")
-  .map((l) => `  - ${l}`)
-  .join("\n")}
-- examples: when the article features tools, companies, blogs, sites or pages (a listicle, an examples post, a comparison), one entry for each in the order they appear, and give each its own H2 that contains its name exactly (for a list, "1. Name"). name: as people write it. url: its own page, the homepage or the exact page the article talks about, from the sources or the AI answers. kind: what it is in two or three words ("SEO software", "B2B blog"). opener: one sentence, "{name} is a/an {kind of} company (or software) that {what it does}.", from the sources. facts: 2 to 4 facts the section will use, each from a source, with the source numbers in sources. Leave the list empty when the article features none.
-- images: a screenshot under every featured example (one per option in a list), plus 3 to 8 other places an image helps the reader, never two in a row. placement (the exact H2 it goes under, or "intro"), kind, shows (what it shows, in one line), alt (one plain sentence for screen readers). Kinds: screenshot (url: the page to capture; every featured example gets one under its H2), chart (numbers: each value with its label, all from the sources, with their source numbers in sources), steps (a process in order, a cycle, a funnel, levels, stages of growth, a roadmap, or a two by two like a SWOT: say which in shows), comparison (two or three options side by side), checklist (things to check), anatomy (the parts of a page or a thing, labeled). Leave url, numbers and sources empty when the kind doesn't use them. No stock-photo filler and no featured image; that one is made from the H1.
-- checks: facts the article would like to use but the sources don't confirm, in one line each, for an editor to check. Empty when there are none.
-${factNotes ? `- job: what the reader can do or decide after reading, in one plain sentence under 20 words.
-- pov: the one claim this article argues, in one sentence ${c.brand.name} would agree with. It shapes the writing, never the headings.
-- leadingWord: leave it empty.
-- shape: usual is the structure the top pages share; others are two other shapes; picked is the usual one unless the searches above ask for a part the top pages miss; why names the searches or top pages it follows. Headings follow the rules above whatever the shape.
-- The intro opens on the reader's real task or situation, in second person ("If you need...", "You have five minutes before..."), never with a definition, a statistic dump or "In today's world". It says what the reader will get and, when there's a choice to make, what it depends on.
-- intro and each outline part are cards: job (what the reader gets from this section, one plain sentence under 15 words), points (2 to 4, written as the outline points are), facts (the ids of the fact notes the section stands on, like "n3"; only ids from the list above), words (its share of wordTarget), links (one at most, from the brand's pages or the sources, with an anchor of 2 to 5 words; none is fine). When notes disagree, settle it yourself: trust the most authoritative source (the official site, the vendor or a standards body over a blog or a roundup) and never flag the conflict. A point no note backs is left out.
-- Every number, price, date or claim about a named product in points must come from a fact note cited in facts.
-` : ""}- topPages: 3 to 5 sentences on what Google's top pages do: format, length, what they all cover.
-- aiAnswers: 2 to 4 sentences on what the AI answers say and which sites they cite.
-- Base every fact on the sources. Never invent numbers.`;
-}
 
 const str = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "");
 const strs = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v.map((x) => str(x, n)).filter(Boolean).slice(0, max) : []);
@@ -653,8 +574,8 @@ export async function runBrief(store: BriefStore, deps: BriefDeps, id: string, v
     notes = cleanNotes(rawNotes, sources.map((p, i) => ({ n: i + 1, url: p.url, body: p.body })));
   }
   const factNotes = notes ? notesText(notes.notes, numbered(sources)) : undefined;
-  // Search-led headings: the question searches about the keyword plus People Also Ask, grouped by what they ask.
-  // A failed lookup never stops the brief; its H2s then come from People Also Ask and the top pages.
+  // The question searches about the keyword plus People Also Ask, grouped by what they ask, so the plan covers them.
+  // A failed lookup never stops the brief; it then works from People Also Ask and the top pages.
   const asked = deps.searches ? await deps.searches(b.keyword).catch(() => [] as Search[]) : [];
   const groups = groupSearches([...asked, ...pack.questions.map((q) => ({ keyword: q.question, volume: null }))]);
   const research = {
@@ -665,29 +586,14 @@ export async function runBrief(store: BriefStore, deps: BriefDeps, id: string, v
   };
   const meta = { model: deps.model, at: new Date(now()).toISOString(), keyword: b.keyword, stage: ctx.stage, ...(notes ? { notes: notes.notes, notesDropped: notes.dropped } : {}) };
   const schema = notes ? BRIEF_NOTES_SCHEMA : BRIEF_SCHEMA;
-  const prompt = ctx.samples && factNotes ? samplesBriefPrompt(b, ctx, factNotes, groups, sources) : briefPrompt(b, ctx, sources.length, factNotes, groups, sources);
-  const headings = sources.filter((p) => p.kind === "serp").slice(0, 5).map((p) => p.headings);
-  // A listicle's fixed H2s (quick overview, compared, each "N. Name", how to choose) follow its shape, not searches.
-  const listicle = isListicle(b.keyword, ctx.stage);
-  const offOf = (outline: OutlinePart[]) => offSearchHeadings(listicle ? outline.filter((o) => !skeletonHeading(o.h2)) : outline, headings, ctx.brand.name, b.keyword);
-  let brief = cleanBrief(await deps.write(prefix, prompt, schema), research, ctx.sitemap, meta);
-  // An H2 that matches no search and no heading the top pages share goes back once, named, to be replaced.
-  // A brand that writes from samples titles its sections the way they do, so its headings are left alone.
-  const off = ctx.samples ? [] : offOf(brief.outline);
-  if (off.length && brief.outline.length) {
-    const again = cleanBrief(await deps.write(prefix, `${prompt}\n\n${retryNote(off)}`, schema), research, ctx.sitemap, meta);
-    if (again.outline.length && offOf(again.outline).length < off.length) brief = again;
-  }
+  const prompt = samplesBriefPrompt(b, ctx, factNotes, groups, sources);
+  const brief = cleanBrief(await deps.write(prefix, prompt, schema), research, ctx.sitemap, meta);
   if (!brief.outline.length) return fail("The brief came back without an outline. Regenerate it.");
   if (deps.readPage && brief.examples?.length) Object.assign(brief, await readExamples(brief, deps.readPage));
   brief.bar = barOf(brief.entities, pack.pages, brief.research.sources, pack.answers, new Date(now()));
   await store.update(id, { brief, status: "ready", step: "done", error: null });
   return { state: "done" };
 }
-
-/** The second try's note: which H2s broke the heading rules. */
-export const retryNote = (off: string[]) =>
-  `Your last outline had H2s that match no search and no heading the top pages share: ${off.map((h) => `"${h}"`).join(", ")}. Write the whole brief again. Replace each of those H2s with a search group from the list (with its searches) or a topic at least 2 of the top pages give its own heading, following the heading rules.`;
 
 export const EXAMPLE_TEXT = 4_000; // characters of each example's page the brief keeps
 export const PRICING_TEXT = 3_000; // characters of its pricing page

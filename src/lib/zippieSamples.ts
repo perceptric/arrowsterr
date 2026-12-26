@@ -14,12 +14,12 @@ export const SAMPLE_TOOLS: ZippieTool[] = [
   {
     name: "get_writing_samples",
     label: "Reading the writing samples",
-    description: "The articles a brand's writing is written like: its own samples or, until it has one, the starter articles. Read them before writing or rewriting an article, page or section for the brand, then write the way they're written.",
+    description: "The articles a brand's writing is written like: its own samples or, until it has one, the default ones. Read them before writing or rewriting an article, page or section for the brand, then write the way they're written.",
     input_schema: { type: "object", properties: { brand: { type: "string", description: "Brand name or domain. Leave out for the brand picked in the app." } } },
     async run(ctx, args) {
       const brand = await brandOf(ctx, args.brand);
       const samples = await samplesFor(ctx.db, brand.id);
-      return { brand: brand.name, starters: samples[0].id.startsWith("starter:"), samples: samplesText(samples, CHAT_SAMPLES) };
+      return { brand: brand.name, default_samples: samples[0].id.startsWith("starter:"), samples: samplesText(samples, CHAT_SAMPLES) };
     },
   },
   {

@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardProblems, cardsFrom, cleanCards, cleanNotes, numbersOf, visualsOf, type FactNote } from "../src/lib/articleNotes.ts";
 import { editBrief, runBrief, type BriefDeps, type BriefRow, type BriefStore, type ResearchPack, type WriterBrief } from "../src/lib/writerBrief.ts";
-import { planSections, sectionPrompt } from "../src/lib/writerDraft.ts";
 
 // Draft and Write, Phase 1: fact notes and section cards (docs/draft-and-write-build.md).
 
@@ -193,18 +192,6 @@ test("the brief keeps the notes that quote their page, and cards that cite only 
   );
   assert.deepEqual(cardProblems(b.cards!, { notes: b.notes!, keyword: "crm for startups", h1: b.h1 }).filter((p) => !p.includes("no points")), []);
   for (const n of b.notes!) assert.ok(body.includes(n.quote), `${n.id} is on its page`);
-});
-
-test("each section's prompt lists only its card's notes", async () => {
-  const b = await briefWithNotes();
-  const plan = planSections(b);
-  const i = plan.findIndex((s) => s.key === "h2-0");
-  const p = sectionPrompt(plan, i, b, pack.pages, null, null);
-  assert.match(p, /n1: Pipedrive costs \$14/);
-  assert.doesNotMatch(p, /n2:/);
-  assert.match(p, /Use only these facts/);
-  const j = plan.findIndex((s) => s.key === "h2-1");
-  assert.match(sectionPrompt(plan, j, b, pack.pages, null, null), /No fact notes for this section/);
 });
 
 test("outline edits rename a heading everywhere, drop a fact or a module, and never add a fact", async () => {

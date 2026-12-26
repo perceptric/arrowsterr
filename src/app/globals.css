@@ -1428,12 +1428,6 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 
 /* ── Brand › Writing style: the box articles go in, and each article as a page (StyleSamples.tsx) ── */
 .ws-page { display: flex; flex-direction: column; gap: 32px; max-width: 1080px; }
-.ws-switch { display: flex; align-items: center; gap: 16px; padding: 14px 18px; }
-.ws-switch__pages { display: flex; flex: none; }
-.ws-switch__pages > span { display: grid; place-items: center; width: 32px; height: 40px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); box-shadow: var(--sh-lift); }
-.ws-switch__pages > span:nth-child(1) { rotate: -5deg; }
-.ws-switch__pages > span:nth-child(2) { z-index: 1; margin-left: -12px; translate: 0 -2px; }
-.ws-switch__pages > span:nth-child(3) { margin-left: -12px; rotate: 5deg; }
 .ws-add { display: flex; flex-direction: column; gap: 10px; padding: 18px 18px 14px 20px; border: 1px solid var(--line-strong); border-radius: var(--r-xl); background: var(--panel); transition: border-color var(--t) var(--ease-ui), box-shadow var(--t) var(--ease-ui); }
 .ws-add:focus-within { border-color: var(--signal); box-shadow: var(--sh-focus); }
 .ws-add__text { width: 100%; min-height: 52px; max-height: 260px; resize: none; field-sizing: content; font-size: 15px; line-height: 26px; color: var(--ink); }
@@ -1459,8 +1453,6 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .ws-card__foot { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; line-height: 18px; color: var(--body); }
 .ws-card__foot > :first-child { flex: none; }
 .ws-card__foot .aw-icon { width: 16px; height: 16px; }
-.ws-card__keep { position: relative; z-index: 1; flex: none; }
-.ws-card.is-quiet { background: var(--canvas); }
 .ws-card--bad .ws-card__text { mask-image: none; color: var(--warn); }
 .ws-card--reading { justify-content: space-between; }
 .ws-lines { display: flex; flex-direction: column; gap: 11px; }
@@ -1482,8 +1474,6 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .ws-read .is-item { position: relative; margin-top: -6px; padding-left: 18px; }
 .ws-read .is-item::before { content: ""; position: absolute; top: 11px; left: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
 @media (max-width: 639px) {
-  .ws-switch { align-items: flex-start; }
-  .ws-switch__pages { display: none; }
   .ws-try__row { flex-direction: column; }
 }
 

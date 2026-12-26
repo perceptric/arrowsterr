@@ -21,7 +21,6 @@ import { StyleSamples } from "./StyleSamples";
 import { WriterPersonaSettings } from "./WriterPersona";
 import { Button, ErrorNote, favicon, Thinking } from "./ui";
 import { WritingSettings } from "./writer/WritingSettings";
-import { useWriterSettings } from "./writer/WriterSettings";
 import { ShoppingSwitch } from "./ShoppingPage";
 import { errorText, httpError } from "@/lib/errors";
 
@@ -63,10 +62,10 @@ export function BrandSettings({
         </label>
       ) : null}
       {tab === "style" ? (
-        <StyleSamples key={brand.id} sb={sb} auth={auth} brand={brand} canEdit={canEdit} />
+        <StyleSamples key={brand.id} auth={auth} brand={brand} canEdit={canEdit} />
       ) : tab === "voice" ? (
         <div className="flex flex-col gap-10">
-          <SamplesNote key={`n${brand.id}`} sb={sb} brand={brand} workspaceId={auth.workspaceId} />
+          <SamplesNote brand={brand} />
           <WriterPersonaSettings key={`p${brand.id}`} auth={auth} brand={brand} canEdit={canEdit} />
           <BrandVoiceSettings key={brand.id} auth={auth} brand={brand} canEdit={canEdit} />
         </div>
@@ -87,13 +86,11 @@ export function BrandSettings({
   );
 }
 
-/** On Tone of voice, for a brand that writes from sample articles: what on this page the writer still reads. */
-function SamplesNote({ sb, brand, workspaceId }: { sb: SupabaseClient; brand: Brand; workspaceId: string }) {
-  const { settings } = useWriterSettings(sb, brand, workspaceId);
-  if (!settings?.samples) return null;
+/** On Tone of voice: what on this page the writer reads, since the style comes from the samples. */
+function SamplesNote({ brand }: { brand: Brand }) {
   return (
     <div className="aw-callout">
-      {brand.name}&apos;s tone comes from the articles in{" "}
+      How {brand.name}&apos;s articles read comes from{" "}
       <button
         type="button"
         className="aw-text-link"
@@ -104,7 +101,7 @@ function SamplesNote({ sb, brand, workspaceId }: { sb: SupabaseClient; brand: Br
       >
         Writing style
       </button>
-      . From this page, Zippie still reads the names, the reader, the approved proof and what never to claim.
+      . From this page, Zippie reads the names, the reader, the approved proof and what never to claim.
     </div>
   );
 }

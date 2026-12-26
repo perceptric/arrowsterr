@@ -10,7 +10,7 @@ import { planError, textResult, ToolError, type ToolResult } from "./protocol";
 import type { Ctx, Tool } from "./tools";
 
 // Drafts from the person's own AI (docs/drafts-api.md): read a piece's brief and the brand's voice, write anywhere,
-// push the draft to Drafts, score it against the house style and the brief, fix it, and publish it. Every tool takes
+// push the draft to Drafts, score it against the brief, fix it, and publish it. Every tool takes
 // the brand first, so a brand key only ever reaches its own brand's drafts (tests/brandKeys.test.ts).
 
 type PickBrand = (ctx: Ctx, arg: unknown) => Promise<Brand>;
@@ -61,7 +61,7 @@ export function draftTools(pickBrand: PickBrand): Tool[] {
     {
       name: "get_brand_voice",
       title: "Brand voice",
-      description: "How the brand writes. For a brand that writes from sample articles, the articles themselves: write the way they're written. For the rest, its tone, words, reader, persona, guidelines, house rules and a sample. Read this before you write a draft.",
+      description: "How the brand writes: the articles its writing is written like, its names, its persona and its guidelines. Read them before you write a draft, then write the way the articles are written.",
       inputSchema: { type: "object", properties: { brand: brandArg } },
       annotations: { readOnlyHint: true, openWorldHint: false },
       async run(ctx, args) {
@@ -187,7 +187,7 @@ export function draftTools(pickBrand: PickBrand): Tool[] {
     {
       name: "score_draft",
       title: "Score a draft",
-      description: "Check a draft: a 0 to 100 score, words against the brief's target, the brief's sections and terms it covers or misses, house style problems with the words that tripped them, and what to fix first. Fix them and call update_draft.",
+      description: "Check a draft: a 0 to 100 score, words against the brief's target, the brief's sections and terms it covers or misses, layout slips with the words that tripped them, and what to fix first. Fix them and call update_draft.",
       inputSchema: { type: "object", properties: { brand: brandArg, draft: draftArg }, required: ["draft"] },
       annotations: { readOnlyHint: true, openWorldHint: false },
       async run(ctx, args) {

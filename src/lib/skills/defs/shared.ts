@@ -10,9 +10,7 @@ export const GROUPS = [
   { key: "page", label: "On-page" },
   { key: "ai", label: "AI visibility" },
   { key: "research", label: "Research and reports" },
-  { key: "writing", label: "Writing" },
-  { key: "style", label: "Writing style" },
-  { key: "formats", label: "Writing formats" },
+  { key: "visuals", label: "Visuals" },
   { key: "helpers", label: "Helpers" },
 ] as const;
 export type Group = (typeof GROUPS)[number]["key"];
@@ -35,7 +33,7 @@ export type Def = {
 export const BASE_RULES = [
   "Use only what the tools, Knowledge and the person give you. Say so when something isn't found, and never fill a gap with a guess.",
   "Nothing changes on a site until the person approves it: site changes go through propose_changes as a review card.",
-  "Write in plain words, at a 9th grade reading level, in the brand's voice from Knowledge (Persona) when there is one.",
+  "Explain what you found in plain words. Anything for the brand's site is written like its writing samples.",
 ];
 
 /** Every tool a system skill may name. tests/skills.test.ts checks each one against Zippie's tools. */
@@ -87,14 +85,6 @@ export const AGENT_TOOLS = ["read_part", "find_pages", "screenshot", "draw", "pl
 
 /** What the person should know about fixes a play can't make yet: Zippie lists them for the person to apply. */
 export const LIST_FIXES = "When no play can make a fix (redirects, canonicals, robots.txt, server settings), list it plainly with the exact value to set, and say where in their CMS it goes. Never say you made it.";
-
-/** Lines the writing skills share. */
-export const READ = "Read the text: the draft on screen with read_draft, a page with crawl_page, or the text in the chat.";
-export const KEEP = "Keep every number, date, name, quote, link and hedge exactly as it was. A fix that would change one is left out.";
-export const PERSONA = "Read the brand's persona in Knowledge (a page titled Persona) with read_knowledge, and write in that voice.";
-export const APPLY = "When the text is a finished draft from the Writer, offer to put the changes in it. If the person says yes, call revise_draft with exact find-and-replace edits, up to 20 at a time, and they apply them on the card.";
-/** What a skill that edits text needs: read it, and hand back the changes. */
-export const TEXT_TOOLS = ["read_draft", "crawl_page", "revise_draft"];
 
 type Parts = Omit<Def, "body" | "ready"> & { ready?: boolean; intro: string; use: string[]; notFor?: string[]; steps: string[]; hard?: string[]; output: string[]; rules?: string[] };
 const list = (xs: string[]) => xs.map((x) => `- ${x}`).join("\n");

@@ -3,8 +3,6 @@
 // Every proof line must quote the site word for word, or it is dropped. Gaps become questions on the card.
 // Pure, shared by the server, the browser and tests.
 import { cleanVoice, type BrandVoice } from "./brandVoice.ts";
-import { lintText, rulesText } from "./houseRules.ts";
-import { checkedNumbers } from "./writerScore.ts";
 import { splitSentences } from "./sentences.ts";
 
 export type SourceKind = "home" | "about" | "product" | "post" | "added";
@@ -58,7 +56,7 @@ export type WriterPersona = {
 };
 export const MAX_POSTS = 8;
 export const MAX_PRODUCT_PAGES = 5;
-/** Below this many posts, the voice leans on the homepage and the house rules. */
+/** Below this many posts, the voice leans on the homepage. */
 export const MIN_POSTS = 2;
 
 // ─────────────── Picking pages ───────────────
@@ -188,7 +186,7 @@ export function personaPrompt(brand: { name: string; domain: string }, sources: 
 Sources (only these count as facts):
 ${sources.map((s, i) => `--- Source ${i + 1}: ${KIND_LABEL[s.kind]}, ${s.url}${s.title ? ` (${s.title})` : ""} ---\n${s.text}`).join("\n\n")}
 
-${lines.length ? `Measured in code from the brand's ${stats.posts} posts:\n${lines.map((l) => `- ${l}`).join("\n")}` : "The brand has no blog posts to measure. Take the tone from the homepage and the other pages, and use the house rules below for sentence length, lists and paragraphs."}
+${lines.length ? `Measured in code from the brand's ${stats.posts} posts:\n${lines.map((l) => `- ${l}`).join("\n")}` : "The brand has no blog posts to measure. Take the tone from the homepage and the other pages."}
 
 Fill every field:
 - writer: who writes, in one or two sentences, using only what the sources say about the team and the company. No invented job titles, years of experience, places or stories.
@@ -203,14 +201,12 @@ Fill every field:
 - never: up to 8 claims the writer must never make, like promises, guarantees or comparisons the sources don't support, and any result not in proof.
 - cta: the one action the brand asks readers to take, in the brand's own words from the sources.
 - questions: up to 5 short questions for the team about what the sources don't say and the writer needs (for example a customer story, who the writer is, a number to use). Ask only what's missing.
-- sample: one paragraph of 90 to 140 words in this voice, on a topic from the brand's own pages, written as the brand. It follows the house rules below, uses no number, customer name or story unless it is in proof, and makes no claim the sources don't support.
+- sample: one paragraph of 90 to 140 words in this voice, on a topic from the brand's own pages, written as the brand. It uses no number, customer name or story unless it is in proof, and makes no claim the sources don't support.
 
 Rules:
 - Base everything on the sources. Never add what brands like this usually say.
 - A gap becomes a question. Never fill it with a guess.
-- Plain, everyday words.
-
-${rulesText()}`;
+- Plain, everyday words.`;
 }
 
 // ─────────────── Cleaning the reply ───────────────
@@ -280,20 +276,30 @@ export function cleanPersona(x: unknown, sources: Pick<PersonaSource, "url" | "t
   };
 }
 
+/** The numbers that need a source: money, percents and numbers of three digits and more, without years. */
+export function checkedNumbers(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*?/g, "").replace(/(\d),(?=\d{3}\b)/g, "$1").matchAll(/[$€£]\s?\d+(?:\.\d+)?|\d+(?:\.\d+)?\s?%|\b\d{3,}(?:\.\d+)?\b/g)) {
+    const n = m[0].replace(/[$€£%\s]/g, "").replace(/\.0+$/, "");
+    if (/^(19|20)\d\d$/.test(n) && !/[$€£%]/.test(m[0])) continue; // a year
+    out.push(n);
+  }
+  return out;
+}
+
 /**
- * What's wrong with the sample paragraph: house rule findings, and numbers that aren't in the sources.
+ * What's wrong with the sample paragraph: numbers that aren't in the sources.
  * Empty means it passes.
  */
 export function sampleProblems(sample: string, sources: Pick<PersonaSource, "text">[]): string[] {
   const out: string[] = [];
   if (!sample.trim()) return ["The sample paragraph is empty."];
-  for (const s of sentencesOf(sample)) for (const f of lintText(s)) out.push(`${f.why} in "${s.slice(0, 80)}"`);
   const have = new Set(sources.flatMap((s) => checkedNumbers(s.text)));
   for (const n of checkedNumbers(sample)) if (!have.has(n)) out.push(`the number ${n} is not on the site`);
   return [...new Set(out)];
 }
 
-/** The prompt that fixes only the sample paragraph, when the first one breaks a rule. */
+/** The prompt that fixes only the sample paragraph, when the first one uses a number the site doesn't have. */
 export function fixSamplePrompt(persona: WriterPersona, problems: string[]): string {
   return `Rewrite this paragraph so it fixes every problem below and keeps the same voice, topic and facts. 90 to 140 words. Reply with the paragraph only.
 
@@ -301,8 +307,6 @@ Problems:
 ${problems.map((p) => `- ${p}`).join("\n")}
 
 Voice: ${persona.tone.join(", ")}. ${persona.sentences}
-
-${rulesText()}
 
 Paragraph:
 ${persona.sample}`;
