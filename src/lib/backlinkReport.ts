@@ -1,7 +1,7 @@
 import "server-only";
 import { cached, DAY } from "./cache";
 import { call } from "./dataforseo";
-import type { Spend } from "./keywords";
+import { parseTarget, type Spend } from "./keywords";
 import { bareHost, hostOf } from "./rankChecks";
 import { BACKLINK_ROWS, type Share, type AnchorRow, type BacklinkMonth, type BacklinkReport, type BacklinkRow, type ReferringDomain } from "./backlinks";
 
@@ -90,6 +90,16 @@ async function historyOf(target: string, page: boolean, spend: Spend): Promise<B
   } catch {
     return [];
   }
+}
+
+/** A typed site or page as a target: "acme.com" for the whole site, "https://acme.com/blog/post" for one page. */
+export function backlinkTarget(input: string): string | null {
+  // "url" needs a path, so a bare site is read as its host.
+  const t = parseTarget(input, "url") ?? parseTarget(input, "subdomain");
+  if (!t) return null;
+  // A leading "www.". Matches "www.acme.com"; rejects "acme.com". https://regex101.com/?regex=%5Ewww%5C.&testString=www.acme.com
+  const host = t.host.replace(/^www\./, "");
+  return t.path ? `https://${t.host}${t.path}` : host;
 }
 
 /**

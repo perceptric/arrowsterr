@@ -1,9 +1,10 @@
 import "server-only";
+import { cached, DAY } from "./cache";
 import { call } from "./dataforseo";
-import type { GapRow } from "./gap";
+import type { Gap, GapRow } from "./gap";
 import type { Spend } from "./keywords";
 
-// The keyword gap between two domains, from DataForSEO Labs. Used by Competitors in the app and the free Keyword Gap Tool.
+// The keyword gap between two domains, from DataForSEO Labs. Used by Competitors in the app, Zippie and the free Keyword Gap Tool.
 
 type Serp = { rank_group?: number | null; url?: string | null };
 type Item = {
@@ -56,3 +57,17 @@ export const row = (i: Item, flip: boolean): GapRow | null => {
   };
 };
 export const rows = (items: Item[], flip: boolean) => items.map((i) => row(i, flip)).filter((r): r is GapRow => Boolean(r));
+
+/** The whole gap between two bare domains, saved for 30 days and shared, so the same pair again is free. */
+export async function gapReport(you: string, them: string, m: { location: number; language: string }, spend: Spend): Promise<Gap> {
+  const { data } = await cached<Gap>(`gap:${m.location}:${m.language}:${you}:${them}`, 30 * DAY, async () => {
+    const [missing, shared, only] = await Promise.all([intersect(them, you, false, m, spend), intersect(them, you, true, m, spend), intersect(you, them, false, m, spend)]);
+    return {
+      missing: rows(missing.items, false),
+      shared: rows(shared.items, false),
+      only: rows(only.items, true),
+      totals: { missing: missing.total, shared: shared.total, only: only.total },
+    };
+  });
+  return data;
+}

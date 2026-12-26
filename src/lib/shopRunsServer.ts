@@ -337,6 +337,28 @@ export async function suggestPrompts(db: SupabaseClient, brandId: string): Promi
   return out.slice(0, MAX_PROMPTS);
 }
 
+/** Track new shopping questions, skipping ones that mean the same as a tracked one. Returns what was added, or why nothing fits. */
+export async function addShopPrompts(db: SupabaseClient, workspaceId: string, brandId: string, input: unknown): Promise<{ added: string[] } | { error: string }> {
+  const list = (Array.isArray(input) ? (input as { prompt?: unknown; category?: unknown }[]) : [])
+    .map((q) => ({ prompt: String(q?.prompt ?? "").trim().slice(0, 200), category: q?.category ? String(q.category).trim().slice(0, 60) : null }))
+    .filter((q) => q.prompt.length >= 3);
+  const { data: have } = await db.from("shop_prompts").select("prompt, active").eq("brand_id", brandId);
+  const keys = new Set((have ?? []).map((h) => promptKey(h.prompt as string)));
+  const room = MAX_PROMPTS - (have ?? []).filter((h) => h.active).length;
+  const fresh = list.filter((q) => {
+    const k = promptKey(q.prompt);
+    if (!k || keys.has(k)) return false;
+    keys.add(k);
+    return true;
+  });
+  if (fresh.length > room) return { error: `Up to ${MAX_PROMPTS} prompts. ${Math.max(0, room)} left.` };
+  if (fresh.length) {
+    const { error } = await db.from("shop_prompts").insert(fresh.map((q) => ({ ...q, workspace_id: workspaceId, brand_id: brandId })));
+    if (error) throw new Error(error.message);
+  }
+  return { added: fresh.map((q) => q.prompt) };
+}
+
 /** A deep check: 20 runs of one prompt on one engine, at once. */
 export async function deepCheck(db: SupabaseClient, brandId: string, workspaceId: string, promptId: string, engine: ShopEngine) {
   const day = today();
