@@ -13,16 +13,21 @@ export const HOUSE_RULES: HouseRule[] = [
   { id: "lists", label: "Lists often", prompt: "Use a bulleted or numbered list at least every 150 to 250 words: steps, options, checklists, do and don't. List items are plain sentences with no bold lead-in label." },
   { id: "sentences", label: "Calm, complete sentences", prompt: "Most sentences are 12 to 25 words. Never use short sentences for drama or rhythm; join them into the sentence before or after." },
   { id: "reader", label: "Talk to the reader", prompt: 'Talk to one reader as "you", with contractions. Write as "we" for the brand. Ask the reader a real question now and then where it helps them decide, never to open a section.' },
-  { id: "opener", label: "Introduce every example", prompt: 'When you introduce a tool, company or page, the first sentence says what it is: "{Name} is a {kind of} company (or software) that {what it does}."' },
+  { id: "warm", label: "A friendly expert", prompt: 'Write like a friendly expert helping a smart beginner. Give every tip its reason in the same sentence or the next. Offer advice gently ("try", "it helps to", "a good rule is") and keep firm words for steps that must happen. Explain a term a beginner may not know the first time it shows up. Describe mistakes with care ("It\'s easy to...") and never scold.' },
+  { id: "interest", label: "Worth reading", prompt: 'Start each section with a straight answer, then add what a reader couldn\'t have guessed: the exception, a worked example, a number put in their world or an honest limit. Where a paragraph has only advice in it, show the thing: a message to copy, a real title, a before and after. Compare a hard idea to an everyday thing once. A few times per article, ask the question the reader has next to lead into the next point.' },
+  { id: "opener", label: "Introduce every example", prompt: 'When you introduce a tool, company or page, say what it is in one plain sentence near the start of its section: "{Name} is a {kind of} company (or software) that {what it does}." In a list, open every entry differently: a moment the reader knows, a first impression, an everyday comparison or the one thing that sets it apart.' },
   { id: "adverbs", label: "A feeling adverb now and then", prompt: 'Use a feeling adverb now and then ("Thankfully,", "Luckily,", "Honestly,", "Surprisingly,"), about one every 300 to 400 words, never the same one twice. Never "quietly".' },
   { id: "kind", label: "Kind and professional", prompt: 'Be kind and professional about every company, reader and team. No verdict words ("the catch", "falls short", "lazy", "boring", "nobody reads", "gets it wrong"). Say what works and what to do.' },
   { id: "plain", label: "No setups or slogans", prompt: 'No setups and reveals ("Here\'s the thing:", "The result?", "The secret?", "That\'s it."), no slogan lines and no staged one-line paragraphs. Explain plainly.' },
   { id: "dashes", label: "No dashes or contrast tricks", prompt: 'No em or en dashes. No "not X, Y" or "X, not Y" contrasts. No lists of three used for rhythm. No emoji and no exclamation marks.' },
   { id: "ending", label: "End on a next step", prompt: 'No "In conclusion" and no recap ending. End on a next step the reader can take.' },
   { id: "words", label: "9th grade words", prompt: "Use everyday words a 9th grader knows. No buzzwords." },
-  { id: "facts", label: "Facts from sources", prompt: "Every fact, number and quote comes from the numbered sources. A stat names its source. Never invent numbers, customers, quotes or results." },
+  { id: "facts", label: "Facts from sources", prompt: "Every fact, number and quote comes from the numbered sources. A stat names its source. Never invent numbers, customers, quotes or results. A made-up example reader is fine when the text says it's an example and gives no facts about a real company." },
   { id: "links", label: "Few links", prompt: "Most sentences have no link. Link the source of a statistic, a price or a direct quote, at most one a section and one per site, on 2 to 5 words. Link each of the brand's own pages once at most. Advice and common knowledge never get a link." },
 ];
+
+/** How article headings are worded (CLAUDE.md, "Article headings are plain labels"): the outline and the Subheadings skill share it. */
+export const HEADING_STYLE = `Headings are plain labels, with a few natural questions. Use a question only where a reader would ask one (What is X? Why is X important? How does X work? Is X worth it? How much does X cost? Which should you choose?): usually 1 to 4 in an article, mostly near the top. Name everything else plainly: "Lead capture best practices", not "What are the best practices for lead capture?"; "Common robots.txt mistakes"; "Semrush vs Ahrefs pricing". Under a "how to" or "mistakes" heading, each H3 says the advice or the mistake itself ("Fix links that point to dead pages"). Never write about searchers or the article itself ("Why people look for...", "How we chose...").`;
 
 /** The rules as one block for the prompts. */
 export const rulesText = (rules: HouseRule[] = HOUSE_RULES) => `House rules (follow every one):\n${rules.map((r) => `- ${r.prompt}`).join("\n")}`;
@@ -156,7 +161,7 @@ export function lintText(text: string, opts: { inList?: boolean; allow?: string[
 /**
  * The style lint over a whole draft: every sentence and list item (ids as claimLines in writerDraft.ts gives them),
  * long paragraphs, long runs without a list, a feeling adverb used twice, a section that opens with a question,
- * and examples that don't open with "{Name} is a ...".
+ * examples that never say "{Name} is a ..." near their start, and a list whose entries all open that way.
  */
 export function lintDraft(sections: LintSection[], examples: { name: string }[] = [], allow: string[] = []): Finding[] {
   const out: Finding[] = [];
@@ -188,19 +193,25 @@ export function lintDraft(sections: LintSection[], examples: { name: string }[] 
       }
     });
   });
-  // Every example opens with "{Name} is a ...", in the section named for it.
+  // Every example says "{Name} is a ..." in the first two paragraphs of the section named for it. With three or more
+  // examples, only the first may start that way, so a list doesn't open every entry alike.
+  let alike = 0;
   for (const e of examples) {
-    const name = e.name.trim();
+    const name = e.name.trim().toLowerCase();
     if (!name) continue;
-    const si = sections.findIndex((s) => s.h2 && s.h2.toLowerCase().includes(name.toLowerCase()));
+    const si = sections.findIndex((s) => s.h2 && s.h2.toLowerCase().includes(name));
     if (si < 0) continue;
-    const bi = sections[si].blocks.findIndex((b) => b.type === "p");
-    if (bi < 0) continue;
-    // "HubSpot is a ..." opens the "HubSpot Blog" section well too: the subject must be the name or the start of it.
-    const first = plain(split(sections[si].blocks[bi].text)[0] ?? "");
-    const subject = first.match(/^(.{1,80}?)('s)?\s+(is|are)\s+(a|an|the)\b/i)?.[1]?.toLowerCase() ?? "";
-    const lower = name.toLowerCase();
-    if (!subject || !(lower.startsWith(subject) || subject.startsWith(lower))) add(`${si}.${bi}.0`, { rule: "opener", why: `doesn't open with "${name} is a ..."` });
+    const paras = sections[si].blocks.map((b, bi) => ({ b, bi })).filter((x) => x.b.type === "p").slice(0, 2);
+    if (!paras.length) continue;
+    // "HubSpot is a ..." introduces the "HubSpot Blog" section well too: the subject must be the name or the start of it.
+    const says = (t: string) => {
+      const subject = plain(t).match(/^(.{1,80}?)('s)?\s+(is|are)\s+(a|an|the)\b/i)?.[1]?.toLowerCase() ?? "";
+      return Boolean(subject) && (name.startsWith(subject) || subject.startsWith(name));
+    };
+    const lines = paras.flatMap((x) => split(x.b.text));
+    const at = `${si}.${paras[0].bi}.0`;
+    if (!lines.some(says)) add(at, { rule: "opener", why: `never says "${e.name.trim()} is a ..." near its start` });
+    else if (says(lines[0]) && ++alike > 1 && examples.length > 2) add(at, { rule: "opener", why: "opens the same way as another entry; open with a moment, an impression or what sets it apart, then say what it is" });
   }
   return out;
 }

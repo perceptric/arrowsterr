@@ -37,7 +37,7 @@ export function reviewPrompt(lines: IdLine[], lint: Finding[], opts: { sample: s
 
 ${sampleText(opts.sample)}
 
-${opts.examples.length ? `Featured examples, each must open with what it is:\n${opts.examples.map((e) => `- ${e.name}: "${e.opener}"`).join("\n")}\n` : ""}
+${opts.examples.length ? `Featured examples. Each says what it is near the start of its section, and no two open the same way:\n${opts.examples.map((e) => `- ${e.name}: "${e.opener}"`).join("\n")}\n` : ""}
 The code check already found these (don't repeat them):
 ${lint.map((f) => `${f.id}: ${f.why}`).join("\n") || "nothing"}
 
@@ -48,7 +48,7 @@ List every line that breaks a rule or shows a pattern from the methods: AI vocab
 }
 
 export function fixPrompt(section: Section, findings: Finding[], opts: { sample: string; opener?: string }): string {
-  return `Rewrite this one section so it follows the house rules and fixes every finding below. Keep its meaning, every fact, every number and every link exactly, keep its h3s in order, and keep the length within about 15%. Turn three or more parallel things into a list, split long paragraphs, join short sentences into full ones, and make the first sentence of an example say what it is.${opts.opener ? ` This section's first sentence starts: "${opts.opener}"` : ""}
+  return `Rewrite this one section so it follows the house rules and fixes every finding below. Keep its meaning, every fact, every number and every link exactly, keep its h3s in order, and keep the length within about 15%. Turn three or more parallel things into a list, split long paragraphs, join short sentences into full ones, and make an example say what it is near its start.${opts.opener ? ` Near its start, this section says: "${opts.opener}"` : ""}
 
 ${sampleText(opts.sample)}
 

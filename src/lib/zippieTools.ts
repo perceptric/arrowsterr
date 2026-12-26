@@ -12,13 +12,15 @@ import { filesProblems, MAIN } from "./skills/format";
 import { WRITER_TOOLS } from "./zippieWriter";
 import { PLAN_TOOLS } from "./zippiePlanTools";
 import { GRAPH_TOOLS } from "./zippieGraph";
+import { PLATFORM_TOOLS } from "./zippiePlatform";
+import { RESEARCH_TOOLS } from "./zippieResearch";
 import type { WriterCard } from "./contentPicks";
 import { brandOf } from "./zippieBrand";
 import { siteSummary } from "./seoAnalyticsServer";
 import { pageFacts, robotsReport, siteIssues, speedReport, urlKey, type CrawledPage, type PageFacts } from "./zippieCrawl";
 
-/** What a tool needs from the chat it runs in. Same shape as AskCtx in ask.ts. */
-export type ToolCtx = { db: SupabaseClient; ws: string; userId: string; canEdit: boolean; threadId: string; where?: AskWhere | null };
+/** What a tool needs from the chat it runs in. Same shape as AskCtx in ask.ts. unattended: an automation is asking, with nobody watching. */
+export type ToolCtx = { db: SupabaseClient; ws: string; userId: string; canEdit: boolean; threadId: string; where?: AskWhere | null; unattended?: boolean };
 export type ToolEmit = (e: { type: "proposal"; proposal: Proposal } | { type: "writer"; card: WriterCard }) => void;
 export type Proposal = { kind: "skill"; scope: "personal" | "workspace"; files: Record<string, string> } | { kind: "knowledge"; scope: "personal" | "workspace"; title: string; body: string; replaces: string | null };
 export type ZippieTool = { name: string; label: string; description: string; input_schema: Anthropic.Tool.InputSchema; run: (ctx: ToolCtx, args: Record<string, unknown>, emit: ToolEmit) => Promise<unknown> };
@@ -266,5 +268,5 @@ const BASE_TOOLS: ZippieTool[] = [
   },
 ];
 
-/** Every Zippie tool: the checks and proposals above, the writer (zippieWriter.ts), then the Content plan (zippiePlanTools.ts). */
-export const ZIPPIE_TOOLS: ZippieTool[] = [...GRAPH_TOOLS, ...BASE_TOOLS, ...WRITER_TOOLS, ...PLAN_TOOLS];
+/** Every Zippie tool: the checks and proposals above, the writer (zippieWriter.ts), the Content plan (zippiePlanTools.ts), Research (zippieResearch.ts) and the other pages (zippiePlatform.ts). */
+export const ZIPPIE_TOOLS: ZippieTool[] = [...GRAPH_TOOLS, ...BASE_TOOLS, ...WRITER_TOOLS, ...PLAN_TOOLS, ...RESEARCH_TOOLS, ...PLATFORM_TOOLS];

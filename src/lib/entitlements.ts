@@ -83,7 +83,7 @@ export async function requireContentPlan(workspaceId: string): Promise<Response 
 export async function requireWriter(workspaceId: string): Promise<Response | null> {
   const e = await entitlement(workspaceId);
   if (e.limits.writer === "full" && e.open.seo) return null;
-  return Response.json({ error: "The Agentic Writer starts on Starter.", limit: true, boost: "foundation" }, { status: 429 });
+  return Response.json({ error: "The AI Writer starts on Starter.", limit: true, boost: "foundation" }, { status: 429 });
 }
 
 function readOnly(e: Entitlement) {

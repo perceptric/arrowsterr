@@ -7,8 +7,7 @@ import { normalizeSite } from "@/lib/site";
 import { meteredRoute } from "@/lib/meter";
 import { requireTrack, take } from "@/lib/entitlements";
 import { TASK_COST } from "@/lib/plans";
-import type { Gap } from "@/lib/gap";
-import { intersect, rows } from "@/lib/gapServer";
+import { gapReport } from "@/lib/gapServer";
 import { errorResponse } from "@/lib/errorsServer";
 
 // Competitive analysis: the keyword gap between the site and one competitor, and suggested competitors.
@@ -41,16 +40,7 @@ async function handle(request: Request) {
     const took = await take(body.workspaceId, "tasks", TASK_COST.gap);
     if (!took.ok) return took.response;
 
-    const key = `gap:${m.location}:${m.language}:${you}:${them}`;
-    const { data } = await cached<Gap>(key, 30 * DAY, async () => {
-      const [missing, shared, only] = await Promise.all([intersect(them, you, false, m, spend), intersect(them, you, true, m, spend), intersect(you, them, false, m, spend)]);
-      return {
-        missing: rows(missing.items, false),
-        shared: rows(shared.items, false),
-        only: rows(only.items, true),
-        totals: { missing: missing.total, shared: shared.total, only: only.total },
-      };
-    });
+    const data = await gapReport(you, them, m, spend);
     return Response.json({ gap: data, you, them, cost: spend.total });
   } catch (e) {
     return errorResponse(e, "api/research/gap");

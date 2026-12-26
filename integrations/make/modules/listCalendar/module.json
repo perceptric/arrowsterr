@@ -2,6 +2,6 @@
   "name": "listCalendar",
   "connection": "arrowsterr",
   "type": "search",
-  "label": "List Editorial Calendar items",
-  "description": "Lists Editorial Calendar items with status, due date and brief status."
+  "label": "List Content plan items",
+  "description": "Lists Content plan items with status, due date and brief status."
 }

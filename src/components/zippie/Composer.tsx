@@ -137,11 +137,16 @@ export function Composer({
   const pages = menu && z ? matchSkills(PAGES, menu.q) : [];
   const ordered: (Skill | PageOption)[] = [...sections.flatMap((x) => x.items), ...pages];
   const at = menu ? Math.min(menu.i, Math.max(0, ordered.length - 1)) : 0;
-  // The skill picked with the arrow keys stays in view as the list scrolls.
+  // The picked skill stays in view as the person types or presses the arrow keys. Pointing never scrolls the list: that
+  // would move it under the pointer.
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [at, menu?.q]);
+  }, [menu?.q]);
+  const step = (i: number) => {
+    setMenu((m) => (m ? { ...m, i } : m));
+    list.current?.querySelectorAll('[role="option"]')[i]?.scrollIntoView({ block: "nearest" });
+  };
   const sel = ordered[at];
 
   const pick = (s: Skill | PageOption) => {
@@ -185,7 +190,8 @@ export function Composer({
       aria-selected={s === sel}
       className="zp-slash__opt"
       onMouseDown={(e) => e.preventDefault()}
-      onMouseEnter={() => setMenu((m) => (m ? { ...m, i: ordered.indexOf(s) } : m))}
+      // Only a real move picks, so a list that scrolls under a still pointer keeps the pick.
+      onMouseMove={() => s !== sel && setMenu((m) => (m ? { ...m, i: ordered.indexOf(s) } : m))}
       onClick={() => pick(s)}
     >
       {"path" in s ? <NavIcon name={s.icon} /> : <Icon d={I.box} size={14} />}
@@ -295,8 +301,8 @@ export function Composer({
           }}
           onKeyDown={(e) => {
             if (menu && ordered.length) {
-              if (e.key === "ArrowDown") return (e.preventDefault(), setMenu({ ...menu, i: Math.min(ordered.length - 1, at + 1) }));
-              if (e.key === "ArrowUp") return (e.preventDefault(), setMenu({ ...menu, i: Math.max(0, at - 1) }));
+              if (e.key === "ArrowDown") return (e.preventDefault(), step(Math.min(ordered.length - 1, at + 1)));
+              if (e.key === "ArrowUp") return (e.preventDefault(), step(Math.max(0, at - 1)));
               if (e.key === "Enter" || e.key === "Tab") return (e.preventDefault(), sel && pick(sel));
             }
             if (menu && e.key === "Escape") return (e.preventDefault(), setMenu(null));

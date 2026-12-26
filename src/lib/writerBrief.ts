@@ -9,7 +9,7 @@ import { personaText, type WriterPersona } from "./writerPersona.ts";
 import { isListicle, listicleRules, listicleSlug, listSize, MAX_OPTIONS, optionCount, skeletonHeading } from "./listicle.ts";
 import { kindLabel, kindsForPrompt, MODULE_IDS } from "./moduleCatalog.ts";
 import { TEMPLATE_KINDS } from "./interactiveTemplates.ts";
-import { rulesText, sampleText } from "./houseRules.ts";
+import { HEADING_STYLE, rulesText, sampleText } from "./houseRules.ts";
 import { activeRules, type WriterSettings } from "./writerSettings.ts";
 import { IMAGE_KINDS } from "./writerImageTypes.ts";
 import type { BriefImage, ImageKind } from "./writerImageTypes.ts";
@@ -392,7 +392,9 @@ ${isListicle(b.keyword, c.stage) ? `${listicleRules(b.keyword, new Date().getFul
 - wordTarget: a number, at least what the top pages above use to cover the topic, plus what they miss.
 - outline: as many H2s as it takes to match or beat the top pages above: cover every topic most of them cover, plus the gaps, and no padding (a listicle has one H2 per option plus its fixed sections). List them in order, each with 2 to 4 key points (short plain phrases under 12 words that say what the section covers, never source names or "per X"), H3s where useful, and the numbers of the sources [1..${sourceCount}] that back it. Every H2 cites at least one source when one fits. The intro is not an H2.
   Headings are built from what people search, so the page ranks for those searches:
-  - Every H2 is one of two things. (a) A search group${searches ? " from the list above" : " from People Also Ask"}: word it as the clearest, grammatical form of the group's biggest search, keeping its words (a question stays a question: "what are ai agent" becomes "What are AI agents?"), and list the exact searches it answers in searches, copied from the list. (b) A topic that at least 2 of the top Google pages give its own heading: word it the way they do ("Benefits of AI agents", "Types of AI agents"), and leave searches empty.
+  - Every H2 is one of two things. (a) A search group${searches ? " from the list above" : " from People Also Ask"}: word it as the plainest grammatical form of the group's biggest search, keeping its main words ("what are ai agent" becomes "What are AI agents?", "what are the best practices for lead capture" becomes "Lead capture best practices"), and list the exact searches it answers in searches, copied from the list. (b) A topic that at least 2 of the top Google pages give its own heading: word it the way they do ("Benefits of AI agents", "Types of AI agents"), and leave searches empty.
+  - ${HEADING_STYLE}
+  - Put the keyword or a close form of it in a few H2s, where it reads naturally.
   - The one exception: a last H2 about ${c.brand.name} (how ${c.brand.name} helps, or uses it), with searches empty, when the brand has something real to say.
   - Never a clever, vague or made-up heading, and never one that names an idea nobody searches ("The parts inside an agentic system", "Where it needs a human"). Write "Key components of agentic AI" or "Challenges of agentic AI" instead.
   - Cover the biggest search groups first. Two groups that ask the same thing in other words share one H2.
@@ -401,7 +403,7 @@ ${isListicle(b.keyword, c.stage) ? `${listicleRules(b.keyword, new Date().getFul
   - The first point of every H2 is its heading's direct answer in under 25 words, so the draft opens each section with it.
 - entities: the people, products, terms and concepts the article must name.
 - gaps: what the top pages miss or get wrong, that this article will cover.
-- faqs: 3 to 6 questions from People Also Ask and the AI answers, each with a one-line note on what the answer must say.
+- faqs: 3 to 6 questions from People Also Ask and the AI answers, each written as a question that repeats no H2, with a one-line note on what the answer must say.
 - internalLinks: up to 4 pages that truly help this reader, each with an anchor of 2 to 5 words and the H2 it goes under, never two under one H2.
 - cta: what the reader should do at the end, in ${c.brand.name}'s words, and where it goes.
 - modules: interactive modules, only where one does something text, a list or a plain table can't: lets the reader work out their own number, pick the right option or explore layers or a process step by step. Most articles need none or one; never more than two, and never two of the same kind. For each: type (one of the kinds below), a short title, its purpose, placement (the exact H2 it goes after), inputs and outputs (or, for a table, flow, pyramid, stats or matrix, the rows, steps, layers or items in data), and why it helps this reader more than text would. Leave the list empty when nothing earns a module. All data must come from the sources.

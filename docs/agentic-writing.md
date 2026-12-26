@@ -56,15 +56,19 @@ The Brand Voice is a short summary (tone words, sentence length, use and avoid).
 - A list at least every 150 to 250 words: steps, options, checklists, do and don't. List items are plain sentences with no bold lead-in.
 - Most sentences 12 to 25 words. No short sentences for drama; join them.
 - Talk to the reader ("you"). Write as "we".
-- Every featured example opens with "{Name} is a {kind of} {company or software} that {what it does}."
+- Like a friendly expert: every tip has its reason, advice is gentle, new terms are explained and nobody is scolded.
+- A straight answer first, then something the reader couldn't have guessed: an exception, a worked example, a number in their world or an honest limit.
+- Every featured example says "{Name} is a {kind of} {company or software} that {what it does}" near its start. In a list, every entry opens differently.
 - A feeling adverb now and then ("Thankfully,", "Luckily,"), about one every 300 to 400 words, never the same twice. Never "quietly".
 - Kind and professional about every company. No verdict words ("the catch", "falls short", "lazy", "nobody reads").
 - No setups and reveals ("Here's the thing:", "The result?"), no slogan lines, no staged one-line paragraphs.
 - No em or en dashes. No "not X, Y" or "X, not Y". No lists of three for rhythm. No emoji.
 - No "In conclusion" and no recap ending; end on a next step.
 - 9th grade words.
-- Facts only from the sources. A stat names its source.
+- Facts only from the sources. A stat names its source. A made-up example reader is fine when the text says it's one.
 - Few links: the source of a statistic, a price or a quote, one a section and one per site, and each of the brand's own pages once. `trimLinks` in `linkBudget.ts` takes out the rest before the style passes and after the fact check, unless the brand turns the rule off.
+
+Headings have their own rule (`HEADING_STYLE`): plain labels, with 1 to 4 natural questions. The outline and Zippie's Subheadings skill share it. These come from the article rules in `CLAUDE.md`, so when those change, change these too (`tests/writerRules.test.ts`).
 
 The rules live in `src/lib/houseRules.ts`: each rule has its prompt line and, where it can, a code check (see 6).
 
@@ -108,9 +112,16 @@ Everything is behind `ai_settings.visualAgent` (off by default). With it off, Wr
 - `checklist`: a card of items with checks
 - `anatomy`: the parts of a page, labeled
 - `bars`: a bar chart, one accent color and the rest gray, every number with its source under the chart
-- `featured`: 1600 by 840, the logo, the title and shapes that hint at the topic
+- `featured`: 1600 by 840, the logo, the title and a drawing of the article's subject
 
 Templates live in `src/lib/imageTemplates.ts` (pure HTML from a spec, so tests run offline). Text is at least 30px in the 1600px file, so it reads at 760px wide. A chart number must appear in the article (`unsupportedNumbers`). The featured image is made by code at the start of every run when the article has none, and its alt text is the H1.
+
+**Image styles.** A brand's drawn images all share one of 20 styles (`src/lib/imageStyleList.ts`): Hairline, Editorial, Swiss, Flat, Duotone, Bento, Glass, Aurora, Glow, Blueprint, Soft 3D, Sticker, Paper cut, Sketch, Riso print, Halftone, Bauhaus, Pattern, Pixel and Offset. All of them use the brand's own colors, fonts and logo.
+- **Which style:** `imageStyle` in the Brand Kit. Claude picks it when it learns the kit, from the site's text and CSS (it doesn't see the site's pictures). People change it in the Brand Kit under Article images. When it is empty, `pickStyle` finds the best fit from the kit's colors, fonts, corners, shadow and tone, the same one every time.
+- **What it shows:** `pickArt` turns the title, and Claude's three objects (`art` in the spec) when there are any, into three objects out of 747 and one of 31 Hairline figures. A budgeting article gets a piggy bank, a water heater article a thermometer.
+- **Inside the article:** charts, steps, comparisons, checklists, parts of a page and screenshot frames take one of six matching looks (`skin`).
+- **The logo:** a white logo on a light ground gets a dark plate, and a dark logo on a dark ground a white one.
+- **The drawings:** `node scripts/image-art.mjs` writes `src/lib/imageArt.ts` from Phosphor and Hairline (both MIT). Rough.js (MIT) draws the Sketch style. The file is 1.2 MB, so only the server loads it.
 
 **Placing.** The agent only records placements. Part ids mean the parts of the map the agent read, for the whole run. When the run ends, the placements are applied to the latest copy of the article, by heading text and the headings above it (then at any level, then by position), so a person's edits stay. Of several headings with the same text, like each tool's Pricing in a list, the one nearest the place the agent saw wins. The copy before is saved in `doc_versions`, once per run however many times the save is tried again. Two images never sit side by side. A visual whose heading is gone, or that has no room there away from another image, goes in a yellow visual note at the end. A retried job never adds a visual twice (`visualId`). The editor and Zippie's Apply (revise and refresh cards) check their saves against the server copy, so neither overwrites a finished run.
 

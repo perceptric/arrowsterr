@@ -6,7 +6,7 @@ import { shopOn, type ShopMode } from "@/lib/shopDetect";
 import { merchantAccounts, saveCatalog, storeAdded, pickMerchantAccount, type ShopSource } from "@/lib/shopServer";
 import { decide, rematch, reviewList } from "@/lib/shopMatchServer";
 import { shopReport } from "@/lib/shopReportServer";
-import { deepCheck, MAX_PROMPTS, postNew, promptKey, suggestPrompts } from "@/lib/shopRunsServer";
+import { addShopPrompts, deepCheck, postNew, suggestPrompts } from "@/lib/shopRunsServer";
 import { NOT_READY } from "@/lib/errors";
 import { errorResponse } from "@/lib/errorsServer";
 
@@ -143,24 +143,8 @@ export async function POST(request: Request) {
       case "suggest":
         return Response.json({ prompts: await suggestPrompts(db, brand.id) });
       case "prompts_add": {
-        const list = (Array.isArray(body.prompts) ? body.prompts : [])
-          .map((q: { prompt?: unknown; category?: unknown }) => ({ prompt: String(q?.prompt ?? "").trim().slice(0, 200), category: q?.category ? String(q.category).trim().slice(0, 60) : null }))
-          .filter((q: { prompt: string }) => q.prompt.length >= 3);
-        const { data: have } = await db.from("shop_prompts").select("prompt, active").eq("brand_id", brand.id);
-        const keys = new Set((have ?? []).map((h) => promptKey(h.prompt as string)));
-        const room = MAX_PROMPTS - (have ?? []).filter((h) => h.active).length;
-        const fresh = list.filter((q: { prompt: string }) => {
-          const k = promptKey(q.prompt);
-          if (!k || keys.has(k)) return false;
-          keys.add(k);
-          return true;
-        });
-        if (fresh.length > room) return fail(`Up to ${MAX_PROMPTS} prompts. ${Math.max(0, room)} left.`);
-        if (fresh.length) {
-          const { error } = await db.from("shop_prompts").insert(fresh.map((q: { prompt: string; category: string | null }) => ({ ...q, workspace_id: ws, brand_id: brand.id })));
-          if (error) throw new Error(error.message);
-        }
-        return Response.json({ ok: true, added: fresh.length });
+        const r = await addShopPrompts(db, ws, brand.id, body.prompts);
+        return "error" in r ? fail(r.error) : Response.json({ ok: true, added: r.added.length });
       }
       case "prompt_update": {
         const { error } = await db.from("shop_prompts").update({ active: Boolean(body.active) }).eq("id", String(body.id ?? "")).eq("brand_id", brand.id);

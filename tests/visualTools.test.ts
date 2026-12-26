@@ -129,15 +129,15 @@ test("visualTools gives the eight tools, each with a description and an object s
   assert.ok(tools.every((t) => t.description.length > 0 && t.input_schema.type === "object"));
   assert.deepEqual(tools.filter((t) => t.resume).map((t) => t.name), ["screenshot", "draw"]);
 });
-test("draw's spec schema is IMAGE_SPEC_SCHEMA without kind", () => {
+test("draw's spec schema is IMAGE_SPEC_SCHEMA without kind and the featured image's art", () => {
   const { tool } = harness();
   const schema = tool("draw").input_schema as { required: string[]; properties: { kind: { enum: string[] }; spec: { required: string[]; properties: Record<string, unknown> } } };
-  const fields = Object.fromEntries(Object.entries(IMAGE_SPEC_SCHEMA.properties).filter(([k]) => k !== "kind"));
+  const fields = Object.fromEntries(Object.entries(IMAGE_SPEC_SCHEMA.properties).filter(([k]) => k !== "kind" && k !== "art"));
   assert.ok(!("kind" in fields) && "items" in fields);
   assert.deepEqual(schema.required, ["kind", "spec"]);
   assert.deepEqual(schema.properties.kind.enum, ["chart", "steps", "comparison", "checklist", "anatomy"]);
   assert.deepEqual(schema.properties.spec.properties, fields);
-  assert.deepEqual(schema.properties.spec.required, IMAGE_SPEC_SCHEMA.required.filter((k) => k !== "kind"));
+  assert.deepEqual(schema.properties.spec.required, IMAGE_SPEC_SCHEMA.required.filter((k) => k !== "kind" && k !== "art"));
 });
 
 // ─────────────── read_part, find_pages ───────────────

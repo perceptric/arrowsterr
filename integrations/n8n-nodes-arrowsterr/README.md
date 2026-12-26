@@ -16,7 +16,7 @@ You need an Arrowsterr plan with API access (Pro and up).
 | Competitor | Get many, with visibility, mentions, position and sentiment |
 | Prompt | Get many, each with its topic |
 | Topic Bank | Get many keywords |
-| Editorial Calendar | Get many items |
+| Content plan | Get many items |
 | Webhook | Get many, Create, Delete |
 
 Lists come out as one n8n item per row. Turn off **Split Into Items** to get the full reply as one item. The node can also be used as a tool by an AI Agent node.

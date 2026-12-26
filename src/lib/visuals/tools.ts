@@ -225,8 +225,8 @@ const screenshot: Tool<VisualCtx> = {
 const SPEC_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: IMAGE_SPEC_SCHEMA.required.filter((k) => k !== "kind"),
-  properties: Object.fromEntries(Object.entries(IMAGE_SPEC_SCHEMA.properties).filter(([k]) => k !== "kind")),
+  required: IMAGE_SPEC_SCHEMA.required.filter((k) => k !== "kind" && k !== "art"),
+  properties: Object.fromEntries(Object.entries(IMAGE_SPEC_SCHEMA.properties).filter(([k]) => k !== "kind" && k !== "art")),
 };
 const parts = (k: DrawKind) => `${LIMITS[k].min} to ${LIMITS[k].max}`;
 const NO_KIND = `kind must be one of ${DRAW_KINDS.join(", ")}.`;

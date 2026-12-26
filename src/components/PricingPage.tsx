@@ -49,7 +49,7 @@ const ROWS: { group: string; rows: CompareRow[] }[] = [
       { label: "Domain Research", icon: icon("globe"), value: () => "✓" },
       { label: "Keyword gap", icon: icon("gap"), value: () => "✓" },
       { label: "Content Plan & Calendar", icon: icon("calendar"), value: (p) => yes(p.plansPerMonth > 0) },
-      { label: "Agentic Writer, about this many articles", icon: icon("pen"), value: (p) => n(Math.floor(p.tasksPerMonth / ARTICLE_TASKS)) },
+      { label: "AI Writer, about this many articles", icon: icon("pen"), value: (p) => n(Math.floor(p.tasksPerMonth / ARTICLE_TASKS)) },
       { label: "Publish to your CMS", icon: icon("upload"), logos: <LogoRow logos={CMS} more={CMS_MORE} />, value: (p) => yes(p.writer === "full") },
     ],
   },
@@ -70,7 +70,7 @@ const ROWS: { group: string; rows: CompareRow[] }[] = [
 const price = (id: PlanId, mix: "both" | "visibility" | "seo") => MIX_PRICES[id]?.[mix].price ?? PLANS[id].price;
 
 const FAQ: { q: string; a: string }[] = [
-  { q: "Is there a free trial?", a: "Yes. Every plan starts with 7 days free, with the Agentic Writer and no card. When the trial ends, your workspace waits for you to pick a plan. Nothing is deleted." },
+  { q: "Is there a free trial?", a: "Yes. Every plan starts with 7 days free, with the AI Writer and no card. When the trial ends, your workspace waits for you to pick a plan. Nothing is deleted." },
   {
     q: "Can I pay for just one toolset?",
     a: `Yes. Untick AI Visibility or SEO Research on any plan and the price drops. Starter is $${price("foundation", "seo")} a month with either one, Pro is $${price("scale", "seo")} with SEO Research only or $${price("scale", "visibility")} with AI Visibility only, and Agency is $${price("agency", "seo")} or $${price("agency", "visibility")}. Add the other one any time on the Billing page.`,
@@ -84,7 +84,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How many articles can I write?",
-    a: `As many as your tasks cover. One Agentic Writer article takes ${ARTICLE_TASKS} tasks for the research, the outline and the writing, so ${n(PLANS.scale.tasksPerMonth)} tasks is about ${n(Math.floor(PLANS.scale.tasksPerMonth / ARTICLE_TASKS))} articles. Writing an article again is free.`,
+    a: `As many as your tasks cover. One AI Writer article takes ${ARTICLE_TASKS} tasks for the research, the outline and the writing, so ${n(PLANS.scale.tasksPerMonth)} tasks is about ${n(Math.floor(PLANS.scale.tasksPerMonth / ARTICLE_TASKS))} articles. Writing an article again is free.`,
   },
   {
     q: "What if I need more prompts or tasks?",

@@ -62,7 +62,7 @@ Images (n, kind, where it goes, what it shows):
 ${drawn.map((t) => `- n ${t.n}: ${t.kind}, ${where(t)}. ${t.shows}${t.numbers ? ` Numbers: ${t.numbers}.` : ""}`).join("\n")}
 
 How each kind uses the fields:
-- featured: title is the article's title or a shorter version of it. items: 2 or 3 labels of 1 to 3 words for things the article is about (text and value empty). No numbers.
+- featured: title is the article's title or a shorter version of it. items: 2 or 3 labels of 1 to 3 words for things the article is about (text and value empty). No numbers. art: 3 everyday objects a reader would recognize as this subject, the main one first, each 1 or 2 plain words ("piggy bank", "wrench", "calendar"). Never an abstract idea like "growth". Every other kind leaves art empty.
 - chart: title says what is measured; subtitle says the unit or the scope. items: one bar each, 2 to 8, with label (the thing) and value (the number as the reader should see it, like "$39/mo" or "38%"); text is an optional short note. highlight is the label of the one bar the article is about. source names where the numbers come from.
 - steps: items in order, 2 to 8, each with label (2 to 5 words) and text (one plain sentence).
 - comparison: columns, 2 or 3, each with a title and 2 to 5 short points.

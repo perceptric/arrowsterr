@@ -10,7 +10,7 @@ import { automationEmail } from "./journeyEmails";
 import { namesOf } from "./notify";
 import { TASK_COST } from "./plans";
 import { insertThread } from "./writingChatsServer";
-import { dueTasks, eventNote, listening, runProblem, runTitle, stepLine, stepsOf, waitUntil, type AutomationRun, type RunLog, type Step, type ZippieTask } from "./zippieTasks";
+import { cleanAutomation, dueTasks, eventNote, listening, MAX_TASKS, newStep, nextTaskRun, runProblem, runTitle, stepLine, stepsOf, waitUntil, type AutomationRun, type RunLog, type Step, type ZippieTask } from "./zippieTasks";
 
 // Automations (src/lib/zippieTasks.ts, supabase/113_zippie_tasks.sql and 114_automations.sql).
 //   Start: Run in the app (api/zippie-tasks), the schedule tick (queueZippieTasks) or an app event (fireAutomations,
@@ -29,6 +29,32 @@ type Task = ZippieTask & { workspace_id: string };
 type Run = AutomationRun & { workspace_id: string; payload: Record<string, unknown> | null; steps: Step[]; created_by: string | null };
 
 const jobKey = (runId: string, step: number) => `arun:${runId}:${step}`;
+
+/** Save a new automation, turned off, with one empty Ask Zippie step unless given steps. Returns it, or why it can't be saved. */
+export async function createAutomation(db: SupabaseClient, ws: string, userId: string, input: unknown): Promise<{ task: ZippieTask } | { error: string; status: number }> {
+  const { count } = await db.from("zippie_tasks").select("id", { count: "exact", head: true }).eq("workspace_id", ws);
+  if ((count ?? 0) >= MAX_TASKS) return { error: `A workspace can keep ${MAX_TASKS} automations. Delete one you no longer need to make room.`, status: 429 };
+  const clean = cleanAutomation(input);
+  if ("error" in clean) return { error: clean.error, status: 400 };
+  const v = clean.value;
+  if (!v.steps.length) v.steps = [newStep("ask")];
+  const { data, error } = await db.from("zippie_tasks").insert({ ...v, prompt: "", active: false, next_run_at: null, workspace_id: ws, created_by: userId }).select(TASK_COLS).single();
+  if (error) throw error;
+  return { task: data as ZippieTask };
+}
+
+/** Turn an automation on (it must be ready) or off. Turning it on makes it yours: it runs as the person who turned it on. */
+export async function turnAutomation(db: SupabaseClient, task: ZippieTask, userId: string, on: boolean): Promise<{ task: ZippieTask } | { error: string; status: number }> {
+  if (on) {
+    if (task.trigger === "manual") return { error: "This one runs when you press Run, so there's nothing to turn on. Pick a schedule or an event to run it on its own.", status: 400 };
+    const problem = runProblem(task);
+    if (problem) return { error: problem, status: 400 };
+  }
+  const patch = on ? { active: true, created_by: userId, next_run_at: nextTaskRun(task, Date.now())?.toISOString() ?? null } : { active: false, next_run_at: null };
+  const { data, error } = await db.from("zippie_tasks").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", task.id).select(TASK_COLS).single();
+  if (error) throw error;
+  return { task: data as ZippieTask };
+}
 
 /** Start one run of an automation. Returns the run, or why it can't start. */
 export async function startRun(db: SupabaseClient, task: Task, by: AutomationRun["started_by"], opts: { event?: EventName; payload?: Record<string, unknown>; userId?: string | null } = {}): Promise<{ run: AutomationRun } | { error: string }> {
@@ -148,7 +174,7 @@ async function ask(db: SupabaseClient, run: Run, task: Task, s: Extract<Step, { 
   const message = first && run.event && run.payload ? `${s.prompt}\n\n${eventNote(run.event as EventName, run.payload)}` : s.prompt;
   let failed: string | null = null;
   // Nobody is watching, so the stream goes nowhere; the chat keeps every word.
-  await answer({ db, ws: run.workspace_id, userId: by, canEdit, threadId: run.thread_id! }, message, (e) => {
+  await answer({ db, ws: run.workspace_id, userId: by, canEdit, threadId: run.thread_id!, unattended: true }, message, (e) => {
     if (e.type === "error") failed = e.error;
   }, s.skill).catch((e) => {
     failed = e instanceof Error ? e.message : String(e);
