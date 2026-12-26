@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanKit, DEFAULT_KIT, KIT_SCHEMA, type BrandKit } from "../src/lib/brandKit.ts";
 import { FIGURES, ICONS } from "../src/lib/imageArt.ts";
+import { EMOJI, EMOJI_OF, PAINT } from "../src/lib/imageArtMore.ts";
 import { IMAGE_STYLES } from "../src/lib/imageStyleList.ts";
 import { findIcon, pickArt, pickStyle } from "../src/lib/imageStyles.ts";
 import { cleanSpec, DRAWN_KINDS, renderImage, type ImageSpec } from "../src/lib/imageTemplates.ts";
@@ -11,10 +12,10 @@ const base = { title: "9 Best Budgeting Apps for Couples", subtitle: "", source:
 const kit = (o: Partial<BrandKit>): BrandKit => ({ ...DEFAULT_KIT, name: "Acme", ...o });
 const paint = (o: Partial<BrandKit["colors"]>) => ({ ...DEFAULT_KIT.colors, ...o });
 
-test("there are 20 image styles, each with its own name", () => {
-  assert.equal(IMAGE_STYLES.length, 20);
-  assert.equal(new Set(IMAGE_STYLES.map((s) => s.id)).size, 20);
-  assert.equal(new Set(IMAGE_STYLES.map((s) => s.label)).size, 20);
+test("there are 22 image styles, each with its own name", () => {
+  assert.equal(IMAGE_STYLES.length, 22);
+  assert.equal(new Set(IMAGE_STYLES.map((s) => s.id)).size, 22);
+  assert.equal(new Set(IMAGE_STYLES.map((s) => s.label)).size, 22);
 });
 
 test("every style draws every kind of image in the brand's color, and no two featured images are the same", () => {
@@ -28,7 +29,7 @@ test("every style draws every kind of image in the brand's color, and no two fea
       assert.ok(!/undefined|NaN/.test(html), `${s.id} ${kind} has no missing value`);
       if (kind === "featured") seen.add(html);
     }
-  assert.equal(seen.size, 20);
+  assert.equal(seen.size, 22);
 });
 
 test("a title and a name can't add markup in any style", () => {
@@ -50,6 +51,17 @@ test("the picture shows the article's subject", () => {
     assert.ok(a.icons.every((n) => ICONS[n]) && FIGURES[a.figure]);
   }
   assert.equal(findIcon("constructor"), null);
+});
+
+test("the 3D emoji style shows three different emoji of the subject, and every object has a wash", () => {
+  assert.deepEqual(pickArt("9 Best Budgeting Apps for Couples", [], true).icons.map((n) => EMOJI_OF[n]), ["Money bag", "Red heart", "Trophy"]);
+  for (const t of ["", "Zzyzx", "How to Fix a Leaking Pipe", "Law Firm Marketing", "Kanban vs Scrum"]) {
+    const shown = pickArt(t, ["wrench", "pipe wrench"], true).icons.map((n) => EMOJI_OF[n]);
+    assert.equal(new Set(shown).size, 3, t);
+    assert.ok(shown.every((n) => EMOJI[n]), t);
+  }
+  assert.ok(Object.keys(EMOJI_OF).every((n) => ICONS[n]));
+  assert.deepEqual(Object.keys(PAINT), Object.keys(ICONS));
 });
 
 test("a brand gets the style that fits it, and the same one every time", () => {

@@ -1,8 +1,9 @@
 // Agentic Writing images (docs/agentic-writing.md, section 5): the drawn images as HTML pages in the brand's own
 // look. The Fly worker opens each page in Chromium and takes a picture of #canvas. Claude never writes this HTML;
 // it fills a small spec (IMAGE_SPEC_SCHEMA), and these fixed templates draw it with the Brand Kit's colors, fonts,
-// corners and logo, in one of the 20 looks of imageStyles.ts: the one the Brand Kit names, or the best fit for it.
+// corners and logo, in one of the 22 looks of imageStyles.ts: the one the Brand Kit names, or the best fit for it.
 // Pure, so tests run it offline. Every text is escaped; every size is fixed, so an image never comes out cramped.
+import { drawLayout, LAYOUTS, type Layout } from "./imageLayouts.ts";
 import { luminance, readableOn, type BrandKit } from "./brandKit.ts";
 import { isImageStyle, type ImageStyleId } from "./imageStyleList.ts";
 import { darkGround, drawFeatured, mark, markCss, pickArt, pickStyle, skin } from "./imageStyles.ts";
@@ -23,14 +24,14 @@ export const SHOT_SLOT = "__SHOT__";
 
 export type SpecItem = { label: string; text: string; value: string };
 export type SpecColumn = { title: string; points: string[] };
-export type ImageSpec = { kind: DrawnKind; title: string; subtitle: string; source: string; items: SpecItem[]; columns: SpecColumn[]; highlight: string; /** The featured image only: the things it shows, main one first. */ art?: string[] };
+export type ImageSpec = { kind: DrawnKind; title: string; subtitle: string; source: string; items: SpecItem[]; columns: SpecColumn[]; highlight: string; /** The steps image only: how its parts are laid out. */ layout?: Layout; /** The featured image only: the things it shows, main one first. */ art?: string[] };
 
 // ─────────────── the spec Claude fills ───────────────
 const S = { type: "string" } as const;
 export const IMAGE_SPEC_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["kind", "title", "subtitle", "source", "items", "columns", "highlight", "art"],
+  required: ["kind", "title", "subtitle", "source", "items", "columns", "highlight", "layout", "art"],
   properties: {
     kind: { type: "string", enum: [...DRAWN_KINDS] },
     title: S,
@@ -39,6 +40,7 @@ export const IMAGE_SPEC_SCHEMA = {
     items: { type: "array", items: { type: "object", additionalProperties: false, required: ["label", "text", "value"], properties: { label: S, text: S, value: S } } },
     columns: { type: "array", items: { type: "object", additionalProperties: false, required: ["title", "points"], properties: { title: S, points: { type: "array", items: S } } } },
     highlight: S,
+    layout: { type: "string", enum: Object.keys(LAYOUTS) },
     art: { type: "array", items: S },
   },
 } as const;
@@ -82,7 +84,10 @@ export function cleanSpec(x: unknown, kind?: DrawnKind): { ok: true; spec: Image
     .map((c) => (c && typeof c === "object" ? (c as Record<string, unknown>) : {}))
     .map((c) => ({ title: tidy(c.title), points: (Array.isArray(c.points) ? c.points : []).map(tidy).filter(Boolean) }))
     .filter((c) => c.title || c.points.length);
-  const spec: ImageSpec = { kind: k, title: tidy(o.title), subtitle: tidy(o.subtitle), source: tidy(o.source), items, columns, highlight: tidy(o.highlight), art: (Array.isArray(o.art) ? o.art : []).map(tidy).filter(Boolean).slice(0, 3) };
+  // A layout that can't hold this many parts gives way to the cards, which hold any number.
+  const wish = Object.hasOwn(LAYOUTS, String(o.layout)) ? (o.layout as Layout) : "cards";
+  const layout = k === "steps" && items.length >= LAYOUTS[wish].min && items.length <= LAYOUTS[wish].max ? wish : "cards";
+  const spec: ImageSpec = { kind: k, title: tidy(o.title), subtitle: tidy(o.subtitle), source: tidy(o.source), items, columns, highlight: tidy(o.highlight), layout, art: (Array.isArray(o.art) ? o.art : []).map(tidy).filter(Boolean).slice(0, 3) };
 
   if (!spec.title) return { ok: false, error: "The image has no title." };
   if (spec.title.length > MAX.title) return { ok: false, error: "The title is too long to fit." };
@@ -202,6 +207,10 @@ function chart(l: Look, s: ImageSpec) {
 }
 
 function steps(l: Look, s: ImageSpec) {
+  if (s.layout && s.layout !== "cards") {
+    const { body, css } = drawLayout(s.layout, l, s, esc);
+    return page(l, `${head(s)}<div class="panel card sh1">${body}</div>${foot(l, s.source)}`, css);
+  }
   const n = s.items.length;
   const cols = n <= 4 ? n : 2;
   const tiles = s.items
@@ -283,7 +292,7 @@ b{display:block;font-family:${l.heading};font-size:34px;line-height:1.25;font-we
 
 /** The post's featured image, 1600 by 840: the title, the logo and a picture of the subject in the brand's style. */
 function featured(l: Look, s: ImageSpec) {
-  const { body, css } = drawFeatured(l.style, { l, s, art: pickArt(s.title, s.art), esc });
+  const { body, css } = drawFeatured(l.style, { l, s, art: pickArt(s.title, s.art, l.style === "emoji"), esc });
   return page(l, body, css, FEATURED_HEIGHT);
 }
 

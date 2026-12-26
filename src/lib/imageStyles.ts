@@ -1,10 +1,11 @@
-// The 20 looks an article's drawn images can have (docs/agentic-writing.md, section 5). A brand keeps one look for all its images:
+// The 22 looks an article's drawn images can have (docs/agentic-writing.md, section 5). A brand keeps one look for all its images:
 // the one picked in its Brand Kit, or the one pickStyle finds from the kit. Each style draws the featured image from the
 // article's own subject (pickArt) and restyles the other templates (skin) to match. Colors and fonts are always the brand's.
 // Pure, like imageTemplates.ts, so tests run it offline.
 import roughjs from "roughjs";
 import { contrast, luminance, readableOn, type BrandKit } from "./brandKit.ts";
 import { FIGURES, ICONS } from "./imageArt.ts";
+import { EMOJI, EMOJI_OF, PAINT } from "./imageArtMore.ts";
 import type { ImageStyleId } from "./imageStyleList.ts";
 import type { ImageSpec, Look } from "./imageTemplates.ts";
 
@@ -57,14 +58,15 @@ const STOP = new Set("the and for with your you that this from into are was how 
 const words = (s: string) => (s.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !STOP.has(w)).map((w) => (w.length > 4 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
 const BAG = new Map(Object.entries(ICONS).map(([n, i]) => [n, { name: new Set(words(n.replace(/-/g, " "))), tags: new Set(words(i.t.replace(/,/g, " "))) }]));
 
-/** The object that answers best to a few words, or null when none does. A word in its name counts most. */
-export function findIcon(phrase: string): string | null {
+/** The object that answers best to a few words, or null when none does. A word in its name counts most. emoji: only objects with a 3D emoji. */
+export function findIcon(phrase: string, emoji = false): string | null {
   const exact = phrase.trim().toLowerCase().replace(/\s+/g, "-");
-  if (Object.hasOwn(ICONS, exact)) return exact;
+  if (Object.hasOwn(emoji ? EMOJI_OF : ICONS, exact)) return exact;
   const want = words(phrase);
   let best: string | null = null;
   let score = 0;
   for (const [name, bag] of BAG) {
+    if (emoji && !Object.hasOwn(EMOJI_OF, name)) continue;
     let s = 0;
     for (const w of want) s += bag.name.has(w) ? 5 - Math.min(2, bag.name.size - 1) : bag.tags.has(w) ? 1.5 : 0;
     if (s > score) [best, score] = [name, s];
@@ -74,18 +76,20 @@ export function findIcon(phrase: string): string | null {
 
 export type Art = { icons: [string, string, string]; figure: string };
 /** What the featured image shows: Claude's own picks first (art), then the title's subject, then its kind of article. */
-export function pickArt(title: string, art: string[] = []): Art {
+export function pickArt(title: string, art: string[] = [], emoji = false): Art {
   const out: string[] = [];
   const add = (n: string | null) => {
-    if (n && Object.hasOwn(ICONS, n) && !out.includes(n)) out.push(n);
+    if (!n || out.includes(n)) return;
+    // Two objects can share an emoji (a wrench and a pipe wrench), and the picture shows each once.
+    if (emoji ? Object.hasOwn(EMOJI_OF, n) && !out.some((o) => EMOJI_OF[o] === EMOJI_OF[n]) : Object.hasOwn(ICONS, n)) out.push(n);
   };
-  art.slice(0, 3).forEach((a) => add(findIcon(a)));
+  art.slice(0, 3).forEach((a) => add(findIcon(a, emoji)));
   const topic = TOPICS.filter(([re]) => re.test(title));
   const format = FORMATS.filter(([re]) => re.test(title)).map(([, n]) => n);
   add(topic[0]?.[1][0] ?? null);
   add(topic[1]?.[1][0] ?? null);
   if (out.length < 2) add(topic[0]?.[1][1] ?? null);
-  if (out.length < 2) words(title).forEach((w) => out.length < 2 && add(findIcon(w)));
+  if (out.length < 2) words(title).forEach((w) => out.length < 2 && add(findIcon(w, emoji)));
   add(format[0] ?? null);
   topic.flatMap(([, n]) => n).forEach(add);
   [...format, ...DEFAULTS].forEach(add);
@@ -147,6 +151,8 @@ const FITS: Record<ImageStyleId, Partial<Record<Trait, number>>> = {
   glow: { dark: 6, tech: 1, mono: 1 },
   bauhaus: { sharp: 2, bold: 2, vivid: 2 },
   pattern: { vivid: 1, playful: 2, bold: 1 },
+  emoji: { playful: 3, round: 2, vivid: 2 },
+  watercolor: { serif: 2, calm: 3, playful: 1, quiet: 1 },
   sticker: { playful: 3, round: 2, vivid: 1 },
   pixel: { mono: 3, playful: 2, dark: 1 },
 };
@@ -162,7 +168,7 @@ export function pickStyle(kit: BrandKit | null): ImageStyleId {
 }
 
 // ─────────────── drawing ───────────────
-const mix = (a: string, b: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`;
+export const mix = (a: string, b: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")}`;
 /** One layer of an object: f solid, l outline, b the soft layer behind the outline. */
 const ic = (name: string, layer: "f" | "l" | "b", x: number, y: number, size: number, fill: string, more = "") => `<path d="${ICONS[name][layer]}" transform="translate(${x} ${y}) scale(${(size / 256).toFixed(4)})" fill="${fill}" ${more}/>`;
 /** An object in two colors: a filled body and its outline. */
@@ -173,7 +179,7 @@ const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 export type StyleTools = { l: Look; s: ImageSpec; art: Art; esc: (s: unknown) => string };
 type Tones = ReturnType<typeof tonesOf>;
-function tonesOf(l: Look) {
+export function tonesOf(l: Look) {
   const p = l.primary;
   // A pale brand color can't carry white text or fine lines. Darkening it makes a color the brand doesn't have (yellow
   // turns olive), so its heading color does that work and the pale one stays as the fill behind.
@@ -419,6 +425,37 @@ const STYLES: Record<ImageStyleId, Style> = {
       body: `${svg(range(7).flatMap((r) => range(12).map((k) => ic(t.art.icons[(r + k) % 3], "f", -40 + k * 146 + (r % 2) * 73, -30 + r * 132, 92, (r + k) % 3 === 1 ? c.q : c.onP, `opacity="${(r + k) % 3 === 1 ? 0.95 : 0.26}"`))).join(""))}<div class="plate"></div>${title(t, { x: 200, w: 760, y: 250, h: 340 })}${at(200, 170, mark(t.l, false, t.esc))}`,
       css: `.plate{position:absolute;left:120px;top:110px;width:920px;height:620px;border-radius:${t.l.radius + 8}px;background:${t.l.surface};box-shadow:0 30px 70px rgba(0,0,0,.22)}`,
     }),
+  },
+  // Shiny 3D objects (Fluent Emoji) in their own colors, on the brand's.
+  emoji: {
+    skin: "soft",
+    featured: (t, c) => {
+      const obj = (n: string, x: number, y: number, s: number, rot: number) => `<image href="data:image/webp;base64,${EMOJI[EMOJI_OF[n]]}" x="${x}" y="${y}" width="${s}" height="${s}" transform="rotate(${rot} ${x + s / 2} ${y + s / 2})" filter="url(#drop)"/>`;
+      return {
+        bg: c.wash,
+        body: `${svg(`${circle(1165, 420, 338, c.tint)}${circle(1165, 420, 264, c.p)}${obj(t.art.icons[1], 1370, 84, 178, 10)}${obj(t.art.icons[2], 796, 574, 178, -10)}${obj(t.art.icons[0], 935, 190, 460, 0)}`, `<filter id="drop" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="20" stdDeviation="18" flood-color="${c.deep}" flood-opacity=".32"/></filter>`)}${title(t)}${at(80, 72, mark(t.l, false, t.esc))}`,
+      };
+    },
+  },
+  // Watercolor washes (painted with p5.brush) under fine ink lines.
+  watercolor: {
+    skin: "paper",
+    featured: (t, c) => {
+      const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+      // A wash is dark on white. How dark it is says how much paint sits there: thin paint is light, pooled paint is deep.
+      const paint = (id: string, col: string) => {
+        const scale = [mix(col, "#ffffff", 0.55), mix(col, "#ffffff", 0.3), col, mix(col, "#0a0c12", 0.22), mix(col, "#0a0c12", 0.4)].map(rgb);
+        return `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix values="-1 0 0 0 1 -1 0 0 0 1 -1 0 0 0 1 -1 0 0 0 1"/><feComponentTransfer>${["R", "G", "B"].map((f, i) => `<feFunc${f} type="table" tableValues="${scale.map((v) => v[i].toFixed(3)).join(" ")}"/>`).join("")}<feFuncA type="table" tableValues="0 .5 .8 .95 1 1 1 1 1 1"/></feComponentTransfer></filter>`;
+      };
+      const wash = (n: string, x: number, y: number, s: number, f: string, more = "") => `<image href="data:image/webp;base64,${PAINT[n]}" x="${x - (s * 22) / 256}" y="${y - (s * 22) / 256}" width="${(s * 300) / 256}" height="${(s * 300) / 256}" filter="url(#${f})" ${more}/>`;
+      // At the big size the line is thinned, so the paint leads.
+      const obj = (n: string, x: number, y: number, s: number, f: string) => `${wash(n, x + s * 0.02, y + s * 0.02, s, f, 'style="mix-blend-mode:multiply"')}${ic(n, "l", x, y, s, t.l.ink, `filter="url(#${s > 300 ? "pen" : "hand"})"`)}`;
+      const hand = (id: string, from: string, first: string) => `<filter id="${id}" x="-5%" y="-5%" width="110%" height="110%">${first}<feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="${from}" in2="n" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter>`;
+      return {
+        bg: "#fdfbf6",
+        body: `${svg(`<g style="isolation:isolate">${wash("cloud", 700, -40, 900, "w3", 'opacity=".5"')}${obj(t.art.icons[1], 1370, 80, 180, "w2")}${obj(t.art.icons[2], 800, 590, 180, "w2")}${obj(t.art.icons[0], 920, 170, 480, "w1")}</g>${grain(0.1)}`, `${GRAIN}${paint("w1", c.p)}${paint("w2", c.q)}${paint("w3", c.tint)}${hand("hand", "SourceGraphic", "")}${hand("pen", "thin", '<feMorphology in="SourceGraphic" operator="erode" radius="3.4" result="thin"/>')}`)}${title(t)}${at(80, 72, mark(t.l, false, t.esc))}`,
+      };
+    },
   },
   // Die-cut stickers with a white edge, a little crooked.
   sticker: {

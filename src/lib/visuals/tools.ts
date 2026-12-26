@@ -5,6 +5,7 @@
 // ctx, so tests run offline.
 import { MAX_RENDERS, MAX_TAKES_PER_URL } from "../agent/limits.ts";
 import type { Tool, ToolResult, WorkerRow } from "../agent/types.ts";
+import { layoutHelp } from "../imageLayouts.ts";
 import { cleanSpec, DRAWN_KINDS, IMAGE_SPEC_SCHEMA, LIMITS, SHOT, WIDTH, type DrawnKind, type ImageSpec } from "../imageTemplates.ts";
 import { numbers, unsupportedNumbers } from "../writerImages.ts";
 import { refOf } from "./parts.ts";
@@ -256,7 +257,7 @@ const draw: Tool<VisualCtx> = {
     "Returns the image, which you see, with its visual id for place. Or what's wrong with the spec, so you can fix it and draw again.",
     "How each kind uses the spec:",
     `- chart: items are the bars (${parts("chart")}). label is the thing, value the number as the reader should see it ("$39/mo", "38%"), text an optional short note. highlight is the label of the one bar the part is about. source names where the numbers come from.`,
-    `- steps: items in order (${parts("steps")}), each a label of 2 to 5 words and a text of one plain sentence.`,
+    `- steps: items in order (${parts("steps")}), each a label of 2 to 5 words and a text of one plain sentence. layout is the shape that says what the parts do, or cards when none fits: ${layoutHelp}. Every other kind has layout "cards".`,
     `- comparison: columns (${parts("comparison")}), each a title and 1 to 6 short points.`,
     `- checklist: items (${parts("checklist")}), each a short check as label and an optional text.`,
     `- anatomy: items (${parts("anatomy")}), the parts from top to bottom, each a label and a text saying what that part does.`,

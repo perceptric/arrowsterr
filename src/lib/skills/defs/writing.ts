@@ -495,6 +495,7 @@ export const WRITING: Def[] = [
 | walks through a public screen | screenshot focused on the spot the text describes |
 | compares 3 or more numbers | chart |
 | explains a process with 3 or more steps | steps |
+| explains a loop, a funnel, levels, stages of growth, a roadmap or a two by two | steps, with the layout of that shape |
 | compares 2 or 3 options on the same traits | comparison |
 | lists things to check or do | checklist |
 | explains the parts of a page or a thing | anatomy |\n\nSkip:\n- the intro, definitions, opinions, the FAQ and the conclusion, unless a row above fits\n- parts under 80 words, except a tool's own part in a list\n- stock photos, faces and decoration\n- pages behind a login\n- a second visual in a part, except a part that covers more than one tool` },

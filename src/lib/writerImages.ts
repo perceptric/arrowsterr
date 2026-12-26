@@ -2,6 +2,7 @@
 // writes the specs for the drawn ones, and what the draft gets back once the worker has made them.
 // Pure: the database, storage and Claude come in from writerImagesServer.ts, so tests run it offline.
 import type { BrandKit } from "./brandKit.ts";
+import { layoutHelp } from "./imageLayouts.ts";
 import { cleanSpec, DRAWN_KINDS, IMAGE_SPEC_SCHEMA, renderFrame, renderImage, type DrawnKind, type ImageSpec } from "./imageTemplates.ts";
 import type { WriterBrief } from "./writerBrief.ts";
 import type { ImageKind, ImagesOut, MissingImage, PlacedImage } from "./writerImageTypes.ts";
@@ -62,9 +63,9 @@ Images (n, kind, where it goes, what it shows):
 ${drawn.map((t) => `- n ${t.n}: ${t.kind}, ${where(t)}. ${t.shows}${t.numbers ? ` Numbers: ${t.numbers}.` : ""}`).join("\n")}
 
 How each kind uses the fields:
-- featured: title is the article's title or a shorter version of it. items: 2 or 3 labels of 1 to 3 words for things the article is about (text and value empty). No numbers. art: 3 everyday objects a reader would recognize as this subject, the main one first, each 1 or 2 plain words ("piggy bank", "wrench", "calendar"). Never an abstract idea like "growth". Every other kind leaves art empty.
+- featured: title is the article's title or a shorter version of it. items: 2 or 3 labels of 1 to 3 words for things the article is about (text and value empty). No numbers. art: 3 everyday objects a reader would recognize as this subject, the main one first, each 1 or 2 plain words ("piggy bank", "wrench", "calendar"). Never an abstract idea like "growth". Every other kind leaves art empty. Every kind but steps has layout "cards".
 - chart: title says what is measured; subtitle says the unit or the scope. items: one bar each, 2 to 8, with label (the thing) and value (the number as the reader should see it, like "$39/mo" or "38%"); text is an optional short note. highlight is the label of the one bar the article is about. source names where the numbers come from.
-- steps: items in order, 2 to 8, each with label (2 to 5 words) and text (one plain sentence).
+- steps: items in order, 2 to 8, each with label (2 to 5 words) and text (one plain sentence). layout is the shape that says what the parts do, or cards when none fits: ${layoutHelp}.
 - comparison: columns, 2 or 3, each with a title and 2 to 5 short points.
 - checklist: items, 3 to 10, each with label (a short check) and an optional text.
 - anatomy: items, 3 to 7 parts from top to bottom, each with label and text (what that part does).
