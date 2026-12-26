@@ -210,7 +210,7 @@ export function briefText(b: WriterBrief, notes: string): string {
     b.cta.text ? `Call to action: ${b.cta.text}` : "",
     b.modules.length ? `Interactive modules (built separately, don't write them): ${b.modules.map((m) => `${m.title} after "${m.placement}"`).join("; ")}` : "",
     b.examples?.length
-      ? `Featured examples (each one's section opens with its sentence, then uses its facts and its own page):\n${b.examples.map((e) => `- ${e.name} (${e.url}): "${e.opener}"${e.facts.length ? ` Facts: ${e.facts.join(" ")}` : ""}${e.sources.length ? ` [sources ${e.sources.join(", ")}]` : ""}`).join("\n")}`
+      ? `Featured examples (each one's section says its sentence near the start, and uses its facts and its own page):\n${b.examples.map((e) => `- ${e.name} (${e.url}): "${e.opener}"${e.facts.length ? ` Facts: ${e.facts.join(" ")}` : ""}${e.sources.length ? ` [sources ${e.sources.join(", ")}]` : ""}`).join("\n")}`
       : "",
     b.checks?.length ? `Not confirmed by the sources, so never state these as fact:\n${b.checks.map((c) => `- ${c}`).join("\n")}` : "",
     b.images?.length ? `Images (made separately, don't describe them as missing): ${b.images.map((m) => `${m.kind ?? "image"} under "${m.placement}"`).join("; ")}` : "",
@@ -259,7 +259,7 @@ export function sectionPrompt(plan: SectionPlan[], i: number, b: WriterBrief, so
   const example = s.kind === "h2" ? exampleFor(b, s.h2) : null;
   const what =
     s.kind === "intro"
-      ? `Write the intro: 2 or 3 short paragraphs, about ${Math.min(180, Math.round(words / 2))} words. Open on the reader's real task or situation, in second person ("If the task you want to hand off is...", "You have five minutes before..."), never with a definition, a statistic or a scene-setting cliché. Say what the right choice depends on when there is one, then what this article covers or judges each option on. Use the keyword naturally. No heading.`
+      ? `Write the intro: 2 or 3 short paragraphs, about ${Math.min(180, Math.round(words / 2))} words. Open on the reader's real task or situation, in second person ("If the task you want to hand off is...", "You have five minutes before..."), never with a definition, a statistic or a scene-setting cliché. Say what it costs them to get it wrong and what the right choice depends on when there is one. When one example would carry the whole article, introduce one realistic reader by their role and place, and say it's a made-up example. Then say what this article covers or judges each option on. Use the keyword naturally. No heading.`
       : s.kind === "faq"
         ? `Write the FAQ section "${s.h2}": each question as an h3 block, followed by a 2 to 4 sentence answer as a p block.\nQuestions:\n${s.h3.map((h) => `- ${h.title} (${h.points[0] ?? ""})`).join("\n")}`
         : `Write the section "${s.h2}", about ${s.words ?? words} words. Don't repeat the H2 itself.${s.job ? `\nIts job: ${s.job}` : ""}\nKey points:\n${s.points.map((p) => `- ${p}`).join("\n")}${s.h3.length ? `\nH3s (as h3 blocks, in order): ${s.h3.map((h) => `${h.title} (${h.points.join("; ")})`).join(" | ")}` : ""}`;
@@ -275,15 +275,19 @@ ${example ? `This section features ${example.name} (${example.url}). Use its fac
 Write it the way the best comparison pages do:
 - Under "Overview": open with a short scene from the reader's day where ${example.name} helps (second person, 1 or 2 sentences, concrete: a call, a lead, a deadline). Then what it does in that moment, who it fits, and who should skip it or look elsewhere. Work in this sentence where it reads best: "${example.opener}"
 - Under "Pros": a ul of exactly 3 items, each starting with "✅ " and naming a concrete thing a team can do.
-- Under "Cons": a ul of exactly 2 items, each starting with "❌ " and naming a real limit (setup, cost model, missing feature).
+- Under "Cons": a ul of exactly 2 items, each starting with "❌ " and naming a real limit (setup, cost model, missing feature) with what it means for the reader's day.
+- Where the sources support it, compare it with another option in the list by name.
 - Under "Pricing": a ul, one plan per item: "[Plan] — [price and unit], [billing terms]." Only plans and prices the sources state; when they state none, one item saying pricing is on request or not published.
-- No hype words ("robust", "seamless", "game-changing", "powerful"). Same plain, fair tone for every option, the brand included.` : ` Its first sentence is: "${example.opener}" Then walk the reader through it.`}\n` : ""}${links.length ? `Put these internal links in naturally: ${links.map((l) => `[${l.anchor}](${l.url})`).join(", ")}\n` : ""}${s.cta ? `End the section with the call to action: ${b.cta.text}\n` : ""}${note ? `The editor asked for this change: ${note}\n` : ""}
+- No hype words ("robust", "seamless", "game-changing", "powerful"). Same plain, fair tone for every option, the brand included.` : ` Open it in a way no other section does, and say this near the start: "${example.opener}" Then walk the reader through it.`}\n` : ""}${links.length ? `Put these internal links in naturally: ${links.map((l) => `[${l.anchor}](${l.url})`).join(", ")}\n` : ""}${s.cta ? `End the section with the call to action: ${b.cta.text}\n` : ""}${note ? `The editor asked for this change: ${note}\n` : ""}
 Rules:
 - Write in the Brand Voice and the voice sample above, and follow every house rule. Plain words, no filler, no "in today's fast-paced world", no "delve".
 - Blocks: p (a paragraph), h3, ul or ol (items), quote, table (rows; the first row is the header). Fill only the field the block uses; leave the others empty.
 - Inline formatting: **bold** for a few key terms, and links as [anchor](url).
 - Cite a source for every fact, number or claim as a link on a few words of the sentence: [anchor](source url). Use only the source URLs above.
 - Never invent numbers, quotes, studies or product details. If the sources don't say it, leave it out.
+- Never write "we tested", "we tried" or "our favorite" unless the brand facts say the team did. Say how you know instead: the help docs, the pricing page, user reviews.
+- When the intro has an example reader, bring them back where it helps, with no new facts about a real company.
+- Under a heading that isn't a question, never open with "Yes" or "No".
 - Short paragraphs: 1 to 3 sentences.
 - Lists: whenever you give three or more parallel things (options, features, tips, criteria, mistakes, pros, cons), put them in a ul block, one per item; steps in order and rankings go in an ol block. Never run them together in a paragraph. List items are plain sentences with no bold lead-in label.
 - Comparisons of several options on the same points go in a table block.`;
@@ -324,7 +328,7 @@ export function checkPrompt(sections: Section[], method = CLAIM_METHOD): string 
 
 Check this draft against the numbered sources above. A claim is supported when a source above says it, or it is common knowledge, or it is the brand describing itself in the Brand Voice.
 
-List the id of every sentence, list item or table row that makes a claim the sources don't support: a number, a fact, a quote, a study, a product detail or a link to a page that doesn't say it. Opinions, advice, transitions and questions are fine. When in doubt about a number, name it.
+List the id of every sentence, list item or table row that makes a claim the sources don't support: a number, a fact, a quote, a study, a product detail or a link to a page that doesn't say it. Opinions, advice, transitions and questions are fine, and so is a made-up example the text calls an example, as long as it says nothing about a real company. When in doubt about a number, name it.
 
 For each one, give fix: the line rewritten so a source page above supports every part of it. Read the page itself, not only the notes: correct the number, name or detail to what the page says, or soften the claim to what it does say, and cite it as [anchor](the page's URL). Keep the line's job in its paragraph, its length and the house rules. Leave fix empty when no page supports any version of the line; it is then cut.
 

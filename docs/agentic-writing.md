@@ -56,14 +56,18 @@ The Brand Voice is a short summary (tone words, sentence length, use and avoid).
 - A list at least every 150 to 250 words: steps, options, checklists, do and don't. List items are plain sentences with no bold lead-in.
 - Most sentences 12 to 25 words. No short sentences for drama; join them.
 - Talk to the reader ("you"). Write as "we".
-- Every featured example opens with "{Name} is a {kind of} {company or software} that {what it does}."
+- Like a friendly expert: every tip has its reason, advice is gentle, new terms are explained and nobody is scolded.
+- A straight answer first, then something the reader couldn't have guessed: an exception, a worked example, a number in their world or an honest limit.
+- Every featured example says "{Name} is a {kind of} {company or software} that {what it does}" near its start. In a list, every entry opens differently.
 - A feeling adverb now and then ("Thankfully,", "Luckily,"), about one every 300 to 400 words, never the same twice. Never "quietly".
 - Kind and professional about every company. No verdict words ("the catch", "falls short", "lazy", "nobody reads").
 - No setups and reveals ("Here's the thing:", "The result?"), no slogan lines, no staged one-line paragraphs.
 - No em or en dashes. No "not X, Y" or "X, not Y". No lists of three for rhythm. No emoji.
 - No "In conclusion" and no recap ending; end on a next step.
 - 9th grade words.
-- Facts only from the sources. A stat names its source.
+- Facts only from the sources. A stat names its source. A made-up example reader is fine when the text says it's one.
+
+Headings have their own rule (`HEADING_STYLE`): plain labels, with 1 to 4 natural questions. The outline and Zippie's Subheadings skill share it. These come from the article rules in `CLAUDE.md`, so when those change, change these too (`tests/writerRules.test.ts`).
 
 The rules live in `src/lib/houseRules.ts`: each rule has its prompt line and, where it can, a code check (see 6).
 
