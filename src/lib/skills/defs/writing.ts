@@ -1,7 +1,7 @@
 // Writing: the anti-AI writing skills the article writer uses (docs/zippie-skills-plan.md, section 2), for any text in
 // chat or a draft. The methods ship as files: the house rules, and the MIT-licensed skills in skills/ (skillText.ts).
 
-import { BANNED, rulesText } from "../../houseRules.ts";
+import { BANNED, HEADING_STYLE, rulesText } from "../../houseRules.ts";
 import { SKILL_TEXT } from "../../skillText.ts";
 import { MAX_FILE_CHARS } from "../format.ts";
 import { AGENT_TOOLS, APPLY, def, KEEP, PERSONA, READ, TEXT_TOOLS, type Def } from "./shared.ts";
@@ -305,13 +305,13 @@ export const WRITING: Def[] = [
     steps: [
       READ,
       "List the headings alone and read them in order. Note where the story breaks.",
-      "Rewrite each to say what its section gives, in 3 to 10 words.",
+      "Rewrite each as a plain label for what its section holds, in 2 to 10 words.",
       "Keep the search terms already in them, since the page may rank for those.",
       "Make headings at the same level alike in form, and check no level is skipped.",
       "Mark sections with two topics to split, and long ones with no heading.",
       APPLY,
     ],
-    rules: ["A heading promises only what its section holds."],
+    rules: [HEADING_STYLE, "A heading promises only what its section holds."],
     output: ["A table: old heading, new heading, level. Then the sections to split."],
   }),
   def({

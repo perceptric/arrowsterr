@@ -54,8 +54,8 @@ export const LOCKED_RULES = ["facts"];
 
 /** Groups for Writer › Rules, in the order they show. */
 export const RULE_GROUPS: { id: string; label: string; rules: string[] }[] = [
-  { id: "shape", label: "Structure", rules: ["paragraphs", "lists", "opener", "ending"] },
-  { id: "style", label: "Style", rules: ["sentences", "reader", "adverbs", "plain", "dashes", "words", "kind"] },
+  { id: "shape", label: "Structure", rules: ["paragraphs", "lists", "interest", "opener", "ending"] },
+  { id: "style", label: "Style", rules: ["warm", "sentences", "reader", "adverbs", "plain", "dashes", "words", "kind"] },
   { id: "facts", label: "Facts", rules: ["facts"] },
 ];
 
