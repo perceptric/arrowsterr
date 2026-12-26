@@ -1,8 +1,8 @@
 import { NOT_READY } from "@/lib/errors";
 import { errorResponse } from "@/lib/errorsServer";
 import { adminClient, isEditor, requireRole } from "@/lib/serverAuth";
-import { cleanAutomation, MAX_TASKS, newStep, nextTaskRun, runProblem, stepsOf, type ZippieTask } from "@/lib/zippieTasks";
-import { beforeAutomations, RUN_COLS, startRun, TASK_COLS } from "@/lib/zippieTasksServer";
+import { cleanAutomation, MAX_TASKS, nextTaskRun, runProblem, stepsOf, type ZippieTask } from "@/lib/zippieTasks";
+import { beforeAutomations, createAutomation, RUN_COLS, startRun, TASK_COLS, turnAutomation } from "@/lib/zippieTasksServer";
 
 // Automations (src/lib/zippieTasks.ts). Everyone who can chat with Zippie can build one; it runs as them.
 // Only the person who made one, or an editor, can change it. Anyone can press Run, and that run is theirs.
@@ -59,14 +59,8 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "create") {
-      const { count } = await db.from("zippie_tasks").select("id", { count: "exact", head: true }).eq("workspace_id", ws);
-      if ((count ?? 0) >= MAX_TASKS) return Response.json({ error: `A workspace can keep ${MAX_TASKS} automations. Delete one you no longer need to make room.` }, { status: 429 });
-      const clean = cleanAutomation(body.automation ?? {});
-      if ("error" in clean) return Response.json({ error: clean.error }, { status: 400 });
-      const v = clean.value;
-      if (!v.steps.length) v.steps = [newStep("ask")];
-      const { data, error } = await db.from("zippie_tasks").insert({ ...v, prompt: "", active: false, next_run_at: null, workspace_id: ws, created_by: auth.userId }).select(TASK_COLS).single();
-      return error ? fail(error) : Response.json({ automation: out(data) });
+      const r = await createAutomation(db, ws, auth.userId, body.automation ?? {});
+      return "error" in r ? Response.json({ error: r.error }, { status: r.status }) : Response.json({ automation: out(r.task) });
     }
 
     if (body.action === "save") {
@@ -91,16 +85,8 @@ export async function POST(request: Request) {
       const t = await one();
       if (!t) return gone();
       if (!(await mayChange(t))) return notYours();
-      const on = Boolean(body.on);
-      if (on) {
-        if (t.trigger === "manual") return Response.json({ error: "This one runs when you press Run, so there's nothing to turn on. Pick a schedule or an event to run it on its own." }, { status: 400 });
-        const problem = runProblem(t);
-        if (problem) return Response.json({ error: problem }, { status: 400 });
-      }
-      // Turning it on makes it yours: it runs as the person who turned it on.
-      const patch = on ? { active: true, created_by: auth.userId, next_run_at: nextTaskRun(t, Date.now())?.toISOString() ?? null } : { active: false, next_run_at: null };
-      const { data, error } = await db.from("zippie_tasks").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", t.id).select(TASK_COLS).single();
-      return error ? fail(error) : Response.json({ automation: out(data) });
+      const r = await turnAutomation(db, t, auth.userId, Boolean(body.on));
+      return "error" in r ? Response.json({ error: r.error }, { status: r.status }) : Response.json({ automation: out(r.task) });
     }
 
     if (body.action === "run") {
