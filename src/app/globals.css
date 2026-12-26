@@ -1634,6 +1634,8 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .aw-kit__legend { margin-bottom: 4px; font-size: 12px; color: var(--muted); }
 .aw-kit__scale :is(td, th) { white-space: nowrap; }
 .aw-kit__css { max-height: 280px; padding: 12px 16px; overflow: auto; font-size: 12px; line-height: 19px; color: var(--body); white-space: pre; }
+.aw-kit__image { aspect-ratio: 1600 / 840; overflow: hidden; }
+.aw-kit__image iframe { width: 1600px; height: 840px; border: 0; transform: scale(var(--fit, 0)); transform-origin: 0 0; pointer-events: none; }
 .aw-kit__save { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); background: var(--panel); }
 .aw-kit__spec { overflow: hidden; }
 .aw-kit__spec-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid; }

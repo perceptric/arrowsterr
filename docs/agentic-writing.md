@@ -111,9 +111,16 @@ Everything is behind `ai_settings.visualAgent` (off by default). With it off, Wr
 - `checklist`: a card of items with checks
 - `anatomy`: the parts of a page, labeled
 - `bars`: a bar chart, one accent color and the rest gray, every number with its source under the chart
-- `featured`: 1600 by 840, the logo, the title and shapes that hint at the topic
+- `featured`: 1600 by 840, the logo, the title and a drawing of the article's subject
 
 Templates live in `src/lib/imageTemplates.ts` (pure HTML from a spec, so tests run offline). Text is at least 30px in the 1600px file, so it reads at 760px wide. A chart number must appear in the article (`unsupportedNumbers`). The featured image is made by code at the start of every run when the article has none, and its alt text is the H1.
+
+**Image styles.** A brand's drawn images all share one of 20 styles (`src/lib/imageStyleList.ts`): Hairline, Editorial, Swiss, Flat, Duotone, Bento, Glass, Aurora, Glow, Blueprint, Soft 3D, Sticker, Paper cut, Sketch, Riso print, Halftone, Bauhaus, Pattern, Pixel and Offset. All of them use the brand's own colors, fonts and logo.
+- **Which style:** `imageStyle` in the Brand Kit. Claude picks it when it learns the kit, from the site's text and CSS (it doesn't see the site's pictures). People change it in the Brand Kit under Article images. When it is empty, `pickStyle` finds the best fit from the kit's colors, fonts, corners, shadow and tone, the same one every time.
+- **What it shows:** `pickArt` turns the title, and Claude's three objects (`art` in the spec) when there are any, into three objects out of 747 and one of 31 Hairline figures. A budgeting article gets a piggy bank, a water heater article a thermometer.
+- **Inside the article:** charts, steps, comparisons, checklists, parts of a page and screenshot frames take one of six matching looks (`skin`).
+- **The logo:** a white logo on a light ground gets a dark plate, and a dark logo on a dark ground a white one.
+- **The drawings:** `node scripts/image-art.mjs` writes `src/lib/imageArt.ts` from Phosphor and Hairline (both MIT). Rough.js (MIT) draws the Sketch style. The file is 1.2 MB, so only the server loads it.
 
 **Placing.** The agent only records placements. Part ids mean the parts of the map the agent read, for the whole run. When the run ends, the placements are applied to the latest copy of the article, by heading text and the headings above it (then at any level, then by position), so a person's edits stay. Of several headings with the same text, like each tool's Pricing in a list, the one nearest the place the agent saw wins. The copy before is saved in `doc_versions`, once per run however many times the save is tried again. Two images never sit side by side. A visual whose heading is gone, or that has no room there away from another image, goes in a yellow visual note at the end. A retried job never adds a visual twice (`visualId`). The editor and Zippie's Apply (revise and refresh cards) check their saves against the server copy, so neither overwrites a finished run.
 

@@ -3,6 +3,7 @@ import { askJson } from "./claude";
 import { readBrand } from "./guideline";
 import { FONTS } from "./reportTheme";
 import { evidenceText } from "./brandCss";
+import { IMAGE_STYLES } from "./imageStyleList";
 import { cleanKit, fontNames, KIT_SCHEMA, paletteOf, pickLogo, type BrandKit, type KitPart } from "./brandKit";
 
 /** Brand Kits are learned with Opus: it reads the most evidence and gets the small details right. */
@@ -62,6 +63,8 @@ Rules:
 - link.color and link.underline come from the link style.
 - shadow is the box-shadow the site uses on cards, copied as a CSS value, or "none".
 - radius is 0 to 28, the corner radius of cards and fields.
+- imageStyle is how pictures in their articles should be drawn. Pick the one that would look at home on this site, judging by its colors, fonts, corners, shadows, headings and voice:
+${IMAGE_STYLES.map((s) => `  - ${s.id}: ${s.line}`).join("\n")}
 - footer is one short contact line, like "hello@company.com · company.com". Use a real email from the page if there is one.
 - voice.tone is up to 3 single words for how the brand sounds. voice.sample is one short line in that voice, taken from or close to the page.
 - why is one short sentence on what you learned about the brand.`,

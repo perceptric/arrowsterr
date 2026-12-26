@@ -1,9 +1,11 @@
 // Agentic Writing images (docs/agentic-writing.md, section 5): the drawn images as HTML pages in the brand's own
 // look. The Fly worker opens each page in Chromium and takes a picture of #canvas. Claude never writes this HTML;
 // it fills a small spec (IMAGE_SPEC_SCHEMA), and these fixed templates draw it with the Brand Kit's colors, fonts,
-// corners and logo, in the Perceptric illustration style: a dotted canvas, ink outlines and offset color shadows.
+// corners and logo, in one of the 20 looks of imageStyles.ts: the one the Brand Kit names, or the best fit for it.
 // Pure, so tests run it offline. Every text is escaped; every size is fixed, so an image never comes out cramped.
-import type { BrandKit } from "./brandKit.ts";
+import { luminance, readableOn, type BrandKit } from "./brandKit.ts";
+import { isImageStyle, type ImageStyleId } from "./imageStyleList.ts";
+import { darkGround, drawFeatured, mark, markCss, pickArt, pickStyle, skin } from "./imageStyles.ts";
 import { fontStack, type Font } from "./reportTheme.ts";
 import type { ImageKind } from "./writerImageTypes.ts";
 
@@ -21,14 +23,14 @@ export const SHOT_SLOT = "__SHOT__";
 
 export type SpecItem = { label: string; text: string; value: string };
 export type SpecColumn = { title: string; points: string[] };
-export type ImageSpec = { kind: DrawnKind; title: string; subtitle: string; source: string; items: SpecItem[]; columns: SpecColumn[]; highlight: string };
+export type ImageSpec = { kind: DrawnKind; title: string; subtitle: string; source: string; items: SpecItem[]; columns: SpecColumn[]; highlight: string; /** The featured image only: the things it shows, main one first. */ art?: string[] };
 
 // ─────────────── the spec Claude fills ───────────────
 const S = { type: "string" } as const;
 export const IMAGE_SPEC_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["kind", "title", "subtitle", "source", "items", "columns", "highlight"],
+  required: ["kind", "title", "subtitle", "source", "items", "columns", "highlight", "art"],
   properties: {
     kind: { type: "string", enum: [...DRAWN_KINDS] },
     title: S,
@@ -37,6 +39,7 @@ export const IMAGE_SPEC_SCHEMA = {
     items: { type: "array", items: { type: "object", additionalProperties: false, required: ["label", "text", "value"], properties: { label: S, text: S, value: S } } },
     columns: { type: "array", items: { type: "object", additionalProperties: false, required: ["title", "points"], properties: { title: S, points: { type: "array", items: S } } } },
     highlight: S,
+    art: { type: "array", items: S },
   },
 } as const;
 
@@ -79,7 +82,7 @@ export function cleanSpec(x: unknown, kind?: DrawnKind): { ok: true; spec: Image
     .map((c) => (c && typeof c === "object" ? (c as Record<string, unknown>) : {}))
     .map((c) => ({ title: tidy(c.title), points: (Array.isArray(c.points) ? c.points : []).map(tidy).filter(Boolean) }))
     .filter((c) => c.title || c.points.length);
-  const spec: ImageSpec = { kind: k, title: tidy(o.title), subtitle: tidy(o.subtitle), source: tidy(o.source), items, columns, highlight: tidy(o.highlight) };
+  const spec: ImageSpec = { kind: k, title: tidy(o.title), subtitle: tidy(o.subtitle), source: tidy(o.source), items, columns, highlight: tidy(o.highlight), art: (Array.isArray(o.art) ? o.art : []).map(tidy).filter(Boolean).slice(0, 3) };
 
   if (!spec.title) return { ok: false, error: "The image has no title." };
   if (spec.title.length > MAX.title) return { ok: false, error: "The title is too long to fit." };
@@ -105,7 +108,7 @@ export const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replac
 const HEX = /^#[0-9a-f]{6}$/i;
 const color = (v: string, fallback: string) => (HEX.test(v) ? v : fallback);
 
-type Look = { primary: string; secondary: string; ink: string; text: string; muted: string; paper: string; surface: string; line: string; dot: string; heading: string; body: string; radius: number; logo: string; name: string; fonts: string };
+export type Look = { style: ImageStyleId; dark: string; shadow: string; logoOnDark: boolean; primary: string; secondary: string; ink: string; text: string; muted: string; paper: string; surface: string; line: string; dot: string; heading: string; body: string; radius: number; logo: string; name: string; fonts: string };
 
 /** The kit as the templates use it: colors checked, corners kept between 6 and 18, the logo only from a web or data address. */
 function look(kit: BrandKit | null): Look {
@@ -115,10 +118,15 @@ function look(kit: BrandKit | null): Look {
   const body = font(kit?.fonts.body);
   const fams = [...new Set([heading, body])].map((f) => `family=${f.replace(/ /g, "+")}${f === "DM Serif Display" || f === "Instrument Serif" ? "" : ":wght@400;500;600;700;800"}`);
   const logo = kit?.logo && (/^https:\/\//i.test(kit.logo) || /^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/i.test(kit.logo)) ? kit.logo : "";
-  return {
+  const ink = color(c?.ink ?? "", "#0B0D12");
+  const l: Look = {
+    style: isImageStyle(kit?.imageStyle) ? kit.imageStyle : pickStyle(kit),
+    dark: luminance(ink) < 0.2 ? ink : "#0B0D12",
+    shadow: kit?.shadow ?? "none",
+    logoOnDark: kit?.logoOnDark ?? false,
     primary: color(c?.primary ?? "", "#0943B0"),
     secondary: color(c?.secondary ?? "", "#F4B400"),
-    ink: color(c?.ink ?? "", "#0B0D12"),
+    ink,
     text: color(c?.text ?? "", "#2D3748"),
     muted: color(c?.muted ?? "", "#5E6675"),
     paper: color(c?.paper ?? "", "#F7F8FC"),
@@ -132,6 +140,9 @@ function look(kit: BrandKit | null): Look {
     name: kit?.name ?? "",
     fonts: `https://fonts.googleapis.com/css2?${fams.join("&")}&display=swap`,
   };
+  // A dark site has light text. Every style but offset brings its own ground, so there it takes the plain light set.
+  if (l.style === "offset" || luminance(l.ink) < luminance(l.surface)) return l;
+  return { ...l, ink: "#14171F", text: "#2D3748", muted: "#5E6675", paper: "#F7F8FC", surface: "#FFFFFF", line: "#E3E8F2" };
 }
 
 function page(l: Look, body: string, extraCss: string, fixedHeight?: number) {
@@ -144,12 +155,13 @@ h1{font-family:${l.heading};font-size:54px;line-height:1.14;font-weight:700;lett
 .sub{margin-top:16px;font-size:32px;line-height:1.4;color:${l.text};max-width:1340px}
 .foot{margin-top:48px;display:flex;align-items:center;justify-content:space-between;gap:32px}
 .src{font-size:30px;line-height:1.35;color:${l.muted}}
-.logo{height:44px;max-width:260px;object-fit:contain}
-.brand{font-family:${l.heading};font-size:32px;font-weight:700;color:${l.ink}}
 .card{background:${l.surface};border:3px solid ${l.ink};border-radius:${l.radius}px}
 .sh1{box-shadow:10px 10px 0 ${l.primary}}.sh2{box-shadow:10px 10px 0 ${l.secondary}}.sh3{box-shadow:10px 10px 0 ${l.ink}}
-.num{flex:none;display:grid;place-items:center;width:64px;height:64px;border-radius:${Math.max(6, l.radius - 4)}px;border:3px solid ${l.ink};background:${l.primary};color:#fff;font-family:${l.heading};font-size:32px;font-weight:800;font-variant-numeric:tabular-nums}
+.num{flex:none;display:grid;place-items:center;width:64px;height:64px;border-radius:${Math.max(6, l.radius - 4)}px;border:3px solid ${l.ink};background:${l.primary};color:${readableOn(l.primary, ["#ffffff", l.dark], 3)};font-family:${l.heading};font-size:32px;font-weight:800;font-variant-numeric:tabular-nums}
+${markCss(l)}
+.foot .mk img{height:44px;max-width:260px}.foot .mk--name{font-size:32px}
 ${extraCss}
+${fixedHeight ? "" : skin(l.style, l)}
 </style></head><body><div id="canvas">${body}</div></body></html>`;
 }
 
@@ -157,9 +169,9 @@ const SH = ["sh1", "sh2", "sh3"];
 const head = (s: ImageSpec) => `<h1>${esc(s.title)}</h1>${s.subtitle ? `<p class="sub">${esc(s.subtitle)}</p>` : ""}`;
 /** The source line and the brand's logo (or name) under every drawn image. */
 function foot(l: Look, source: string) {
-  const mark = l.logo ? `<img class="logo" src="${esc(l.logo)}" alt="" onerror="this.remove()">` : l.name ? `<span class="brand">${esc(l.name)}</span>` : "";
-  if (!source && !mark) return "";
-  return `<div class="foot"><span class="src">${source ? `Source: ${esc(source.replace(/^source:\s*/i, ""))}` : ""}</span>${mark}</div>`;
+  const logo = mark(l, darkGround(l), esc);
+  if (!source && !logo) return "";
+  return `<div class="foot"><span class="src">${source ? `Source: ${esc(source.replace(/^source:\s*/i, ""))}` : ""}</span>${logo}</div>`;
 }
 
 // ─────────────── each kind ───────────────
@@ -229,7 +241,7 @@ li{display:flex;gap:18px;font-size:30px;line-height:1.4;color:${l.text}}
 function checklist(l: Look, s: ImageSpec) {
   const two = s.items.length > 5;
   const rows = s.items
-    .map((i) => `<li><span class="box"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>${esc(i.label)}</b>${i.text ? `<span class="t">${esc(i.text)}</span>` : ""}</span></li>`)
+    .map((i) => `<li><span class="box"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>${esc(i.label)}</b>${i.text ? `<span class="t">${esc(i.text)}</span>` : ""}</span></li>`)
     .join("");
   return page(
     l,
@@ -238,7 +250,7 @@ function checklist(l: Look, s: ImageSpec) {
 ul{list-style:none;display:grid;gap:30px}
 ul.two{grid-template-columns:1fr 1fr;column-gap:56px}
 li{display:flex;gap:22px;align-items:flex-start}
-.box{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:${Math.max(4, l.radius - 6)}px;border:3px solid ${l.ink};background:${l.primary}}
+.box{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:${Math.max(4, l.radius - 6)}px;border:3px solid ${l.ink};background:${l.primary};color:${readableOn(l.primary, ["#ffffff", l.dark], 3)}}
 b{display:block;font-size:32px;line-height:1.3;font-weight:700}
 .t{display:block;margin-top:6px;font-size:30px;line-height:1.4;color:${l.text}}`,
   );
@@ -260,55 +272,19 @@ function anatomy(l: Look, s: ImageSpec) {
 .bar i{width:16px;height:16px;border-radius:50%;border:2.5px solid ${l.ink};background:${l.paper}}
 .blocks{display:grid;gap:22px;padding:30px 30px 34px 34px}
 .blk{position:relative;border:3px solid ${l.ink};border-radius:${Math.max(4, l.radius - 6)}px}
-.blk .num{position:absolute;left:-18px;top:50%;transform:translateY(-50%);width:48px;height:48px;font-size:26px;background:${l.ink}}
+.blk .num{position:absolute;left:-18px;top:50%;transform:translateY(-50%);width:48px;height:48px;font-size:26px;background:${l.ink};color:${l.surface}}
 ul{list-style:none;display:grid;gap:30px}
 li{display:flex;gap:22px;align-items:flex-start}
-li .num{width:56px;height:56px;font-size:28px;background:${l.ink}}
+li .num{width:56px;height:56px;font-size:28px;background:${l.ink};color:${l.surface}}
 b{display:block;font-family:${l.heading};font-size:34px;line-height:1.25;font-weight:700}
 .t{display:block;margin-top:6px;font-size:30px;line-height:1.4;color:${l.text}}`,
   );
 }
 
-const SPARK = (fill: string, x: number, y: number, size: number) =>
-  `<svg style="position:absolute;left:${x}px;top:${y}px" width="${size}" height="${size}" viewBox="0 0 40 40"><path d="M20 0C21.6 12 28 18.4 40 20 28 21.6 21.6 28 20 40 18.4 28 12 21.6 0 20 12 18.4 18.4 12 20 0Z" fill="${fill}"/></svg>`;
-
-/** The post's featured image: the logo, the title and a small wireframe that hints at an article, 1600 by 840. */
+/** The post's featured image, 1600 by 840: the title, the logo and a picture of the subject in the brand's style. */
 function featured(l: Look, s: ImageSpec) {
-  const size = s.title.length > 80 ? 52 : s.title.length > 56 ? 60 : 68;
-  const labels = s.items.map((i) => i.label).filter(Boolean).slice(0, 3);
-  // A logo that fails to load takes its badge with it, so a broken picture never shows.
-  const mark = l.logo ? `<img src="${esc(l.logo)}" alt="" onerror="this.parentElement.remove()">` : `<span class="brand">${esc(l.name)}</span>`;
-  const card = (x: number, y: number, sh: string, bar: string, label?: string) =>
-    `<div class="mini card ${sh}" style="left:${x}px;top:${y}px">${label ? `<span class="ml">${esc(label)}</span>` : `<span class="ln" style="width:150px;background:${bar}"></span>`}<span class="ln g" style="width:200px"></span><span class="ln g" style="width:160px"></span></div>`;
-  return page(
-    l,
-    `${l.logo || l.name ? `<div class="badge card sh1">${mark}</div>` : ""}
-<div class="left"><h1 class="ft" style="font-size:${size}px">${esc(s.title)}</h1>${s.subtitle ? `<p class="fs">${esc(s.subtitle)}</p>` : ""}</div>
-<div class="win card sh1"><div class="bar"><i></i><i></i><i></i></div>
-<span class="ln" style="width:300px;background:${l.ink};top:92px"></span><span class="ln" style="width:220px;background:${l.ink};top:128px"></span>
-<span class="ln g s" style="width:380px;top:180px"></span><span class="ln g s" style="width:330px;top:206px"></span>
-<span class="blk" style="top:250px"></span>
-<span class="ln" style="width:170px;height:40px;border-radius:${Math.max(4, l.radius - 4)}px;background:${l.primary};top:408px"></span>
-<span class="ln g s" style="width:360px;top:476px"></span></div>
-${card(840, 420, "sh2", l.secondary, labels[0])}${card(1290, 150, "sh3", l.primary, labels[1])}${labels[2] ? card(1300, 600, "sh1", l.primary, labels[2]) : ""}
-${SPARK(l.primary, 1460, 60, 52)}${SPARK(l.secondary, 92, 740, 40)}${SPARK(l.primary, 790, 120, 34)}`,
-    `#canvas{padding:0}
-.badge{position:absolute;left:80px;top:64px;display:flex;align-items:center;height:96px;padding:0 32px;box-shadow:8px 8px 0 ${l.primary}}
-.badge img{height:52px;max-width:300px;object-fit:contain}
-.left{position:absolute;left:80px;top:190px;bottom:80px;width:720px;display:flex;flex-direction:column;justify-content:center;gap:28px}
-.ft{font-family:${l.heading};line-height:1.1;font-weight:800;letter-spacing:-.025em;max-width:none}
-.fs{font-size:32px;line-height:1.4;color:${l.text}}
-.win{position:absolute;left:900px;top:130px;width:480px;height:560px;overflow:hidden}
-.win .bar{height:52px;border-bottom:3px solid ${l.ink};display:flex;align-items:center;gap:10px;padding:0 18px}
-.win .bar i{width:14px;height:14px;border-radius:50%;border:2.5px solid ${l.ink};background:${l.paper}}
-.ln{position:absolute;left:36px;display:block;height:20px;border-radius:10px}
-.ln.g{background:${l.line}}.ln.s{height:13px;border-radius:7px}
-.blk{position:absolute;left:36px;width:404px;height:128px;border:3px solid ${l.ink};border-radius:${Math.max(4, l.radius - 4)}px;background:${l.paper}}
-.mini{position:absolute;width:280px;height:150px;padding:28px 26px;display:flex;flex-direction:column;gap:14px}
-.mini .ln{position:static;height:18px}.mini .ln.g{height:12px}
-.ml{font-family:${l.heading};font-size:30px;font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}`,
-    FEATURED_HEIGHT,
-  );
+  const { body, css } = drawFeatured(l.style, { l, s, art: pickArt(s.title, s.art), esc });
+  return page(l, body, css, FEATURED_HEIGHT);
 }
 
 /** A drawn image as a page for the worker to picture (#canvas). */

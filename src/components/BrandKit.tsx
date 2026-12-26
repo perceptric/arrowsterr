@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { preinit } from "react-dom";
 import { cleanKit, contrast, DEFAULT_KIT, kitCss, kitToTheme, readKitStream, type BrandKit, type KitColors, type KitPart, type KitRow } from "@/lib/brandKit";
 import { FONTS, fontStack, fontsUrl, type Font } from "@/lib/reportTheme";
+import { IMAGE_STYLES, type ImageStyleId } from "@/lib/imageStyleList";
 import type { RunAuth } from "@/lib/runner";
 import { Copy } from "./InstallGuide";
 import { Dropdown } from "./Pickers";
@@ -368,7 +369,7 @@ export function WorkspaceKitPanel({ sb, auth, canEdit, website, name }: { sb: Su
           <LearnForm website={own.website || website} canEdit={canEdit} label="Learn" onLearn={setLearning} />
         </div>
       ) : null}
-      <KitEditor key={`ws-${own.learned_at ?? ""}`} sb={sb} workspaceId={auth.workspaceId} row={own} canEdit={canEdit} onLearn={() => setLearning(own.website || website)} />
+      <KitEditor key={`ws-${own.learned_at ?? ""}`} sb={sb} auth={auth} row={own} canEdit={canEdit} onLearn={() => setLearning(own.website || website)} />
     </div>
   );
 }
@@ -500,7 +501,7 @@ export function BrandKitPanel({ sb, auth, canEdit, brand }: { sb: SupabaseClient
       </EmptyScreen>
     );
 
-  return <KitEditor key={`${row.key}-${row.learned_at ?? ""}`} sb={sb} workspaceId={auth.workspaceId} row={row} canEdit={canEdit} onLearn={() => setLearning(row.website || brand.domain)} />;
+  return <KitEditor key={`${row.key}-${row.learned_at ?? ""}`} sb={sb} auth={auth} row={row} canEdit={canEdit} onLearn={() => setLearning(row.website || brand.domain)} />;
 }
 
 const TYPE_ROWS: { id: keyof BrandKit["type"]; label: string }[] = [
@@ -598,8 +599,57 @@ export function KitSpecimen({ kit }: { kit: BrandKit }) {
   );
 }
 
+/** Keeps the 1600 pixel wide page inside as wide as its box. */
+function fit(box: HTMLDivElement | null) {
+  if (!box) return;
+  const o = new ResizeObserver(() => box.style.setProperty("--fit", String(box.clientWidth / 1600)));
+  o.observe(box);
+  return () => o.disconnect();
+}
+
+/** The style every article image of the brand is drawn in, and a featured image in it. The server draws it: the drawings are too big for the page. */
+function ImageStyle({ auth, kit, canEdit, onChange }: { auth: RunAuth; kit: BrandKit; canEdit: boolean; onChange: (v: ImageStyleId | "") => void }) {
+  const [shown, setShown] = useState<{ style: ImageStyleId; html: string } | null>(null);
+  const body = JSON.stringify({ action: "image", workspaceId: auth.workspaceId, kit });
+  useEffect(() => {
+    if (!canEdit) return;
+    const stop = new AbortController();
+    // A moment's wait, so dragging a color asks once.
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/brand-kit", { method: "POST", signal: stop.signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.token()}` }, body });
+        if (res.ok) setShown(await res.json());
+      } catch {
+        // The picture is only a preview: the last one stays.
+      }
+    }, 400);
+    return () => {
+      clearTimeout(t);
+      stop.abort();
+    };
+    // auth is a new object on every render; its workspace is in body.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [body, canEdit]);
+  const style = IMAGE_STYLES.find((s) => s.id === (kit.imageStyle || shown?.style));
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <span className="aw-label">Style</span>
+        <Dropdown<ImageStyleId | ""> label="Image style" value={kit.imageStyle ?? ""} disabled={!canEdit} onChange={onChange} options={[{ id: "", label: "Best fit", sub: "Arrowsterr picks from your colors, fonts and voice" }, ...IMAGE_STYLES.map((s) => ({ id: s.id, label: s.label, sub: s.line }))]} />
+      </div>
+      {shown ? (
+        <div className="aw-frame aw-kit__image" ref={fit}>
+          <iframe title="Example article image" sandbox="" srcDoc={shown.html} tabIndex={-1} />
+        </div>
+      ) : null}
+      {style ? <p className="aw-small">{kit.imageStyle ? "" : `${style.label}. `}{style.line}. Every article keeps this style, and the drawing changes with its topic.</p> : null}
+    </div>
+  );
+}
+
 /** Every field of a kit, grouped, with a live page and report next to it. Saves on the button. */
-function KitEditor({ sb, workspaceId, row, canEdit, onLearn }: { sb: SupabaseClient; workspaceId: string; row: KitRow; canEdit: boolean; onLearn: () => void }) {
+function KitEditor({ sb, auth, row, canEdit, onLearn }: { sb: SupabaseClient; auth: RunAuth; row: KitRow; canEdit: boolean; onLearn: () => void }) {
+  const workspaceId = auth.workspaceId;
   // Changes not saved yet stay while you look at another page.
   const [draft, setKit] = useStash<BrandKit | null>(`kit:${workspaceId}:${row.key}`, null);
   const [saved, setSaved] = useState<BrandKit>(row.kit);
@@ -789,6 +839,10 @@ function KitEditor({ sb, workspaceId, row, canEdit, onLearn }: { sb: SupabaseCli
               <input className="aw-input aw-num" value={kit.shadow} maxLength={160} disabled={off} placeholder="none" onChange={(e) => set({ shadow: e.target.value })} />
             </label>
           </div>
+        </Part>
+
+        <Part title="Article images">
+          <ImageStyle auth={auth} kit={live} canEdit={canEdit} onChange={(imageStyle) => set({ imageStyle })} />
         </Part>
 
         <Part title="Voice">

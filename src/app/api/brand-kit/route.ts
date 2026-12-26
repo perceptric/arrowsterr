@@ -1,4 +1,7 @@
+import { cleanKit, DEFAULT_KIT } from "@/lib/brandKit";
 import { learnKit } from "@/lib/brandKitServer";
+import { pickStyle } from "@/lib/imageStyles";
+import { renderImage, type ImageSpec } from "@/lib/imageTemplates";
 import { take } from "@/lib/entitlements";
 import { meteredRoute, streamed } from "@/lib/meter";
 import { TASK_COST } from "@/lib/plans";
@@ -9,7 +12,10 @@ import { errorResponse, report } from "@/lib/errorsServer";
 // Learn a Brand Kit from a website and save it (docs/reports.md, section 31). Every plan has a Brand Kit.
 //   { website, brandId? }  brandId learns a client brand's kit; without it, the workspace's own.
 //   { action: "confirm", brandId? }  marks the kit as looked at and right.
+//   { action: "image", kit }  { style, html }: a featured image drawn with this kit, for the preview in its editor.
 // The reply is one JSON object per line (KitPart in src/lib/brandKit.ts): each part as it lands, then the kit, or an error.
+const SAMPLE: ImageSpec = { kind: "featured", title: "How to Plan a Content Calendar", subtitle: "", source: "", items: [], columns: [], highlight: "", art: ["calendar", "pen nib", "list checks"] };
+
 async function handle(request: Request) {
   const body = await request.json().catch(() => ({}));
   const auth = await requireRole(request, body.workspaceId, "editor");
@@ -19,6 +25,10 @@ async function handle(request: Request) {
     const key = typeof body.brandId === "string" && body.brandId ? body.brandId : "workspace";
     const { error } = await auth.sb.from("brand_kits").update({ confirmed_at: new Date().toISOString() }).eq("workspace_id", body.workspaceId).eq("key", key);
     return error ? errorResponse(error, "api/brand-kit") : Response.json({ ok: true });
+  }
+  if (body.action === "image") {
+    const kit = cleanKit(body.kit, DEFAULT_KIT);
+    return Response.json({ style: kit.imageStyle || pickStyle(kit), html: renderImage(SAMPLE, kit) });
   }
   if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "ANTHROPIC_API_KEY is not set on the server." }, { status: 500 });
   const site = normalizeSite(String(body.website ?? ""));
