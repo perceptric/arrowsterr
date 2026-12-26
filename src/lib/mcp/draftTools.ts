@@ -173,7 +173,7 @@ export function draftTools(pickBrand: PickBrand): Tool[] {
         },
         required: ["draft"],
       },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
       async run(ctx, args) {
         const { s } = await scope(ctx, args, true);
         await needSeo(ctx);
@@ -221,7 +221,7 @@ export function draftTools(pickBrand: PickBrand): Tool[] {
       title: "Publish a draft",
       description: "Send a draft to the brand's connected website: as a draft there (the default), or live. Live goes out on the piece's Calendar date when that's still ahead. Confirm with the person first, and only publish live when they ask.",
       inputSchema: { type: "object", properties: { brand: brandArg, draft: draftArg, live: { type: "boolean", description: "true publishes it live. Default false: a draft on the site." } }, required: ["draft"] },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
       async run(ctx, args) {
         const { s } = await scope(ctx, args, true);
         await needSeo(ctx);

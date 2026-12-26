@@ -563,7 +563,7 @@ export const TOOLS: Tool[] = [
       },
       required: ["items"],
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     async run(ctx, args) {
       const brand = await pickBrand(ctx, args.brand);
       const site = await siteOf(ctx, brand);

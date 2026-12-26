@@ -22,6 +22,6 @@ Arrowsterr's MCP server (`https://app.arrowsterr.com/api/mcp`) already works in 
 
 - Every tool has `readOnlyHint`, `destructiveHint` and `openWorldHint` set.
 - Tools that change data say so in their descriptions and ask the person first.
-- `remove_from_content_plan` is marked destructive and deletes up to 10 pieces per call.
+- Tools that overwrite, publish or delete are marked destructive: `update_content_plan`, `update_draft`, `publish_draft` and `remove_from_content_plan`, which deletes up to 10 pieces per call.
 - AI answer text is marked as outside data in tool results.
 - The approval screen knows chatgpt.com, so ChatGPT users see no "unknown app" warning.
