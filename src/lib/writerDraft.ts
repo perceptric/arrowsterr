@@ -609,6 +609,7 @@ export function fullMessage(ask: Pick<DraftAsk, "limit" | "period" | "scope">) {
 
 export type DraftAsk = { brief: BriefRow; limit: number; period: string; scope?: "brand" | "workspace"; tasks?: number; note?: string | null; confirm?: boolean; userId?: string | null };
 export type DraftAnswer = { ok: true; draftId: string; version: number; counted: boolean; started: boolean } | { ok: false; status: number; error: string; edited?: boolean };
+const EDITED: DraftAnswer = { ok: false, status: 409, error: "This draft was edited by hand. Regenerating replaces those edits.", edited: true };
 
 /**
  * Generate Draft and Regenerate. A topic's first draft counts against the brand's month, or on pricing v8 takes
@@ -622,7 +623,7 @@ export async function requestDraft(store: QuotaStore, ask: DraftAsk): Promise<Dr
     const have = await store.draftFor(b.item_id);
     if (have) {
       if (have.status === "generating") return { ok: true, draftId: have.id, version: have.version, counted: false, started: false };
-      if (have.status === "ready" && !ask.confirm && (await store.editedByHand(have))) return { ok: false, status: 409, error: "This draft was edited by hand. Regenerating replaces those edits.", edited: true };
+      if (have.status === "ready" && !ask.confirm && (await store.editedByHand(have))) return EDITED;
       const version = await store.regenerate(have.id, { brief_id: b.id, note });
       return { ok: true, draftId: have.id, version, counted: false, started: true };
     }
@@ -637,6 +638,21 @@ export async function requestDraft(store: QuotaStore, ask: DraftAsk): Promise<Dr
     // "exists": another click made it a moment ago. Look again.
   }
   return { ok: false, status: 409, error: "This topic's draft changed while starting. Try again." };
+}
+
+/**
+ * Write again: a finished article gets a new outline from the writer of today, and its article follows from that
+ * (chainDraft with rewrite). The article stays as it is until then, so an outline that fails loses nothing. Null when
+ * there's no finished article, or when its outline changed since (ready, not approved): requestDraft writes from the
+ * outline there is. Never counted, and hand edits ask first.
+ */
+export async function requestRewrite(store: Pick<QuotaStore, "draftFor" | "editedByHand">, ask: Pick<DraftAsk, "brief" | "note" | "confirm">, replan: (note: string | null) => Promise<void>): Promise<DraftAnswer | null> {
+  const have = await store.draftFor(ask.brief.item_id);
+  if (have?.status !== "ready") return null;
+  if (!ask.confirm && (await store.editedByHand(have))) return EDITED;
+  if (ask.brief.status === "ready") return null;
+  await replan(ask.note?.trim().slice(0, 300) || null);
+  return { ok: true, draftId: have.id, version: have.version, counted: false, started: true };
 }
 
 // ─────────────── drafts only ───────────────
@@ -654,16 +670,17 @@ export type ChainOut = { state: "started"; draftId: string } | { state: "skipped
 
 /**
  * There's no brief to review: once the outline is written, the draft starts on its own. A topic that already has a
- * draft is left alone, so an outline written again never replaces someone's draft. A draft the plan has no room for
- * leaves the outline approved with the reason, and Write draft tries again.
+ * draft is left alone, so an outline written again never replaces someone's draft, unless the outline was made to
+ * write that article again (rewrite, see requestRewrite). A draft the plan has no room for leaves the outline approved
+ * with the reason, and Write draft tries again.
  */
-export async function chainDraft(store: ChainStore, quota: QuotaStore, briefId: string, plan: { limit: number; period: string; scope?: "brand" | "workspace"; tasks?: number }): Promise<ChainOut> {
+export async function chainDraft(store: ChainStore, quota: QuotaStore, briefId: string, plan: { limit: number; period: string; scope?: "brand" | "workspace"; tasks?: number; rewrite?: boolean }): Promise<ChainOut> {
   const b = await store.brief(briefId);
   if (!b) return { state: "skipped", why: "gone" };
   if (b.status !== "ready" || !b.brief) return { state: "skipped", why: b.status };
-  if (await quota.draftFor(b.item_id)) return { state: "skipped", why: "has a draft" };
+  if (!plan.rewrite && (await quota.draftFor(b.item_id))) return { state: "skipped", why: "has a draft" };
   if (!(await store.approve(b.id))) return { state: "skipped", why: "moved" };
-  const out = await requestDraft(quota, { brief: { ...b, status: "approved" }, limit: plan.limit, period: plan.period, scope: plan.scope, tasks: plan.tasks, userId: b.created_by ?? null });
+  const out = await requestDraft(quota, { brief: { ...b, status: "approved" }, limit: plan.limit, period: plan.period, scope: plan.scope, tasks: plan.tasks, userId: b.created_by ?? null, ...(plan.rewrite ? { note: b.note, confirm: true } : {}) });
   if (!out.ok) {
     await store.note(b.id, out.error);
     return { state: "stopped", error: out.error };

@@ -59,9 +59,10 @@ export function usePieceArticle({ sb, auth, piece, canEdit }: { sb: SupabaseClie
     try {
       const briefId = await briefIdForItem(sb, id);
       const [brief, draft] = briefId ? await Promise.all([getBrief(sb, briefId), getDraftForBrief(sb, briefId)]) : [null, null];
-      const generating = draft ? draft.status === "generating" : brief?.status === "generating";
+      // A finished article being written again waits for its new outline, so it can't be edited meanwhile.
+      const generating = draft && draft.status !== "ready" ? draft.status === "generating" : brief?.status === "generating";
       let doc: PieceDoc | null = null;
-      if (draft?.status === "ready" && draft.doc_id) doc = { id: draft.doc_id, version: `${draft.doc_id}:${draft.ready_at}` };
+      if (draft?.status === "ready" && draft.doc_id && !generating) doc = { id: draft.doc_id, version: `${draft.doc_id}:${draft.ready_at}` };
       else if (!generating) {
         const p = latest.current;
         const docId = (await docOf(sb, id)) ?? (canEdit && writtenByHand(p) ? await startArticle(sb, workspaceId, p) : null);

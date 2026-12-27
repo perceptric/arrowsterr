@@ -124,3 +124,9 @@ test("a saved error with code in it never reaches the screen, and reads the same
   assert.deepEqual(look(), { kind: "retry", target: "draft", error: "Zippie couldn't finish this draft. Try again.", briefId: "b1" });
   assert.deepEqual(look(), look());
 });
+
+test("a finished article being planned again is busy, and shows as it was if the plan stops", () => {
+  assert.deepEqual(writeState({ item, brief: brief("generating", "research"), draft: draft("ready") }), { kind: "busy", label: "Researching" });
+  assert.deepEqual(writeState({ item, brief: brief("generating", "writing"), draft: draft("ready") }), { kind: "busy", label: "Outlining" });
+  assert.equal(writeState({ item, brief: brief("failed", "writing", "No reply"), draft: draft("ready") }).kind, "publish");
+});

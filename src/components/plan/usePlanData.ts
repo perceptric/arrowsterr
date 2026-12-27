@@ -637,7 +637,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   };
   const overlays: ReactNode = createElement(Fragment, null, actions.overlays, note ? createElement(UndoBar, { text: note.text, onUndo: undoNote }) : null);
 
-  return { pieces, previews, titleOf, today, clusters, people, began, error, noWriter, reload, save, saveNotes, saveCluster, act, writeMany, remove, settle, add, setDates, overlays };
+  return { pieces, previews, titleOf, today, clusters, people, began, error, noWriter, reload, save, saveNotes, saveCluster, act, writeAgain: actions.writeAgain, writeMany, remove, settle, add, setDates, overlays };
 }
 
 export type PlanData = ReturnType<typeof usePlanData>;

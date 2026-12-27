@@ -6,6 +6,7 @@ test("a piece shows the furthest step it reached", () => {
   assert.equal(pieceState({ item: "published", brief: "approved", draft: "ready" }), "published");
   assert.equal(pieceState({ item: "planned", brief: "approved", draft: "ready" }), "draft_ready");
   assert.equal(pieceState({ brief: "approved", draft: "generating" }), "writing");
+  assert.equal(pieceState({ brief: "generating", draft: "ready" }), "writing", "a finished article being written again");
   assert.equal(pieceState({ brief: "generating" }), "writing", "an outline being written counts as writing");
   assert.equal(pieceState({ brief: "ready" }), "outline_ready");
   assert.equal(pieceState({ brief: "approved" }), "outline_ready");

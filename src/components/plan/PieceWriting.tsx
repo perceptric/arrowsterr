@@ -19,8 +19,8 @@ const BEING_WRITTEN = [100, 42];
 /** The step the writer is on, in the words writingLine reads. */
 function stepNow(p: PlanPiece, brief: FullBrief | null, draft: FullDraft | null): string {
   if (draft?.status === "generating") return draft.step;
-  if (draft?.status === "ready") return draft.doc_id ? "visuals" : "save";
   if (brief?.status === "generating") return brief.step === "research" ? "research" : "outline";
+  if (draft?.status === "ready") return draft.doc_id ? "visuals" : "save";
   // The plan has just sent the piece off, or knows of a step that hasn't been read here yet.
   return p.write.kind === "busy" && p.write.label === "Researching" ? "research" : "starting";
 }

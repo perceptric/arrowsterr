@@ -7,7 +7,7 @@ import { getDoc, getGuideline } from "@/lib/db";
 import { docToHtml } from "@/lib/docHtml";
 import type { RunAuth } from "@/lib/runner";
 import type { WriteState } from "@/lib/writeFlow";
-import { Confirm } from "../Dialogs";
+import { askConfirm, Confirm } from "../Dialogs";
 import { PublishPanel } from "../research/PublishPanel";
 import { post } from "../research/shared";
 import { brandTables } from "../research/Writer";
@@ -132,6 +132,25 @@ export function useWriteActions({
     }
   }
 
+  /** Write a finished article again: a new outline first, unless a person changed this one since (`kept`). It asks first. */
+  async function writeAgain(p: Piece, briefId: string, kept: boolean) {
+    if (!canEdit) return;
+    const plan = kept ? "Zippie writes a new article from the outline you changed." : "Zippie makes a new outline from the same research, then writes a new article from it.";
+    const text = `${plan} It's free, and today's text, with any edits, stays in Versions.`;
+    if (!(await askConfirm({ title: "Write this article again?", text, action: "Write again", danger: false, about: { icon: "pen", kind: "Draft", name: p.keyword } }))) return;
+    setError("");
+    mark(p.id, true);
+    try {
+      await post(auth, "/api/agentic-writer", { action: "draft", briefId, confirm: true });
+      track("draft_started", {});
+      onChanged();
+    } catch (e) {
+      fail(p.keyword, e);
+    } finally {
+      mark(p.id, false);
+    }
+  }
+
   async function openPublish(docId: string) {
     const [doc, guideline] = await Promise.all([getDoc(sb, docId), getGuideline(sb, siteId).catch(() => null)]);
     setPublishing({ docId, title: doc.title, html: brandTables(exportClean(docToHtml(doc.content)), guideline) });
@@ -236,5 +255,5 @@ export function useWriteActions({
     </>
   );
 
-  return { act, actMany, open, busy, error, setError, overlays };
+  return { act, actMany, writeAgain, open, busy, error, setError, overlays };
 }

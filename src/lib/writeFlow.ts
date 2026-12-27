@@ -40,6 +40,8 @@ export function writeState({ item, brief, draft, docId }: { item: { status: stri
   const own: WriteState = { kind: "publish", docId: docId ?? "", draftId: null, briefId: null };
   if (draft) {
     if (draft.status === "generating") return { kind: "busy", label: stepLabel("draft", draft.step) };
+    // Write again: the finished article waits for its new outline (requestRewrite), and shows as it was if that fails.
+    if (draft.status === "ready" && brief?.status === "generating") return { kind: "busy", label: stepLabel("brief", brief.step) };
     if (draft.status === "ready" && !draft.doc_id) return { kind: "busy", label: "Saving" };
     // The draft shows Adding visuals until the visual agent is done with it (docs/draft-visuals-design.md, section 3).
     if (draft.status === "ready" && draft.visuals === "running") return { kind: "busy", label: stepLabel("draft", "visuals") };

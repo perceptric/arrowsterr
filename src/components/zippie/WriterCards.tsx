@@ -119,7 +119,8 @@ export function PieceCard({ itemId, keyword, api, auth, canEdit, onSend, publish
   );
 
   if (error && !piece) return <ErrorNote error={error} />;
-  if (d?.status === "ready")
+  // An article being written again gets a new outline first, so its card says that instead.
+  if (d?.status === "ready" && !o?.busy)
     return (
       <div className={`${frame} gap-3 px-4 py-4`}>
         <span className="flex items-start gap-3">

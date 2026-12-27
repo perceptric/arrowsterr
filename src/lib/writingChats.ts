@@ -32,8 +32,8 @@ export const STATE_DOT: Record<PieceState, string> = {
 /** The furthest step a piece reached: published, then the draft, then the outline. */
 export function pieceState(x: { item?: string | null; brief?: string | null; draft?: string | null }): PieceState {
   if (x.item === "published") return "published";
-  if (x.draft === "ready") return "draft_ready";
   if (x.draft === "generating" || x.brief === "generating") return "writing";
+  if (x.draft === "ready") return "draft_ready";
   if (x.draft === "failed") return "failed";
   if (x.brief === "ready" || x.brief === "approved") return "outline_ready";
   if (x.brief === "failed") return "failed";
