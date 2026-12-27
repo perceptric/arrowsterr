@@ -45,13 +45,14 @@ test("pricing v9: one price a plan, with everything in it, and yearly is 15% off
     assert.equal(priceOf(id, "year"), Math.round(priceOf(id, "month") * 0.85), id);
     assert.ok(PLANS[id].tasksPerMonth >= PLAN_ARTICLES[id]! * ARTICLE_TASKS, `${id}'s tasks cover the articles on its card`);
   }
-  assert.deepEqual(sold.map((id) => articlesOn(id)), [10, 20, 60]);
+  assert.deepEqual(sold.map((id) => articlesOn(id)), [10, 30, 60]);
   assert.equal(PLANS.foundation.tasksPerMonth - 10 * ARTICLE_TASKS, 500, "Starter's 10 articles leave 500 tasks for research");
   assert.equal(articlesOn("foundation", 2), 20, "each step is 5 more articles");
 });
 
 test("v8 subscribers keep their limits, and the one toolset they ticked", () => {
   assert.deepEqual([limitsFor("foundation", { limitsFrom: "v8" }).tasksPerMonth, limitsFor("foundation", { limitsFrom: "v8" }).price], [1200, 29]);
+  assert.equal(limitsFor("scale", { limitsFrom: "v8" }).tasksPerMonth, 4000);
   assert.equal(limitsFor("foundation", { limitsFrom: "v8", tasks: 1 }).tasksPerMonth, 2200);
   // SEO Research only: no prompts tracked, so nothing checked a day.
   const seo = limitsFor("scale", { track: "seo", limitsFrom: "v8" });
@@ -69,9 +70,9 @@ test("v8 subscribers keep their limits, and the one toolset they ticked", () => 
 test("extra tasks add 1,000 a month per step, on top of the plan", async () => {
   const { TASK_STEP, stepPrice } = await import("../src/lib/plans.ts");
   assert.deepEqual([TASK_STEP.tasks, TASK_STEP.price, TASK_STEP.annual], [1000, 10, 8.5]);
-  assert.equal(limitsFor("scale", { tasks: 2 }).tasksPerMonth, 6_000);
+  assert.equal(limitsFor("scale", { tasks: 2 }).tasksPerMonth, 8_000);
   assert.equal(limitsFor("agency", { track: "visibility", tasks: 3 }).tasksPerMonth, 6_000);
-  assert.equal(limitsFor("scale", { tasks: -4 }).tasksPerMonth, 4_000, "never below the plan");
+  assert.equal(limitsFor("scale", { tasks: -4 }).tasksPerMonth, 6_000, "never below the plan");
   assert.deepEqual([stepPrice(2, "month"), stepPrice(2, "year")], [20, 17]);
 });
 
@@ -145,7 +146,7 @@ test("pricing v9 plans, and v5 and v7 subscribers keep their limits", async () =
     ],
   );
   assert.deepEqual(LADDER.map((id) => PLANS[id].prompts), [25, 75, 200, 1500]);
-  assert.deepEqual(LADDER.map((id) => PLANS[id].tasksPerMonth), [2500, 4000, 12000, 50000]);
+  assert.deepEqual(LADDER.map((id) => PLANS[id].tasksPerMonth), [2500, 6000, 12000, 50000]);
   assert.deepEqual(LADDER.map((id) => PLANS[id].articleTasks), [200, 200, 200, 0]);
   assert.deepEqual([PLANS.foundation.brands, PLANS.scale.brands, PLANS.agency.brands], [2, 5, 25]);
   assert.deepEqual([PLANS.foundation.seats, PLANS.scale.seats, PLANS.agency.seats], [2, 5, 15]);

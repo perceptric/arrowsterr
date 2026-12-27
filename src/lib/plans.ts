@@ -56,7 +56,7 @@ export const PLANS: Record<PlanId, Plan> = {
   // No longer sold (pricing v7 has no Free plan). Workspaces already on it keep it.
   free: { ...base, id: "free", name: "Free", tagline: "Free forever. See where AI names you.", price: 0, annual: 0, prompts: 15, brands: 1, seats: 1, competitors: 3, historyDays: 30, checkEvery: 7, checkNowPerDay: 0, engines: ["ChatGPT", "AI Overview"], plansPerMonth: 0, planMaxKeywords: 30, tasksPerMonth: 200, pageviewsPerMonth: 10_000, writer: "full", articlesPerMonth: 1, articlesOnce: true, mcp: false, reports: "basic", alerts: false },
   foundation: { ...base, id: "foundation", name: "Starter", tagline: "For one business that wants more customers", price: 39, annual: 33, prompts: 25, brands: 2, seats: 2, competitors: 10, historyDays: 180, checkEvery: 1, checkNowPerDay: 3, plansPerMonth: 1, tasksPerMonth: 2_500, pageviewsPerMonth: 25_000, writer: "full", articleTasks: ARTICLE_TASKS, mcp: true, reports: "templates", alerts: false },
-  scale: { ...base, id: "scale", name: "Pro", tagline: "More of everything for a growing team", price: 89, annual: 76, prompts: 75, brands: 5, seats: 5, competitors: 15, historyDays: 365, checkEvery: 1, checkNowPerDay: 10, plansPerMonth: 1, tasksPerMonth: 4_000, pageviewsPerMonth: 250_000, writer: "full", articleTasks: ARTICLE_TASKS, mcp: true, reports: "templates", alerts: true },
+  scale: { ...base, id: "scale", name: "Pro", tagline: "More of everything for a growing team", price: 89, annual: 76, prompts: 75, brands: 5, seats: 5, competitors: 15, historyDays: 365, checkEvery: 1, checkNowPerDay: 10, plansPerMonth: 1, tasksPerMonth: 6_000, pageviewsPerMonth: 250_000, writer: "full", articleTasks: ARTICLE_TASKS, mcp: true, reports: "templates", alerts: true },
   agency: { ...base, id: "agency", name: "Agency", tagline: "Every client, your brand on the report", price: 249, annual: 212, prompts: 200, brands: 25, seats: 15, competitors: 25, historyDays: 730, checkEvery: 1, checkNowPerDay: 30, plansPerMonth: 1, tasksPerMonth: 12_000, pageviewsPerMonth: 2_000_000, writer: "full", articleTasks: ARTICLE_TASKS, mcp: true, reports: "whitelabel", alerts: true },
   enterprise: { ...base, id: "enterprise", name: "Enterprise", tagline: "Custom volume, security and support", price: 1500, annual: 1500, prompts: 1500, brands: UNLIMITED, seats: UNLIMITED, competitors: 50, historyDays: 1095, checkEvery: 1, checkNowPerDay: 500, plansPerMonth: 1, tasksPerMonth: 50_000, pageviewsPerMonth: 10_000_000, writer: "full", articlesPerMonth: 150, mcp: true, reports: "whitelabel", alerts: true, sso: true },
   // No longer sold. Workspaces that bought it keep it.
@@ -169,7 +169,7 @@ export const priceOf = (plan: PlanId, interval: Interval): number => (interval =
  * Articles a month on a plan's card. Starter's tasks cover its 10 with 500 left for research. Pro and Agency reach
  * theirs when every task goes to writing, so their cards say "up to".
  */
-export const PLAN_ARTICLES: Partial<Record<PlanId, number>> = { foundation: 10, scale: 20, agency: 60 };
+export const PLAN_ARTICLES: Partial<Record<PlanId, number>> = { foundation: 10, scale: 30, agency: 60 };
 /** The card's articles with extra task steps: each step of 1,000 tasks is 5 more. */
 export const articlesOn = (plan: PlanId, taskSteps = 0): number => (PLAN_ARTICLES[plan] ?? 0) + taskSteps * Math.floor(TASK_STEP.tasks / ARTICLE_TASKS);
 
