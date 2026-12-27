@@ -4,7 +4,7 @@ import { askConfirm } from "@/components/Dialogs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { atLeast, getPlanUsage, type PlanUsage, type Workspace } from "@/lib/db";
-import { LADDER, mixOf, PLANS, TASK_COST, TASK_PACKS, TRACKS, type Interval, type Mix, type PackId, type PlanId } from "@/lib/plans";
+import { LADDER, PLANS, TASK_COST, TASK_PACKS, TRACKS, type Interval, type PackId, type PlanId } from "@/lib/plans";
 import { savedPlanPick, savePlanPick } from "@/lib/planPick";
 import type { RunAuth } from "@/lib/runner";
 import { IntervalSwitch, PlanGrid, type Choice } from "./PlanGrid";
@@ -20,9 +20,9 @@ const rank = (id: PlanId) => LADDER.indexOf(id);
 
 /**
  * Pick a plan: Checkout for a first plan, an instant switch after that. Returns a message, or opens Stripe.
- * Without a mix, extra tasks or extra prompts, the workspace keeps the ones it has.
+ * Without extra tasks or extra prompts, the workspace keeps the ones it has.
  */
-export async function choosePlan(auth: RunAuth, plan: PlanId, interval: Interval, choice: { mix?: Mix; tasks?: number; prompts?: number } = {}) {
+export async function choosePlan(auth: RunAuth, plan: PlanId, interval: Interval, choice: { tasks?: number; prompts?: number } = {}) {
   const r = await post<{ url?: string; changed?: boolean }>(auth, "/api/billing/checkout", { plan, interval, ...choice });
   if (r.url) window.location.href = r.url;
   return r.changed ? `You're on ${PLANS[plan].name} now.` : "";
@@ -116,8 +116,8 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
       const r = await post<{ url: string }>(auth, "/api/billing/portal", {});
       window.location.href = r.url;
     });
-  // What the current plan has, so its card starts there. A v5 Starter's card starts on both toolsets: today's Starter.
-  const current = paying && plan ? { plan: plan.plan, mix: plan.v5 ? ("both" as Mix) : mixOf(plan.track), tasks: plan.taskSteps, prompts: plan.promptSteps } : null;
+  // What the current plan has, so its card starts there.
+  const current = paying && plan ? { plan: plan.plan, tasks: plan.taskSteps, prompts: plan.promptSteps } : null;
   const button = (id: PlanId, choice: Choice | null) => {
     if (id === "enterprise" || !choice)
       return (
@@ -125,7 +125,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
           Talk to us
         </a>
       );
-    const samePick = current?.plan === id && current.mix === choice.mix && current.tasks === choice.tasks && current.prompts === choice.prompts && !plan?.older;
+    const samePick = current?.plan === id && current.tasks === choice.tasks && current.prompts === choice.prompts && !plan?.older;
     const same = samePick && (plan?.interval ?? "month") === cycle;
     if (same)
       return (
@@ -135,7 +135,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
       );
     const up = !paying || !plan || rank(id) > rank(plan.plan);
     const label = !paying ? "Choose" : samePick ? `Switch to ${cycle === "year" ? "yearly" : "monthly"}` : plan?.plan === id ? "Update plan" : up ? "Boost" : "Switch";
-    const key = `${id}-${choice.mix}-${choice.tasks}-${choice.prompts}`;
+    const key = `${id}-${choice.tasks}-${choice.prompts}`;
     return (
       <button
         type="button"
@@ -182,9 +182,9 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
             ) : null}
             {plan.cancelAt ? <span className="aw-small">Ends {date(plan.cancelAt)}</span> : plan.periodEnd && paying ? <span className="aw-small">Renews {date(plan.periodEnd)}</span> : null}
           </div>
-          {plan.plan === "foundation" && plan.track ? (
+          {paying && plan.older ? (
             <p className="text-lead text-muted">
-              Your Starter plan, at its earlier price, opens <strong>{TRACKS[plan.track].label}</strong>. Choose Starter again below to get both toolsets, the AI Writer and MCP, or tick one toolset for a lower price.
+              You&apos;re on an earlier price, and you keep it for as long as you stay on this plan. {plan.track ? <>It opens <strong>{TRACKS[plan.track].label}</strong> only. </> : null}Choosing a plan below moves you to today&apos;s price{plan.track ? " and opens everything" : ""}.
             </p>
           ) : null}
           <div className="grid gap-3 sm:grid-cols-3">
@@ -259,7 +259,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
           <IntervalSwitch value={cycle} onChange={setCycle} />
         </div>
         {plan && start ? <p className="text-lead text-muted">You picked {PLANS[start.plan].name} before you signed up, so its card is ready for you.</p> : null}
-        {plan ? <PlanGrid key={current ? `${current.plan}-${current.mix}-${current.tasks}-${current.prompts}` : "new"} interval={cycle} current={current} start={start} action={button} /> : null}
+        {plan ? <PlanGrid key={current ? `${current.plan}-${current.tasks}-${current.prompts}` : "new"} interval={cycle} current={current} start={start} action={button} /> : null}
       </section>
     </div>
   );

@@ -349,10 +349,10 @@ export async function getPlanUsage(sb: SupabaseClient, workspaceId: string) {
     track: (w.extras?.track ?? null) as Track | null,
     trackAt: (w.extras?.trackAt ?? null) as string | null,
     taskSteps: Math.max(0, Math.floor(Number(w.extras?.tasks ?? 0))),
-    // Pricing v8 prompt steps; an older price's extra prompts were set by hand and are no steps.
-    promptSteps: w.extras?.limitsFrom ? 0 : Math.max(0, Math.floor(Number(w.extras?.prompts ?? 0) / PROMPT_STEP.prompts)),
+    // Prompt steps bought on a v8 or v9 price; an older price's extra prompts were set by hand and are no steps.
+    promptSteps: w.extras?.limitsFrom && w.extras.limitsFrom !== "v8" ? 0 : Math.max(0, Math.floor(Number(w.extras?.prompts ?? 0) / PROMPT_STEP.prompts)),
     v5: w.extras?.limitsFrom === "v5",
-    // On an older price (v5 to v7): any pick on a card moves the workspace to today's prices.
+    // On an older price (v5 to v8): any pick on a card moves the workspace to today's prices.
     older: Boolean(w.extras?.limitsFrom),
     open: access(now.plan, w.extras?.track),
     name: limits.name,

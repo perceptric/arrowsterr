@@ -5,7 +5,7 @@ import { afterEach, test } from "node:test";
 import { wantsSignup } from "../src/lib/authLink.ts";
 import { readPlanPick, savedPlanPick, savePlanPick, signupHref, withoutPlanPick, type PlanPick } from "../src/lib/planPick.ts";
 
-const pick: PlanPick = { plan: "agency", interval: "year", mix: "visibility", tasks: 2, prompts: 3 };
+const pick: PlanPick = { plan: "agency", interval: "year", tasks: 2, prompts: 3 };
 
 const g = globalThis as { localStorage?: unknown };
 const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -15,8 +15,9 @@ afterEach(() => {
   else delete g.localStorage;
 });
 
-test("the website's plan link is read as picked", () => {
-  assert.deepEqual(readPlanPick("?plan=scale&mix=both&interval=month&prompts=0&tasks=0"), { plan: "scale", interval: "month", mix: "both", tasks: 0, prompts: 0 });
+test("the website's plan link is read as picked, and an older link's toolset is left out", () => {
+  assert.deepEqual(readPlanPick("?plan=scale&interval=month&prompts=0&tasks=0"), { plan: "scale", interval: "month", tasks: 0, prompts: 0 });
+  assert.deepEqual(readPlanPick("?plan=scale&mix=both&interval=month&prompts=0&tasks=0"), { plan: "scale", interval: "month", tasks: 0, prompts: 0 });
   assert.deepEqual(readPlanPick("?plan=agency&mix=visibility&interval=year&prompts=3&tasks=2"), pick);
 });
 
@@ -25,9 +26,9 @@ test("no plan, or one people can't buy themselves, is no pick", () => {
 });
 
 test("bad values fall back to the plain card", () => {
-  assert.deepEqual(readPlanPick("?plan=scale&mix=x&interval=week&prompts=-1&tasks=1.5"), { plan: "scale", interval: "month", mix: "both", tasks: 0, prompts: 0 });
+  assert.deepEqual(readPlanPick("?plan=scale&mix=x&interval=week&prompts=-1&tasks=1.5"), { plan: "scale", interval: "month", tasks: 0, prompts: 0 });
   assert.equal(readPlanPick("?plan=scale&tasks=99999")?.tasks, 100);
-  assert.equal(readPlanPick("?plan=scale&mix=seo&prompts=4")?.prompts, 0);
+  assert.equal(readPlanPick("?plan=scale&prompts=99999")?.prompts, 40);
 });
 
 test("the sign-up link opens Create account and carries the pick", () => {

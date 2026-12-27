@@ -69,7 +69,7 @@ function limitReached(e: Entitlement, m: Metric, limit: number) {
 export async function requireTrack(workspaceId: string, track: Track): Promise<Response | null> {
   const e = await entitlement(workspaceId);
   if (e.open[track]) return null;
-  // A v5 Starter gets both toolsets on today's Starter; a one-toolset v7 plan ticks the other box on Billing.
+  // A v5 Starter gets both toolsets on today's Starter; a one-toolset v7 or v8 plan gets both by choosing a plan on Billing.
   return Response.json({ error: `Your ${e.limits.name} plan has ${TRACKS[e.open.seo ? "seo" : "visibility"].label}. Add ${TRACKS[track].label} on the Billing page.`, limit: true, boost: null }, { status: 429 });
 }
 

@@ -2,7 +2,7 @@
 // Needs STRIPE_SECRET_KEY (test or live). Safe to run again: it only adds what is missing,
 // and moves a lookup key to a new price when a plan's price changed in src/lib/plans.ts.
 
-import { MIXES, PLANS, PROMPT_STEP, SELF_SERVE, TASK_STEP, lookupKey, priceOf, promptsLookupKey, tasksLookupKey } from "../src/lib/plans.ts";
+import { PLANS, PROMPT_STEP, SELF_SERVE, TASK_STEP, lookupKey, priceOf, promptsLookupKey, tasksLookupKey } from "../src/lib/plans.ts";
 
 const key = (process.env.STRIPE_SECRET_KEY ?? "").trim();
 if (!key) {
@@ -60,15 +60,13 @@ async function price(productId, lk, cents, interval, metadata) {
   console.log(`${lk}: $${cents / 100} ${data[0] ? "updated" : "made"}`);
 }
 
-// Each plan in each mix (both toolsets, AI Visibility only, SEO Research only), monthly and yearly.
+// Each plan, monthly and yearly.
 for (const id of SELF_SERVE) {
   const productId = `arrowsterr_${id}`;
   await product(productId, `Arrowsterr ${PLANS[id].name}`, { plan: id });
-  for (const mix of MIXES) {
-    for (const interval of ["month", "year"]) {
-      const monthly = priceOf(id, mix, interval);
-      await price(productId, lookupKey(id, interval, mix), Math.round((interval === "year" ? monthly * 12 : monthly) * 100), interval, { plan: id, mix, interval });
-    }
+  for (const interval of ["month", "year"]) {
+    const monthly = priceOf(id, interval);
+    await price(productId, lookupKey(id, interval), Math.round((interval === "year" ? monthly * 12 : monthly) * 100), interval, { plan: id, interval });
   }
 }
 
@@ -77,7 +75,7 @@ await product("arrowsterr_tasks", `Arrowsterr extra tasks (${TASK_STEP.tasks.toL
 for (const interval of ["month", "year"]) {
   await price("arrowsterr_tasks", tasksLookupKey(interval), Math.round((interval === "year" ? TASK_STEP.annual * 12 : TASK_STEP.price) * 100), interval, { addon: "tasks", interval });
 }
-// Extra prompts (pricing v8): one unit is PROMPT_STEP.prompts checked daily, bought by quantity next to a plan.
+// Extra prompts: one unit is PROMPT_STEP.prompts checked daily, bought by quantity next to a plan.
 await product("arrowsterr_prompts", `Arrowsterr extra prompts (${PROMPT_STEP.prompts} checked daily)`, { addon: "prompts" });
 for (const interval of ["month", "year"]) {
   await price("arrowsterr_prompts", promptsLookupKey(interval), Math.round((interval === "year" ? PROMPT_STEP.annual * 12 : PROMPT_STEP.price) * 100), interval, { addon: "prompts", interval });

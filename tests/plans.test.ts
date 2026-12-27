@@ -21,8 +21,8 @@ test("every plan opens both toolsets unless one was picked; more tasks up the la
   assert.deepEqual(access("trial", "seo"), { visibility: true, seo: true }, "only paid plans can be one toolset");
   assert.deepEqual(access("foundation", "seo"), { visibility: false, seo: true });
   assert.deepEqual(access("foundation", "visibility"), { visibility: true, seo: false });
-  const v8 = limitsFor("foundation");
-  assert.deepEqual([v8.prompts, v8.tasksPerMonth, v8.articleTasks, v8.mcp], [25, 1200, 200, true]);
+  const v9 = limitsFor("foundation");
+  assert.deepEqual([v9.prompts, v9.tasksPerMonth, v9.articleTasks, v9.mcp], [25, 2500, 200, true]);
   const vis = limitsFor("foundation", { track: "visibility", limitsFrom: "v5" });
   const seo = limitsFor("foundation", { track: "seo", limitsFrom: "v5" });
   assert.deepEqual([vis.prompts, vis.tasksPerMonth], [50, 300]);
@@ -37,23 +37,27 @@ test("every plan opens both toolsets unless one was picked; more tasks up the la
   assert.deepEqual(effectivePlan("free", "active", "2020-01-01T00:00:00Z"), { plan: "free", status: "active" }, "workspaces already on Free keep it");
 });
 
-test("pricing v8: tick one toolset for a lower price, with that toolset's limits", async () => {
-  const { priceOf, MIXES } = await import("../src/lib/plans.ts");
-  const prices = (mix: "both" | "visibility" | "seo") => ["foundation", "scale", "agency"].map((id) => [priceOf(id as "scale", mix, "month"), priceOf(id as "scale", mix, "year")]);
-  assert.deepEqual(prices("both"), [[29, 25], [89, 76], [249, 212]]);
-  assert.deepEqual(prices("seo"), [[19, 16], [59, 50], [159, 135]]);
-  assert.deepEqual(prices("visibility"), [[19, 16], [59, 50], [169, 144]]);
-  for (const id of ["foundation", "scale", "agency"] as const) {
-    assert.equal(priceOf(id, "both", "month"), PLANS[id].price, `${id} both matches PLANS`);
-    assert.equal(priceOf(id, "both", "year"), PLANS[id].annual);
-    for (const mix of MIXES) assert.equal(priceOf(id, mix, "year"), Math.round(priceOf(id, mix, "month") * 0.85), `${id} ${mix} yearly is 15% off, rounded`);
-    assert.ok(priceOf(id, "seo", "month") + priceOf(id, "visibility", "month") > priceOf(id, "both", "month"), `${id}: both costs less than the two apart`);
+test("pricing v9: one price a plan, with everything in it, and yearly is 15% off", async () => {
+  const { priceOf, PLAN_ARTICLES, articlesOn, ARTICLE_TASKS } = await import("../src/lib/plans.ts");
+  const sold = ["foundation", "scale", "agency"] as const;
+  assert.deepEqual(sold.map((id) => [priceOf(id, "month"), priceOf(id, "year")]), [[39, 33], [89, 76], [249, 212]]);
+  for (const id of sold) {
+    assert.equal(priceOf(id, "year"), Math.round(priceOf(id, "month") * 0.85), id);
+    assert.ok(PLANS[id].tasksPerMonth >= PLAN_ARTICLES[id]! * ARTICLE_TASKS, `${id}'s tasks cover the articles on its card`);
   }
+  assert.deepEqual(sold.map((id) => articlesOn(id)), [10, 20, 60]);
+  assert.equal(PLANS.foundation.tasksPerMonth - 10 * ARTICLE_TASKS, 500, "Starter's 10 articles leave 500 tasks for research");
+  assert.equal(articlesOn("foundation", 2), 20, "each step is 5 more articles");
+});
+
+test("v8 subscribers keep their limits, and the one toolset they ticked", () => {
+  assert.deepEqual([limitsFor("foundation", { limitsFrom: "v8" }).tasksPerMonth, limitsFor("foundation", { limitsFrom: "v8" }).price], [1200, 29]);
+  assert.equal(limitsFor("foundation", { limitsFrom: "v8", tasks: 1 }).tasksPerMonth, 2200);
   // SEO Research only: no prompts tracked, so nothing checked a day.
-  const seo = limitsFor("scale", { track: "seo" });
+  const seo = limitsFor("scale", { track: "seo", limitsFrom: "v8" });
   assert.deepEqual([seo.prompts, seo.checkNowPerDay, dailyAnswers(seo), seo.tasksPerMonth, seo.articleTasks, seo.writer], [0, 0, 0, 4000, 200, "full"]);
   // AI Visibility only: no Writer or Content Plan, and fewer tasks.
-  const vis = (id: "foundation" | "scale" | "agency") => limitsFor(id, { track: "visibility" });
+  const vis = (id: "foundation" | "scale" | "agency") => limitsFor(id, { track: "visibility", limitsFrom: "v8" });
   assert.deepEqual(["foundation", "scale", "agency"].map((id) => vis(id as "scale").tasksPerMonth), [300, 1000, 3000]);
   assert.deepEqual([vis("scale").prompts, vis("scale").writer, vis("scale").plansPerMonth], [75, "none", 0]);
   // A v5 Starter keeps its own split, and a v7 one-toolset plan keeps the v7 split.
@@ -62,7 +66,7 @@ test("pricing v8: tick one toolset for a lower price, with that toolset's limits
   assert.equal(limitsFor("agency", { track: "seo", limitsFrom: "v7" }).tasksPerMonth, 20_000);
 });
 
-test("extra tasks add 1,000 a month per step, on top of the plan and its mix", async () => {
+test("extra tasks add 1,000 a month per step, on top of the plan", async () => {
   const { TASK_STEP, stepPrice } = await import("../src/lib/plans.ts");
   assert.deepEqual([TASK_STEP.tasks, TASK_STEP.price, TASK_STEP.annual], [1000, 10, 8.5]);
   assert.equal(limitsFor("scale", { tasks: 2 }).tasksPerMonth, 6_000);
@@ -71,18 +75,17 @@ test("extra tasks add 1,000 a month per step, on top of the plan and its mix", a
   assert.deepEqual([stepPrice(2, "month"), stepPrice(2, "year")], [20, 17]);
 });
 
-test("extra prompts add 25 a day per step; the card price adds prompts (not on SEO Research only) and tasks", async () => {
+test("extra prompts add 25 a day per step; the card price adds both steps", async () => {
   const { PROMPT_STEP, promptStepPrice, cardPrice } = await import("../src/lib/plans.ts");
   assert.deepEqual([PROMPT_STEP.prompts, PROMPT_STEP.price, PROMPT_STEP.annual], [25, 15, 12.75]);
   assert.equal(limitsFor("scale", { prompts: 2 * PROMPT_STEP.prompts }).prompts, 125);
   assert.equal(limitsFor("scale", { track: "seo", prompts: 50 }).prompts, 50, "extras still add on top of a one-toolset plan");
   assert.deepEqual([promptStepPrice(2, "month"), promptStepPrice(2, "year")], [30, 25.5]);
-  assert.equal(cardPrice("scale", "both", "month", 2, 2), 89 + 30 + 20);
-  assert.equal(cardPrice("scale", "seo", "month", 2, 2), 59 + 20, "SEO Research only buys no prompts");
-  assert.equal(cardPrice("foundation", "both", "year", 1, 1), 25 + 12.75 + 8.5);
+  assert.equal(cardPrice("scale", "month", 2, 2), 89 + 30 + 20);
+  assert.equal(cardPrice("foundation", "year", 1, 1), 33 + 12.75 + 8.5);
 });
 
-test("pricing v8: an article takes 200 tasks, and older plans keep counting articles", async () => {
+test("an article takes 200 tasks, and older plans keep counting articles", async () => {
   const { draftQuota, TASK_COST, ARTICLE_TASKS } = await import("../src/lib/plans.ts");
   assert.equal(ARTICLE_TASKS, 200);
   assert.equal(TASK_COST.article, 200);
@@ -98,17 +101,17 @@ test("pricing v8: an article takes 200 tasks, and older plans keep counting arti
   assert.equal(v7.prompts, 150);
 });
 
-test("v8 Stripe keys carry the mix, the add-ons are not plans, and v7 and older keys still map", async () => {
+test("v9 Stripe keys, the add-ons are not plans, and v8 and older keys still map", async () => {
   const { planOfLookup, lookupKey, tasksLookupKey, promptsLookupKey, isTasksLookup, isPromptsLookup, isAddonLookup } = await import("../src/lib/plans.ts");
-  assert.equal(lookupKey("scale", "month"), "arrowsterr_v8_scale_both_month");
-  assert.equal(lookupKey("agency", "year", "seo"), "arrowsterr_v8_agency_seo_year");
+  assert.equal(lookupKey("scale", "month"), "arrowsterr_v9_scale_month");
+  assert.deepEqual(planOfLookup(lookupKey("foundation", "year")), { plan: "foundation", interval: "year", version: 9, mix: "both" });
   assert.deepEqual(planOfLookup("arrowsterr_v8_foundation_visibility_month"), { plan: "foundation", interval: "month", version: 8, mix: "visibility" });
   assert.deepEqual(planOfLookup("arrowsterr_v7_foundation_visibility_month"), { plan: "foundation", interval: "month", version: 7, mix: "visibility" });
   assert.deepEqual(planOfLookup("arrowsterr_v6_scale_year"), { plan: "scale", interval: "year", version: 6, mix: "both" });
   assert.equal(planOfLookup(tasksLookupKey("month")), null, "the extra-tasks price is not a plan");
   assert.equal(planOfLookup(promptsLookupKey("month")), null, "the extra-prompts price is not a plan");
-  assert.equal(tasksLookupKey("year"), "arrowsterr_v8_tasks_year");
-  assert.equal(promptsLookupKey("month"), "arrowsterr_v8_prompts_month");
+  assert.equal(tasksLookupKey("year"), "arrowsterr_v9_tasks_year");
+  assert.equal(promptsLookupKey("month"), "arrowsterr_v9_prompts_month");
   assert.ok(isTasksLookup("arrowsterr_v7_tasks_month"));
   assert.ok(isPromptsLookup("arrowsterr_v8_prompts_year"));
   assert.ok(isAddonLookup("arrowsterr_v8_prompts_month") && isAddonLookup("arrowsterr_v8_tasks_month"));
@@ -130,19 +133,19 @@ test("Free, kept by the workspaces already on it: 15 weekly prompts on 2 AIs, 20
   assert.equal(nextPlan("free"), "foundation");
 });
 
-test("pricing v8 plans with both toolsets, and v5 and v7 subscribers keep their limits", async () => {
+test("pricing v9 plans, and v5 and v7 subscribers keep their limits", async () => {
   const { draftQuota } = await import("../src/lib/plans.ts");
   assert.deepEqual(
     LADDER.map((id) => [PLANS[id].price, PLANS[id].annual]),
     [
-      [29, 25],
+      [39, 33],
       [89, 76],
       [249, 212],
       [1500, 1500],
     ],
   );
   assert.deepEqual(LADDER.map((id) => PLANS[id].prompts), [25, 75, 200, 1500]);
-  assert.deepEqual(LADDER.map((id) => PLANS[id].tasksPerMonth), [1200, 4000, 12000, 50000]);
+  assert.deepEqual(LADDER.map((id) => PLANS[id].tasksPerMonth), [2500, 4000, 12000, 50000]);
   assert.deepEqual(LADDER.map((id) => PLANS[id].articleTasks), [200, 200, 200, 0]);
   assert.deepEqual([PLANS.foundation.brands, PLANS.scale.brands, PLANS.agency.brands], [2, 5, 25]);
   assert.deepEqual([PLANS.foundation.seats, PLANS.scale.seats, PLANS.agency.seats], [2, 5, 15]);
@@ -215,10 +218,10 @@ test("billing months start on the plan's day, and short months use their last da
   assert.equal(cycleStart(new Date("2026-10-14T00:00:00Z"), new Date("2026-10-13T23:00:00Z")).toISOString().slice(0, 10), "2026-09-14");
   assert.equal(periodOf("tasks", new Date("2026-10-20T00:00:00Z"), "2026-10-14T08:00:00Z"), "2026-10-14");
   assert.equal(periodOf("tasks", new Date("2026-10-20T00:00:00Z")), "2026-10");
-  assert.deepEqual(planOfLookup(lookupKey("scale", "year")), { plan: "scale", interval: "year", version: 8, mix: "both" });
+  assert.deepEqual(planOfLookup(lookupKey("scale", "year")), { plan: "scale", interval: "year", version: 9, mix: "both" });
   assert.deepEqual(planOfLookup("arrowsterr_thrive_year"), { plan: "thrive", interval: "year", version: 0, mix: "both" });
   assert.deepEqual(planOfLookup("arrowsterr_v3_scale_month"), { plan: "scale", interval: "month", version: 3, mix: "both" });
-  assert.equal(lookupKey("agency", "month"), "arrowsterr_v8_agency_both_month");
+  assert.equal(lookupKey("agency", "month"), "arrowsterr_v9_agency_month");
   assert.deepEqual(planOfLookup("arrowsterr_v5_foundation_year"), { plan: "foundation", interval: "year", version: 5, mix: "both" });
   assert.equal(planOfLookup("arrowsterr_enterprise_month"), null);
 });

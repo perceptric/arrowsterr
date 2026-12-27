@@ -1,14 +1,14 @@
 import { getSubscription, syncSubscription } from "@/lib/billing";
-import { isPromptsLookup, isTasksLookup, isAddonLookup, lookupKey, MIXES, PROMPT_STEP, promptsLookupKey, SELF_SERVE, TASK_STEP, tasksLookupKey, type Extras, type Interval, type Mix, type PlanId } from "@/lib/plans";
+import { isPromptsLookup, isTasksLookup, isAddonLookup, lookupKey, PROMPT_STEP, promptsLookupKey, SELF_SERVE, TASK_STEP, tasksLookupKey, type Extras, type Interval, type PlanId } from "@/lib/plans";
 import { adminClient, requireRole } from "@/lib/serverAuth";
 import { originOf, priceFor, stripe, stripeReady, type Subscription } from "@/lib/stripe";
 import { errorResponse } from "@/lib/errorsServer";
 
 // Pick or change a plan. With no subscription yet, this opens Stripe Checkout.
 // With one, it switches the plan at once and charges or credits the difference.
-//   { workspaceId, plan, interval, mix?: "both" | "visibility" | "seo", tasks?: extra 1,000-task steps, prompts?: extra 25-prompt steps }
-// Without mix, tasks or prompts, the workspace keeps what it has (a v5 Starter's toolset pick moves to both).
-// SEO Research only tracks no prompts, so it never carries prompt steps.
+//   { workspaceId, plan, interval, tasks?: extra 1,000-task steps, prompts?: extra 25-prompt steps }
+// Without tasks or prompts, the workspace keeps the extra steps it has. Every plan opens both toolsets, so an older
+// one-toolset plan gets the other one here.
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const auth = await requireRole(request, body.workspaceId, "admin");
@@ -19,21 +19,18 @@ export async function POST(request: Request) {
   const plan = body.plan as PlanId;
   const interval: Interval = body.interval === "year" ? "year" : "month";
   if (!SELF_SERVE.includes(plan)) return Response.json({ error: "Pick Starter, Pro or Agency." }, { status: 400 });
-  if (body.mix !== undefined && !MIXES.includes(body.mix)) return Response.json({ error: "Pick AI Search, SEO Research or both." }, { status: 400 });
   if (body.tasks !== undefined && !(Number.isInteger(body.tasks) && body.tasks >= 0 && body.tasks <= TASK_STEP.max)) return Response.json({ error: `Extra tasks go from 0 to ${TASK_STEP.max} steps.` }, { status: 400 });
   if (body.prompts !== undefined && !(Number.isInteger(body.prompts) && body.prompts >= 0 && body.prompts <= PROMPT_STEP.max)) return Response.json({ error: `Extra prompts go from 0 to ${PROMPT_STEP.max} steps.` }, { status: 400 });
 
   const { data: ws, error } = await db.from("workspaces").select("id, name, plan_status, stripe_customer_id, stripe_subscription_id, extras").eq("id", body.workspaceId).maybeSingle();
   if (error || !ws) return errorResponse(error ?? new Error("Workspace not found."), "api/billing/checkout");
   const extras = (ws.extras ?? {}) as Extras;
-  // A v5 Starter's toolset pick was free to switch; a v7 one-toolset plan was paid for, so only that one carries over.
-  const mix: Mix = (body.mix as Mix | undefined) ?? (extras.limitsFrom === "v5" ? "both" : (extras.track ?? "both"));
   const steps: number = body.tasks ?? Math.max(0, Math.floor(extras.tasks ?? 0));
-  // Prompt steps carry over only from a v8 plan (an older price's extras.prompts were set by hand, not bought here).
-  const promptSteps: number = mix === "seo" ? 0 : (body.prompts ?? (extras.limitsFrom ? 0 : Math.max(0, Math.floor((extras.prompts ?? 0) / PROMPT_STEP.prompts))));
+  // Prompt steps carry over only from a v8 or v9 plan (an older price's extras.prompts were set by hand, not bought here).
+  const promptSteps: number = body.prompts ?? (extras.limitsFrom && extras.limitsFrom !== "v8" ? 0 : Math.max(0, Math.floor((extras.prompts ?? 0) / PROMPT_STEP.prompts)));
 
   try {
-    const price = await priceFor(lookupKey(plan, interval, mix));
+    const price = await priceFor(lookupKey(plan, interval));
     const tasksPrice = steps > 0 ? await priceFor(tasksLookupKey(interval)) : null;
     const promptsPrice = promptSteps > 0 ? await priceFor(promptsLookupKey(interval)) : null;
     const origin = originOf(request);
@@ -62,7 +59,7 @@ export async function POST(request: Request) {
           metadata: { workspace_id: ws.id },
         });
         await syncSubscription(updated);
-        return Response.json({ changed: true, plan, mix, tasks: steps, prompts: promptSteps });
+        return Response.json({ changed: true, plan, tasks: steps, prompts: promptSteps });
       }
     }
 

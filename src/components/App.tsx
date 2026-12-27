@@ -1136,7 +1136,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
               onBoost={async () => {
                 setBoosting(true);
                 try {
-                  const done = await choosePlan(auth, addPlanFor(plan.plan), plan.interval ?? "month", { mix: "both" });
+                  const done = await choosePlan(auth, addPlanFor(plan.plan), plan.interval ?? "month");
                   if (done) {
                     setNotice(done);
                     loadPlan();

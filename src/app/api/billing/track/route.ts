@@ -20,11 +20,11 @@ export async function POST(request: Request) {
   if (error || !w) return errorResponse(error ?? new Error("Workspace not found."), "api/billing/track");
   const extras = (w.extras ?? {}) as Extras;
   if (extras.track === track) return Response.json({ track });
-  // Only a v5 Starter switches for free. A v7 plan's toolsets are what was paid for: change them on Billing.
-  if (!(w.plan === "foundation" && extras.limitsFrom === "v5")) return Response.json({ error: "Change your toolsets on the Billing page." }, { status: 400 });
+  // Only a v5 Starter switches for free. A v7 or v8 plan's toolsets are what was paid for: change them on Billing.
+  if (!(w.plan === "foundation" && extras.limitsFrom === "v5")) return Response.json({ error: "Choose a plan on the Billing page to get both toolsets." }, { status: 400 });
   if (w.plan === "foundation" && extras.track && extras.trackAt && Date.now() - Date.parse(extras.trackAt) < MONTH) {
     const next = new Date(Date.parse(extras.trackAt) + MONTH).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    return Response.json({ error: `You can switch toolsets once a month. Next switch: ${next}. Or get both on Pro.` }, { status: 400 });
+    return Response.json({ error: `You can switch toolsets once a month. Next switch: ${next}. Or choose a plan on Billing to get both.` }, { status: 400 });
   }
   const next: Extras = { ...extras, track, trackAt: new Date().toISOString() };
   const limits = limitsFor(w.plan, next);

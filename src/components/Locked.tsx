@@ -6,7 +6,7 @@
 import { useState } from "react";
 import type { PlanUsage } from "@/lib/db";
 import { feature, lockedFor, type FeatureId } from "@/lib/locked";
-import { mixOf, PLANS, priceOf } from "@/lib/plans";
+import { PLANS, priceOf } from "@/lib/plans";
 import { Figure } from "./Figure";
 import { NavIcon } from "./NavIcon";
 import { Button, Tag } from "./ui";
@@ -65,7 +65,7 @@ export function LockedShowcase({ plan }: { plan: PlanUsage }) {
             <div key={id} role="group" aria-label={PLANS[id].name}>
               <div className="aw-show__plan">
                 <span className="text-lead font-medium text-ink">{PLANS[id].name}</span>
-                <span className="aw-num text-ui text-muted">${priceOf(id, mixOf(plan.track), interval)}/mo</span>
+                <span className="aw-num text-ui text-muted">${priceOf(id, interval)}/mo</span>
               </div>
               {locked
                 .filter((x) => x.plan === id)
