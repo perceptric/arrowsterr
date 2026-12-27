@@ -208,7 +208,7 @@ function Dated({ piece: p, title, onOpen }: { piece: PlanPiece; title: string; o
     <article className="aw-plan-card flex gap-1 px-1.5 pt-[5px] pb-1.5">
       <StatusMark word={word} />
       <div className="flex min-w-0 flex-col gap-0.5">
-        <Title title={title} onOpen={onOpen} hint={`${title}\n${p.needs ?? wordOf(word)}`} className="line-clamp-4 text-note leading-4" />
+        <Title title={title} onOpen={onOpen} hint={`${title}\n${p.needs ?? wordOf(word)}`} className="line-clamp-4 hyphens-auto text-note leading-4" />
         <Volume value={p.volume} />
       </div>
     </article>

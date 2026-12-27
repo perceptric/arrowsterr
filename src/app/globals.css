@@ -1358,7 +1358,7 @@ button.aw-plan-list__name:hover { background: color-mix(in srgb, var(--tone) 22%
 .aw-plan-inbox__item.is-new .aw-plan-inbox__dot { background: var(--signal); }
 .aw-plan-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--signal); font-size: 10px; line-height: 16px; font-weight: var(--w-strong); color: var(--on-signal); text-align: center; }
 /* The Calendar: a day with its number and its pieces. Its number is the button that adds a piece, over the day's free space. */
-.aw-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 840px; }
+.aw-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 980px; } /* wide enough for a long word on one line */
 .aw-cal-day { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; min-height: 124px; padding: 6px; border-right: 1px solid var(--line-light); border-bottom: 1px solid var(--line-light); }
 .aw-cal-day:nth-child(7n) { border-right: 0; }
 .aw-cal-day:nth-last-child(-n + 7) { border-bottom: 0; }

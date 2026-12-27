@@ -145,7 +145,7 @@ export const TASK_COST = {
  */
 export type Track = "visibility" | "seo";
 export const TRACKS: Record<Track, { label: string; short: string; text: string }> = {
-  visibility: { label: "AI Visibility", short: "AI Visibility", text: "Prompts checked daily across AI, competitors and reports" },
+  visibility: { label: "AI Search", short: "AI Search", text: "Prompts checked daily across AI, competitors and reports" },
   seo: { label: "SEO Research", short: "SEO Research", text: "Keyword, domain and competitive research, the Content plan and the AI Writer" },
 };
 

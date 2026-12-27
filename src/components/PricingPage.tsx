@@ -26,7 +26,7 @@ const ROWS: { group: string; rows: CompareRow[] }[] = [
     group: "Plan",
     rows: [
       { label: "Tasks a month", icon: icon("zap"), value: (p) => n(p.tasksPerMonth) },
-      { label: "Tasks a month, AI Visibility only", icon: icon("zap"), value: (_, id) => n(VIS_TASKS[id] ?? 0) },
+      { label: "Tasks a month, AI Search only", icon: icon("zap"), value: (_, id) => n(VIS_TASKS[id] ?? 0) },
       { label: "Add prompts and tasks on the card", icon: icon("plus"), value: () => "✓" },
       { label: "Seats", icon: icon("user"), value: (p) => n(p.seats) },
       { label: "Brands", icon: icon("globe"), value: (p) => n(p.brands) },
@@ -34,7 +34,7 @@ const ROWS: { group: string; rows: CompareRow[] }[] = [
     ],
   },
   {
-    group: "AI Visibility",
+    group: "AI Search",
     rows: [
       { label: "Prompts checked daily", icon: icon("radar"), logos: <LogoStack size={16} />, value: (p) => n(p.prompts) },
       { label: "On-demand checks a day", icon: icon("pulse"), value: (p) => n(p.checkNowPerDay) },
@@ -73,10 +73,10 @@ const FAQ: { q: string; a: string }[] = [
   { q: "Is there a free trial?", a: "Yes. Every plan starts with 7 days free, with the AI Writer and no card. When the trial ends, your workspace waits for you to pick a plan. Nothing is deleted." },
   {
     q: "Can I pay for just one toolset?",
-    a: `Yes. Untick AI Visibility or SEO Research on any plan and the price drops. Starter is $${price("foundation", "seo")} a month with either one, Pro is $${price("scale", "seo")} with SEO Research only or $${price("scale", "visibility")} with AI Visibility only, and Agency is $${price("agency", "seo")} or $${price("agency", "visibility")}. Add the other one any time on the Billing page.`,
+    a: `Yes. Untick AI Search or SEO Research on any plan and the price drops. Starter is $${price("foundation", "seo")} a month with either one, Pro is $${price("scale", "seo")} with SEO Research only or $${price("scale", "visibility")} with AI Search only, and Agency is $${price("agency", "seo")} or $${price("agency", "visibility")}. Add the other one any time on the Billing page.`,
   },
   { q: "What is a prompt?", a: "A question people ask AI, like “best CRM for startups”. We ask it to every AI and record whether your brand is named, in what spot, next to which competitors, and which sources the AI used." },
-  { q: "Which AIs do you track?", a: "ChatGPT, Claude, Gemini, Perplexity, Google AI Overviews and Google AI Mode, on every plan with AI Visibility." },
+  { q: "Which AIs do you track?", a: "ChatGPT, Claude, Gemini, Perplexity, Google AI Overviews and Google AI Mode, on every plan with AI Search." },
   { q: "Do my brands share prompts?", a: "Yes. Your prompts are one pool for the whole workspace. Split them between your brands any way you like." },
   {
     q: "What is a task?",
@@ -127,7 +127,7 @@ export function PricingPage() {
 
         <section className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-4 pt-10 pb-12 text-center sm:px-8">
           <h1 className="aw-display mb-0">Pricing</h1>
-          <p className="aw-lede max-w-2xl">Get more customers from Google and AI answers. Tick what you need on any plan: AI Visibility, SEO Research or both. Every plan starts with a 7-day free trial, no card.</p>
+          <p className="aw-lede max-w-2xl">Get more customers from Google and AI answers. Tick what you need on any plan: AI Search, SEO Research or both. Every plan starts with a 7-day free trial, no card.</p>
           <ul className="flex flex-wrap justify-center gap-2">
             {AIS.map((a) => (
               <li key={a.name} className="flex items-center gap-2 rounded-full border border-rule bg-paper py-1.5 pr-3.5 pl-1.5 text-ui font-medium text-ink shadow-aw-sm">

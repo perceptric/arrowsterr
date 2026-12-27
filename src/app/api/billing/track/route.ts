@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const db = adminClient();
   if (!db) return Response.json({ error: "Add SUPABASE_SECRET_KEY to the server's settings." }, { status: 500 });
   const track = body.track as Track;
-  if (!TRACKS[track]) return Response.json({ error: "Pick AI Visibility or SEO Research." }, { status: 400 });
+  if (!TRACKS[track]) return Response.json({ error: "Pick AI Search or SEO Research." }, { status: 400 });
 
   const { data: w, error } = await db.from("workspaces").select("plan, extras").eq("id", body.workspaceId).maybeSingle();
   if (error || !w) return errorResponse(error ?? new Error("Workspace not found."), "api/billing/track");

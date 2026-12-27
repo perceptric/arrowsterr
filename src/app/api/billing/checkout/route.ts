@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const plan = body.plan as PlanId;
   const interval: Interval = body.interval === "year" ? "year" : "month";
   if (!SELF_SERVE.includes(plan)) return Response.json({ error: "Pick Starter, Pro or Agency." }, { status: 400 });
-  if (body.mix !== undefined && !MIXES.includes(body.mix)) return Response.json({ error: "Pick AI Visibility, SEO Research or both." }, { status: 400 });
+  if (body.mix !== undefined && !MIXES.includes(body.mix)) return Response.json({ error: "Pick AI Search, SEO Research or both." }, { status: 400 });
   if (body.tasks !== undefined && !(Number.isInteger(body.tasks) && body.tasks >= 0 && body.tasks <= TASK_STEP.max)) return Response.json({ error: `Extra tasks go from 0 to ${TASK_STEP.max} steps.` }, { status: 400 });
   if (body.prompts !== undefined && !(Number.isInteger(body.prompts) && body.prompts >= 0 && body.prompts <= PROMPT_STEP.max)) return Response.json({ error: `Extra prompts go from 0 to ${PROMPT_STEP.max} steps.` }, { status: 400 });
 

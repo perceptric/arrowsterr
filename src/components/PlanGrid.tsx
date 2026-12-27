@@ -39,20 +39,20 @@ const history = (d: number) => (d >= 365 ? `${Math.round(d / 365)} ${d >= 730 ? 
 
 /** What each feature does, for the (i) tooltips on the cards. */
 export const FEATURE_TIPS = {
-  prompts: ["AI visibility tracking", "Track the questions your buyers ask ChatGPT, Claude, Gemini, Perplexity, Google AI Overviews and AI Mode. Every day we ask each AI, save the full answer and show if your brand is named, where it ranks and how AI describes you. Share of voice, mention rate and visibility score for GEO, AEO and LLM SEO, with no spreadsheets."],
+  prompts: ["AI search tracking", "Track the questions your buyers ask ChatGPT, Claude, Gemini, Perplexity, Google AI Overviews and AI Mode. Every day we ask each AI, save the full answer and show if your brand is named, where it ranks and how AI describes you. Share of voice, mention rate and visibility score for GEO, AEO and LLM SEO, with no spreadsheets."],
   comp: ["Competitor tracking in AI search", "See who AI recommends instead of you. Share of voice, mention rate and position for every competitor, on every prompt and every AI. Spot the brands winning AI answers before your buyers do."],
-  hist: ["Visibility history", "Every AI answer saved day by day. Watch your AI visibility trend over time and prove what moved after you published or got mentioned."],
+  hist: ["Visibility history", "Every AI answer saved day by day. Watch how often AI names you over time and prove what moved after you published or got mentioned."],
   kw: ["Keyword Research", "Search our database of 8.4 billion keywords across 94 countries. Get search volume, keyword difficulty, CPC, search intent and the 12-month trend, plus thousands of related keywords, questions and long-tail ideas. Find the low-competition, high-intent keywords your buyers type into Google."],
   domain: ["Domain Research", "Look up any website: organic traffic, ranking keywords, top pages, positions 1 to 100 and 12 months of history. Reverse-engineer a competitor's SEO strategy, find their best pages and see their traffic by country."],
   gap: ["Keyword gap and competitive analysis", "Put your site next to your competitors and see every keyword they rank for that you don't, with volume and difficulty. Your list of content to write next, sorted by how easy it is to win."],
-  plan: ["Content Plan & Calendar", "An AI agent studies your business, finds the keywords with the most revenue potential and turns them into a content calendar with titles, target keywords, search volume and due dates. Reschedule with a drag and send any idea to the Writer."],
+  plan: ["Content Plan & Calendar", "An AI agent studies your business, finds the keywords with the most revenue potential and turns them into a content calendar with titles, target keywords, search volume and due dates. Every piece gets its own day by itself, and you can send any idea to the Writer."],
   writer: ["AI Writer", "Researches the top-ranking pages, checks the facts and builds an SEO outline, then writes a full article in your brand voice with sources. Comparison tables, FAQs, internal links, images and schema included. Written to rank on Google and get cited by AI."],
   cms: ["Publish to your CMS", "One click to WordPress, Shopify, Webflow, Framer, Wix, Ghost, HubSpot, Contentful, Sanity, Strapi or any webhook. Or let Autopilot write and publish on your schedule."],
   gsc: ["Google Search Console", "Real clicks, impressions, CTR and average position for every page and query. Find pages that are slipping, quick wins on page two and queries you never targeted."],
   ga: ["Google Analytics 4", "Sessions, conversions and the visits that come from ChatGPT, Perplexity, Gemini, Copilot and other AI tools. Prove that AI search sends traffic and revenue."],
-  mcp: ["MCP server", "Use Arrowsterr inside Claude, ChatGPT, Cursor or any MCP client. Ask for keyword data, domain traffic, AI visibility and site audits right from your own AI."],
+  mcp: ["MCP server", "Use Arrowsterr inside Claude, ChatGPT, Cursor or any MCP client. Ask for keyword data, domain traffic, AI answers and site audits right from your own AI."],
   api: ["Slack, Zapier & API", "Slack alerts when AI starts or stops naming you. Send your data to Zapier, Make, n8n, Google Sheets and Looker Studio, or build on our REST API."],
-  reports: ["Client reports", "AI visibility and SEO reports in 8 ready-made designs. Share a live link or a PDF, and schedule them to go out every week or month."],
+  reports: ["Client reports", "AI search and SEO reports in 8 ready-made designs. Share a live link or a PDF, and schedule them to go out every week or month."],
   wl: ["White-label reports", "Your logo and colors on every report, with no Arrowsterr branding. Send it to clients as your own."],
 } as const;
 type TipKey = keyof typeof FEATURE_TIPS;
@@ -81,7 +81,7 @@ export function tasksGet(tasks: number, seo: boolean): string[] {
 
 /** What Zippie's 60+ skills cover, for its (i) list. */
 export const SKILL_GROUPS = [
-  "AI visibility reviews and prompt finding",
+  "AI search reviews and prompt finding",
   "Competitor teardowns",
   "Keyword research and content gaps",
   "Outlines and full articles",
@@ -321,7 +321,7 @@ function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; in
         <Price id={id} pick={{ ...pick, prompts: promptSteps }} interval={interval} />
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2" role="group" aria-label={`Toolsets on ${p.name}`}>
-        <Toolset label="AI Visibility" checked={pick.visibility} onChange={() => toggle("visibility")} />
+        <Toolset label="AI Search" checked={pick.visibility} onChange={() => toggle("visibility")} />
         <Toolset label="SEO Research" checked={pick.seo} onChange={() => toggle("seo")} />
       </div>
       <div className="mt-4">{action(id, { mix, tasks: pick.tasks, prompts: promptSteps })}</div>
@@ -364,7 +364,7 @@ function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; in
         <SkillsRow />
         {pick.visibility ? (
           <>
-            <Section>AI Visibility</Section>
+            <Section>AI Search</Section>
             <Row icon={<Icon name="radar" />} text={`${n(prompts)} prompts checked daily`} logos={<LogoRow logos={AIS.slice(0, 5)} more={1} />} tip="prompts" />
             <Row icon={<Icon name="swap" />} text="Competitors per brand" end={n(p.competitors)} tip="comp" />
             <Row icon={<Icon name="clock" />} text="History" end={history(p.historyDays)} tip="hist" />
