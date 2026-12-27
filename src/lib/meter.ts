@@ -16,6 +16,12 @@ const CLAUDE: Record<string, [number, number]> = {
   "claude-haiku-4-5": [1, 5],
 };
 export const CLAUDE_SEARCH = 0.01;
+// The same for the ChatGPT models that write (writerModel.ts): input, cached input, output.
+const GPT: Record<string, [number, number, number]> = {
+  "gpt-6.2-sol": [2, 0.1, 10],
+  "gpt-6.2-astra": [8, 0.4, 40],
+  "gpt-6.3-astra": [8, 0.4, 40],
+};
 
 type Refund = { giveBack: () => Promise<void>; ifFree: boolean };
 /** brand: whose tasks the work uses (brandTasks.ts), looked up the first time tasks are taken. Null: nobody's in particular. */
@@ -34,6 +40,12 @@ export function charge(part: string, usd: number) {
 export function claudeCost(model: string, input: number, output: number, searches = 0) {
   const [i, o] = CLAUDE[model] ?? CLAUDE["claude-sonnet-5-5"];
   return (input * i + output * o) / 1e6 + searches * CLAUDE_SEARCH;
+}
+
+/** `input` counts the cached tokens too, the way OpenAI reports it. A model not listed is priced as the dearest. */
+export function gptCost(model: string, input: number, cachedInput: number, output: number) {
+  const [i, c, o] = GPT[model] ?? GPT["gpt-6.3-astra"];
+  return ((input - cachedInput) * i + cachedInput * c + output * o) / 1e6;
 }
 
 /**

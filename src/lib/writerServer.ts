@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { startArticleResearch } from "./articleResearchServer";
 import { loadBrandContext } from "./brandContext";
 import { knowledgeFor } from "./knowledgeServer";
-import { askClaude, askJson, claudeModel } from "./claude";
+import { askJson } from "./claude";
 import { enqueue, finish, retry, type Job } from "./jobs";
 import { NOTES_SCHEMA } from "./articleNotes";
 import { allSuggestions } from "./kwReport";
@@ -21,13 +21,12 @@ import { REWORD_SCHEMA } from "./writerSamples";
 import { samplesFor, starterSamples } from "./styleSamplesServer";
 import { draftImages } from "./writerImagesServer";
 import { visualAgentOn } from "./aiSettings";
+import { proseModel, writeJson, writerModel, writeText } from "./writerModel";
 import { cleanSettings, knowledgeBlock, type WriterSettings } from "./writerSettings";
 
 // The database and paid calls behind the Agentic Writer (writerBrief.ts, writerDraft.ts) and its two jobs:
 // writer_brief (waits for the article research, then writes the brief) and writer_draft (article, check, modules, doc).
 
-/** The model every writer call uses. Sonnet 5.5 unless WRITER_MODEL says otherwise. */
-export const writerModel = () => process.env.WRITER_MODEL?.trim() || claudeModel();
 /**
  * The judge: a stronger model than the writer for the fact check. Opus 5.5 unless JUDGE_MODEL says otherwise. Opus 5.5 and Sonnet 5.5 refuse a
  * temperature, so the judge's steadiness comes from effort "high" and a JSON schema.
@@ -221,13 +220,13 @@ const briefDeps = (db: SupabaseClient): BriefDeps => ({
     const [ctx, item] = await Promise.all([loadWriterContext(db, b.site_id, b.brand_id, b.keyword), db.from("calendar_items").select("stage").eq("id", b.item_id).maybeSingle()]);
     return { ...ctx, stage: ((item.data as { stage?: WriterContext["stage"] } | null)?.stage ?? null) };
   },
-  write: (prefix, prompt, schema) => askJson(prompt, schema, { prefix, model: writerModel(), maxTokens: 20000 }),
+  write: (prefix, prompt, schema) => writeJson(prompt, schema, { prefix, maxTokens: 20000 }),
   // Draft and Write, Phase 1: the fact notes the writer reads, each quoting its page word for word.
   notes: (prefix, prompt) => askJson(prompt, NOTES_SCHEMA, { prefix, model: writerModel(), maxTokens: 8000 }),
   readPage: readExample,
   // The same question list as Research › Keywords › Questions, cached 30 days. The research is United States only.
   searches: async (keyword) => (await allSuggestions(keyword, "United States", true, { total: 0 })).rows.slice(0, 150).map((r) => ({ keyword: r.keyword, volume: r.volume })),
-  model: writerModel(),
+  model: proseModel(),
 });
 
 /** A featured example's own page, read plainly (private addresses are refused by safeFetch). */
@@ -247,11 +246,11 @@ const draftDeps = (db: SupabaseClient): DraftDeps => ({
   },
   // The whole article in one go (writerSamples.ts).
   async writeArticle(prefix, prompt) {
-    const { text, cut } = await askClaude(prompt, { prefix, model: writerModel(), maxTokens: ARTICLE_TOKENS });
+    const { text, cut } = await writeText(prompt, { prefix, maxTokens: ARTICLE_TOKENS });
     if (cut) throw new Error("The article ran out of room before it ended.");
     return text;
   },
-  reword: (prefix, prompt) => askJson(prompt, REWORD_SCHEMA, { prefix, model: writerModel(), maxTokens: 4000 }),
+  reword: (prefix, prompt) => writeJson(prompt, REWORD_SCHEMA, { prefix, maxTokens: 4000 }),
   // The judge's call. Opus 5.5 always thinks, so it gets room for it.
   check: (prefix, prompt) => askJson(prompt, CHECK_SCHEMA, { prefix, ...judge(), maxTokens: 16000 }),
   buildModule: (prefix, prompt) => askJson(prompt, MODULE_SCHEMA, { prefix, model: writerModel(), maxTokens: 12000 }),
@@ -260,12 +259,12 @@ const draftDeps = (db: SupabaseClient): DraftDeps => ({
   // Screenshots and branded images, made by the worker (writerImagesServer.ts, 057_writer_images.sql).
   images: draftImages(db, writerModel()),
   visuals: draftVisuals(db),
-  model: writerModel(),
+  model: proseModel(),
 });
 
 /**
  * With ai_settings.visualAgent on, the visual agent on the draft's saved doc, at no extra tasks. Loaded when used, as
- * visuals/server.ts reads writerModel from here. A server error fails the turn, so the job runs it again (the steps
+ * visuals/server.ts reads autopilotAfterDraft from here. A server error fails the turn, so the job runs it again (the steps
  * before are saved); an article the run can't use (deleted, or no text) is left as written.
  */
 export const draftVisuals = (db: SupabaseClient): NonNullable<DraftDeps["visuals"]> => ({

@@ -1,6 +1,5 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { askJson } from "./claude";
 import type { RefreshInfo } from "./contentPicks";
 import { applyEdits } from "./draftEdits";
 import { take } from "./entitlements";
@@ -12,6 +11,7 @@ import { addDays, pagePath, planSections, type QueryAgg } from "./seoAnalytics";
 import { googleFor, lastDay, pageQueriesIn } from "./seoAnalyticsServer";
 import { samplesText } from "./styleSamples";
 import { samplesFor } from "./styleSamplesServer";
+import { writeJson } from "./writerModel";
 import { outlineToDoc } from "./writer";
 
 // Refresh the page (Visibility › Analytics, Docs: seo-analytics.md): read the live page, line its sections up with the
@@ -94,7 +94,7 @@ export async function prepareRefresh(db: SupabaseClient, p: { ws: string; userId
   if (!took.ok) throw new ToolError(((await took.response.json().catch(() => ({}))) as { error?: string }).error ?? "No tasks left this month. Add a task pack to refresh pages.");
   let ai: Ai;
   try {
-    ai = await askJson<Ai>(refreshPrompt({ url, outline, plan, now, was }), SCHEMA, { maxTokens: 6000, prefix: style });
+    ai = await writeJson<Ai>(refreshPrompt({ url, outline, plan, now, was }), SCHEMA, { maxTokens: 6000, prefix: style });
   } catch (e) {
     await took.giveBack();
     throw e;

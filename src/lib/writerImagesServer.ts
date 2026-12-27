@@ -2,7 +2,7 @@ import "server-only";
 import { lookup } from "node:dns/promises";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { vetPage, type VetDeps } from "./articleResearch";
-import { askJson, claudeModel } from "./claude";
+import { askJson } from "./claude";
 import { UA, safeFetch } from "./safeFetch";
 import type { DraftDeps } from "./writerDraft";
 import { sectionPlain } from "./writerDraft";
@@ -50,7 +50,7 @@ const settled = (r: Row, now: number): ImageRow =>
  * in one Claude call, checks each screenshot's page, and saves a row per image for the worker. After that it reads
  * the rows: "wait" while images are being made (10 minutes at most), then the images to place and the ones to note.
  */
-export function draftImages(db: SupabaseClient, model = process.env.WRITER_MODEL?.trim() || claudeModel()): NonNullable<DraftDeps["images"]> {
+export function draftImages(db: SupabaseClient, model: string): NonNullable<DraftDeps["images"]> {
   return async ({ draft, brief, sections, ctx, prefix }): Promise<ImagesOut> => {
     const tasks = imageTasks(brief);
     const now = Date.now();

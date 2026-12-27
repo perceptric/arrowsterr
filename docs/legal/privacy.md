@@ -90,7 +90,7 @@ We obtain Personal Data (a) directly from the individual; (b) automatically, thr
 
 **6.1 Nature of the processing.** The AI Features transmit to AI providers the content necessary to perform the requested function. Depending on the feature, this may include Prompts, brand information, instructions, messages, uploaded files, drafts, content retrieved from websites, images, and data retrieved from Connected Services at the User's request.
 
-**6.2 Providers and functions.** Anthropic's models support Zippie, writing, analysis, classification and visual features. For the purpose of measuring AI answers, Prompts are also submitted to OpenAI, Google, Perplexity and Anthropic, and to DataForSEO, which obtains answers and results from AI assistants and search engines.
+**6.2 Providers and functions.** Anthropic's models support Zippie, writing, analysis, classification and visual features. OpenAI's models support the writing of articles, for which brand information, instructions, drafts and content retrieved from websites are submitted to OpenAI. For the purpose of measuring AI answers, Prompts are also submitted to OpenAI, Google, Perplexity and Anthropic, and to DataForSEO, which obtains answers and results from AI assistants and search engines.
 
 **6.3 No training of generalized models.** We do not use Customer Content to train generalized artificial intelligence models. We use AI providers under their business or developer terms, and not under consumer terms, for the processing of Customer Content.
 
@@ -181,7 +181,7 @@ We obtain Personal Data (a) directly from the individual; (b) automatically, thr
 | OVH | Hosting of the application, database, authentication service and website | Canada |
 | Stripe | Payment processing, invoicing and billing portal | United States |
 | Anthropic | AI assistance, writing, analysis and answer measurement | United States |
-| OpenAI | Answer measurement and research | United States |
+| OpenAI | Writing, answer measurement and research | United States |
 | Google | Answer measurement, sign-in, connected Google services, page speed testing, website analytics and web fonts | United States |
 | Perplexity | Answer measurement and research | United States |
 | DataForSEO | Search, keyword, backlink and AI answer data | Estonia |

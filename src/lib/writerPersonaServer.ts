@@ -80,7 +80,7 @@ export async function savePersona(
   if (error) throw new Error(error.message);
 
   const name = personaPageName(brand);
-  const content = personaMarkdown(brand, input.persona, input.stats);
+  const content = personaMarkdown(input.persona);
   // "*" so its brand is read once 121 has run. Two brands with one name each keep their own page.
   const { data: named } = await admin.from("ask_knowledge").select("*").eq("workspace_id", brand.workspace_id).eq("name", name).is("project_id", null);
   const page = ((named ?? []) as { id: string; brand_id?: string | null }[]).find((p) => !p.brand_id || p.brand_id === brand.id);

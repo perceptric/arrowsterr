@@ -343,24 +343,27 @@ export function personaText(p: WriterPersona | null | undefined): string {
     .join("\n");
 }
 
-/** The Knowledge page "Persona: {Brand} writer", which Zippie and the writer both read. */
-export function personaMarkdown(brand: { name: string }, p: WriterPersona, stats: VoiceStats | null): string {
+/** The Knowledge page "Persona: {Brand} writer", which Zippie and the writer both read: facts only. How to write comes from the samples. */
+export function personaMarkdown(p: WriterPersona): string {
   const bullets = (xs: string[]) => xs.map((x) => `- ${x}`).join("\n");
   const parts = [
     `## Who writes\n${p.writer || "Not on the site yet."}`,
     `## Who reads\n${p.reader}`,
     p.pov ? `## Point of view\n${p.pov}` : "",
-    `## How it sounds\n${bullets([p.tone.length ? `Tone: ${p.tone.join(", ")}` : "", p.sentences ? `Sentences: ${p.sentences}` : "", p.naming ? `Naming: ${p.naming}` : ""].filter(Boolean))}`,
-    stats && stats.posts ? `## Measured from ${stats.posts} posts\n${bullets(statsLines(stats))}` : "",
-    p.use.length ? `## Words to use\n${bullets(p.use)}` : "",
-    p.avoid.length ? `## Words to avoid\n${bullets(p.avoid)}` : "",
+    p.naming ? `## Names\n${p.naming}` : "",
     p.proof.length ? `## Approved proof\n${bullets(p.proof.map((x) => `${x.claim}: "${x.quote}" (${x.url})`))}` : "## Approved proof\nNone yet. The writer uses no customer names, results or numbers about the brand.",
     p.never.length ? `## Never claim\n${bullets(p.never)}` : "",
     p.cta ? `## Call to action\n${p.cta}` : "",
     p.questions.length ? `## Open questions\n${bullets(p.questions)}` : "",
-    p.sample ? `## Sample paragraph\n${p.sample}` : "",
   ];
   return parts.filter(Boolean).join("\n\n");
 }
+
+// The headings of a persona page's style sections: matches "Measured from 8 posts", rejects "Who writes".
+const STYLE_PART = /^(How it sounds|Measured from \d+ posts|Words to use|Words to avoid|Sample paragraph)\s*$/;
+
+/** A persona page without the style lists older ones were saved with. Any other page comes back as it is. */
+export const withoutStyle = <T extends { name?: string; content?: string }>(page: T): T =>
+  page.content && page.name?.startsWith("Persona:") ? { ...page, content: page.content.split(/^(?=## )/m).filter((part) => !STYLE_PART.test(part.slice(3).split("\n")[0])).join("").trim() } : page;
 
 export const personaPageName = (brand: { name: string }) => `Persona: ${brand.name} writer`;

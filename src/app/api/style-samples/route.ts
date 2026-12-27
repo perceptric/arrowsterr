@@ -1,4 +1,3 @@
-import { askClaude } from "@/lib/claude";
 import { take } from "@/lib/entitlements";
 import { NOT_READY } from "@/lib/errors";
 import { errorResponse } from "@/lib/errorsServer";
@@ -9,7 +8,7 @@ import { requireRole, takeAnswer } from "@/lib/serverAuth";
 import { cardOf, MAX_SAMPLES, readPaste, sameSample, samplesText, tryPrompt } from "@/lib/styleSamples";
 import { addSamples, ownPosts, ownSamples, samplesFor } from "@/lib/styleSamplesServer";
 import { profileText } from "@/lib/writerBrief";
-import { writerModel } from "@/lib/writerServer";
+import { writeText } from "@/lib/writerModel";
 
 const err = (error: string, status = 400) => Response.json({ error }, { status });
 const TRY_TOKENS = 1200;
@@ -61,7 +60,7 @@ async function handle(request: Request) {
       const took = await take(ws, "tasks", TASK_COST.ai);
       if (!took.ok) return took.response;
       try {
-        const { text } = await askClaude(tryPrompt(brand.name, topic, profileText((brand.profile ?? {}) as Profile)), { prefix: samplesText(samples), model: writerModel(), maxTokens: TRY_TOKENS });
+        const { text } = await writeText(tryPrompt(brand.name, topic, profileText((brand.profile ?? {}) as Profile)), { prefix: samplesText(samples), maxTokens: TRY_TOKENS });
         return Response.json({ text: text.trim() });
       } catch (e) {
         await took.giveBack();
