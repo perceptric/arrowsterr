@@ -379,7 +379,7 @@ export const TOOLS: Tool[] = [
     async run(ctx, args) {
       const brand = await pickBrand(ctx, args.brand);
       const site = await siteOf(ctx, brand);
-      let q = ctx.db.from("calendar_items").select("id, keyword, stage, theme, volume, difficulty, intent, status, due_date, url, action, current_url, notes").eq("site_id", site.id);
+      let q = ctx.db.from("calendar_items").select("id, keyword, stage, theme, volume, difficulty, intent, status, due_date, url, action, current_url, notes, format:extra->>format").eq("site_id", site.id);
       const status = str(args.status, 20);
       if (status) q = q.eq("status", status === "ready" ? "review" : status);
       const { data, error } = await q.order("due_date", { nullsFirst: false }).limit(500);
@@ -500,6 +500,7 @@ export const TOOLS: Tool[] = [
               difficulty: { type: "number" },
               notes: { type: "string", description: "Angle or instructions for the writer." },
               due_date: { type: "string", description: "YYYY-MM-DD" },
+              format: { type: "string", enum: ["article", "landing"], description: "landing for a landing page: it's written like one and goes to Pages on WordPress. An article otherwise." },
               update_url: { type: "string", description: "Set to improve an existing page instead of writing a new one." },
             },
             required: ["keyword"],
@@ -535,6 +536,8 @@ export const TOOLS: Tool[] = [
             due_date: due,
             action: update ? ("update" as const) : ("new" as const),
             current_url: update,
+            // Set on every row: in one insert, a row without it would send null, which the column refuses.
+            extra: (x.format === "landing" ? { format: "landing" } : {}) as Record<string, string>,
           };
         })
         .filter((x) => x.keyword);
@@ -546,7 +549,7 @@ export const TOOLS: Tool[] = [
   {
     name: "update_content_plan",
     title: "Update Content Plan",
-    description: "Change pieces already on the brand's Content Plan: status, due date, funnel stage, notes for the writer, the keyword, or the live URL. Find each piece by its id or keyword from get_content_plan. Only the fields you send change.",
+    description: "Change pieces already on the brand's Content Plan: status, due date, funnel stage, article or landing page, notes for the writer, the keyword, or the live URL. Find each piece by its id or keyword from get_content_plan. Only the fields you send change.",
     inputSchema: {
       type: "object",
       properties: {
@@ -565,6 +568,7 @@ export const TOOLS: Tool[] = [
               due_date: { type: "string", description: "YYYY-MM-DD, or an empty string to clear it." },
               notes: { type: "string", description: "Angle or instructions for the writer. Replaces the old notes." },
               url: { type: "string", description: "The live URL once it's published." },
+              format: { type: "string", enum: ["article", "landing"], description: "landing for a landing page: it's written like one and goes to Pages on WordPress. An article otherwise." },
             },
           },
         },
@@ -575,9 +579,9 @@ export const TOOLS: Tool[] = [
     async run(ctx, args) {
       const brand = await pickBrand(ctx, args.brand);
       const site = await siteOf(ctx, brand);
-      const { data: rows, error } = await ctx.db.from("calendar_items").select("id, keyword, status, task_status").eq("site_id", site.id);
+      const { data: rows, error } = await ctx.db.from("calendar_items").select("id, keyword, status, task_status, extra").eq("site_id", site.id);
       if (error) throw new Error(error.message);
-      const plan = (rows ?? []) as { id: string; keyword: string; status: string; task_status: string }[];
+      const plan = (rows ?? []) as { id: string; keyword: string; status: string; task_status: string; extra: Record<string, string | number | null> | null }[];
       const raw = Array.isArray(args.items) ? args.items.slice(0, 50) : [];
       const done: string[] = [];
       const missed: string[] = [];
@@ -599,6 +603,7 @@ export const TOOLS: Tool[] = [
           if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) throw new ToolError(`Use YYYY-MM-DD for the due date of "${row.keyword}".`);
           patch.due_date = due || null;
         }
+        if (x.format === "landing" || x.format === "article") patch.extra = { ...(row.extra ?? {}), format: x.format === "landing" ? "landing" : null };
         if (typeof x.notes === "string") patch.notes = str(x.notes, 2000) || null;
         if (typeof x.url === "string") {
           const url = str(x.url, 500);

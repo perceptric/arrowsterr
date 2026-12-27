@@ -9,6 +9,7 @@ import { indexNow } from "@/lib/indexing";
 import type { DocPublishMeta } from "@/lib/writerAgent";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { enqueue } from "@/lib/jobs";
+import { isLanding } from "@/lib/landingPages";
 import { PublishError, publishToWp, scheduleKey, statusFor, syncPub, versionAtLeast, PLUGIN_MIN, type Mode, type Pub } from "@/lib/wpSync";
 import { mirrorMeta, PUB_COLS, pubStore, pubView, wpClient } from "@/lib/wpSyncServer";
 import { docToHtml } from "@/lib/docHtml";
@@ -414,6 +415,8 @@ async function publishWordPress(
     .slice(0, 20);
   // The alt text saved with the featured image (meta.imageAlt) goes with it only while it is still that image.
   const saved = (doc.meta ?? {}) as DocPublishMeta;
+  // A landing page goes to the site's Pages.
+  const { data: piece } = doc.calendar_item_id ? await sb.from("calendar_items").select("extra").eq("id", doc.calendar_item_id).maybeSingle() : { data: null };
   const options = {
     slug: input.slug.replace(/[^a-z0-9-]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 120),
     categoryId: Number(body.categoryId) > 0 ? Math.floor(Number(body.categoryId)) : null,
@@ -423,6 +426,7 @@ async function publishWordPress(
     image: input.image,
     imageAlt: input.image && input.image === saved.image ? str(saved.imageAlt, 200) : "",
     schema: input.schema,
+    ...(isLanding(piece) ? { type: "page" as const } : {}),
   };
   try {
     const { pub, warnings } = await publishToWp(wpClient(openConfig(conn.config)), pubStore(db), { workspaceId: ws, docId: doc.id, connectionId: conn.id, title: input.title, html: input.html, mode, scheduleAt, options, asNew: Boolean(body.asNew) });

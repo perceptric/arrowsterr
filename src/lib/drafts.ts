@@ -13,6 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { articleStatus, docToMarkdown } from "./articles";
 import { loadBrandContext } from "./brandContext";
 import { briefMarkdown } from "./briefDoc";
+import { isLanding, landingText } from "./landingPages";
 import { docToHtml, type PmNode } from "./docHtml";
 import { CONTENT_SLUGS, pieceHref } from "./contentRoutes";
 import { htmlToDoc, markdownToDoc, type Converted } from "./draftConvert";
@@ -349,7 +350,7 @@ export async function getBrief(s: DraftScope, ref: { draft?: string | null; item
   if (!item || !(await sitesIn(s)).has(item.site_id as string)) throw new DraftError("No Content Plan piece with that id.", 404);
   keyword = item.keyword as string;
   const brief = await briefOf(s, itemId);
-  return { item_id: itemId, keyword, title: pieceTitle({ keyword, extra: item.extra ?? {} }), brief, markdown: brief ? briefMarkdown(keyword, brief) : null };
+  return { item_id: itemId, keyword, title: pieceTitle({ keyword, extra: item.extra ?? {} }), brief, markdown: brief ? [briefMarkdown(keyword, brief), isLanding(item) ? `This piece is a landing page. Write a page that sells, not an article.\n\n${landingText(keyword)}` : ""].filter(Boolean).join("\n\n") : null };
 }
 
 /** How the brand writes, as one text: the articles it writes like, its names, its persona and its guidelines. */

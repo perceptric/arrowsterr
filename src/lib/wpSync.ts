@@ -11,7 +11,7 @@ import { hashId } from "./wpModules.ts";
 
 export type WpStatus = "draft" | "pending" | "private" | "future" | "publish" | "trash" | "deleted";
 export type Mode = "draft" | "publish" | "schedule";
-export type PubOptions = { slug?: string; categoryId?: number | null; tags?: string[]; metaTitle?: string; metaDescription?: string; image?: string; imageAlt?: string; schema?: string };
+export type PubOptions = { slug?: string; categoryId?: number | null; tags?: string[]; metaTitle?: string; metaDescription?: string; image?: string; imageAlt?: string; schema?: string; /** "page" for a landing page: it goes to Pages, not Posts. */ type?: "page" };
 export type Pub = {
   id: string;
   workspace_id: string;
@@ -151,9 +151,12 @@ export async function tagIds(wp: Wp, names: string[]): Promise<number[]> {
   return ids;
 }
 
+/** Where WordPress keeps it: a landing page is a page, everything else a post. */
+const restBase = (o: PubOptions | null | undefined) => (o?.type === "page" ? "/wp/v2/pages" : "/wp/v2/posts");
+
 /** The post's state on the site now. "deleted" only when WordPress says the post doesn't exist. */
-export async function readPost(wp: Wp, id: string): Promise<{ status: WpStatus; url: string | null; modified: string | null }> {
-  const r = await wp.req("GET", `/wp/v2/posts/${encodeURIComponent(id)}?context=edit&_fields=id,link,status,modified_gmt`);
+export async function readPost(wp: Wp, id: string, base = "/wp/v2/posts"): Promise<{ status: WpStatus; url: string | null; modified: string | null }> {
+  const r = await wp.req("GET", `${base}/${encodeURIComponent(id)}?context=edit&_fields=id,link,status,modified_gmt`);
   if (gone(r) || r.status === 410) return { status: "deleted", url: null, modified: null };
   if (r.status !== 200) throw failure(r, "read the post");
   const d = obj(r.data);
@@ -163,7 +166,7 @@ export async function readPost(wp: Wp, id: string): Promise<{ status: WpStatus; 
 /** Read the post back and save what WordPress says: status, address, last edit, or deleted. */
 export async function syncPub(wp: Wp, store: PubStore, pub: Pub, now = new Date()): Promise<Pub> {
   if (!pub.remote_id) return pub;
-  const p = await readPost(wp, pub.remote_id);
+  const p = await readPost(wp, pub.remote_id, restBase(pub.options));
   const patch: Partial<Pub> = { remote_status: p.status, synced_at: now.toISOString(), ...(p.status === "deleted" ? {} : { url: p.url, remote_modified: p.modified }) };
   await store.update(pub.id, patch);
   return { ...pub, ...patch };
@@ -173,8 +176,9 @@ export async function syncPub(wp: Wp, store: PubStore, pub: Pub, now = new Date(
 export const editedInWp = (p: Pick<Pub, "remote_modified" | "pushed_modified">) => Boolean(p.remote_modified && p.pushed_modified && Date.parse(p.remote_modified) - Date.parse(p.pushed_modified) > 1000);
 
 /** A post this article already made, after a publish that died before saving its id. */
-async function findLost(wp: Wp, pub: Pub, title: string, plugin: boolean, now: Date): Promise<string | null> {
-  if (plugin) {
+async function findLost(wp: Wp, pub: Pub, title: string, plugin: boolean, now: Date, base: string): Promise<string | null> {
+  // The plugin only looks through posts, so a page is found by its title.
+  if (plugin && base === "/wp/v2/posts") {
     const r = await wp.req("GET", `/arrowsterr/v1/find?doc=${encodeURIComponent(pub.doc_id)}`);
     const d = obj(r.data);
     if (r.status === 200 && d.id && d.status !== "trash") return String(d.id);
@@ -182,7 +186,7 @@ async function findLost(wp: Wp, pub: Pub, title: string, plugin: boolean, now: D
   }
   if (!pub.creating_since || now.getTime() - Date.parse(pub.creating_since) > RECOVER_MS) return null;
   const after = new Date(Date.parse(pub.creating_since) - 120_000).toISOString().slice(0, 19);
-  const r = await wp.req("GET", `/wp/v2/posts?search=${encodeURIComponent(title.slice(0, 100))}&status=draft,publish,future,pending,private&after=${after}&context=edit&per_page=20&_fields=id,title,status`);
+  const r = await wp.req("GET", `${base}?search=${encodeURIComponent(title.slice(0, 100))}&status=draft,publish,future,pending,private&after=${after}&context=edit&per_page=20&_fields=id,title,status`);
   if (r.status !== 200 || !Array.isArray(r.data)) return null;
   const hit = (r.data as { id: number; title?: { raw?: string } }[]).find((x) => (x.title?.raw ?? "").trim() === title.trim());
   return hit ? String(hit.id) : null;
@@ -210,7 +214,10 @@ export async function publishToWp(wp: Wp, store: PubStore, req: PublishRequest, 
       if (!req.asNew) throw new PublishError("deleted", pub.remote_status === "trash" ? "This post is in the WordPress trash. Restore it there, or publish it again as a new post." : "This post was deleted in WordPress. Publish it again as a new post.");
       postId = null;
     }
-    if (!postId) postId = await findLost(wp, pub, title, plugin, now);
+    // What it already is on the site wins: a post never turns into a page, or back.
+    const type = (postId ? pub.options : req.options)?.type;
+    const base = restBase({ type });
+    if (!postId) postId = await findLost(wp, pub, title, plugin, now, base);
 
     // Images: the featured one and every one in the draft, uploaded once each. The map is kept for next time.
     const media: Media = { ...(pub.media ?? {}) };
@@ -238,20 +245,20 @@ export async function publishToWp(wp: Wp, store: PubStore, req: PublishRequest, 
     const { content, modules } = htmlToBlocks(req.html, { plugin, media, title });
     const dropped = (req.html.match(/data-aw-module=|data-embed=/g) ?? []).length - modules.length;
     if (dropped > 0) warnings.push(`${dropped} interactive module${dropped === 1 ? " was" : "s were"} left out: broken or over 500 KB.`);
-    const o = req.options;
+    const o = { ...req.options, type };
     const schema = (o.schema ?? "").trim();
     const fullContent = !plugin && schema ? `${content}\n\n<!-- wp:html -->\n<script type="application/ld+json">\n${schema.replace(/<\//g, "<\\/")}\n</script>\n<!-- /wp:html -->` : content;
     const featured = o.image ? (media[o.image]?.id ?? null) : null;
     if (o.image && !featured && !own(o.image)) warnings.push("The featured image could not be added.");
-    const tags = o.tags?.length ? await tagIds(wp, o.tags) : [];
+    // Pages have no tags or categories.
+    const tags = o.tags?.length && type !== "page" ? await tagIds(wp, o.tags) : [];
     const target = statusFor(req.mode, req.scheduleAt, now);
     const body: Record<string, unknown> = {
       title,
       content: fullContent,
       excerpt: o.metaDescription ?? "",
       ...(o.slug ? { slug: o.slug } : {}),
-      ...(o.categoryId ? { categories: [o.categoryId] } : {}),
-      tags,
+      ...(type === "page" ? {} : { ...(o.categoryId ? { categories: [o.categoryId] } : {}), tags }),
       ...(featured ? { featured_media: featured } : {}),
       ...(plugin ? { arrowsterr: { title: o.metaTitle ?? "", description: o.metaDescription ?? "", schema, doc: req.docId } } : {}),
     };
@@ -261,7 +268,7 @@ export async function publishToWp(wp: Wp, store: PubStore, req: PublishRequest, 
 
     if (postId) {
       if (plugin && modules.length) await putModules(wp, postId, modules);
-      const r = await wp.req("POST", `/wp/v2/posts/${encodeURIComponent(postId)}?${fields}`, { ...body, ...target });
+      const r = await wp.req("POST", `${base}/${encodeURIComponent(postId)}?${fields}`, { ...body, ...target });
       if (gone(r)) {
         await store.update(pub.id, { remote_status: "deleted" });
         throw new PublishError("deleted", "This post was deleted in WordPress. Publish it again as a new post.");
@@ -272,7 +279,7 @@ export async function publishToWp(wp: Wp, store: PubStore, req: PublishRequest, 
       // Mark the create as in doubt, make the post, then save its id before anything else.
       await store.update(pub.id, { creating_since: now.toISOString() });
       const first = plugin && modules.length ? { status: "draft" as const } : target;
-      const r = await wp.req("POST", `/wp/v2/posts?${fields}`, { ...body, ...first });
+      const r = await wp.req("POST", `${base}?${fields}`, { ...body, ...first });
       if (r.status >= 300) throw failure(r, "create the post");
       post = obj(r.data);
       postId = String(post.id);
@@ -281,7 +288,7 @@ export async function publishToWp(wp: Wp, store: PubStore, req: PublishRequest, 
       if (plugin && modules.length) {
         await putModules(wp, postId, modules);
         if (target.status !== "draft") {
-          const r2 = await wp.req("POST", `/wp/v2/posts/${postId}?${fields}`, target);
+          const r2 = await wp.req("POST", `${base}/${postId}?${fields}`, target);
           if (r2.status >= 300) throw failure(r2, "publish the post");
           post = obj(r2.data);
         }
@@ -374,7 +381,7 @@ export async function runScheduled(deps: ScheduledDeps, payload: { pubId: string
 async function setLive(wp: Wp, store: PubStore, pub: Pub, now: Date): Promise<boolean> {
   if (!(await store.lock(pub.id, LOCK_S))) return false;
   try {
-    const r = await wp.req("POST", `/wp/v2/posts/${encodeURIComponent(pub.remote_id!)}?_fields=id,link,status,modified_gmt`, { status: "publish", date_gmt: wpDate(now.toISOString()) });
+    const r = await wp.req("POST", `${restBase(pub.options)}/${encodeURIComponent(pub.remote_id!)}?_fields=id,link,status,modified_gmt`, { status: "publish", date_gmt: wpDate(now.toISOString()) });
     if (r.status >= 300) throw failure(r, "publish the post");
     const d = obj(r.data);
     const at = now.toISOString();

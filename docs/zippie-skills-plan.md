@@ -126,6 +126,7 @@ New plays for `propose_changes`: `redirects` (a redirect map, on CMSs that suppo
 | Content brief | A brief for one keyword from the top pages and AI answers | `find_content_gaps`, `get_prompt_answers` |
 | Write outline | Picks a piece from the Editorial Calendar and starts the writer's outline, with headings built from real searches | `get_content_plan`, `write_outline`, `writing_status` |
 | Write article | Picks a piece from the calendar and writes it start to finish: outline, then draft, without stopping | `get_content_plan`, `write_article`, `writing_status` |
+| Landing page | Splits keywords into blog posts and landing pages, then writes the landing pages from 50 real ones (`write-landing-page`, `landingPages.ts`) | `get_content_plan`, `update_content_plan`, `write_article`, `publish_article` |
 
 **AI visibility**
 

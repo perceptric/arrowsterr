@@ -7,6 +7,7 @@ import { claimLines, sectionPlain, type Block, type Section } from "./writerDraf
 import { barText, type BriefRow, type SourcePage, type WriterBrief, type WriterContext } from "./writerBrief.ts";
 import { searchesText, type SearchGroup } from "./searchGroups.ts";
 import { isListicle } from "./listicle.ts";
+import { LANDING_PLAN, LANDING_WRITE, landingText } from "./landingPages.ts";
 import { TEMPLATE_KINDS } from "./interactiveTemplates.ts";
 import { kindsForPrompt } from "./moduleCatalog.ts";
 import { TITLE_MAX } from "./planTitles.ts";
@@ -23,12 +24,12 @@ export function samplesBriefPrompt(b: Pick<BriefRow, "keyword" | "notes" | "note
   const searches = searchesText(groups);
   const bar = barText(sources);
   const links = c.sitemap.slice(0, LINKS_SHOWN);
-  const options = isListicle(b.keyword, c.stage);
-  return `${factNotes ? `${factNotes}\n\n` : ""}Plan an article on "${b.keyword}" for ${c.brand.name}. The plan says what the article covers and which facts it can use. The writer reads the sample articles above and decides how it reads, so keep points to short notes, never finished sentences to copy.
+  const options = !c.landing && isListicle(b.keyword, c.stage);
+  return `${factNotes ? `${factNotes}\n\n` : ""}${c.landing ? `${landingText(b.keyword)}\n\n` : ""}Plan ${c.landing ? "a landing page" : "an article"} on "${b.keyword}" for ${c.brand.name}. The plan says what the article covers and which facts it can use. The writer reads the sample articles above and decides how it reads, so keep points to short notes, never finished sentences to copy.
 ${b.notes ? `\nThe editor's notes:\n${b.notes}\n` : ""}${b.note ? `\nThe editor asked for this change: ${b.note}\n` : ""}
 ${links.length ? `The brand's own pages (internal links must come from this list):\n${links.join("\n")}\n` : "The brand's sitemap is not known: leave internalLinks empty.\n"}
 ${searches ? `${searches}\n` : ""}${bar ? `${bar}\n` : ""}
-Fill in:
+${c.landing ? `${LANDING_PLAN}\n\n` : ""}Fill in:
 - titles, h1: 5 titles and the best one, under ${TITLE_MAX} characters, titled the way the sample articles are, with "${b.keyword}" in them.
 - metaDescription (under 155 characters), slug, searchIntent, reader, angle, wordTarget (up to ${MAX_ONE_GO}).
 - outline: the H2s in order, titled the way the sample articles title theirs, with the points to cover under each. Cover what most of the top pages cover and what people search, and leave out padding. searches: the searches above that the section answers.${options ? ` The reader wants options to choose from, so each option the sources name well gets an H2 with its name in it.` : ""}
@@ -79,7 +80,7 @@ export const articlePrompt = (b: WriterBrief, brand: string, notes: string, note
 
 ${planText(b, notes)}
 ${note ? `\nThe editor asked for this change to the last version: ${note}\n` : ""}
-Now write the whole article for ${brand}, the way the sample articles are written.
+${b.landing ? LANDING_WRITE(brand) : `Now write the whole article for ${brand}, the way the sample articles are written.`}
 
 Every number, price, date, quote and claim about a named product comes from the facts above. When they don't say, leave it out. Never write that the team tested or used something unless the facts say so. Link a source where you use its number or quote.
 

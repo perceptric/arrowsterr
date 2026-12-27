@@ -20,6 +20,7 @@ function fakeWp(opts: { plugin?: string | null } = {}) {
     clock: 0,
     refuse: false,
     calls: [] as string[],
+    pageBodies: [] as Record<string, unknown>[],
   };
   const stamp = () => new Date(Date.UTC(2026, 9, 1, 0, 0, site.clock++)).toISOString().slice(0, 19);
   const res = (status: number, data: unknown): WpRes => ({ status, data });
@@ -42,6 +43,12 @@ function fakeWp(opts: { plugin?: string | null } = {}) {
   const wp: Wp = {
     siteUrl: "https://blog.example.com",
     async req(method, path, body) {
+      // Pages live beside posts here, under their own address.
+      if (path.startsWith("/wp/v2/pages")) {
+        site.calls.push(`${method} ${path.split("?")[0]}`);
+        if (body) site.pageBodies.push(body as Record<string, unknown>);
+        return wp.req(method, path.replace("/wp/v2/pages", "/wp/v2/posts"), body);
+      }
       site.calls.push(`${method} ${path.split("?")[0]}`);
       if (site.refuse) return res(401, { code: "rest_not_logged_in", message: "You are not currently logged in." });
       const [p, q = ""] = path.split("?");
@@ -439,4 +446,30 @@ test("scheduled: an article that never reached the site is made once, even with 
   assert.equal([...site.posts.values()][0].status, "publish");
   assert.equal(await runScheduled({ wp, store, doc }, { pubId: pub.id, at: AT }, after), "stale");
   assert.equal(site.creates, 1);
+});
+
+test("a landing page goes to Pages with no tags or categories, and stays a page when it's sent again", async () => {
+  const { wp, site } = fakeWp({ plugin: "1.2.0" });
+  const store = memStore();
+  const req: PublishRequest = { workspaceId: "w", docId: "d", connectionId: "c", title: "Invoicing software", html: "<p>Hi</p>", mode: "draft", options: { type: "page", tags: ["CRM"], categoryId: 3 } };
+  const a = await publishToWp(wp, store, req);
+  assert.ok(a.created && site.calls.includes("POST /wp/v2/pages") && a.pub.options.type === "page");
+  assert.ok(!("tags" in site.pageBodies[0]) && !("categories" in site.pageBodies[0]));
+  // The piece was changed to an article since: the page on the site is still a page.
+  site.calls.length = 0;
+  const b = await publishToWp(wp, store, { ...req, options: {} });
+  assert.ok(!b.created && site.calls.includes(`POST /wp/v2/pages/${a.pub.remote_id}`) && b.pub.options.type === "page");
+  site.calls.length = 0;
+  await syncPub(wp, store, b.pub);
+  assert.ok(site.calls.includes(`GET /wp/v2/pages/${a.pub.remote_id}`));
+});
+
+test("a post stays a post when its piece becomes a landing page later", async () => {
+  const { wp, site } = fakeWp();
+  const store = memStore();
+  const req: PublishRequest = { workspaceId: "w", docId: "d", connectionId: "c", title: "T", html: "<p>Hi</p>", mode: "publish", options: {} };
+  await publishToWp(wp, store, req);
+  await publishToWp(wp, store, { ...req, options: { type: "page" } });
+  assert.equal(site.posts.size, 1);
+  assert.ok(!site.calls.some((c) => c.includes("/pages")));
 });

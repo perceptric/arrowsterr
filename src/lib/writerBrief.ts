@@ -86,6 +86,8 @@ export type WriterBrief = {
    * Older briefs have none until the editor asks for it. */
   bar?: DraftBar;
   research: BriefResearch;
+  /** A landing page: the draft is written like one (landingPages.ts). */
+  landing?: true;
   model: string;
   at: string;
 };
@@ -157,6 +159,8 @@ export type WriterContext = {
   persona?: WriterPersona | null;
   sitemap: string[]; // the brand's own pages, for internal links
   stage?: "bofu" | "mofu" | "tofu" | null; // the piece's funnel stage: BOFU briefs are listicles
+  /** This piece is a landing page, not an article (landingPages.ts). */
+  landing?: boolean;
   /** The brand's profile as facts the writer may state about the brand: products, customers, features, position,
    * competitors and the team's own facts (writerAgent.ts knowledgeText). */
   profile?: string;
@@ -406,7 +410,7 @@ export function withExampleShots(images: BriefImage[], examples: Pick<BriefExamp
 const linkKey = (u: string) => u.replace(/#.*$/, "").replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+$/, "").toLowerCase();
 
 /** Claude's brief, cleaned: lists trimmed, sources and links checked against what the research and sitemap hold. */
-export function cleanBrief(x: unknown, research: Omit<BriefResearch, "topPages" | "aiAnswers">, sitemap: string[], meta: { model: string; at: string; keyword: string; stage?: string | null; notes?: FactNote[]; notesDropped?: number }): WriterBrief {
+export function cleanBrief(x: unknown, research: Omit<BriefResearch, "topPages" | "aiAnswers">, sitemap: string[], meta: { model: string; at: string; keyword: string; stage?: string | null; landing?: boolean; notes?: FactNote[]; notesDropped?: number }): WriterBrief {
   const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
   const valid = new Set(research.sources.map((s) => s.n));
   // An H2's searches must be real ones from the list the outline was built from.
@@ -455,7 +459,7 @@ export function cleanBrief(x: unknown, research: Omit<BriefResearch, "topPages" 
     h1,
     metaDescription: str(o.metaDescription, 170),
     // A BOFU piece is a listicle, so its slug is too, whatever came back.
-    slug: isListicle(meta.keyword, meta.stage) ? listicleSlug(meta.keyword) || slugify(str(o.slug, 120) || h1) : slugify(str(o.slug, 120) || h1),
+    slug: !meta.landing && isListicle(meta.keyword, meta.stage) ? listicleSlug(meta.keyword) || slugify(str(o.slug, 120) || h1) : slugify(str(o.slug, 120) || h1),
     searchIntent: str(o.searchIntent, 600),
     reader: str(o.reader, 600),
     angle: str(o.angle, 600),
@@ -584,10 +588,11 @@ export async function runBrief(store: BriefStore, deps: BriefDeps, id: string, v
     engines: pack.answers.map((a) => a.engine),
     searches: groups.flatMap((g) => g.searches),
   };
-  const meta = { model: deps.model, at: new Date(now()).toISOString(), keyword: b.keyword, stage: ctx.stage, ...(notes ? { notes: notes.notes, notesDropped: notes.dropped } : {}) };
+  const meta = { model: deps.model, at: new Date(now()).toISOString(), keyword: b.keyword, stage: ctx.stage, landing: ctx.landing, ...(notes ? { notes: notes.notes, notesDropped: notes.dropped } : {}) };
   const schema = notes ? BRIEF_NOTES_SCHEMA : BRIEF_SCHEMA;
   const prompt = samplesBriefPrompt(b, ctx, factNotes, groups, sources);
   const brief = cleanBrief(await deps.write(prefix, prompt, schema), research, ctx.sitemap, meta);
+  if (ctx.landing) brief.landing = true;
   if (!brief.outline.length) return fail("The brief came back without an outline. Regenerate it.");
   if (deps.readPage && brief.examples?.length) Object.assign(brief, await readExamples(brief, deps.readPage));
   brief.bar = barOf(brief.entities, pack.pages, brief.research.sources, pack.answers, new Date(now()));

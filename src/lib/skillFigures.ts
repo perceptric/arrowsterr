@@ -45,6 +45,7 @@ export const SKILL_FIGURES: Record<string, FigureName> = {
   "top-results": "scan",
   "write-outline": "rebuild",
   "write-article": "write",
+  "write-landing-page": "button",
   "drafts-to-review": "stack",
   "meta-writer": "keyboard",
   "faq-builder": "query",

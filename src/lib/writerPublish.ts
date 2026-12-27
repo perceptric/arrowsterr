@@ -15,6 +15,7 @@ import { docToHtml } from "./docHtml";
 import { indexNow } from "./indexing";
 import { dispatch, eventBrandOf } from "./integrations";
 import { enqueue } from "./jobs";
+import { isLanding } from "./landingPages";
 import type { DocPublishMeta } from "./writerAgent";
 import { framedModules } from "./wpModules";
 import { holdReasons } from "./writerProof";
@@ -41,7 +42,7 @@ export async function autoPublish(db: SupabaseClient, ws: string, docId: string,
   if (!brandId) return "it has no brand";
   const { data: conn } = await db.from("cms_connections").select("id, kind, config").eq("workspace_id", ws).eq("brand_id", brandId).order("created_at").limit(1).maybeSingle();
   if (!conn || !(conn.kind in CMS_API)) return "no publishing site is connected for this brand (Integrations)";
-  const { data: item } = doc.calendar_item_id ? await db.from("calendar_items").select("due_date").eq("id", doc.calendar_item_id).maybeSingle() : { data: null };
+  const { data: item } = doc.calendar_item_id ? await db.from("calendar_items").select("due_date, extra").eq("id", doc.calendar_item_id).maybeSingle() : { data: null };
   const at = live ? publishAt((item as { due_date?: string | null } | null)?.due_date) : null;
   const meta = (doc.meta ?? {}) as Meta;
   const title = cut(meta.title || doc.title, 300) || "Untitled";
@@ -58,7 +59,7 @@ export async function autoPublish(db: SupabaseClient, ws: string, docId: string,
       html,
       mode: !live ? "draft" : at ? "schedule" : "publish",
       scheduleAt: at,
-      options: { slug: cut(meta.slug, 120), metaDescription: cut(meta.description, 400), image: cut(meta.image, 1000), imageAlt: cut(meta.imageAlt, 200), schema: made.schema },
+      options: { slug: cut(meta.slug, 120), metaDescription: cut(meta.description, 400), image: cut(meta.image, 1000), imageAlt: cut(meta.imageAlt, 200), schema: made.schema, ...(isLanding(item) ? { type: "page" as const } : {}) },
     });
     await mirrorMeta(db, doc.id, made);
     if (at) await enqueue("wp_publish", { pubId: pub.id, at }, { workspaceId: ws, key: scheduleKey(pub.id, at), runAt: new Date(Date.parse(at) + 90_000), maxAttempts: 8 }).catch(() => {});

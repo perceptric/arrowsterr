@@ -1,5 +1,6 @@
 // On-page and content: meta, FAQ, refreshes and briefs.
 
+import { landingFiles } from "../../landingPages.ts";
 import { def, type Def } from "./shared.ts";
 
 export const PAGE: Def[] = [
@@ -72,6 +73,36 @@ export const PAGE: Def[] = [
     ],
     hard: ["A piece with a draft already: say so and ask before writing it again, since a new draft replaces it.", "Several pieces at once: list them and ask first, since each uses one of the month's drafts."],
     output: ["One line on what started and when it should be ready. Once ready: the title, the word count and where to open it."],
+  }),
+  def({
+    slug: "write-landing-page",
+    title: "Landing page",
+    group: "page",
+    speed: "deep",
+    result: "Landing page in Drafts",
+    tools: ["get_content_plan", "top_results", "add_to_content_plan", "update_content_plan", "write_article", "writing_status", "read_draft", "revise_draft", "publish_article"],
+    files: landingFiles(),
+    description:
+      'Decides which keywords should be landing pages and which should be blog posts, then writes the landing pages, learning from 50 real ones. Use it when someone says "write a landing page for X", "should this be a blog post or a page", "make landing pages for these keywords" or "write a comparison page".',
+    intro: "Picks the right format for a keyword and writes the ones that should sell as landing pages. The 50 pages in the files show how good ones are built.",
+    use: ["Someone wants a landing page for a product, feature, industry, service, city, comparison or alternative keyword.", "Someone asks whether keywords should be blog posts or landing pages."],
+    notFor: ["Blog posts and guides: use write-article.", "Changing a page that's already live: use content-refresh."],
+    steps: [
+      "Find the pieces with get_content_plan. A keyword that isn't on the plan: ask once, then add it with add_to_content_plan and format landing.",
+      "Choose the format. Someone ready to buy, hire or sign up wants a landing page: software and services by name, \"for\" an industry or a job, a city, \"vs\", \"alternative\", templates and tools. Someone learning wants a blog post: how to, what is, why, tips, examples and \"best\" lists. When it's unclear, call top_results and pick the kind most of the top 10 are.",
+      "With several keywords, show the split as two short lists, blog posts and landing pages, and ask before changing the plan.",
+      "Set the pieces with update_content_plan and format landing (or article to change one back).",
+      "Call write_article for each piece the person wants now. The writer reads the closest sample pages itself. Give it a one-line note with the offer or the action the page should ask for when the person said one.",
+      "When a page is ready, read it with read_draft and compare it with the closest pages in the files: the top says who it's for and what they get, there's one action all the way down, the proof is real and the FAQ answers buying doubts. Suggest what's missing with revise_draft.",
+      "To publish, call publish_article. On WordPress a landing page goes to Pages, on other sites to where articles go.",
+    ],
+    hard: [
+      "Never invent proof. With no reviews, customers or numbers in Knowledge, say what the page still needs and ask for it.",
+      "Take the order and the ideas from the sample pages, never their sentences, numbers or claims.",
+      "Never promise that a landing page will rank better. Say what the top results are, and let that make the case.",
+      "Several pages at once: say how many of the month's drafts they use, and ask first.",
+    ],
+    output: ["For a choice of format: two short lists, with one line on why.", "For writing: what started, how long it takes, and that it lands in Drafts."],
   }),
   def({
     slug: "drafts-to-review",

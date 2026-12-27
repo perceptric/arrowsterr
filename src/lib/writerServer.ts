@@ -5,6 +5,7 @@ import { loadBrandContext } from "./brandContext";
 import { knowledgeFor } from "./knowledgeServer";
 import { askJson } from "./claude";
 import { enqueue, finish, retry, type Job } from "./jobs";
+import { isLanding } from "./landingPages";
 import { NOTES_SCHEMA } from "./articleNotes";
 import { allSuggestions } from "./kwReport";
 import { publishAfterDraft } from "./writerPublish";
@@ -215,8 +216,8 @@ const briefDeps = (db: SupabaseClient): BriefDeps => ({
     // The brand's kit, guidelines and voice are filled in the first time they're needed (brandSetupServer.ts).
     await ensureBrandSetup(db, b.brand_id);
     // The piece's funnel stage rides along: a BOFU brief is a listicle (listicle.ts).
-    const [ctx, item] = await Promise.all([loadWriterContext(db, b.site_id, b.brand_id, b.keyword), db.from("calendar_items").select("stage").eq("id", b.item_id).maybeSingle()]);
-    return { ...ctx, stage: ((item.data as { stage?: WriterContext["stage"] } | null)?.stage ?? null) };
+    const [ctx, item] = await Promise.all([loadWriterContext(db, b.site_id, b.brand_id, b.keyword), db.from("calendar_items").select("stage, extra").eq("id", b.item_id).maybeSingle()]);
+    return { ...ctx, stage: ((item.data as { stage?: WriterContext["stage"] } | null)?.stage ?? null), landing: isLanding(item.data as { extra?: unknown } | null) };
   },
   write: (prefix, prompt, schema) => writeJson(prompt, schema, { prefix, maxTokens: 20000 }),
   // Draft and Write, Phase 1: the fact notes the writer reads, each quoting its page word for word.
