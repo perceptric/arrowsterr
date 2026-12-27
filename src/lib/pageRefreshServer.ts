@@ -10,6 +10,8 @@ import { TASK_COST } from "./plans";
 import { safeFetch } from "./safeFetch";
 import { addDays, pagePath, planSections, type QueryAgg } from "./seoAnalytics";
 import { googleFor, lastDay, pageQueriesIn } from "./seoAnalyticsServer";
+import { samplesText } from "./styleSamples";
+import { samplesFor } from "./styleSamplesServer";
 import { outlineToDoc } from "./writer";
 
 // Refresh the page (Visibility › Analytics, Docs: seo-analytics.md): read the live page, line its sections up with the
@@ -87,11 +89,12 @@ export async function prepareRefresh(db: SupabaseClient, p: { ws: string; userId
     doc = made.data as DocRow;
   }
 
+  const style = samplesText(await samplesFor(db, brand.id));
   const took = await take(p.ws, "tasks", TASK_COST.refresh, { refundIfFree: false });
   if (!took.ok) throw new ToolError(((await took.response.json().catch(() => ({}))) as { error?: string }).error ?? "No tasks left this month. Add a task pack to refresh pages.");
   let ai: Ai;
   try {
-    ai = await askJson<Ai>(refreshPrompt({ url, outline, plan, now, was }), SCHEMA, { maxTokens: 6000 });
+    ai = await askJson<Ai>(refreshPrompt({ url, outline, plan, now, was }), SCHEMA, { maxTokens: 6000, prefix: style });
   } catch (e) {
     await took.giveBack();
     throw e;
@@ -153,6 +156,6 @@ Rules:
 - edits: change only sentences inside REWRITE sections. Each "find" is one exact sentence copied character for character from the page above (no headings, no list dashes), so it appears once. "replace" is the improved sentence or short paragraph: answer the slipped searches directly, add the specific facts, steps or numbers a searcher wants, and keep the page's voice. Up to 12 edits.
 - Never touch KEEP sections.
 - add: one section per unanswered search that belongs on this page (skip ones that don't), each with an H2 phrased the way people search and 2 to 4 short paragraphs. Up to 4.
-- Plain words, short sentences, second person. No hype words, no em dashes. Don't invent statistics, prices or quotes.
+- Write the way the sample articles are written. Don't invent statistics, prices or quotes.
 - Each why says in one short line which search it helps.`;
 }

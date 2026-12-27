@@ -2,8 +2,7 @@
 // person's chats and never run in jobs.
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { rulesText } from "../houseRules.ts";
-import { MAIN, parseSkill, skillFromRow, skillText, type Skill } from "./format.ts";
+import { MAIN, parseSkill, skillFromRow, type Skill } from "./format.ts";
 import { SYSTEM_SKILLS } from "./system.ts";
 
 /** The workspace's copy of the skill named `name`, else the System skill with that name, else null. */
@@ -15,5 +14,3 @@ export async function workspaceSkill(db: SupabaseClient, ws: string, name: strin
   return own ?? SYSTEM_SKILLS.find((s) => s.slug === name) ?? null;
 }
 
-/** The system prompt for a run: the skill's text, then the house rules. */
-export const skillSystem = (skill: Skill): string => `${skillText(skill)}\n\n${rulesText()}`;

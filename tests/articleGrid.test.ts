@@ -147,13 +147,13 @@ test("content can't be generated until the Brand page has a voice, guidelines an
 test("a generated section is planned from the brief, with the points the writer edited on the review screen", async () => {
   const { cellPlan } = await import("../src/lib/writerDraft.ts");
   const brief = { titles: ["T"], h1: "T", metaDescription: "", slug: "t", searchIntent: "S", reader: "R", angle: "A", wordTarget: 1500, outline: [{ h2: "Pricing", points: ["Plans"], h3: [], sources: [1] }], entities: [], gaps: [], faqs: [], internalLinks: [], cta: { text: "", where: "" }, modules: [], research: { topPages: "", aiAnswers: "", sources: [], questions: [], engines: [] }, model: "m", at: "" };
-  assert.deepEqual(cellPlan(brief, { kind: "section", h2: "pricing", index: 0 }).plan[1].points, ["Plans"]);
+  assert.deepEqual(cellPlan(brief, { kind: "section", h2: "pricing", index: 0 }), { key: "h2-0", h2: "Pricing", points: ["Plans"] });
   const edited = cellPlan(brief, { kind: "section", h2: "Pricing", index: 0 }, ["Real prices", "Free tier"]);
-  assert.deepEqual(edited.plan[edited.i].points, ["Real prices", "Free tier"]);
-  assert.deepEqual(cellPlan(brief, { kind: "intro" }, ["Hook"]).plan[0].points, ["Hook"]);
+  assert.deepEqual(edited.points, ["Real prices", "Free tier"]);
+  assert.deepEqual(cellPlan(brief, { kind: "intro" }, ["Hook"]).points, ["Hook"]);
   const added = cellPlan(brief, { kind: "section", h2: "Setup", index: 1 }, ["Steps"]);
-  assert.equal(added.plan[added.i].h2, "Setup");
-  assert.deepEqual(added.plan[added.i].points, ["Steps"]);
+  assert.equal(added.h2, "Setup");
+  assert.deepEqual(added.points, ["Steps"]);
 });
 
 test("the brief's image spots show in each section's notes and as notes in the doc a writer starts", () => {

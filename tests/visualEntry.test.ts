@@ -43,7 +43,6 @@ const SHOT_W = 1600;
 const SHOT_H = 1000;
 
 // ─────────────── Write draft ───────────────
-const p = (text: string) => ({ type: "p" as const, text, items: [], rows: [] });
 const research = { sources: [{ n: 1, url: "https://a.com/x", title: "A", domain: "a.com", kind: "serp" as const, position: 1, words: WORDS }], questions: [], engines: [], topPages: "", aiAnswers: "" };
 const ctx: WriterContext = { brand: { name: "Acme", domain: "acme.com" }, voice: null, kit: null, guidelines: null, sitemap: [] };
 const pack: ResearchPack = { keyword: "crm", pages: [{ url: "https://a.com/x", title: "A", domain: "a.com", kind: "serp", position: 1, words: WORDS, headings: [], body: "HubSpot has a free plan." }], questions: [], aiOverview: "", answers: [] };
@@ -107,7 +106,7 @@ function draftDeps(agent: boolean | null, events: string[]) {
   };
   const deps: DraftDeps = {
     context: async () => ({ ctx, pack }),
-    writeSection: async () => ({ blocks: [p("HubSpot has a free plan for small teams that want to start without paying [per A](https://a.com/x).")] }),
+    writeArticle: async () => "This list helps you pick a CRM.\n\n## 1. HubSpot\n\nHubSpot has a free plan for small teams that want to start without paying [per A](https://a.com/x).",
     check: async () => ({ cut: [] }),
     buildModule: async () => ({ html: "" }),
     images,

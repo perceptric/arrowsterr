@@ -1,9 +1,9 @@
 // The score a draft gets in Drafts (docs/drafts-api.md), for drafts written anywhere: in the app, in someone's own AI
-// through MCP, or imported. It checks what code can check: the house style lint (houseRules.ts), length against the
-// brief's word target, the brief's sections and entities, links and headings. Pure: the editor's document and the
-// brief in, numbers and fixes out. Shared by the server and tests.
+// through MCP, or imported. It checks what code can check: length against the brief's word target, the brief's
+// sections and entities, links, headings, and layout slips such as a line that leads into a list that isn't there. How
+// it reads is up to the brand's samples (styleSamples.ts). Pure: the editor's document and the brief in, numbers and
+// fixes out. Shared by the server and tests.
 
-import { lintDraft, type LintBlock, type LintSection } from "./houseRules.ts";
 import type { PmNode } from "./docHtml.ts";
 import type { WriterBrief } from "./writerBrief.ts";
 import { maxLinks } from "./linkBudget.ts";
@@ -20,50 +20,42 @@ export type DraftScore = {
   sections: { covered: string[]; missing: string[] } | null;
   /** The brief's entities (names and terms) the draft uses, and the ones it doesn't. Null without a brief. */
   entities: { used: string[]; missing: string[] } | null;
-  /** House style problems, with the H2 they sit under and the words that tripped them. */
-  style: { rule: string; why: string; section: string; text: string }[];
+  /** Layout slips, with the H2 they sit under and the words they are about. */
+  layout: { why: string; section: string; text: string }[];
   /** What to fix first, in plain words. */
   fixes: string[];
 };
 
-const MAX_STYLE = 40;
+const MAX_LAYOUT = 20;
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-
-/** A node's inline content as the writer's Markdown-ish text: links as [text](url), bold as **text**. */
-function md(n: PmNode): string {
-  if (n.type === "text") {
-    let t = n.text ?? "";
-    const link = n.marks?.find((m) => m.type === "link");
-    if (n.marks?.some((m) => m.type === "bold")) t = `**${t}**`;
-    if (link) t = `[${t}](${String(link.attrs?.href ?? "")})`;
-    return t;
-  }
-  if (n.type === "hardBreak") return " ";
-  return (n.content ?? []).map(md).join("");
-}
 
 const plainOf = (n: PmNode): string => (n.type === "text" ? (n.text ?? "") : (n.content ?? []).map(plainOf).join(n.type === "paragraph" || n.type === "listItem" ? " " : ""));
 
-/** The document as the lint's sections: the intro, then one per H2, with H3s read as part of their H2. */
-export function lintSections(content: PmNode): LintSection[] {
-  const sections: LintSection[] = [{ key: "intro", h2: "", blocks: [] }];
-  const push = (b: LintBlock) => sections.at(-1)!.blocks.push(b);
-  for (const n of content.content ?? []) {
+const LISTS = ["bulletList", "orderedList", "table"];
+const LIST_START = /^\s*(?:[-*•]|\d{1,2}[.)])\s+\S/;
+
+/** What reads as broken on the page: a line that leads into nothing, a list typed as text, Markdown signs left in, an
+ * empty heading, two tables or two images in a row. */
+export function layoutSlips(content: PmNode): DraftScore["layout"] {
+  const out: DraftScore["layout"] = [];
+  const nodes = (content.content ?? []).filter((n) => n.type !== "note" && (n.type !== "paragraph" || plainOf(n).trim()));
+  let section = "Intro";
+  nodes.forEach((n, i) => {
+    const text = plainOf(n).trim();
+    const next = nodes[i + 1];
+    const slip = (why: string) => out.push({ why, section, text: text.slice(-200) });
     if (n.type === "heading") {
-      const level = Number(n.attrs?.level ?? 2);
-      const text = plainOf(n).trim();
-      if (level === 2) sections.push({ key: /question|faq/i.test(text) ? "faq" : `s${sections.length}`, h2: text, blocks: [] });
-      continue;
-    }
-    if (n.type === "paragraph") {
-      const text = md(n).trim();
-      if (text) push({ type: "p", text, items: [], rows: [] });
-    } else if (n.type === "blockquote") push({ type: "quote", text: (n.content ?? []).map(md).join(" ").trim(), items: [], rows: [] });
-    else if (n.type === "bulletList" || n.type === "orderedList")
-      push({ type: n.type === "bulletList" ? "ul" : "ol", text: "", items: (n.content ?? []).map((li) => md(li.content?.[0] ?? li).trim()).filter(Boolean), rows: [] });
-    else if (n.type === "table") push({ type: "table", text: "", items: [], rows: (n.content ?? []).map((r) => (r.content ?? []).map((c) => plainOf(c).trim())) });
-  }
-  return sections.filter((s, i) => i > 0 || s.blocks.length);
+      if (Number(n.attrs?.level) === 2) section = text || "Untitled";
+      if (!text) slip("an empty heading");
+      else if (!next || (next.type === "heading" && Number(next.attrs?.level) <= Number(n.attrs?.level))) slip("a heading with nothing under it");
+    } else if (n.type === "paragraph") {
+      if (text.endsWith(":") && (!next || next.type === "heading")) slip("a line that leads into nothing");
+      if (LIST_START.test(text)) slip("a list typed as plain text");
+      if (/\*\*|\]\(https?:/.test(text)) slip("Markdown signs left in the text");
+    } else if (next && next.type === n.type && (n.type === "table" || n.type === "image")) slip(`two ${n.type}s in a row`);
+    else if (LISTS.includes(n.type) && n.content?.length === 1) slip(n.type === "table" ? "a table with one row" : "a list with one item");
+  });
+  return out;
 }
 
 function countLinks(n: PmNode): number {
@@ -71,25 +63,13 @@ function countLinks(n: PmNode): number {
   return own + (n.content ?? []).reduce((sum, c) => sum + countLinks(c), 0);
 }
 
-/** The words a finding id points to: section.block.sentence, or section.block.iN for a list item. */
-function findingText(sections: LintSection[], id: string): string {
-  const [si, bi, k] = id.split(".");
-  const b = sections[Number(si)]?.blocks[Number(bi)];
-  if (!b) return "";
-  if (k?.startsWith("i")) return b.items[Number(k.slice(1))] ?? "";
-  const sentences = b.text.split(/(?<=[.!?])\s+/);
-  return (sentences[Number(k)] ?? b.text).replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*/g, "");
-}
-
-/** Score a draft against the house style and, when there is one, its brief. */
-export function scoreDraft(content: PmNode, brief: Pick<WriterBrief, "wordTarget" | "outline" | "entities"> | null, allow: string[] = []): DraftScore {
+/** Score a draft, against its brief when there is one. */
+export function scoreDraft(content: PmNode, brief: Pick<WriterBrief, "wordTarget" | "outline" | "entities"> | null): DraftScore {
   const text = plainOf(content);
   const words = text.split(/\s+/).filter(Boolean).length;
   const h2s = (content.content ?? []).filter((n) => n.type === "heading" && Number(n.attrs?.level) === 2).map((n) => plainOf(n).trim());
   const links = countLinks(content);
-  const sections = lintSections(content);
-  const findings = lintDraft(sections, [], allow);
-  const style = findings.slice(0, MAX_STYLE).map((f) => ({ rule: f.rule, why: f.why, section: sections[Number(f.id.split(".")[0])]?.h2 || "Intro", text: findingText(sections, f.id).slice(0, 240) }));
+  const layout = layoutSlips(content).slice(0, MAX_LAYOUT);
   const target = brief?.wordTarget && brief.wordTarget > 0 ? brief.wordTarget : null;
 
   let cover: DraftScore["sections"] = null;
@@ -148,13 +128,9 @@ export function scoreDraft(content: PmNode, brief: Pick<WriterBrief, "wordTarget
     score -= 10;
     fixes.push(`Take out links: it has ${links}, and ${maxLinks(words)} is plenty for ${words} words. Keep the ones behind a statistic or a quote, and your own pages once each.`);
   }
-  if (findings.length) {
-    score -= Math.min(30, findings.length * 2);
-    const top = Object.entries(findings.reduce<Record<string, number>>((acc, f) => ({ ...acc, [f.why]: (acc[f.why] ?? 0) + 1 }), {}))
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
-      .map(([why, n]) => `${why} (${n})`);
-    fixes.push(`Fix ${findings.length} house style problem${findings.length === 1 ? "" : "s"}, most often: ${top.join(", ")}.`);
+  if (layout.length) {
+    score -= Math.min(20, layout.length * 4);
+    fixes.push(`Fix the layout: ${layout.slice(0, 3).map((l) => `${l.why} under "${l.section}"`).join("; ")}.`);
   }
-  return { score: Math.max(0, Math.min(100, score)), words, target, h2s, links, sections: cover, entities: ents, style, fixes };
+  return { score: Math.max(0, Math.min(100, score)), words, target, h2s, links, sections: cover, entities: ents, layout, fixes };
 }

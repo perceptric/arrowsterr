@@ -115,7 +115,7 @@ async function draftWith(specs: unknown[]) {
   const calls = { spec: 0, module: 0 };
   const deps: DraftDeps = {
     context: async () => ({ ctx, pack }),
-    writeSection: async () => ({ blocks: [{ type: "p", text: "Shoes wear out over time for every runner.", items: [], rows: [] }] }),
+    writeArticle: async () => `Shoes wear out over time.\n\n${brief.outline.map((o) => `## ${o.h2}\n\nEvery runner wears them out.`).join("\n\n")}`,
     check: async () => ({ cut: [] }),
     buildModule: async () => (calls.module++, { html: "" }),
     spec: async () => specs[calls.spec++] ?? specs[specs.length - 1],

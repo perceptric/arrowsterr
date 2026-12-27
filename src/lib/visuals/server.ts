@@ -11,12 +11,12 @@ import { docWords } from "../articleGrid";
 import { vetPage } from "../articleResearch";
 import type { BrandKit } from "../brandKit";
 import type { PmNode } from "../docHtml";
-import { rulesText } from "../houseRules";
 import { renderFrame, renderImage, SHOT, WIDTH, type ImageSpec } from "../imageTemplates";
 import { enqueue, finish, retry, type Job } from "../jobs";
 import { charge, claudeCost } from "../meter";
 import { safeFetch } from "../safeFetch";
-import { skillSystem, workspaceSkill } from "../skills/load";
+import { skillText } from "../skills/format";
+import { workspaceSkill } from "../skills/load";
 import { drive, type Outcome, type Queue } from "../writerBrief";
 import { imageTasks, planRenders } from "../writerImages";
 import { vetDeps } from "../writerImagesServer";
@@ -207,7 +207,7 @@ async function newRun(db: SupabaseClient, p: StartArgs, env: VisualsEnv): Promis
 // ─────────────── one job-turn ───────────────
 async function systemFor(db: SupabaseClient, ws: string): Promise<string> {
   const skill = await workspaceSkill(db, ws, SKILL);
-  return `${skill ? skillSystem(skill) : rulesText()}\n\n${TOOL_RULES}`;
+  return [skill ? skillText(skill) : "", TOOL_RULES].filter(Boolean).join("\n\n");
 }
 
 /** A public page robots.txt lets us read, as the research checks it. */

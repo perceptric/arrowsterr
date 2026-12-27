@@ -40,7 +40,7 @@ test("a recorded topic becomes the same research pack and brand the writer reads
   const ctx = contextOf(f);
   assert.equal(ctx.brand.domain, "striderunning.example");
   assert.equal(ctx.stage, "bofu");
-  assert.ok(ctx.sitemap.length > 3 && ctx.sample && ctx.voice?.reader);
+  assert.ok(ctx.sitemap.length > 3 && ctx.voice?.reader);
 });
 
 test("the recorder reads pages with the same code as the worker", () => {

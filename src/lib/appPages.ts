@@ -28,6 +28,7 @@ export const APP_PAGES: AppPage[] = [
   { path: "/settings/imports-exports", name: "Imports and exports", icon: "download", holds: "CSV files, past PDF downloads and shared links" },
   { path: "/settings/integrations", name: "Integrations", icon: "swap", holds: "The apps Zippie can use" },
   { path: "/settings/writing", name: "Writing settings", icon: "pen", holds: "How drafts are written, and Autopilot" },
+  { path: "/settings/writing-style", name: "Writing style", icon: "lines", holds: "The articles the brand's writing is written like" },
   { path: "/settings/tone-of-voice", name: "Tone of voice", icon: "voice", holds: "How the brand sounds" },
   { path: "/settings/billing", name: "Billing", icon: "card", holds: "The plan, tasks left and invoices" },
 ];

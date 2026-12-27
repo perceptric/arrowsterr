@@ -52,38 +52,3 @@ export function searchesText(groups: SearchGroup[]): string {
   const lines = groups.map((g, i) => `G${i + 1} (${g.volume.toLocaleString("en-US")} a month): ${g.searches.map((s) => `${s.keyword}${s.volume ? ` (${s.volume.toLocaleString("en-US")})` : ""}`).join("; ")}`);
   return `What people search about this keyword, grouped by what they ask (Google, United States, searches a month):\n${lines.join("\n")}`;
 }
-
-// ─────────────── the heading check ───────────────
-const STOP = new Set([...FILLER, "and", "or", "with", "your", "how", "what", "why", "when", "which", "who", "vs", "versus", "on", "at", "by", "from", "about", "use", "using"]);
-const content = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length > 1 && !STOP.has(w))
-    .map(word);
-
-/**
- * A topic the top pages share: at least `min` of the given pages have a heading with two or more of the heading's
- * content words (or all of them, for a one-word heading). The keyword's own words don't count: nearly every heading
- * on the page has them.
- */
-export function sharedByTopPages(h2: string, pageHeadings: string[][], keyword = "", min = 2): boolean {
-  const skip = new Set(content(keyword));
-  const mine = new Set(content(h2).filter((w) => !skip.has(w)));
-  if (!mine.size) return false;
-  const need = Math.min(2, mine.size);
-  const hits = pageHeadings.filter((heads) => heads.some((h) => content(h).filter((w) => mine.has(w)).length >= need));
-  return hits.length >= min;
-}
-
-/**
- * The H2s that match no search and no heading the top pages share. The last H2 may be the brand's own section.
- * `searches` are the searches the brief says each H2 answers, already checked against the list.
- */
-export function offSearchHeadings(outline: { h2: string; searches?: string[] }[], pageHeadings: string[][], brand: string, keyword = ""): string[] {
-  const b = brand.toLowerCase();
-  return outline
-    .filter((o, i) => !(o.searches?.length) && !(i === outline.length - 1 && b && o.h2.toLowerCase().includes(b)) && !sharedByTopPages(o.h2, pageHeadings, keyword))
-    .map((o) => o.h2);
-}

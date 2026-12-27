@@ -1,5 +1,7 @@
 # Zippie skills, the writer persona and every anti-AI writing skill
 
+> **Replaced in December 2026.** The writing skills, house rules, style passes and their scripts described here are gone. Articles are now written like sample articles: see `docs/agentic-writing.md`. The rest of this page is kept as history.
+
 Three changes:
 
 1. **The writer uses every writing skill we use for Perceptric**, so drafts read like a careful person wrote them in the brand's own voice.

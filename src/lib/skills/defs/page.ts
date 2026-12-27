@@ -59,7 +59,7 @@ export const PAGE: Def[] = [
       'Writes a whole article for a piece from the Content plan: the outline from real searches, then the draft, without stopping. Use it when someone says "write X", "write the article for X", "write the next post" or "draft this one".',
     intro: "Picks the piece from the calendar and writes it start to finish. It uses one of the month's drafts.",
     use: ["Someone names a keyword or says \"the next one\" and wants the article.", "An outline is ready and the person wants the draft."],
-    notFor: ["Reviewing headings first: use write-outline.", "Changing a draft that's already written: read it with read_draft and use the writing skills."],
+    notFor: ["Reviewing headings first: use write-outline.", "Changing a draft that's already written: read it with read_draft, then revise_draft."],
     steps: [
       "With no keyword given, call pick_content: it shows the best pieces as a card with Write buttons. Start the top one only when the person asked for \"the next one\" or \"today's top pick\"; otherwise let them pick.",
       "With a keyword given, use it. Call get_content_plan only to find its item_id when the name is unclear.",

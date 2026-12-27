@@ -1,4 +1,4 @@
-// Zippie's system skills (docs/zippie-skills-plan.md, section 3): 100 skills in 9 groups, each a valid SKILL.md that names
+// Zippie's system skills (docs/zippie-skills-plan.md, section 3): 39 skills in 7 groups, each a valid SKILL.md that names
 // only tools Zippie has, says when to use it, and passes the same checks a person's own skill must pass to save.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,11 +6,11 @@ import { CATALOG_MAX, chatSkill, filesProblems, MAIN, matchSkills, parseSkill, s
 import { AGENT_TOOLS, GROUPS, SKILL_TOOLS, SYSTEM_SKILLS } from "../src/lib/skills/system.ts";
 import { readFileSync } from "node:fs";
 
-test("100 system skills in 9 groups, with unique slugs", () => {
-  assert.equal(SYSTEM_SKILLS.length, 100);
-  assert.equal(new Set(SYSTEM_SKILLS.map((s) => s.slug)).size, 100);
+test("39 system skills in 7 groups, none of them about how to write, with unique slugs", () => {
+  assert.equal(SYSTEM_SKILLS.length, 39);
+  assert.equal(new Set(SYSTEM_SKILLS.map((s) => s.slug)).size, 39);
   const count = (g: string) => SYSTEM_SKILLS.filter((s) => s.group === g).length;
-  assert.deepEqual(Object.fromEntries(GROUPS.map((g) => [g.key, count(g.key)])), { tech: 12, links: 6, page: 9, ai: 5, research: 4, writing: 26, style: 18, formats: 18, helpers: 2 });
+  assert.deepEqual(Object.fromEntries(GROUPS.map((g) => [g.key, count(g.key)])), { tech: 12, links: 6, page: 9, ai: 5, research: 4, visuals: 1, helpers: 2 });
 });
 
 test("every system skill is a valid SKILL.md that says when to use it", () => {
@@ -64,7 +64,7 @@ test("visual-planning is the visual agent's, so Zippie never lists or loads it, 
 test("visual-planning is a System skill with the agent's tools", () => {
   const s = SYSTEM_SKILLS.find((x) => x.slug === "visual-planning")!;
   assert.ok(s);
-  assert.equal(s.group, "writing");
+  assert.equal(s.group, "visuals");
   assert.equal(s.speed, "deep");
   assert.equal(s.result, "Visuals in the article");
   assert.deepEqual(parseSkill(s.files[MAIN]).head.tools, ["read_part", "find_pages", "screenshot", "draw", "place", "remove", "note", "finish"]);
@@ -87,23 +87,14 @@ test("visual-planning gives every tool in a list a screenshot, and the skip list
   assert.ok(text.includes("parts under 80 words, except a tool's own part in a list"));
 });
 
-test("the writing skills carry the real methods as files", () => {
-  const files = (slug: string) => Object.keys(SYSTEM_SKILLS.find((s) => s.slug === slug)!.files);
-  assert.ok(files("anti-ai-review").includes("anti-ai-writing.md"));
-  assert.ok(files("humanize").includes("humanizer.md"));
-  assert.ok(files("pattern-check").includes("writing-enforcer.md"));
-  assert.ok(files("claim-check").includes("claim-boundary-checker.md"));
-  assert.ok(files("proofread").includes("proofread.md"));
-});
-
 test("Zippie's catalog, use_skill and the / menu read skills the same way", () => {
   const own = skillFromRow({ id: "11111111-1111-1111-1111-111111111111", scope: "personal", files: { [MAIN]: "---\nname: monday-check\ndescription: My weekly check. Use it when I say run my Monday check.\n---\n# Monday check\n\nSteps." } });
   const list = [own, ...SYSTEM_SKILLS];
   const cat = skillCatalog(list);
   assert.match(cat, /system:page-audit \| Page audit/);
   assert.match(cat, /Monday check/);
-  const ok = pickSkillResult(list, "system:anti-ai-review");
-  assert.ok(ok.ok && ok.text.includes("<skill>") && ok.text.includes('<file name="anti-ai-writing.md">'));
+  const ok = pickSkillResult(list, "system:page-audit");
+  assert.ok(ok.ok && ok.text.includes("<skill>"));
   assert.equal(pickSkillResult(list, "system:made-up").ok, false);
   assert.equal(matchSkills(list, "new post")[0].title, "New post links");
   assert.ok(matchSkills(list, "audit").some((s) => s.slug === "page-audit"));
@@ -119,14 +110,6 @@ test("Zippie's list holds every system skill and at least 30 of the team's own",
 test("a group's name after / finds all of its skills", () => {
   const found = (q: string) => new Set(matchSkills(SYSTEM_SKILLS, q).map((s) => s.slug));
   const inGroups = (...g: string[]) => SYSTEM_SKILLS.filter((s) => g.includes(s.group)).map((s) => s.slug);
-  assert.deepEqual(inGroups("writing", "style", "formats").filter((s) => !found("writing").has(s)), []);
-  assert.deepEqual(inGroups("style").filter((s) => !found("style").has(s)), []);
   assert.deepEqual(inGroups("links").filter((s) => !found("internal").has(s)), []);
 });
 
-test("a skill that points to another names one that exists", () => {
-  const titles = new Set(SYSTEM_SKILLS.map((s) => s.title));
-  const near = SYSTEM_SKILLS.filter((s) => ["style", "formats"].includes(s.group)).flatMap((s) => [...s.files[MAIN].matchAll(/: use ([A-Z][^.]*?)( first)?\./g)].map((m) => m[1]));
-  assert.ok(near.length > 15);
-  assert.deepEqual(near.filter((t) => !titles.has(t)), []);
-});

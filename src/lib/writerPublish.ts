@@ -16,7 +16,7 @@ import { dispatch } from "./integrations";
 import { enqueue } from "./jobs";
 import type { DocPublishMeta } from "./writerAgent";
 import { framedModules } from "./wpModules";
-import { holdReasons } from "./writerPolish";
+import { holdReasons } from "./writerProof";
 import { publishToWp, scheduleKey } from "./wpSync";
 import { pubStore, wpClient } from "./wpSyncServer";
 import { openConfig } from "./cmsSecrets";

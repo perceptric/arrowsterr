@@ -65,7 +65,7 @@ p2  H3 "Intercom Fin"                      310 words   links: intercom.com/fin  
 
 Each part's text is cut at 1,500 characters, and the whole map at 60,000. The map also gives the keyword, the search intent and the brief's examples (name and URL), when there is a brief.
 
-The system prompt is the Visual planning skill (the workspace's copy or the System one), then the house rules, then the tool rules.
+The system prompt is the Visual planning skill (the workspace's copy or the System one), then the tool rules.
 
 ### Tools
 

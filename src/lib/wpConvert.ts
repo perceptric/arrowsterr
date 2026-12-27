@@ -98,18 +98,30 @@ function list(el: El, media: Media): string {
     .map((li) => {
       const parts: string[] = [];
       const nested: string[] = [];
+      let run = ""; // text and inline tags that sit together, such as "See " and a link
+      const flush = () => {
+        if (run.trim()) parts.push(run.trim());
+        run = "";
+      };
       for (const c of Array.from(li.childNodes) as unknown as El[]) {
-        if (c.nodeType === 1 && (c.tagName === "UL" || c.tagName === "OL")) nested.push(list(c, media));
-        else if (c.nodeType === 1 && c.tagName === "P") parts.push(inline(c, media));
-        else if (c.nodeType === 1) parts.push(c.outerHTML);
-        else if (c.nodeType === 3 && (c.textContent ?? "").trim()) parts.push(escText(c.textContent ?? ""));
+        const tag = c.nodeType === 1 ? c.tagName : "";
+        if (tag && BLOCK_TAGS.has(tag)) flush();
+        if (tag === "UL" || tag === "OL") nested.push(list(c, media));
+        else if (tag === "P") parts.push(inline(c, media));
+        else if (tag && BLOCK_TAGS.has(tag)) parts.push(c.outerHTML);
+        else if (tag) run += c.outerHTML;
+        else if (c.nodeType === 3) run += escText(c.textContent ?? "");
       }
+      flush();
       const text = parts.filter(Boolean).join("<br>");
       return block("list-item", `<li>${text}${nested.length ? `\n${nested.join("\n")}\n` : ""}</li>`);
     });
   if (!items.length) return "";
   const tag = ordered ? "ol" : "ul";
-  return block("list", `<${tag} class="wp-block-list">${items.join("")}</${tag}>`, ordered ? { ordered: true } : undefined);
+  // Steps with text between them are lists that count on from the last one.
+  const start = ordered ? Number(el.getAttribute("start")) : 0;
+  const from = start > 1 ? Math.round(start) : 0;
+  return block("list", `<${tag}${from ? ` start="${from}"` : ""} class="wp-block-list">${items.join("")}</${tag}>`, ordered ? { ordered: true, ...(from ? { start: from } : {}) } : undefined);
 }
 
 function table(el: El, media: Media): string {

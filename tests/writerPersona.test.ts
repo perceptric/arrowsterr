@@ -1,3 +1,4 @@
+import { checkedNumbers } from "../src/lib/writerPersona.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanPersona, personaMarkdown, personaPrompt, personaReady, personaText, personaVoice, pickPages, sampleProblems, syllables, voiceStats, type PersonaSource } from "../src/lib/writerPersona.ts";
@@ -83,12 +84,10 @@ test("cleanPersona keeps proof only when the quote is on the site, and fixes its
   assert.equal(cleanPersona(null).proof.length, 0);
 });
 
-test("sampleProblems flags house rule breaks and numbers that aren't on the site", () => {
+test("sampleProblems flags numbers that aren't on the site", () => {
   assert.deepEqual(sampleProblems("Tavola answers more than 1,200 restaurants' guests, and we think every guest who calls should hear a friendly voice within a minute of picking up the phone.", sources), []);
   const bad = sampleProblems("It's not a phone tool, it's a guest tool. Tavola tripled bookings for 350 restaurants last year — a big win!", sources);
-  assert.ok(bad.some((b) => b.includes("contrast")));
-  assert.ok(bad.some((b) => b.includes("350")));
-  assert.ok(bad.some((b) => b.includes("dash")));
+  assert.deepEqual(bad, ["the number 350 is not on the site"]);
   assert.deepEqual(sampleProblems("", sources), ["The sample paragraph is empty."]);
 });
 
@@ -102,9 +101,13 @@ test("the persona feeds the voice, the writer and the Knowledge page", () => {
   for (const h of ["## Who writes", "## Approved proof", "## Never claim", "## Open questions", "## Sample paragraph", "## Measured from 1 posts"]) assert.ok(md.includes(h), h);
 });
 
-test("the prompt names every source with its address and falls back to the house rules without posts", () => {
+test("the prompt names every source with its address and takes the tone from the pages without posts", () => {
   const out = personaPrompt({ name: "Tavola", domain: "tavola.example" }, sources, voiceStats([]));
   assert.match(out, /Source 1: Homepage, https:\/\/tavola\.example\//);
   assert.match(out, /no blog posts to measure/);
-  assert.match(out, /House rules/);
+  assert.match(out, /Take the tone from the homepage/);
+});
+
+test("money, percents and big numbers need a source; years and small counts do not", () => {
+  assert.deepEqual(checkedNumbers("In 2026, 3 tips: shoes last 1,200 km, cost $95.00 and 40% of people agree."), ["1200", "95", "40"]);
 });

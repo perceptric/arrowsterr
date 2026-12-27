@@ -10,6 +10,7 @@ import { safeFetch } from "./safeFetch";
 import { findPages } from "./sitemap";
 import { filesProblems, MAIN } from "./skills/format";
 import { WRITER_TOOLS } from "./zippieWriter";
+import { SAMPLE_TOOLS } from "./zippieSamples";
 import { PLAN_TOOLS } from "./zippiePlanTools";
 import { GRAPH_TOOLS } from "./zippieGraph";
 import { PLATFORM_TOOLS } from "./zippiePlatform";
@@ -269,4 +270,4 @@ const BASE_TOOLS: ZippieTool[] = [
 ];
 
 /** Every Zippie tool: the checks and proposals above, the writer (zippieWriter.ts), the Content plan (zippiePlanTools.ts), Research (zippieResearch.ts) and the other pages (zippiePlatform.ts). */
-export const ZIPPIE_TOOLS: ZippieTool[] = [...GRAPH_TOOLS, ...BASE_TOOLS, ...WRITER_TOOLS, ...PLAN_TOOLS, ...RESEARCH_TOOLS, ...PLATFORM_TOOLS];
+export const ZIPPIE_TOOLS: ZippieTool[] = [...GRAPH_TOOLS, ...BASE_TOOLS, ...WRITER_TOOLS, ...SAMPLE_TOOLS, ...PLAN_TOOLS, ...RESEARCH_TOOLS, ...PLATFORM_TOOLS];

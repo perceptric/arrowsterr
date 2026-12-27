@@ -1,6 +1,6 @@
 # Agentic Writing
 
-One button on each Editorial Calendar row takes a keyword from outline to draft to a live post. The writer follows the method we used for the Perceptric and Arrowsterr blogs: a voice taken from a real sample, strict house rules, review passes after the draft, and branded images (screenshots of every example, diagrams, charts and a featured image).
+One button on each Editorial Calendar row takes a keyword from outline to draft to a live post. The writer reads whole sample articles and writes the way they're written, with no writing rules and no editing passes. Then the facts are checked, the layout is tidied, and branded images go in (screenshots of every example, diagrams, charts and a featured image).
 
 Builds on `docs/content-v2.md` (research, brief, draft, check) and `docs/content-grid.md` (Library grid, sections, Publish). Nothing there is thrown away.
 
@@ -33,7 +33,7 @@ The sidebar has four tabs:
 1. **Outline**: H1, title options, meta description, slug, H2s with points and H3s, FAQ, CTA.
 2. **Examples**: the tools, companies or pages the article features, one card each (see 4).
 3. **Images**: every image the draft will make, with its kind, where it goes and what it shows (see 5). Remove one or change its words.
-4. **Voice**: the writing guide for this piece: the Brand Voice, the house rules that apply and the person it writes in. Read only here; it changes on the Brand page.
+4. **Voice**: the writing guide for this piece: the brand's names, its reader and the person it writes in. Read only here; it changes on the Brand page.
 
 ## 3. The brand is set up for you
 
@@ -41,36 +41,19 @@ Nobody fills in the Brand page before writing. The first outline (or the first g
 
 - **Brand Kit:** learned from the brand's homepage with the existing kit learner (`learnKit`). A site that can't be read gets the default kit with the brand's name.
 - **Brand Guidelines:** one Claude call reads the homepage and writes what the company is, what it offers, who it writes for, the proof the page states, its own words and its call to action (`brandSetup.ts`). A site that can't be read gets the name and the website, so writing still starts.
-- **Brand Voice:** the Perceptric blog's voice (`DEFAULT_VOICE` in `houseRules.ts`) with the brand's own name and the reader from its guidelines.
-- **Voice sample:** a brand with no pasted writing of its own (300 characters or more) writes from the Perceptric sample (`DEFAULT_SAMPLE`). The writer copies how it sounds and never its facts or names.
+- **Brand Voice:** the Perceptric blog's voice (`DEFAULT_VOICE` in `brandSetup.ts`) with the brand's own name and the reader from its guidelines.
+- **Writing samples:** nothing to set up. A brand with none of its own writes like the default ones (below).
 
-### The voice: sample plus house rules
+### The writing: samples, no rules
 
-The Brand Voice is a short summary (tone words, sentence length, use and avoid). Real samples carried the Perceptric voice much further, so every prompt also gets two more parts.
+Every brand's writing is written like sample articles (`src/lib/styleSamples.ts`, `writerSamples.ts`):
 
-**Voice sample** (`brand_voices.sample_text`, the writing pasted on the Brand page, or `DEFAULT_SAMPLE`): every section, review and fix prompt includes it with "write the way this sounds".
+- **The default ones.** Seven articles by people at Salt Water Digital and monday.com, first published before ChatGPT. Only their links are in the code. The app reads each one from its own site and keeps it for 90 days. Nobody sees or manages them.
+- **The brand's own.** Up to 10 articles (`style_samples`, migration 120), added as links or pasted writing in Settings › Writing style (`/settings/writing-style`) or by asking Zippie. One is enough to replace the defaults, and removing the last one brings them back.
 
-**House rules** (`HOUSE_RULES` in `houseRules.ts`), the same for every brand, shown in the outline's Voice tab:
+There's no switch and no list of writing rules. The team can add rules of its own in Settings › Writing for what samples can't show, like how prices are written.
 
-- Short paragraphs, 1 to 3 sentences, about 60 words at most.
-- A list at least every 150 to 250 words: steps, options, checklists, do and don't. List items are plain sentences with no bold lead-in.
-- Most sentences 12 to 25 words. No short sentences for drama; join them.
-- Talk to the reader ("you"). Write as "we".
-- Like a friendly expert: every tip has its reason, advice is gentle, new terms are explained and nobody is scolded.
-- A straight answer first, then something the reader couldn't have guessed: an exception, a worked example, a number in their world or an honest limit.
-- Every featured example says "{Name} is a {kind of} {company or software} that {what it does}" near its start. In a list, every entry opens differently.
-- A feeling adverb now and then ("Thankfully,", "Luckily,"), about one every 300 to 400 words, never the same twice. Never "quietly".
-- Kind and professional about every company. No verdict words ("the catch", "falls short", "lazy", "nobody reads").
-- No setups and reveals ("Here's the thing:", "The result?"), no slogan lines, no staged one-line paragraphs.
-- No em or en dashes. No "not X, Y" or "X, not Y". No lists of three for rhythm. No emoji.
-- No "In conclusion" and no recap ending; end on a next step.
-- 9th grade words.
-- Facts only from the sources. A stat names its source. A made-up example reader is fine when the text says it's one.
-- Few links: the source of a statistic, a price or a quote, one a section and one per site, and each of the brand's own pages once. `trimLinks` in `linkBudget.ts` takes out the rest before the style passes and after the fact check, unless the brand turns the rule off.
-
-Headings have their own rule (`HEADING_STYLE`): plain labels, with 1 to 4 natural questions. The outline and Zippie's Subheadings skill share it. These come from the article rules in `CLAUDE.md`, so when those change, change these too (`tests/writerRules.test.ts`).
-
-The rules live in `src/lib/houseRules.ts`: each rule has its prompt line and, where it can, a code check (see 6).
+The same samples are used everywhere: outlines, articles, a section written again, page refreshes, Zippie's chat (`get_writing_samples`, `add_writing_samples`) and the MCP server's `get_brand_voice`.
 
 ## 4. The outline prepares every task
 
@@ -78,12 +61,11 @@ The outline is the writer's full set of instructions, so the draft never has to 
 
 - `examples`: for listicles and example posts, one entry per featured item: name, URL, kind ("SEO software", "B2B blog"), the opening sentence ("Ahrefs is an SEO software that..."), 2 to 4 facts with the source numbers behind them, and the screenshot URL (its homepage or the exact page the article talks about).
 - `images`: each with a `kind` (featured, screenshot, chart, steps, comparison, checklist, anatomy), where it goes, what it shows, its alt text, and for charts the numbers with their source numbers.
-- `voice`: which house rules are on, the person (we or I) and the sample's first lines, so the outline shows what the draft will sound like.
 - `checks`: facts the writer could not confirm from the sources, listed for the person to verify. The draft never states them as fact.
 
 **Example pages are read too.** Each example's URL goes into the article research (049) next to Google's top 10 and the AI-cited pages, read by Playwright on the worker. The example's facts then come from its own page, and the claim check covers them.
 
-The outline prompt (`briefPrompt`) gets the house rules, the examples rules and the image kinds, and `cleanBrief` checks every example URL is a real web address and every chart number points to a source.
+The outline prompt (`samplesBriefPrompt`) says what to cover and which facts can be used, and leaves how it reads to the samples. `cleanBrief` checks every example URL is a real web address and every chart number points to a source.
 
 ## 5. Visuals
 
@@ -127,49 +109,34 @@ Templates live in `src/lib/imageTemplates.ts` (pure HTML from a spec, so tests r
 
 **In the editor and on Publish.** Each visual is a figure with alt text and a caption (a screenshot's names the page and the month). Export writes `<figure><img><figcaption>`, with `width`, `height` and `loading="lazy"`. On Publish the images go into the site's own media library (WordPress media, Webflow assets, Shopify files, HubSpot files, Ghost images) and the post points there, so nothing loads from Arrowsterr. WordPress file names come from the alt text, like `intercom-pricing-page.webp`. The featured image becomes the post's featured image. Checks has a Visuals group: how many, open notes, missing alt text and the featured image.
 
-## 6. The draft: write, review, check, images
-
-The `write_article` steps become:
+## 6. The draft: write, check, lay out, images
 
 | Step | What happens | Model |
 |---|---|---|
-| 1. Sections | One call each, with the voice sample, the house rules, the examples, the brand facts and what AI answers say today in the cached prefix. Each section reads the whole draft so far (up to 16,000 characters, from the end) | Sonnet 5.5 |
-| 1b. Flow | One call reads the whole draft and fixes what writing it a section at a time breaks: repeats, sections that open the same way, seams and clashes (section 11) | Sonnet 5.5 |
-| 2. Style lint | Code checks every sentence against the house rules: dashes, banned words, "not X, Y" patterns, short sentences, paragraph length, words since the last list, "quietly", repeated adverbs, missing "{Name} is a..." openers | none |
-| 3. Style review | One call reads the whole draft against the rules (the method of the humanizer, anti-ai-writing strict review and writing-enforcer skills, written as our own rules) and returns the ids of lines that break them, with the reason | Opus 5.5 (the judge) |
-| 4. Style fix | One call rewrites only the flagged lines from steps 2 and 3, keeping facts and links. Step 2 runs again; a line that still fails keeps its fixed text and is listed in the draft's review notes | Sonnet 5.5 |
-| 4b. Score round | The draft's score and its information gain over the top pages; below the bar, the sections they name are revised once (section 11) | Opus 5.5 for the gain, Sonnet 5.5 for the revise |
-| 5. Claim check | The judge reads the source pages at length. A line they don't support is repaired from the pages when it can be, and cut when it can't. Links checked, then the lint runs again | Opus 5.5 (the judge) |
-| 6. Proofread | Code: a title's number matches the count of items ("11 Best" and 11 H2s), dates match their weekdays, no leftover markers, no repeated paragraphs | none |
-| 7. Images | With `visualAgent` off: screenshots, then the image specs (one call) and renders, then each image goes in where the outline put it. With it on this step is skipped and the visual agent starts after step 9 (section 5) | Sonnet 5.5 for specs, or the agent |
-| 8. Modules | As today | Sonnet 5.5 |
+| 1. Article | One call reads every sample and writes the whole article in Markdown (`articlePrompt`). `articleSections` turns it into sections matched to the outline | Sonnet 5.5 |
+| 2. Copy check | A line that repeats 12 words in a row from a sample gets new words, or is cut | Sonnet 5.5, only when one is found |
+| 3. Fact check | The judge reads the source pages at length. A line they don't support is repaired from the pages when it can be, and cut when it can't. Links that aren't sources or the brand's pages become plain words | Opus 5.5 (the judge) |
+| 4. Mend | Lines the cuts left hanging get new words: a line leading into a list, an answer without its first sentence, a count that no longer matches, a quote left open (`looseLines`) | Sonnet 5.5, only when one is found |
+| 5. Layout | Code (`layOut` in `writerFormat.ts`): no line leads into nothing, a list of one is a paragraph, no empty headings, each page linked once, no FAQ question the article already has as a heading, and the closing line stands before the FAQ | none |
+| 6. Images | With `visualAgent` off: screenshots, then the image specs (one call) and renders, spread through each section and never between a line and its list. With it on this step is skipped and the visual agent starts after step 9 (section 5) | Sonnet 5.5 for specs, or the agent |
+| 7. Modules | Each built, checked and retried once. One that shows a table is skipped when its section has a table | Sonnet 5.5 |
+| 8. Proof | Code: leftover markers, a doubled word, a repeated paragraph, a wrong weekday, a count that doesn't match. It says Ship or Hold. The title's number matches the count of items | none |
 | 9. Save | Into the doc, Status Ready, with the FAQ as FAQPage structured data in the doc's meta | none |
 
-Each step saves its output before the next, as today, so a killed job starts where it stopped and pays once. The Library's draft view shows a **Review notes** panel: lines the style fix could not clear, facts in `checks`, and visuals that need a person.
-
-The writing skills live in `skills/` (MIT or Apache 2.0, each with its LICENSE, and NOTICE where we changed one). Each one belongs to a pass:
-
-- **Style review and fixes** (`STYLE_SYSTEM` in `writerStyle.ts`): humanizer (v3.1.0), humanize-writing, anti-ai-writing, writing-enforcer with its AI pattern catalog, and proofread.
-- **Polish** (`POLISH_SYSTEM` in `writerPolish.ts`): proseshape, brand-review, plain-language, orwell, redline, answer-readiness, paragraph-structure, useful-action, and copy-edit (off by default; it suits product-led posts best).
-- **Claim check** (`CLAIM_METHOD`): claim-boundary-checker and copy-proof-check.
-
-Each pass's system prompt is the skills that are on, as numbered methods, then the house rules that are on. It's cached once and shared by every article that uses the same settings. `node scripts/skills.mjs` rebuilds `src/lib/skillText.ts` from `skills/`, and `WRITING_SKILLS` in `src/lib/writerSettings.ts` lists which pass each skill joins and whether it starts on.
+Each step saves its output before the next, so a killed job starts where it stopped and pays once.
 
 ### Writer settings: how a team trains its writer
 
-Zippie is the content writer, so there is no Writer page. Settings holds what the writer works from, with a table per group and a switch per row. Rules, Skills, Knowledge and Autopilot are in Settings › Writing (`/settings/writing`):
+Zippie is the content writer, so there is no Writer page. Settings holds what the writer works from, with a table per group and a switch per row. Rules, Knowledge and Autopilot are in Settings › Writing (`/settings/writing`):
 
 | Page | What it sets | Where it lives |
 |---|---|---|
 | Voice | The writer persona and the brand voice | `brands.writer_persona`, `brands.voice` (as before) |
 | Guidelines | The written rules, links and reference files | `brand_guidelines` (as before) |
-| Rules | Turn house rules off, add the team's own rules in plain words (up to 30). The facts rule is always on | `writer_settings.settings.rulesOff`, `.custom` |
-| Skills | Turn each writing skill on or off, per pass | `writer_settings.settings.skills` |
+| Rules | The team's own rules in plain words (up to 30) | `writer_settings.settings.custom` |
 | Knowledge | Which of the workspace's Knowledge pages the writer reads | `writer_settings.settings.knowledgeOff` |
 
-`writer_settings` (migration 115) has one row per brand; viewers read it and editors change it. A brand with no row uses the defaults: the skills that start on, every house rule and every team Knowledge page. `loadWriterSettings` in `writerServer.ts` reads the row and the workspace's Knowledge pages (team pages only, never someone's personal ones) for every brief and draft. The pages that are on go into the brand text, up to about 12,000 characters, as facts about the brand that the writer uses and never cites. Custom rules join the house rules everywhere the rules are read: the brief, every section, the style review and the polish. The code lint only checks the house rules that are on.
-
-A fix that adds, drops or changes a number or a link is thrown away, and that section keeps its first text. Each fixed section is saved as it lands, so a killed job picks up at the next section and never pays for the review twice.
+`writer_settings` (migration 115) has one row per brand; viewers read it and editors change it. A brand with no row has no rules of its own and reads every team Knowledge page. `loadWriterSettings` in `writerServer.ts` reads the row and the workspace's Knowledge pages (team pages only, never someone's personal ones) for every brief and draft. The pages that are on go into the brand text, up to about 12,000 characters, as facts about the brand that the writer uses and never cites. The team's rules go into every brief, article and section.
 
 ## 7. The Library
 
@@ -180,7 +147,7 @@ The Library holds every piece that is in work: outlines, drafts and published po
 | Step | Build | Done when |
 |---|---|---|
 | 1 | `writeFlow.ts` and the Write column in the Calendar, Day panel and Library; the outline sidebar; one-click Write draft | Write outline, Write draft, Publish content and View post all work on one row without leaving the Calendar |
-| 2 | Voice sample and house rules on the Brand page; the rules in every prompt; style lint, review and fix | A draft passes the lint with no dashes, no short dramatic lines and every example opening with "is a" |
+| 2 | Writing samples on the Brand pages, read by every prompt | A draft reads like the samples and copies none of their lines |
 | 3 | Examples in the outline, read by the research; `checks` | Every featured example's facts point to its own page |
 | 4 | Screenshots and image templates on the worker; images in the draft; Review notes | A listicle draft has a screenshot of every example that allows it, and notes for the rest |
 | 5 | Images into the CMS media library on Publish; featured image | A WordPress post shows every image from its own media library |
@@ -191,8 +158,8 @@ Reliability first: each test proves a flaky case.
 
 - `writeState` gives the right button for every mix of outline, draft and post states, including a failed draft over a ready outline.
 - Two quick clicks on Write draft make one draft and one charge.
-- The style lint catches each rule on a sample line and passes the clean version (dashes, "not X, Y", short lines, missing openers, lists too far apart).
-- The style fix never changes a number, a link or a source.
+- The faults found in real drafts (a line leading into nothing, a list of one, a repeated FAQ question, stacked images) come out fixed, and the 20 recorded articles come out laid out right.
+- New words never bring in a number the sources don't have.
 - A screenshot that times out, a page that blocks the bot and a blank page each leave a note, and the draft still finishes.
 - A job killed during images restarts with no duplicate files.
 - An image spec with a number that has no source is dropped to a note.
@@ -201,7 +168,7 @@ Reliability first: each test proves a flaky case.
 
 ## 10. Running cost
 
-Claude Sonnet 5.5 at $2 input and $10 output per million tokens (from `docs/content-v2.md`, check). The brand, research and outline stay a cached prefix, and the writing skills (about 22K tokens) are a second cached block shared by every article, read at a tenth of the price.
+Claude Sonnet 5.5 at $2 input and $10 output per million tokens (from `docs/content-v2.md`, check). The brand, research and outline stay a cached prefix. The figures below are from the version with style passes, which are gone; today's cost hasn't been measured.
 
 | Line | Per article | Cost |
 |---|---|---|
@@ -228,25 +195,16 @@ Setting up a brand costs about $0.04 once (the kit and guidelines calls), so abo
 
 That adds about $147 at Beta and about $1,482 at Growth over today's article cost.
 
-## 11. Flow, gain and the score
+## 11. The checks
 
-`src/lib/writerFlow.ts` holds the passes that read the whole draft. All of them save their output, so a killed job picks up where it stopped.
+**What the writer knows.** The cached prefix carries the brand's profile as brand facts (`knowledgeText` in `writerAgent.ts`), the team's Knowledge pages, approved proof and what AI answers said in the last 30 days about the tracked prompts closest to the keyword. The AI answers show what's missing and are never cited.
 
-**What the writer knows.** The cached prefix carries the brand's profile as brand facts (products, customers, features, position, competitors and the team's own facts, from `knowledgeText` in `writerAgent.ts`), and what AI answers said in the last 60 days for the brand's three tracked prompts closest to the keyword, with the pages they cite most (`loadAiView` in `writerServer.ts`). The writer may state brand facts about the brand. It reads the AI answers to see what to beat, and never cites them or takes a fact from them. The research reads up to 15 cited pages, and the prompts read up to 16 sources.
+**The judge.** The fact check runs on a stronger model than the writer: `JUDGE_MODEL`, Opus 5.5 by default, at effort "high". It gets no samples, and reads each source page up to 12,000 characters.
 
-**Flow.** Right after the sections, one call reads the draft by section with an id on every line. It returns line edits and cuts for repeats, openers, seams and clashes. Each edit passes the fact audit and the lint (`applyEdits`). A cut never touches a line with a link, a block an edit changed, or the last line of a block.
+**Repairs.** The fact check returns a fix with each line it names. A fix is kept when every number and quote it adds is in the pages, the notes or the brand facts (`backedBy` in `factAudit.ts`). Otherwise the line is cut.
 
-**The judge.** The style review, the fact check and the gain check run on a stronger model than the writer: `JUDGE_MODEL`, Opus 5.5 by default, at effort "high". Opus 5.5 and Sonnet 5.5 refuse a temperature setting, so the judge's steadiness comes from the effort level and a JSON schema. The fact check and the gain check read the source pages at 12,000 characters each (`judgePrefix` in `writerBrief.ts`). Their calls are long, so a job turn that has already saved something leaves them to the next turn once it is 20 seconds in (`JUDGE_START_MS`).
+**FAQ.** The finished FAQ becomes FAQPage JSON-LD in `meta.schema`, which Publish sends to WordPress and the other sites.
 
-**Repairs.** The fact check returns a fix with each line it names: the line rewritten so a source page supports it. A fix is kept when every number it adds is in the pages, the notes or the brand facts, and the lint finds no more in it than in the old line. Otherwise the line is cut. The draft keeps both lists (`checked.fixed`, `checked.cut`) and the lint count after.
-
-**Score round.** Before the fact check, the draft gets its score (`draftScore.ts`, 0 to 100) and, from the judge, its information gain over the top pages (0 to 10) with the sections that only restate them. Under 75 points or under 6 for gain, each section they point to is revised once: what the top pages miss, the brief's missing names, and more depth when the draft is short. A revise may add a value only when a source or a note holds it (`reviseAudit`). The score on the finished draft is saved as `styled.score`.
-
-**FAQ.** Each FAQ answer gets the fact notes that share the most words with its question. The finished FAQ becomes FAQPage JSON-LD in `meta.schema`, which Publish sends to WordPress and the other sites. A regenerated draft refreshes the schema it made, and leaves one a person wrote.
+**Score.** `draftScore.ts` gives 0 to 100 for length, the brief's sections and names, links, headings and layout slips. It doesn't judge style.
 
 **Autopilot.** A draft the proof holds (Hold) stays in Drafts. The Autopilot chat says why, and nothing goes to the site.
-
-**Eval.** `node scripts/writer-baseline.mjs` runs this production path on the 20 recorded topics into `tests/fixtures/writer/latest`, with fact notes, flow, polish, the judge and the gain check. Each article saves its usefulness next to its score: People Also Ask questions answered, the brief's names used, cites per 1,000 words, the draft score, the gain, repairs, cuts, the FAQ schema and the proof. `--fake` checks the wiring for free.
-
-**Cost.** The judge costs twice the writer per token ($4 and $20 per million on Opus 5.5). The fact check writes the long judge prefix to the cache once (about 48K tokens), and the gain check reads it at a tenth of the price. Our estimate is about $0.60 more per article; the eval's usage numbers are the check.
-

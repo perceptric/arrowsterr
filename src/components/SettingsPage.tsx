@@ -6,8 +6,9 @@ import { NavIcon } from "./NavIcon";
 export type SettingsTab = "profile" | "security" | "notifications" | "settings" | "members" | "access" | "ai" | "brandkit" | "retention" | "integrations" | "billing" | "exports" | "jobs" | BrandTab;
 
 /** Settings each brand has of its own (docs/content-v2.md, Per brand and per workspace). Brand's own page moved here. */
-export type BrandTab = "voice" | "kit" | "guidelines" | "writing" | "google" | "shopsettings" | "alerts";
+export type BrandTab = "style" | "voice" | "kit" | "guidelines" | "writing" | "google" | "shopsettings" | "alerts";
 export const BRAND_TABS: { id: BrandTab; label: string; icon: string }[] = [
+  { id: "style", label: "Writing style", icon: "lines" },
   { id: "voice", label: "Tone of voice", icon: "voice" },
   { id: "kit", label: "Brand Kit", icon: "palette" },
   { id: "guidelines", label: "Guidelines", icon: "book" },
