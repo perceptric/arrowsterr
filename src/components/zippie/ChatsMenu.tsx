@@ -10,6 +10,7 @@ import { NavIcon } from "../NavIcon";
 import { Pop, useAnchoredPop } from "../Pickers";
 import { Button, Chevron } from "../ui";
 import { I, Icon } from "./Cards";
+import { BrandSwitch, ChatBrand } from "./ChatsList";
 import { AutopilotTag } from "./WritingChats";
 import { useZippie, type Thread } from "./ZippieContext";
 
@@ -44,6 +45,7 @@ export function ChatsMenu({ link, rail = false, onOpen }: { link?: string; rail?
           <span className="min-w-0 truncate">{writing ? shortTitle(t.title) : t.title}</span>
           {writing && isAutopilot(t) ? <AutopilotTag /> : null}
           {line ? <span className="sr-only">{line.text}</span> : null}
+          <ChatBrand t={t} />
         </button>
         <button
           type="button"
@@ -94,6 +96,7 @@ export function ChatsMenu({ link, rail = false, onOpen }: { link?: string; rail?
       {pop.anchor ? (
         <Pop anchor={pop.anchor} onClose={pop.close} width={MENU_W} label="Chats" align={rail ? "side" : link ? "start" : "end"}>
           <input className="aw-pop__search aw-bare" type="search" placeholder="Search chats" aria-label="Search chats" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+          <BrandSwitch />
           <div className="aw-pop__list zp-chats">
             {chats.writing.length ? (
               <>

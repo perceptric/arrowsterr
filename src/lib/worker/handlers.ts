@@ -16,7 +16,7 @@ import { cardNamesBrand } from "../shopDetect";
 import { queueShopWork } from "../shopServer";
 import { queueMatching, saveCards } from "../shopMatchServer";
 import { queueShopRuns } from "../shopRunsServer";
-import { afterDaily, dispatch } from "../integrations";
+import { afterDaily, dispatch, eventBrandOf } from "../integrations";
 import { emailContentAlerts, emailJob } from "../notify";
 import { briefEmail, planEmail } from "../emails";
 import type { Brief } from "../briefTypes";
@@ -273,7 +273,7 @@ export async function brief(db: SupabaseClient, job: Job) {
   const { itemId, period, tasks, fromPack, userId } = job.payload as { itemId: string; period?: string; tasks?: number; fromPack?: number; userId?: string };
   await runBrief(db, itemId);
   // A brief that failed hands its tasks back.
-  const { data } = await db.from("calendar_items").select("brief_status, brief_error, keyword, volume, difficulty, stage, brief").eq("id", itemId).maybeSingle();
+  const { data } = await db.from("calendar_items").select("brief_status, brief_error, keyword, volume, difficulty, stage, brief, site_id").eq("id", itemId).maybeSingle();
   // Someone who pressed Stop already knows, so only real endings get an email.
   if (job.workspace_id && (data?.brief_status === "done" || (data?.brief_status === "failed" && data.brief_error !== "Stopped."))) {
     const ok = data.brief_status === "done";
@@ -299,7 +299,8 @@ export async function brief(db: SupabaseClient, job: Job) {
     ).catch((e) => console.error("Brief email failed:", e instanceof Error ? e.message : e));
   }
   if (data?.brief_status === "done" && job.workspace_id) {
-    await dispatch(db, job.workspace_id, "brief.ready", { keyword: data.keyword, item_id: itemId, url: `${process.env.APP_URL?.trim().replace(/\/+$/, "") || "https://app.arrowsterr.com"}${pieceHref(itemId)}` }).catch(() => {});
+    const { data: site } = await db.from("sites").select("brand_id").eq("id", data.site_id).maybeSingle();
+    await dispatch(db, job.workspace_id, "brief.ready", { ...(await eventBrandOf(db, (site as { brand_id: string | null } | null)?.brand_id)), keyword: data.keyword, item_id: itemId, url: `${process.env.APP_URL?.trim().replace(/\/+$/, "") || "https://app.arrowsterr.com"}${pieceHref(itemId)}` }).catch(() => {});
   }
   if (data?.brief_status === "failed" && job.workspace_id && period) {
     const n = tasks ?? 75;

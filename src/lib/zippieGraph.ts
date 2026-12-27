@@ -72,7 +72,7 @@ export async function openBrandBrief(ctx: ToolCtx): Promise<string> {
   try {
     const { data } = await ctx.db.from("brands").select("id, name").eq("workspace_id", ctx.ws);
     const all = (data ?? []) as { id: string; name: string }[];
-    const b = all.length === 1 ? all[0] : all.find((x) => x.name === ctx.where?.brand);
+    const b = all.length === 1 ? all[0] : all.find((x) => x.id === ctx.where?.brandId);
     const text = b ? await briefOf(ctx.db, ctx.ws, b.id) : "";
     return text ? `# The brand on screen\n${text}\n${OUTSIDE}` : "";
   } catch {

@@ -132,7 +132,7 @@ export async function post<T>(auth: RunAuth, path: string, body: Record<string, 
     method: "POST",
     signal,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.token()}` },
-    body: JSON.stringify({ ...body, workspaceId: auth.workspaceId }),
+    body: JSON.stringify({ openBrand: auth.brandId, ...body, workspaceId: auth.workspaceId }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw httpError(res.status, data);
@@ -145,7 +145,7 @@ export async function postLines(auth: RunAuth, path: string, body: Record<string
     method: "POST",
     signal,
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.token()}` },
-    body: JSON.stringify({ ...body, workspaceId: auth.workspaceId }),
+    body: JSON.stringify({ openBrand: auth.brandId, ...body, workspaceId: auth.workspaceId }),
   });
   if (!res.ok || !res.body) {
     throw httpError(res.status, await res.json().catch(() => ({})));

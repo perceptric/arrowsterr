@@ -1,5 +1,6 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { brandOfBody } from "./brandTasks";
 import { adminClient } from "./serverAuth";
 
 // The hidden cost ledger. Every paid call (Claude, DataForSEO, OpenAI, Gemini, Perplexity) adds its
@@ -17,7 +18,9 @@ const CLAUDE: Record<string, [number, number]> = {
 export const CLAUDE_SEARCH = 0.01;
 
 type Refund = { giveBack: () => Promise<void>; ifFree: boolean };
-type Meter = { cost: number; parts: Record<string, number>; refunds: Refund[] };
+/** brand: whose tasks the work uses (brandTasks.ts), looked up the first time tasks are taken. Null: nobody's in particular. */
+type Brand = () => Promise<string | null>;
+type Meter = { cost: number; parts: Record<string, number>; refunds: Refund[]; brand: Brand };
 const store = new AsyncLocalStorage<Meter>();
 
 /** Add a cost to whatever request or job is running now. Does nothing outside a meter. */
@@ -41,15 +44,31 @@ export function onRefund(giveBack: () => Promise<void>, ifFree: boolean) {
   store.getStore()?.refunds.push({ giveBack, ifFree });
 }
 
+/** The brand whose work is running, for counting its tasks. */
+export const meterBrand = () => store.getStore()?.brand() ?? Promise.resolve(null);
+
+/** Say whose work is running, once a route or job knows better than its request does. */
+export function chargeTo(brandId: string | null) {
+  const m = store.getStore();
+  if (m) m.brand = async () => brandId;
+}
+
+const once = (f: Brand): Brand => {
+  let p: Promise<string | null> | null = null;
+  return () => (p ??= f().catch(() => null));
+};
+
 /** The meter's total so far, for routes that want to report it. */
 export const meterTotal = () => store.getStore()?.cost ?? 0;
 
 /**
  * Run work with a meter, then save what it cost to the workspace's ledger.
- * Saving never blocks or fails the work.
+ * Saving never blocks or fails the work. `about` is a job's payload, which names its brand, site or piece. Without
+ * it, work inside other work counts for the same brand.
  */
-export async function metered<T>(workspaceId: string | null | undefined, action: string, fn: () => Promise<T>): Promise<T> {
-  const m: Meter = { cost: 0, parts: {}, refunds: [] };
+export async function metered<T>(workspaceId: string | null | undefined, action: string, fn: () => Promise<T>, about?: Record<string, unknown>): Promise<T> {
+  const outer = store.getStore()?.brand;
+  const m: Meter = { cost: 0, parts: {}, refunds: [], brand: about && workspaceId ? once(() => brandOfBody(workspaceId, about)) : (outer ?? (async () => null)) };
   try {
     return await store.run(m, fn);
   } finally {
@@ -79,9 +98,9 @@ export function streamed(res: Response, work: Promise<boolean>) {
  */
 export function meteredRoute(action: string, handler: (request: Request) => Promise<Response>) {
   return async (request: Request) => {
-    const body = (await request.clone().json().catch(() => ({}))) as { workspaceId?: unknown };
+    const body = (await request.clone().json().catch(() => ({}))) as Record<string, unknown>;
     const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId : null;
-    const m: Meter = { cost: 0, parts: {}, refunds: [] };
+    const m: Meter = { cost: 0, parts: {}, refunds: [], brand: once(async () => (workspaceId ? brandOfBody(workspaceId, body ?? {}) : null)) };
     let res: Response | null = null;
     const settle = async (ok: boolean) => {
       for (const r of m.refunds) if (!ok || (r.ifFree && m.cost === 0)) await r.giveBack().catch(() => {});

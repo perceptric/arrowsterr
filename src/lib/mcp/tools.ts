@@ -1,4 +1,5 @@
 import "server-only";
+import { brandNames, matchBrand } from "../brandPick";
 import { DAY, readCache, writeCache } from "../cache";
 import type { Chat, Run } from "../chats";
 import { addCalendarItems, flatPrompts, latestAnswers, listRuns, topicsOf, type Brand, type Topic } from "../db";
@@ -53,17 +54,24 @@ async function brands(ctx: Ctx): Promise<Brand[]> {
   return (data ?? []) as unknown as Brand[];
 }
 
+/** The brand a call's tasks count on: the key's, or the one it names. Null when it names none. */
+export async function taskBrand(ctx: Ctx, arg: unknown): Promise<string | null> {
+  if (ctx.brandId || !str(arg)) return ctx.brandId ?? null;
+  const { data } = await brandRows(ctx, "id, name, domain");
+  return matchBrand((data ?? []) as unknown as { id: string; name: string; domain: string }[], str(arg, 200))?.id ?? null;
+}
+
 /** The brand the caller means, by id, name or domain. */
 async function pickBrand(ctx: Ctx, arg: unknown): Promise<Brand> {
   const all = await brands(ctx);
   if (!all.length) throw new ToolError(brandKey(ctx) ? "This key has no brand yet." : "This workspace has no brands yet. Add one in the Arrowsterr app first.");
-  const want = str(arg, 200).toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "");
+  const want = str(arg, 200);
   if (!want) {
     if (all.length === 1) return all[0];
-    throw new ToolError(`This workspace has ${all.length} brands. Say which one: ${all.map((b) => `${b.name} (${b.domain})`).join(", ")}.`);
+    throw new ToolError(`This workspace has ${all.length} brands. Say which one: ${brandNames(all)}.`);
   }
-  const hit = all.find((b) => b.id === want) ?? all.find((b) => b.name.toLowerCase() === want || b.domain.toLowerCase() === want) ?? all.find((b) => b.name.toLowerCase().includes(want) || b.domain.toLowerCase().includes(want));
-  if (!hit) throw new ToolError(`No brand matches "${want}". This workspace has: ${all.map((b) => `${b.name} (${b.domain})`).join(", ")}.`);
+  const hit = matchBrand(all, want);
+  if (!hit) throw new ToolError(`No brand matches "${want}", or more than one does. This workspace has: ${brandNames(all)}.`);
   return hit;
 }
 

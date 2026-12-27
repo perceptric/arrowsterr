@@ -14,10 +14,10 @@ import type { PickedFile } from "./pickedFile";
 // that opens on the right and stays open from page to page, the Zippie page, and the Chats menu. One
 // chat at a time; a reply keeps streaming while you move around the app.
 
-export type Thread = { id: string; title: string; updated_at: string; project_id: string | null; created_by?: string | null; kind?: string | null; pinned_at?: string | null; archived_at?: string | null; task_id?: string | null };
+export type Thread = { id: string; title: string; updated_at: string; project_id: string | null; created_by?: string | null; kind?: string | null; pinned_at?: string | null; archived_at?: string | null; task_id?: string | null; /** The brand it's about. Null: no single one. */ brand_id?: string | null };
 /** The Content writing folder and the Calendar pieces each writing chat worked on (writingChats.ts). */
 export type Writing = { projectId: string | null; pieces: Record<string, WritingPiece[]> };
-export type KnowledgeRow = { id: string; kind: "file" | "url" | "note"; name: string; source: string; chars: number; scope: "workspace" | "personal"; owner_id: string | null; created_at: string; updated_at: string; /** The brand whose site it was read from. */ brand_id?: string | null };
+export type KnowledgeRow = { id: string; kind: "file" | "url" | "note"; name: string; source: string; chars: number; scope: "workspace" | "personal"; owner_id: string | null; created_at: string; updated_at: string; /** The brand it's about. Null: every brand. */ brand_id?: string | null };
 export type Library = { skills: Skill[]; knowledge: KnowledgeRow[]; me: string; setup?: string };
 /** What Zippie can reach for the brand on screen: Google's Search Console and Analytics, and the sites it publishes to. */
 export type Links = { gsc: boolean; ga4: boolean; sites: CmsConnection[] };
@@ -26,11 +26,18 @@ export type ZippieRecord = { id: string; kind: "draft" | "outline" | "piece"; it
 /** Where the person is: the brand picked, the page, and the record on screen when there is one. */
 export type ZippieWhere = { brand: string | null; page: string; id?: string | null; kind?: ZippieRecord["kind"] | null; item?: string | null; title?: string | null };
 
+type Named = { id: string; name: string };
+
 type Ctx = {
   auth: RunAuth;
   canEdit: boolean;
   api: ReturnType<typeof useApi>;
+  /** Every brand in the workspace, for naming the one a chat or page is about. */
+  brands: Named[];
+  /** The chats to list: the brand's on screen and those about no single one, or every brand's. */
   threads: Thread[];
+  everyBrand: boolean;
+  setEveryBrand: (on: boolean) => void;
   writing: Writing;
   threadId: string | null;
   messages: Msg[];
@@ -53,6 +60,8 @@ type Ctx = {
   renameThread: (id: string, title: string) => void;
   /** Pin a chat to the top of Zippie Chats, or unpin it. */
   pinThread: (id: string, on: boolean) => void;
+  /** Say which brand a chat is about. */
+  moveThread: (id: string, brandId: string) => void;
   /** Move a chat out of the list without deleting it, or bring it back. */
   archiveThread: (id: string, on: boolean) => void;
   /** A skill picked from the Skills page, waiting in the composer. */
@@ -93,11 +102,14 @@ const write = (k: string, v: string | null) => {
   }
 };
 
-export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, children }: { auth: RunAuth; canEdit: boolean; where: Pick<ZippieWhere, "brand" | "page">; brandId: string | null; onZippiePage: boolean; children: React.ReactNode }) {
+export function ZippieProvider({ auth, canEdit, where, brandId, brands, onBrand, onZippiePage, children }: { auth: RunAuth; canEdit: boolean; where: Pick<ZippieWhere, "brand" | "page">; brandId: string | null; brands: Named[]; /** Put another brand on screen: a chat about it was opened. */ onBrand: (id: string) => void; onZippiePage: boolean; children: React.ReactNode }) {
   const api = useApi(auth);
   const [threads, setThreads] = useState<Thread[]>([]);
   const [writing, setWriting] = useState<Writing>({ projectId: null, pieces: {} });
+  const [everyBrand, setEveryBrand] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
+  // The brand the open chat is about.
+  const [threadBrand, setThreadBrand] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -129,9 +141,14 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
   }, [api, brandId, linkReads]);
   const [record, setRecord] = useState<ZippieRecord | null>(null);
   const stopRef = useRef<AbortController | null>(null);
+  const chatBrand = threadBrand && threadBrand !== brandId ? (brands.find((b) => b.id === threadBrand)?.name ?? null) : null;
   const here: ZippieWhere = useMemo(
-    () => ({ brand: where.brand, page: where.page, id: record?.id ?? null, kind: record?.kind ?? null, item: record?.item ?? null, title: record?.title ?? null }),
-    [where.brand, where.page, record],
+    () =>
+      // A chat about another brand keeps going while you look around: what's on screen isn't part of it.
+      chatBrand
+        ? { brand: chatBrand, page: "" }
+        : { brand: where.brand, page: where.page, id: record?.id ?? null, kind: record?.kind ?? null, item: record?.item ?? null, title: record?.title ?? null },
+    [where.brand, where.page, record, chatBrand],
   );
 
   const setPanel = useCallback((open: boolean) => {
@@ -164,26 +181,42 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
   const newChat = useCallback(() => {
     stopRef.current?.abort();
     setThreadId(null);
+    setThreadBrand(null);
     setMessages([]);
     setError("");
   }, []);
+  // Another brand picked: the next question starts a chat about it. A reply on its way is left to finish.
+  const [seenBrand, setSeenBrand] = useState(brandId);
+  if (seenBrand !== brandId) {
+    setSeenBrand(brandId);
+    if (threadBrand && threadBrand !== brandId && !busy) {
+      setThreadId(null);
+      setThreadBrand(null);
+      setMessages([]);
+      setError("");
+    }
+  }
 
   const openThread = useCallback(
     async (id: string) => {
       stopRef.current?.abort();
       setThreadId(id);
+      setThreadBrand(null);
       setError("");
       setMessages([]);
       // The chat's pieces may have moved on since the list loaded.
       loadThreads();
       try {
-        const r = await api<{ messages: Msg[] }>("/api/ask", { action: "thread", threadId: id });
+        const r = await api<{ messages: Msg[]; thread?: { brand_id?: string | null } }>("/api/ask", { action: "thread", threadId: id });
         setMessages(r.messages);
+        const brand = r.thread?.brand_id ?? null;
+        setThreadBrand(brand);
+        if (brand) onBrand(brand);
       } catch (e) {
         setError(errorText(e));
       }
     },
-    [api, loadThreads],
+    [api, loadThreads, onBrand],
   );
 
   // A copied link names one chat. Open it, then tidy the address.
@@ -244,6 +277,18 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
     [api, threads],
   );
   const pinThread = useCallback((id: string, on: boolean) => flagThread(id, "pin", on), [flagThread]);
+  const moveThread = useCallback(
+    async (id: string, to: string) => {
+      try {
+        await api("/api/ask", { action: "brand", threadId: id, brandId: to });
+        setThreads((t) => t.map((x) => (x.id === id ? { ...x, brand_id: to } : x)));
+        if (id === threadId) setThreadBrand(to);
+      } catch (e) {
+        setError(errorText(e));
+      }
+    },
+    [api, threadId],
+  );
   const archiveThread = useCallback(
     (id: string, on: boolean) => {
       flagThread(id, "archive", on);
@@ -280,7 +325,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
           method: "POST",
           signal: ctrl.signal,
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.token()}` },
-          body: JSON.stringify({ action: "send", workspaceId: auth.workspaceId, threadId, message, files, skill: skillKey, retry: opts.retry === true, where: at && !onZippiePage ? at : at ? { brand: at.brand, page: "Zippie" } : null }),
+          body: JSON.stringify({ action: "send", workspaceId: auth.workspaceId, threadId, message, files, skill: skillKey, retry: opts.retry === true, brandId, where: at && !onZippiePage ? at : at ? { brand: at.brand, page: "Zippie" } : null }),
         });
         if (!res.ok || !res.body) {
           throw httpError(res.status, await res.json().catch(() => ({})));
@@ -298,7 +343,8 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
             const e = JSON.parse(line);
             if (e.type === "thread") {
               setThreadId(e.id);
-              setThreads((t) => (t.some((x) => x.id === e.id) ? t : [{ id: e.id, title: e.title, updated_at: new Date().toISOString(), project_id: e.projectId ?? null}, ...t]));
+              setThreadBrand(e.brandId ?? null);
+              setThreads((t) => (t.some((x) => x.id === e.id) ? t : [{ id: e.id, title: e.title, updated_at: new Date().toISOString(), project_id: e.projectId ?? null, brand_id: e.brandId ?? null }, ...t]));
             } else if (e.type === "title") setThreads((t) => t.map((x) => (x.id === e.id ? { ...x, title: e.title } : x)));
             else if (e.type === "text") patch((m) => ({ ...m, text: m.text + e.text, working: undefined }));
             else if (e.type === "tool") patch((m) => ({ ...m, working: e.label, text: m.text && !m.text.endsWith("\n\n") ? m.text + "\n\n" : m.text }));
@@ -327,7 +373,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
         loadThreads();
       }
     },
-    [auth, busy, here, lib.skills, loadThreads, onZippiePage, setPanel, threadId],
+    [auth, brandId, busy, here, lib.skills, loadThreads, onZippiePage, setPanel, threadId],
   );
   const retry = useCallback(() => {
     const at = messages.map((m) => m.role).lastIndexOf("user");
@@ -341,7 +387,10 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
     auth,
     canEdit,
     api,
-    threads,
+    brands,
+    threads: everyBrand || brands.length < 2 ? threads : threads.filter((t) => !t.brand_id || t.brand_id === brandId),
+    everyBrand,
+    setEveryBrand,
     writing,
     threadId,
     messages,
@@ -360,6 +409,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, onZippiePage, ch
     removeThread,
     renameThread,
     pinThread,
+    moveThread,
     archiveThread,
     pending,
     setPending,

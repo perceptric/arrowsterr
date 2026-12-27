@@ -11,6 +11,7 @@ import { topicsOf, type Brand } from "./db";
 import { addRun, buildGraph, foldDone, GRAPH_DAYS, newFold, type Answers, type GraphInput } from "./graph";
 import { brandBrief, loadGraph, type Graph } from "./graphQuery";
 import { enqueue, enqueueMany, finish, type Job } from "./jobs";
+import { knowledgeFor } from "./knowledgeServer";
 import { cleanHost } from "./presence";
 import { queryPagesIn } from "./seoAnalyticsServer";
 import { cleanSources } from "./sources";
@@ -66,7 +67,7 @@ async function readBrand(db: SupabaseClient, b: BrandRow): Promise<Omit<GraphInp
     db.rpc("graph_cards", { p_brand: b.id, p_since: since }).then((r) => (r.error ? Promise.reject(new Error(r.error.message)) : ((r.data ?? []) as GraphInput["cards"]))),
     queryPagesIn(db, b.id, since, dayOf(Date.now()), SEARCHES),
     paged<{ page: string; title: string }>((from, to) => db.from("analytics_page_titles").select("page, title").eq("brand_id", b.id).order("page").range(from, to)),
-    read<{ id: string; name: string; kind: string; source: string | null }>(db.from("ask_knowledge").select("id, name, kind, source").eq("workspace_id", ws).eq("scope", "workspace").is("project_id", null)),
+    knowledgeFor<{ id: string; name: string; kind: string; source: string; scope: string; project_id: string | null; brand_id?: string | null }>(db, ws, b.id, "id, name, kind, source, scope, project_id"),
     read<Named>(db.from("zippie_tasks").select("id, name, brand_id").eq("workspace_id", ws).or(`brand_id.is.null,brand_id.eq.${b.id}`)),
     read<Named>(db.from("report_schedules").select("id, name, brand_id").eq("workspace_id", ws).eq("brand_id", b.id)),
     read<Named & { kind: string }>(db.from("cms_connections").select("id, name, kind, brand_id").eq("workspace_id", ws).or(`brand_id.is.null,brand_id.eq.${b.id}`)),
@@ -91,10 +92,11 @@ async function readBrand(db: SupabaseClient, b: BrandRow): Promise<Omit<GraphInp
       const update = i.action === "update" ? i.current_url : null;
       return { id: i.id, keyword: i.keyword, secondary: i.secondary ?? [], title: doc?.title ?? null, action: i.action, prompt: i.ai_prompt, updates: update, urls: [...new Set([...(i.url ? [i.url] : []), ...(doc ? (urlsOf.get(doc.id) ?? []) : [])])] };
     }),
-    // A page read from another brand's site, or named after another brand, stays out of this brand's graph.
+    // Its own pages, and those for every brand unless they're named after another one.
     knowledge: knowledge
-      .filter((k) => !others.some((o) => (host(k.source) && host(k.source) === host(o.domain)) || (k.name.toLowerCase().includes(o.name.toLowerCase()) && !k.name.toLowerCase().includes(b.name.toLowerCase()))))
-      .map((k) => ({ id: k.id, name: k.name, source: k.source ?? "", shared: others.length > 0 && host(k.source) !== host(b.domain) && !k.name.toLowerCase().includes(b.name.toLowerCase()) })),
+      .filter((k) => k.scope === "workspace" && !k.project_id)
+      .filter((k) => k.brand_id || !others.some((o) => k.name.toLowerCase().includes(o.name.toLowerCase()) && !k.name.toLowerCase().includes(b.name.toLowerCase())))
+      .map((k) => ({ id: k.id, name: k.name, source: k.source, shared: others.length > 0 && !k.brand_id })),
     automations: automations.map((a) => ({ id: a.id, name: a.name, shared: isShared(a) })),
     reports: reports.map((r) => ({ id: r.id, name: r.name })),
     connections: connections.map((c) => ({ id: c.id, name: c.name, type: c.kind, shared: isShared(c) })),

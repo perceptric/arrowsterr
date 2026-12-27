@@ -39,9 +39,11 @@ test("the notice to move sites shows once, and only with several brands", () => 
 
 test("alerts use the brand's channel and size, falling back to the workspace's", () => {
   const wsRow = { slack_webhook: "https://hooks.slack.com/services/WS", alert_points: 10 };
-  assert.deepEqual(alertTarget(null, null), { slack: null, points: DEFAULT_ALERT_POINTS });
-  assert.deepEqual(alertTarget(null, wsRow), { slack: wsRow.slack_webhook, points: 10 });
-  assert.deepEqual(alertTarget({ slack_channel: null, alert_points: null }, wsRow), { slack: wsRow.slack_webhook, points: 10 });
-  assert.deepEqual(alertTarget({ slack_channel: "https://hooks.slack.com/services/BRAND", alert_points: 3 }, wsRow), { slack: "https://hooks.slack.com/services/BRAND", points: 3 });
-  assert.deepEqual(alertTarget({ slack_channel: "", alert_points: 15 }, { slack_webhook: null }), { slack: null, points: 15 });
+  const none = { slack: null, teams: null, discord: null };
+  assert.deepEqual(alertTarget(null, null), { ...none, points: DEFAULT_ALERT_POINTS });
+  assert.deepEqual(alertTarget(null, wsRow), { ...none, slack: wsRow.slack_webhook, points: 10 });
+  assert.deepEqual(alertTarget({ slack_channel: null, alert_points: null }, wsRow), { ...none, slack: wsRow.slack_webhook, points: 10 });
+  assert.deepEqual(alertTarget({ slack_channel: "https://hooks.slack.com/services/BRAND", alert_points: 3 }, wsRow), { ...none, slack: "https://hooks.slack.com/services/BRAND", points: 3 });
+  assert.deepEqual(alertTarget({ slack_channel: "", alert_points: 15 }, { slack_webhook: null }), { ...none, points: 15 });
+  assert.deepEqual(alertTarget({ teams_webhook: "https://teams/BRAND" }, { teams_webhook: "https://teams/WS", discord_webhook: "https://discord/WS" }), { slack: null, teams: "https://teams/BRAND", discord: "https://discord/WS", points: DEFAULT_ALERT_POINTS });
 });

@@ -10,6 +10,7 @@ import type { RunAuth } from "@/lib/runner";
 import { IntervalSwitch, PlanGrid, type Choice } from "./PlanGrid";
 import { LockedShowcase, showPlans } from "./Locked";
 import { post } from "./research/shared";
+import { BrandUsage } from "./BrandUsage";
 import { Button, buttonClass, ErrorNote, Meter } from "./ui";
 import { errorText } from "@/lib/errors";
 
@@ -205,6 +206,8 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
           </div>
         </section>
       ) : null}
+
+      <BrandUsage auth={auth} isAdmin={isAdmin} />
 
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">

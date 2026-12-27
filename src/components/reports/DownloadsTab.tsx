@@ -1,5 +1,6 @@
 "use client";
 
+import { useBrandFilter } from "../BrandFilter";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import { fileLine, PDF_PAGES } from "@/lib/pdf/pages";
@@ -60,12 +61,14 @@ export function DownloadsTab({ sb, auth, brands, canEdit }: { sb: SupabaseClient
     }
   }
 
+  const { filter, keep } = useBrandFilter(brands);
   if (!files) return error ? <ErrorNote error={error} className="max-w-2xl" /> : <Thinking text="Loading your PDFs..." />;
   const brandName = (id: string | null) => brands.find((b) => b.id === id)?.name ?? "–";
 
   return (
     <>
       {error ? <ErrorNote error={error} /> : null}
+      {files.length ? filter : null}
       {!files.length ? (
         <EmptyScreen figure="chart" title="PDF downloads" fill={false}>
           Download a PDF from any page and it shows up here.
@@ -84,7 +87,7 @@ export function DownloadsTab({ sb, auth, brands, canEdit }: { sb: SupabaseClient
               </tr>
             </thead>
             <tbody>
-              {files.map((f) => (
+              {files.filter((f) => keep(f.brand_id)).map((f) => (
                 <tr key={f.id}>
                   <td className="font-medium text-ink">
                     {f.title || PDF_PAGES.find((p) => p.id === f.page)?.title}

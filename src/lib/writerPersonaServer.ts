@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { askClaude, askJson } from "./claude";
+import { addKnowledge } from "./knowledgeServer";
 import { readPersonaSources } from "./writerPersonaRead";
 import {
   cleanPersona,
@@ -80,10 +81,12 @@ export async function savePersona(
 
   const name = personaPageName(brand);
   const content = personaMarkdown(brand, input.persona, input.stats);
-  const { data: page } = await admin.from("ask_knowledge").select("id").eq("workspace_id", brand.workspace_id).eq("name", name).is("project_id", null).limit(1).maybeSingle();
+  // "*" so its brand is read once 121 has run. Two brands with one name each keep their own page.
+  const { data: named } = await admin.from("ask_knowledge").select("*").eq("workspace_id", brand.workspace_id).eq("name", name).is("project_id", null);
+  const page = ((named ?? []) as { id: string; brand_id?: string | null }[]).find((p) => !p.brand_id || p.brand_id === brand.id);
   const k = page
-    ? await admin.from("ask_knowledge").update({ content, chars: content.length, updated_at: now }).eq("id", (page as { id: string }).id).select("id").single()
-    : await admin.from("ask_knowledge").insert({ workspace_id: brand.workspace_id, kind: "note", name, source: "", content, chars: content.length, scope: "workspace", owner_id: userId, created_by: userId }).select("id").single();
+    ? await admin.from("ask_knowledge").update({ content, chars: content.length, updated_at: now }).eq("id", page.id).select("id")
+    : await addKnowledge(admin, [{ workspace_id: brand.workspace_id, brand_id: brand.id, kind: "note", name, source: "", content, chars: content.length, scope: "workspace", owner_id: userId, created_by: userId }], "id");
   // Knowledge is a bonus: the voice is saved even when the Knowledge table isn't set up.
-  return { knowledgeId: k.error ? null : ((k.data as { id: string } | null)?.id ?? null) };
+  return { knowledgeId: k.error ? null : ((k.data as unknown as { id: string }[] | null)?.[0]?.id ?? null) };
 }

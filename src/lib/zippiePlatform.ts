@@ -13,7 +13,7 @@ import { shopReport } from "./shopReportServer";
 import { addShopPrompts } from "./shopRunsServer";
 import { buildAccounts, VISIT_CAP, visitCountries, visitsFrom, visitSources } from "./visitorAccounts";
 import { SHOWN_DAYS } from "./visits";
-import { brandOf } from "./zippieBrand";
+import { brandOf, brandsOf, type BrandRef } from "./zippieBrand";
 import { MAX_TASKS, REPEATS, runProblem, stepLine, stepsOf, triggerLine, TRIGGERS, type ZippieTask } from "./zippieTasks";
 import type { ToolCtx, ZippieTool } from "./zippieTools";
 
@@ -42,9 +42,9 @@ async function automationOf(ctx: ToolCtx, id: unknown, change: boolean) {
   return { ...t, steps: stepsOf(t), workspace_id: ctx.ws };
 }
 
-const automationRow = (t: ZippieTask) => {
+const automationRow = (t: ZippieTask, brands: BrandRef[]) => {
   const steps = stepsOf(t);
-  return { id: t.id, name: t.name, on: t.active, starts: triggerLine(t), timezone: t.trigger === "schedule" ? t.timezone : null, steps: steps.map(stepLine), needs: runProblem({ ...t, steps }), next_run: t.next_run_at, last_run: t.last_run_at, last_result: t.last_status, last_error: t.last_error };
+  return { id: t.id, name: t.name, brand: brands.find((b) => b.id === t.brand_id)?.name ?? "All brands", on: t.active, starts: triggerLine(t), timezone: t.trigger === "schedule" ? t.timezone : null, steps: steps.map(stepLine), needs: runProblem({ ...t, steps }), next_run: t.next_run_at, last_run: t.last_run_at, last_result: t.last_status, last_error: t.last_error };
 };
 
 type ScheduleRow = When & { id: string; name: string; pages: string[]; recipients: string[]; active: boolean; next_run_at: string | null; last_run_at: string | null };
@@ -130,13 +130,14 @@ export const PLATFORM_TOOLS: ZippieTool[] = [
   {
     name: "list_automations",
     label: "Reading automations",
-    description: "The workspace's automations: what starts each one, its steps, whether it's on, its next run and how the last one went.",
+    description: "The workspace's automations: the brand each works on, what starts it, its steps, whether it's on, its next run and how the last one went.",
     input_schema: { type: "object", properties: {} },
     async run(ctx) {
       const { beforeAutomations, TASK_COLS } = await automations();
+      const brands = await brandsOf(ctx);
       const { data, error } = await ctx.db.from("zippie_tasks").select(TASK_COLS).eq("workspace_id", ctx.ws).order("created_at", { ascending: false }).limit(MAX_TASKS);
       if (error) throw beforeAutomations(error) ? new ToolError("Automations turn on after the next update.") : new Error(error.message);
-      return { automations: ((data ?? []) as unknown as ZippieTask[]).map(automationRow) };
+      return { automations: ((data ?? []) as unknown as ZippieTask[]).map((t) => automationRow(t, brands)) };
     },
   },
   {
@@ -154,7 +155,7 @@ export const PLATFORM_TOOLS: ZippieTool[] = [
         hour: { type: "number", description: "0 to 23, in the time zone." },
         timezone: { type: "string", description: "Like Europe/London." },
         event: { type: "string", enum: Object.keys(EVENTS), description: "For an event." },
-        brand: { type: "string", description: "For an event: only when it's about this brand." },
+        brand: { type: "string", description: 'The brand it works on, and whose events start it. Leave out for the brand on screen. "all" for every brand.' },
         steps: {
           type: "array",
           items: {
@@ -175,11 +176,11 @@ export const PLATFORM_TOOLS: ZippieTool[] = [
     },
     async run(ctx, args) {
       attended(ctx);
-      const brand = args.trigger === "event" && str(args.brand) ? (await brandOf(ctx, args.brand)).id : null;
+      const brand = str(args.brand).toLowerCase() === "all" ? null : (await brandOf(ctx, args.brand)).id;
       const { createAutomation } = await automations();
       const r = await createAutomation(ctx.db, ctx.ws, ctx.userId, { ...args, weekday: weekdayOf(args.weekday), brand_id: brand });
       if ("error" in r) throw new ToolError(r.error);
-      return { automation: automationRow(r.task), note: "Saved, and turned off. Say what it does and when, and ask before turning it on. It's at /automations." };
+      return { automation: automationRow(r.task, await brandsOf(ctx)), note: "Saved, and turned off. Say what it does and when, and ask before turning it on. It's at /automations." };
     },
   },
   {
@@ -193,7 +194,7 @@ export const PLATFORM_TOOLS: ZippieTool[] = [
       const { turnAutomation } = await automations();
       const r = await turnAutomation(ctx.db, task, ctx.userId, args.on === true);
       if ("error" in r) throw new ToolError(r.error);
-      return { automation: automationRow(r.task) };
+      return { automation: automationRow(r.task, await brandsOf(ctx)) };
     },
   },
   {

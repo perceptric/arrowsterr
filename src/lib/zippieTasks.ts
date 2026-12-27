@@ -191,7 +191,7 @@ export function cleanAutomation(x: unknown): { value: Automation } | { error: st
       name,
       trigger,
       event: trigger === "event" && isEvent(o.event) ? o.event : null,
-      brand_id: trigger === "event" ? brand : null,
+      brand_id: brand,
       steps,
       repeat,
       weekday: repeat === "weekly" ? (weekday >= 0 && weekday <= 6 ? weekday : 1) : null,

@@ -3,6 +3,7 @@
 import { EmptyScreen } from "./Figure";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useBrandFilter } from "./BrandFilter";
 import { Dropdown } from "./Pickers";
 import { downloadCsv } from "./research/shared";
 import { atLeast, getUsage, getWorkspaceSettings, topicsOf, type Brand, type Workspace } from "@/lib/db";
@@ -44,12 +45,12 @@ export function ExportsSettings({ files, links, ...data }: DataProps & { files: 
   );
 }
 
-type DataProps = { sb: SupabaseClient; ws: Workspace; brands: Brand[]; onBrand: (b: Brand) => Promise<void> };
+type DataProps = { sb: SupabaseClient; ws: Workspace; brands: Brand[]; /** The brand on screen: imports and answers start on it. */ activeId: string | null; onBrand: (b: Brand) => Promise<void> };
 
 /** Bring prompts in from a CSV, and take prompts, answers and the Content plan out as CSV. */
-function DataFiles({ sb, ws, brands, onBrand }: DataProps) {
+function DataFiles({ sb, ws, brands, activeId, onBrand }: DataProps) {
   const canEdit = atLeast(ws.role, "editor");
-  const [brandId, setBrandId] = useState(brands[0]?.id ?? "");
+  const [brandId, setBrandId] = useState(activeId ?? brands[0]?.id ?? "");
   const [days, setDays] = useState(30);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -263,6 +264,8 @@ function DataFiles({ sb, ws, brands, onBrand }: DataProps) {
 
 type Action = {
   id: string;
+  /** The brand it ran for. Null for work on no single brand. */
+  brand: string | null;
   at: string;
   what: string;
   detail: string;
@@ -290,19 +293,21 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
         sb.from("keyword_runs").select("id, site_id, status, step, error, created_at").eq("workspace_id", ws.id).order("created_at", { ascending: false }).limit(15),
         sb
           .from("calendar_items")
-          .select("id, keyword, brief_status, brief_error, brief_at, brief_started_at")
+          .select("id, site_id, keyword, brief_status, brief_error, brief_at, brief_started_at")
           .eq("workspace_id", ws.id)
           .not("brief_status", "is", null)
           .order("brief_at", { ascending: false, nullsFirst: true })
           .limit(20),
         sb.from("bulk_runs").select("id, kind, count, created_at").eq("workspace_id", ws.id).order("created_at", { ascending: false }).limit(15),
-        sb.from("sites").select("id, name").eq("workspace_id", ws.id),
+        sb.from("sites").select("id, name, brand_id").eq("workspace_id", ws.id),
       ]);
       if (runs.error) throw runs.error;
       const site = new Map((sites.data ?? []).map((s) => [s.id as string, s.name as string]));
+      const brandOf = new Map((sites.data ?? []).map((s) => [s.id as string, s.brand_id as string | null]));
       const out: Action[] = [
         ...(runs.data ?? []).map((r) => ({
           id: `run-${r.id}`,
+          brand: r.brand_id,
           at: r.at,
           what: `${r.source === "daily" ? "Daily check" : "Check now"} · ${name.get(r.brand_id) ?? "Removed brand"}`,
           detail: r.expected ? `${r.expected} AI answers across ${(r.engines ?? []).length} AI${(r.engines ?? []).length === 1 ? "" : "s"}` : `${(r.engines ?? []).length} AIs`,
@@ -310,6 +315,7 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
         })),
         ...(plans.data ?? []).map((r) => ({
           id: `plan-${r.id}`,
+          brand: brandOf.get(r.site_id) ?? null,
           at: r.created_at,
           what: `Content plan build · ${site.get(r.site_id) ?? "Website"}`,
           detail: r.status === "running" ? r.step || "Working" : "",
@@ -318,6 +324,7 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
         })),
         ...(briefs.data ?? []).map((r) => ({
           id: `brief-${r.id}`,
+          brand: brandOf.get(r.site_id) ?? null,
           at: r.brief_at ?? r.brief_started_at ?? new Date().toISOString(),
           what: `Content brief · ${r.keyword}`,
           detail: "",
@@ -326,6 +333,7 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
         })),
         ...(bulk.data ?? []).map((r) => ({
           id: `bulk-${r.id}`,
+          brand: null,
           at: r.created_at,
           what: `Bulk analysis · ${r.count} ${r.kind}`,
           detail: "",
@@ -347,6 +355,8 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
       .then((s) => setTz(s?.timezone ?? undefined))
       .catch(() => {});
   }, [load, sb, ws.id]);
+
+  const { filter, keep } = useBrandFilter(brands);
 
   // While something runs, look again every 10 seconds.
   const live = list?.some((a) => a.status === "running");
@@ -377,8 +387,10 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
 
   return (
     <div className="flex max-w-4xl flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center gap-3">
         <p className="text-read text-muted">The last 50 things Arrowsterr ran for this workspace.</p>
+        <span className="flex-1" />
+        {filter}
         <BusyButton className="aw-btn aw-btn--secondary aw-btn--sm" onClick={load} done={null}>
           Refresh
         </BusyButton>
@@ -401,7 +413,7 @@ export function JobsSettings({ sb, ws, brands }: { sb: SupabaseClient; ws: Works
               </tr>
             </thead>
             <tbody>
-              {list.map((a) => (
+              {list.filter((a) => keep(a.brand)).map((a) => (
                 <tr key={a.id}>
                   <td>
                     <div className="line-clamp-2 text-ink">{a.what}</div>

@@ -50,9 +50,8 @@ async function runsBetween(db: SupabaseClient, brandId: string, from: number, to
   return ((data ?? []) as Run[]).map((r) => ({ ...r, chats: (r.chats ?? []).map((c) => ({ ...c, sources: cleanSources(c.sources ?? []), brands: cleanMentions(c.brands ?? [], [own?.name ?? ""]) })) }));
 }
 
-async function calendarFor(db: SupabaseClient, brand: { id: string; workspace_id: string; domain: string }): Promise<CalendarItem[] | null> {
-  const { data } = await db.from("sites").select("id, brand_id").eq("workspace_id", brand.workspace_id).or(`brand_id.eq.${brand.id},domain.eq."${brand.domain}"`);
-  const site = ((data ?? []) as { id: string; brand_id: string | null }[]).sort((a, b) => Number(b.brand_id === brand.id) - Number(a.brand_id === brand.id))[0];
+async function calendarFor(db: SupabaseClient, brand: { id: string; workspace_id: string }): Promise<CalendarItem[] | null> {
+  const { data: site } = await db.from("sites").select("id").eq("workspace_id", brand.workspace_id).eq("brand_id", brand.id).maybeSingle();
   return site ? listCalendar(db, site.id).catch(() => null) : null;
 }
 

@@ -4,13 +4,14 @@ import { answer } from "./ask";
 import { sendBuilt } from "./email";
 import { appUrl } from "./emailKit";
 import { take } from "./entitlements";
+import { chargeTo } from "./meter";
 import type { EventName } from "./integrationTypes";
 import { enqueue, finish, type Job } from "./jobs";
 import { automationEmail } from "./journeyEmails";
 import { namesOf } from "./notify";
 import { TASK_COST } from "./plans";
 import { insertThread } from "./writingChatsServer";
-import { cleanAutomation, dueTasks, eventNote, listening, MAX_TASKS, newStep, nextTaskRun, runProblem, runTitle, stepLine, stepsOf, waitUntil, type AutomationRun, type RunLog, type Step, type ZippieTask } from "./zippieTasks";
+import { cleanAutomation, dueTasks, eventBrand, eventNote, listening, MAX_TASKS, newStep, nextTaskRun, runProblem, runTitle, stepLine, stepsOf, waitUntil, type AutomationRun, type RunLog, type Step, type ZippieTask } from "./zippieTasks";
 
 // Automations (src/lib/zippieTasks.ts, supabase/113_zippie_tasks.sql and 114_automations.sql).
 //   Start: Run in the app (api/zippie-tasks), the schedule tick (queueZippieTasks) or an app event (fireAutomations,
@@ -155,9 +156,17 @@ async function step(db: SupabaseClient, run: Run, task: Task) {
   await enqueue("zippie_task", { runId: run.id }, { workspaceId: run.workspace_id, key: jobKey(run.id, i + 1), maxAttempts: 1 });
 }
 
+/** The brand a run is about: the automation's own, else the one its event names. Null: every brand. */
+async function runBrand(db: SupabaseClient, run: Run, task: Task) {
+  const { eventBrandOf } = await import("./integrations");
+  return (await eventBrandOf(db, task.brand_id ?? eventBrand(run.payload ?? {}))).brand ?? null;
+}
+
 /** Ask Zippie: in the run's chat, made at the first one. The event's details go with the first question. */
 async function ask(db: SupabaseClient, run: Run, task: Task, s: Extract<Step, { type: "ask" }>, by: string, canEdit: boolean) {
   if (!process.env.ANTHROPIC_API_KEY) return { ok: false, note: stepLine(s), fatal: "Zippie isn't set up on the server yet." };
+  const brand = await runBrand(db, run, task);
+  chargeTo(brand?.id ?? null);
   const took = await take(run.workspace_id, "tasks", TASK_COST.ai, { refundIfFree: false });
   if (!took.ok) {
     const why = ((await took.response.json().catch(() => ({}))) as { error?: string }).error;
@@ -165,7 +174,7 @@ async function ask(db: SupabaseClient, run: Run, task: Task, s: Extract<Step, { 
   }
   const first = !run.thread_id;
   if (first) {
-    const { data: t, error } = await insertThread(db, { workspace_id: run.workspace_id, title: runTitle(task.name, Date.now(), task.timezone), created_by: by, project_id: null, kind: null });
+    const { data: t, error } = await insertThread(db, { workspace_id: run.workspace_id, title: runTitle(task.name, Date.now(), task.timezone), created_by: by, project_id: null, kind: null, brand_id: brand?.id ?? null });
     if (error || !t) return { ok: false, note: stepLine(s), fatal: "Zippie couldn't start a chat for this run." };
     run.thread_id = (t as { id: string }).id;
     await db.from("ask_threads").update({ task_id: task.id }).eq("id", run.thread_id);
@@ -174,7 +183,7 @@ async function ask(db: SupabaseClient, run: Run, task: Task, s: Extract<Step, { 
   const message = first && run.event && run.payload ? `${s.prompt}\n\n${eventNote(run.event as EventName, run.payload)}` : s.prompt;
   let failed: string | null = null;
   // Nobody is watching, so the stream goes nowhere; the chat keeps every word.
-  await answer({ db, ws: run.workspace_id, userId: by, canEdit, threadId: run.thread_id!, unattended: true }, message, (e) => {
+  await answer({ db, ws: run.workspace_id, userId: by, canEdit, threadId: run.thread_id!, where: brand ? { brand: brand.name, brandId: brand.id, page: "" } : null, unattended: true }, message, (e) => {
     if (e.type === "error") failed = e.error;
   }, s.skill).catch((e) => {
     failed = e instanceof Error ? e.message : String(e);
@@ -211,12 +220,10 @@ async function email(db: SupabaseClient, run: Run, task: Task, s: Extract<Step, 
 async function chat(db: SupabaseClient, run: Run, task: Task) {
   const text = await lastAnswer(db, run.thread_id);
   if (!text) return { ok: false, note: "Post to team chat: nothing to send yet, so it was skipped" };
-  const { data: cfg } = await db.from("integrations").select("*").eq("workspace_id", run.workspace_id).maybeSingle();
-  const c = cfg as { slack_webhook?: string | null; teams_webhook?: string | null; discord_webhook?: string | null } | null;
-  if (!c?.slack_webhook && !c?.teams_webhook && !c?.discord_webhook) return { ok: false, note: "Post to team chat: no team chat is connected. Connect Slack, Teams or Discord in Settings, then Integrations" };
-  const { slackSend, teamChatSend } = await import("./integrations");
+  const { alertTargetFor, teamChatSend } = await import("./integrations");
+  const to = await alertTargetFor(db, run.workspace_id, (await runBrand(db, run, task))?.id ?? null);
+  if (!to.slack && !to.teams && !to.discord) return { ok: false, note: "Post to team chat: no team chat is connected. Connect Slack, Teams or Discord in Settings, then Integrations" };
   const body = text.length > 2800 ? `${text.slice(0, 2800)}…\n\nThe rest is in the chat: ${chatUrl(run.thread_id)}` : text;
-  if (c.slack_webhook) await slackSend(c.slack_webhook, task.name, [body]).catch((e) => console.error("Automation Slack post failed:", e instanceof Error ? e.message : e));
-  await teamChatSend(c, task.name, [body]);
+  await teamChatSend(to, task.name, [body]);
   return { ok: true, note: "Posted to team chat" };
 }

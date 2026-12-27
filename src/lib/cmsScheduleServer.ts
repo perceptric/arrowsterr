@@ -5,7 +5,7 @@ import { freshConfig } from "./cmsTokens";
 import { runCmsSchedule } from "./cmsSchedule";
 import type { CmsKind, Published, PublishInput } from "./cmsTypes";
 import { docToHtml } from "./docHtml";
-import { dispatch } from "./integrations";
+import { dispatch, eventBrandOf } from "./integrations";
 import { indexNow } from "./indexing";
 import { finish, type Job } from "./jobs";
 import type { DocPublishMeta } from "./writerAgent";
@@ -19,7 +19,7 @@ const cut = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
 
 export async function cmsPublishJob(db: SupabaseClient, job: Job) {
   const p = job.payload as { docId: string; connectionId: string; at: string };
-  const { data: conn } = await db.from("cms_connections").select("id, kind, config, workspace_id").eq("id", p.connectionId).maybeSingle();
+  const { data: conn } = await db.from("cms_connections").select("id, kind, config, workspace_id, brand_id").eq("id", p.connectionId).maybeSingle();
   // The site was disconnected, or it's WordPress (its own job): nothing to do.
   if (!conn || conn.kind === "wordpress" || !(conn.kind in CMS_API)) return finish(job.id);
   const doc = async () => {
@@ -58,7 +58,7 @@ export async function cmsPublishJob(db: SupabaseClient, job: Job) {
       published: async (rec) => {
         const d = await doc();
         if (d?.calendar_item_id) await db.from("calendar_items").update({ status: "published", ...(rec.url ? { url: rec.url } : {}) }).eq("id", d.calendar_item_id);
-        await dispatch(db, String(conn.workspace_id), "post.published", { title: d?.meta?.title || d?.title || "", url: rec.url, cms: conn.kind }).catch(() => {});
+        await dispatch(db, String(conn.workspace_id), "post.published", { ...(await eventBrandOf(db, conn.brand_id)), title: d?.meta?.title || d?.title || "", url: rec.url, cms: conn.kind }).catch(() => {});
         indexNow(String(conn.workspace_id), rec.url);
       },
     },

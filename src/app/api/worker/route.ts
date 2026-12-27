@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     let failed = 0;
     await pool(jobs, CONCURRENCY, async (job) => {
       try {
-        await metered(job.workspace_id, ACTION[job.kind as WebJobKind] ?? job.kind, () => HANDLERS[job.kind as WebJobKind](db, job));
+        await metered(job.workspace_id, ACTION[job.kind as WebJobKind] ?? job.kind, () => HANDLERS[job.kind as WebJobKind](db, job), job.payload);
         done[job.kind] = (done[job.kind] ?? 0) + 1;
       } catch (e) {
         failed++;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useBrandFilter } from "../BrandFilter";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AiPage } from "@/lib/pdf/pages";
@@ -58,6 +59,7 @@ export function SchedulesTab({
   sb,
   auth,
   brands,
+  activeId,
   canEdit,
   limits,
   historyDays,
@@ -66,12 +68,15 @@ export function SchedulesTab({
   sb: SupabaseClient;
   auth: RunAuth;
   brands: ReportBrand[];
+  /** The brand on screen: a new schedule starts on it. */
+  activeId: string | null;
   canEdit: boolean;
   limits: ReportLimits | null;
   historyDays: number;
   onUpgrade: () => void;
 }) {
   const [list, setList] = useState<Schedule[] | null>(null);
+  const { filter, keep } = useBrandFilter(brands);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Schedule | "new" | null>(null);
   const [history, setHistory] = useState<Schedule | null>(null);
@@ -158,6 +163,7 @@ export function SchedulesTab({
             </div>
             {addButton}
           </div>
+          {filter}
           <section className="aw-frame overflow-x-auto">
             <table className="aw-table aw-table--compact">
               <thead>
@@ -172,7 +178,7 @@ export function SchedulesTab({
                 </tr>
               </thead>
               <tbody>
-                {list.map((s) => (
+                {list.filter((s) => keep(s.brand_id)).map((s) => (
                   <tr key={s.id}>
                     <td>
                       <span className="block font-medium text-ink">{s.name}</span>
@@ -219,6 +225,7 @@ export function SchedulesTab({
         <Editor
           auth={auth}
           brands={brands}
+          activeId={activeId}
           start={editing === "new" ? null : editing}
           whiteLabel={Boolean(limits?.whiteLabel)}
           historyDays={historyDays}
@@ -242,6 +249,7 @@ export function SchedulesTab({
 function Editor({
   auth,
   brands,
+  activeId,
   start,
   whiteLabel,
   historyDays,
@@ -251,6 +259,8 @@ function Editor({
 }: {
   auth: RunAuth;
   brands: ReportBrand[];
+  /** The brand on screen: a new schedule starts on it. */
+  activeId: string | null;
   start: Schedule | null;
   whiteLabel: boolean;
   historyDays: number;
@@ -259,7 +269,7 @@ function Editor({
   onUpgrade: () => void;
 }) {
   const [name, setName] = useState(start?.name ?? "");
-  const [brandId, setBrandId] = useState(start?.brand_id ?? brands[0]?.id ?? "");
+  const [brandId, setBrandId] = useState(start?.brand_id ?? activeId ?? brands[0]?.id ?? "");
   const [pages, setPages] = useState<AiPage[]>(start?.pages ?? ["prompts"]);
   const [days, setDays] = useState(start?.params.days ?? 30);
   const [design, setDesign] = useState<"arrowsterr" | "brand">(start?.design ?? (whiteLabel ? "brand" : "arrowsterr"));

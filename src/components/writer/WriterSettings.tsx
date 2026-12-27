@@ -298,7 +298,7 @@ export function WriterKnowledge({ api, canEdit }: { api: WriterSettingsApi; canE
           {add.busy ? <span className="text-note text-muted">{add.busy}…</span> : null}
         </div>
       ) : null}
-      <Group icon={I.doc} title="Workspace pages" count={pages.filter((p) => !s.knowledgeOff.includes(p.id)).length}>
+      <Group icon={I.doc} title={z.brands.length > 1 ? "Pages for this brand" : "Workspace pages"} count={pages.filter((p) => !s.knowledgeOff.includes(p.id)).length}>
         {pages.length ? (
           pages.map((p) => (
             <Row

@@ -370,7 +370,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
               </span>
               {s.slack ? <span className="aw-tag aw-tag--pos">Connected</span> : null}
             </div>
-            <p className="text-ui text-muted">The workspace&apos;s channel and default alert size. A brand can have its own in Settings → Brand → Slack and alerts.</p>
+            <p className="text-ui text-muted">The workspace&apos;s channel and default alert size. A brand can have its own in Settings → Brand → Team chat and alerts.</p>
             {isAdmin ? (
               <>
                 <div className="flex flex-wrap items-center gap-2">

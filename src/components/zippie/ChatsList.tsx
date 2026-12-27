@@ -9,7 +9,7 @@ import { askConfirm, askText } from "@/components/Dialogs";
 import { chatLine, isAutopilot, PROJECT_NAME, shortTitle, splitChats, STATE_DOT } from "@/lib/writingChats";
 import { NavIcon } from "../NavIcon";
 import { Pop, useAnchoredPop } from "../Pickers";
-import { IconButton, Input, toast } from "../ui";
+import { IconButton, Input, Seg, toast } from "../ui";
 import { I, Icon } from "./Cards";
 import { AutopilotTag } from "./WritingChats";
 import { CHAT_PARAM, useZippie, type Thread } from "./ZippieContext";
@@ -63,7 +63,31 @@ export function NewChat({ on, q, onQ, onOpen }: { on: boolean; q: string; onQ: (
   );
 }
 
-/** Every chat, in groups. `on`: Zippie's page is on screen, so the open chat is lit. */
+/** With several brands: the chats of the one on screen, or everyone's. */
+export function BrandSwitch() {
+  const z = useZippie();
+  if (z.brands.length < 2 || !z.brandId) return null;
+  return (
+    <Seg
+      label="Whose chats"
+      value={z.everyBrand ? "all" : "open"}
+      onChange={(v) => z.setEveryBrand(v === "all")}
+      options={[
+        { id: "open", label: "This brand" },
+        { id: "all", label: "All brands" },
+      ]}
+    />
+  );
+}
+
+/** The brand a chat is about, on its row while every brand's chats are listed. */
+export function ChatBrand({ t }: { t: Thread }) {
+  const z = useZippie();
+  const name = z.everyBrand && z.brands.length > 1 ? z.brands.find((b) => b.id === t.brand_id)?.name : null;
+  return name ? <span className="ml-auto max-w-20 shrink-0 truncate text-tiny font-normal text-faint">{name}</span> : null;
+}
+
+/** The chats, in groups. `on`: Zippie's page is on screen, so the open chat is lit. */
 export function ChatsList({ on, q, onOpen }: { on: boolean; q: string; onOpen: () => void }) {
   const z = useZippie();
   const [showArchived, setShowArchived] = useState(false);
@@ -84,6 +108,7 @@ export function ChatsList({ on, q, onOpen }: { on: boolean; q: string; onOpen: (
   const row = (t: Thread, writing = false) => <Row key={t.id} t={t} writing={writing} on={z.threadId === t.id && (on || z.panel)} onOpen={onOpen} />;
   return (
     <section className="zp-chats__list" aria-label="Chats">
+      <BrandSwitch />
       {pinned.length ? (
         <Group icon="tack" label="Pinned">{pinned.map((t) => row(t))}</Group>
       ) : null}
@@ -145,6 +170,7 @@ function Row({ t, writing, on, onOpen }: { t: Thread; writing: boolean; on: bool
         {line ? <span className={`zp-chat__dot ${STATE_DOT[line.state]}`} aria-hidden="true" /> : null}
         <span className="min-w-0 truncate">{writing ? shortTitle(t.title) : t.title}</span>
         {writing && isAutopilot(t) ? <AutopilotTag /> : null}
+        <ChatBrand t={t} />
       </button>
       <button
         type="button"
@@ -175,6 +201,11 @@ function Row({ t, writing, on, onOpen }: { t: Thread; writing: boolean; on: bool
           <button type="button" className="aw-pop__item" onClick={act(copy)}>
             Copy link
           </button>
+          {z.brands.length > 1 && z.brandId && t.brand_id !== z.brandId ? (
+            <button type="button" className="aw-pop__item" onClick={act(() => z.moveThread(t.id, z.brandId!))}>
+              Move to {z.brands.find((b) => b.id === z.brandId)?.name}
+            </button>
+          ) : null}
           <button type="button" className="aw-pop__item" onClick={act(() => z.archiveThread(t.id, !t.archived_at))}>
             {t.archived_at ? "Unarchive" : "Archive"}
           </button>

@@ -3,10 +3,18 @@ import { makeKey } from "@/lib/apiKeys";
 import { discordSend, newKey, slackSend, teamsSend } from "@/lib/integrations";
 import { DEFAULT_ALERT_POINTS, DISCORD_HOOK, SLACK_HOOK, TEAMS_HOOK } from "@/lib/integrationTypes";
 import { adminClient, requireRole } from "@/lib/serverAuth";
+import { before121 } from "@/lib/brandTasks";
 import { NOT_READY } from "@/lib/errors";
 import { errorResponse } from "@/lib/errorsServer";
 
 const err = (error: string, status = 400) => Response.json({ error }, { status });
+
+/** The team chats a brand can have its own channel in. `column` is on brand_settings. */
+const CHAT = {
+  slack: { name: "Slack", column: "slack_channel", hook: SLACK_HOOK, send: slackSend, paste: "Paste a Slack webhook URL. It starts with https://hooks.slack.com/services/." },
+  teams: { name: "Teams", column: "teams_webhook", hook: TEAMS_HOOK, send: teamsSend, paste: 'Paste a Teams Workflows webhook URL. In Teams, open the channel, then Workflows, then "Send webhook alerts to a channel".' },
+  discord: { name: "Discord", column: "discord_webhook", hook: DISCORD_HOOK, send: discordSend, paste: "Paste a Discord webhook URL. It starts with https://discord.com/api/webhooks/." },
+};
 
 // Slack, API keys and webhooks for a workspace. Secrets stay on the server; the page sees only names and prefixes.
 //   get: {}                                  viewers
@@ -19,10 +27,10 @@ const err = (error: string, status = 400) => Response.json({ error }, { status }
 //   partnerKey: { name }                     owners of a partner workspace: an aw_partner_ key, returned once
 //   revoke: { id }                           admins
 //   unhook: { id }                           admins
-// One brand's Slack channel and alert size, each falling back to the workspace's:
+// One brand's team chat channels and alert size, each falling back to the workspace's:
 //   brandGet: { brandId }                    viewers
-//   brandSlack: { brandId, url }             admins: save and send a test message
-//   brandSlackOff: { brandId }               admins: back to the workspace's channel
+//   brandChat: { brandId, channel, url }     admins: its own Slack, Teams or Discord channel, saved after a test message
+//   brandChatOff: { brandId, channel }       admins: back to the workspace's channel
 //   brandPoints: { brandId, points | null }  admins: null goes back to the workspace's alert size
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
@@ -36,37 +44,39 @@ export async function POST(request: Request) {
   if (typeof body.action === "string" && body.action.startsWith("brand")) {
     const { data: brand } = await auth.sb.from("brands").select("id, name").eq("id", String(body.brandId ?? "")).eq("workspace_id", ws).maybeSingle();
     if (!brand) return err("That brand is not in this workspace.", 404);
-    const save = async (patch: { slack_channel?: string | null; alert_points?: number | null }) => {
+    const save = async (patch: Record<string, string | number | null>) => {
       const { error } = await db.from("brand_settings").upsert({ brand_id: brand.id, workspace_id: ws, ...patch, updated_at: new Date().toISOString() }, { onConflict: "brand_id" });
+      if (before121(error)) return err(NOT_READY, 500);
       if (error) return errorResponse(error, "api/integrations");
       return Response.json({ ok: true });
     };
     if (body.action === "brandGet") {
       const [cfg, own] = await Promise.all([
-        db.from("integrations").select("slack_webhook, alert_points").eq("workspace_id", ws).maybeSingle(),
-        db.from("brand_settings").select("slack_channel, alert_points").eq("brand_id", brand.id).maybeSingle(),
+        db.from("integrations").select("*").eq("workspace_id", ws).maybeSingle(),
+        db.from("brand_settings").select("*").eq("brand_id", brand.id).maybeSingle(),
       ]);
       if (own.error && /brand_settings/.test(own.error.message)) return Response.json({ allowed: e.limits.alerts, setup: NOT_READY });
       return Response.json({
         allowed: e.limits.alerts,
-        slack: Boolean(own.data?.slack_channel),
-        workspaceSlack: Boolean(cfg.data?.slack_webhook),
+        own: Object.fromEntries(Object.entries(CHAT).map(([k, c]) => [k, Boolean(own.data?.[c.column])])),
+        workspace: Object.fromEntries(Object.keys(CHAT).map((k) => [k, Boolean(cfg.data?.[`${k}_webhook`])])),
         points: own.data?.alert_points ?? null,
         defaultPoints: cfg.data?.alert_points ?? DEFAULT_ALERT_POINTS,
       });
     }
     if (!e.limits.alerts) return Response.json({ error: "Slack, Zapier and the API are on Pro and up.", limit: true, boost: "scale" }, { status: 429 });
-    if (body.action === "brandSlack") {
+    const chat = CHAT[body.channel as keyof typeof CHAT];
+    if (chat && body.action === "brandChat") {
       const url = String(body.url ?? "").trim();
-      if (!SLACK_HOOK.test(url)) return err("Paste a Slack webhook URL. It starts with https://hooks.slack.com/services/.");
+      if (!chat.hook.test(url)) return err(chat.paste);
       try {
-        await slackSend(url, `Arrowsterr alerts for ${brand.name}`, [`You'll get a message here when ${brand.name}'s AI visibility moves or a competitor overtakes it.`]);
+        await chat.send(url, `Arrowsterr alerts for ${brand.name}`, [`You'll get a message here when ${brand.name}'s AI visibility moves or a competitor overtakes it.`]);
       } catch (x) {
-        return errorResponse(x, "api/integrations", { status: 400, hint: "Slack didn't accept that webhook. Check the URL." });
+        return errorResponse(x, "api/integrations", { status: 400, hint: `${chat.name} didn't accept that webhook. Check the URL.` });
       }
-      return save({ slack_channel: url });
+      return save({ [chat.column]: url });
     }
-    if (body.action === "brandSlackOff") return save({ slack_channel: null });
+    if (chat && body.action === "brandChatOff") return save({ [chat.column]: null });
     if (body.action === "brandPoints") return save({ alert_points: body.points === null ? null : Math.min(50, Math.max(1, Number(body.points) || DEFAULT_ALERT_POINTS)) });
     return err("Unknown action.");
   }

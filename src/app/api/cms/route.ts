@@ -3,7 +3,7 @@ import { CMS_API } from "@/lib/cms";
 import { CMS, mayPublish, showMoveNotice, type CmsKind, type Published, type PublishInput } from "@/lib/cmsTypes";
 import { adminClient, requireRole } from "@/lib/serverAuth";
 import { requireWriter } from "@/lib/entitlements";
-import { dispatch } from "@/lib/integrations";
+import { dispatch, eventBrandOf } from "@/lib/integrations";
 import { indexNow } from "@/lib/indexing";
 import type { DocPublishMeta } from "@/lib/writerAgent";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -303,7 +303,7 @@ export async function POST(request: Request) {
       const { data: pub } = await db.from("doc_publications").select("remote_status, options").eq("doc_id", d.doc.id).eq("connection_id", pick.id).maybeSingle();
       const last = (pub?.options ?? {}) as { categoryId?: number | null; tags?: string[]; metaTitle?: string };
       const mode: Mode = pub?.remote_status === "publish" ? "publish" : "draft";
-      return publishWordPress(db, auth.sb, ws, d.doc, pick as { id: string; config: Record<string, string> }, { ...input, live: mode === "publish" }, { mode, categoryId: last.categoryId ?? null, tags: last.tags ?? [], metaTitle: meta.metaTitle || last.metaTitle || "" });
+      return publishWordPress(db, auth.sb, ws, d.brand_id, d.doc, pick as { id: string; config: Record<string, string> }, { ...input, live: mode === "publish" }, { mode, categoryId: last.categoryId ?? null, tags: last.tags ?? [], metaTitle: meta.metaTitle || last.metaTitle || "" });
     }
     const before = meta.published?.find((p) => p.connectionId === pick.id);
     try {
@@ -343,7 +343,7 @@ export async function POST(request: Request) {
       schema: str(body.schema, 50_000),
       live: Boolean(body.live) || body.mode === "publish",
     };
-    if (conn.kind === "wordpress") return publishWordPress(db, auth.sb, ws, doc, conn as { id: string; config: Record<string, string> }, input, body);
+    if (conn.kind === "wordpress") return publishWordPress(db, auth.sb, ws, d.brand_id, doc, conn as { id: string; config: Record<string, string> }, input, body);
     const before = meta.published?.find((p) => p.connectionId === conn.id);
     // Draft, Publish now or Schedule. A time already gone publishes now.
     const plan = body.mode ? publishPlan(body.mode, body.scheduleAt, new Date()) : { live: input.live, at: null };
@@ -363,7 +363,7 @@ export async function POST(request: Request) {
           console.error("Scheduling the publish job failed:", e instanceof Error ? e.message : e),
         );
       if (input.live && doc.calendar_item_id) await auth.sb.from("calendar_items").update({ status: "published", ...(rec.url ? { url: rec.url } : {}) }).eq("id", doc.calendar_item_id);
-      if (input.live) await dispatch(db, ws, "post.published", { title: input.title, url: out.url, cms: conn.kind }).catch(() => {});
+      if (input.live) await dispatch(db, ws, "post.published", { ...(await eventBrandOf(db, d.brand_id)), title: input.title, url: out.url, cms: conn.kind }).catch(() => {});
       if (input.live) indexNow(ws, rec.url);
       return Response.json({ published: rec });
     } catch (e) {
@@ -381,6 +381,7 @@ async function publishWordPress(
   db: SupabaseClient,
   sb: SupabaseClient,
   ws: string,
+  brandId: string | null,
   doc: { id: string; calendar_item_id: string | null; meta?: unknown },
   conn: { id: string; config: Record<string, string> },
   input: PublishInput,
@@ -414,7 +415,7 @@ async function publishWordPress(
     await mirrorMeta(db, doc.id, { title: input.title, slug: options.slug, description: input.description, image: input.image, schema: input.schema }).catch((e) => console.error("Publish meta failed:", e instanceof Error ? e.message : e));
     const live = pub.remote_status === "publish";
     if (live && doc.calendar_item_id) await sb.from("calendar_items").update({ status: "published", ...(pub.url ? { url: pub.url } : {}) }).eq("id", doc.calendar_item_id);
-    if (live) await dispatch(db, ws, "post.published", { title: input.title, url: pub.url, cms: "wordpress" }).catch(() => {});
+    if (live) await dispatch(db, ws, "post.published", { ...(await eventBrandOf(db, brandId)), title: input.title, url: pub.url, cms: "wordpress" }).catch(() => {});
     if (live) indexNow(ws, pub.url);
     // On the date, make sure it went live with the article as it is then (WordPress's own schedule can miss).
     if (mode === "schedule" && scheduleAt && statusFor(mode, scheduleAt, new Date()).status === "future") {

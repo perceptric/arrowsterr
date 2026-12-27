@@ -21,7 +21,7 @@ import { applyEdits } from "./draftEdits";
 import { insertThread, linkPiece, writingProject } from "./writingChatsServer";
 import { addVisuals } from "./visuals/add";
 import { visualsOf } from "./visuals/server";
-import { brandOf } from "./zippieBrand";
+import { brandOf, findOwn } from "./zippieBrand";
 import type { ToolCtx, ToolEmit, ZippieTool } from "./zippieTools";
 
 type Item = { id: string; site_id: string; keyword: string; status: string; extra: Record<string, unknown> | null };
@@ -29,16 +29,22 @@ type Item = { id: string; site_id: string; keyword: string; status: string; extr
 const str = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** The calendar piece the person means: by id, or by keyword (an exact match first). */
+const brandArg = { type: "string", description: "The brand it belongs to. Leave out for the brand on screen." };
+
+/** The calendar piece the person means: by id, or by keyword on the brand's plan (an exact match first). */
 async function findItem(ctx: ToolCtx, args: Record<string, unknown>): Promise<Item> {
   const id = str(args.item_id, 60);
   const keyword = str(args.keyword, 200).toLowerCase();
   if (!id && !keyword) throw new ToolError("Say which piece: its keyword, or its id from get_content_plan or pick_content.");
-  let q = ctx.db.from("calendar_items").select("id, site_id, keyword, status, extra").eq("workspace_id", ctx.ws);
-  q = id ? q.eq("id", id) : q.ilike("keyword", `%${keyword.replace(/[%,]/g, "")}%`);
-  const { data, error } = await q.limit(10);
-  if (error) throw new Error(error.message);
-  const rows = (data ?? []) as Item[];
+  const find = async (sites: string[] | null) => {
+    let q = ctx.db.from("calendar_items").select("id, site_id, keyword, status, extra").eq("workspace_id", ctx.ws);
+    if (sites) q = q.in("site_id", sites);
+    q = id ? q.eq("id", id) : q.ilike("keyword", `%${keyword.replace(/[%,]/g, "")}%`);
+    const { data, error } = await q.limit(10);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as Item[];
+  };
+  const rows = id ? await find(null) : await findOwn(ctx, args.brand, find);
   const exact = rows.filter((r) => r.keyword.toLowerCase() === keyword);
   const pick = id ? rows : exact.length ? exact : rows;
   if (!pick.length) throw new ToolError(`"${keyword || id}" isn't in the Content plan. Add it with add_to_content_plan first, then write it.`);
@@ -156,15 +162,16 @@ export async function pieceStatus(db: SupabaseClient, ws: string, itemId: string
 
 const DOC_REF_CHARS = 200; // an id, or a title to search for
 
-/** The article to add visuals to: by id, else by title (the newest match), else the draft on screen. */
-async function articleOf(ctx: ToolCtx, doc: string): Promise<{ id: string; title: string }> {
+/** The article to add visuals to: by id, else by title among the brand's drafts (the newest match), else the draft on screen. */
+async function articleOf(ctx: ToolCtx, doc: string, brand: unknown): Promise<{ id: string; title: string }> {
   const ref = doc || (ctx.where?.kind === "outline" ? "" : (ctx.where?.id ?? ""));
   if (!ref) throw new ToolError("Say which draft: its id or its title.");
-  const docs = () => ctx.db.from("docs").select("id, title").eq("workspace_id", ctx.ws);
+  const docs = () => ctx.db.from("docs").select("id, title, site_id").eq("workspace_id", ctx.ws);
   // A title is not an id: the database refuses it as one, and the title search finds it.
   const byId = await docs().eq("id", ref).maybeSingle();
   const like = `%${ref.replaceAll("%", "").replaceAll(",", "")}%`;
-  const hit = !byId.error && byId.data ? byId.data : (await docs().ilike("title", like).order("updated_at", { ascending: false }).limit(1).maybeSingle()).data;
+  const titled = async (sites: string[] | null) => ((await (sites ? docs().in("site_id", sites) : docs()).ilike("title", like).order("updated_at", { ascending: false }).limit(10)).data ?? []) as { id: string; title: string; site_id: string }[];
+  const hit = !byId.error && byId.data ? byId.data : (await findOwn(ctx, brand, titled))[0];
   if (!hit) throw new ToolError("No draft found with that id or title.");
   return hit as { id: string; title: string };
 }
@@ -230,7 +237,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
     label: "Reading Google's top 10 results",
     description:
       "Google's top 10 results now for one piece from the Content plan, in the brand's market, with every page read: its headings, length and what it uses, plus the questions people ask, related searches and the AI Overview. Saved on the piece. Pass the piece's keyword or item_id. Uses 20 tasks.",
-    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" } } },
+    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" }, brand: brandArg } },
     async run(ctx, args) {
       if (!ctx.canEdit) throw new ToolError("Only editors and admins can research a piece.");
       if (!dfsReady()) throw new ToolError("DataForSEO is not set up on the server, so Google's results can't be read.");
@@ -253,7 +260,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
     label: "Starting the outline",
     description:
       "Start the writer on one piece from the Content plan: it researches Google's top pages, People Also Ask and the searches people make, then writes an outline whose headings come from those searches, with interactive blocks where they help. Takes a few minutes and runs in the background; the outline lands in Drafts for review. Pass the piece's keyword or item_id. A note steers it (\"focus on restaurants\"). Writing it again replaces the outline.",
-    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" }, note: { type: "string", description: "One line to steer the outline." } } },
+    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" }, brand: brandArg, note: { type: "string", description: "One line to steer the outline." } } },
     async run(ctx, args, emit) {
       await canWrite(ctx);
       const item = await findItem(ctx, args);
@@ -266,7 +273,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
     label: "Starting the article",
     description:
       "Write a whole article for one piece from the Content plan. With no outline yet, it writes the outline first and then the draft, without stopping. With an outline ready, it writes the draft from it. Runs in the background (about 10 to 20 minutes from scratch) and counts as one of the month's drafts; the article lands in Drafts. Pass the keyword or item_id. A note steers the draft.",
-    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" }, note: { type: "string", description: "One line to steer the draft." } } },
+    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" }, brand: brandArg, note: { type: "string", description: "One line to steer the draft." } } },
     async run(ctx, args, emit) {
       await canWrite(ctx);
       const item = await findItem(ctx, args);
@@ -301,7 +308,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
     name: "writing_status",
     label: "Checking the writer",
     description: "Where the writer is on one piece from the Content plan: the outline (its headings, the searches each answers, its subheadings and planned blocks) and the draft (step and words). Shows a card that keeps updating. Pass the keyword or item_id.",
-    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" } } },
+    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" }, brand: brandArg } },
     async run(ctx, args, emit) {
       const item = await findItem(ctx, args);
       const status = await pieceStatus(ctx.db, ctx.ws, item.id);
@@ -318,6 +325,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
       properties: {
         keyword: { type: "string" },
         item_id: { type: "string" },
+        brand: brandArg,
         sections: {
           type: "array",
           maxItems: 30,
@@ -355,7 +363,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
     label: "Getting it ready to publish",
     description:
       "Get a finished article from the Writer ready to publish to the brand's site. Shows a card with Publish, which opens the Publish panel: the person picks the site, draft or live, and the date there, and nothing goes out until they press Publish. Pass the keyword or item_id. Needs a finished draft.",
-    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" } } },
+    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" }, brand: brandArg } },
     async run(ctx, args, emit) {
       if (!ctx.canEdit) throw new ToolError("Only editors and admins can publish.");
       const item = await findItem(ctx, args);
@@ -374,6 +382,7 @@ export const WRITER_TOOLS: ZippieTool[] = [
       properties: {
         keyword: { type: "string" },
         item_id: { type: "string" },
+        brand: brandArg,
         edits: { type: "array", maxItems: 20, items: { type: "object", properties: { find: { type: "string" }, replace: { type: "string" }, why: { type: "string" } }, required: ["find", "replace"] } },
       },
       required: ["edits"],
@@ -400,10 +409,10 @@ export const WRITER_TOOLS: ZippieTool[] = [
     name: "add_visuals",
     label: "Starting the visuals",
     description: `Add screenshots, charts and diagrams to an article in Drafts where they help the reader, and a featured image when it has none. Runs in the background for a few minutes and only fills parts that have no visual yet; the article as it was is kept in its history. Uses ${TASK_COST.visuals} tasks, given back when visuals are already going in. Pass the draft's id or title in doc, or leave it out for the draft on screen.`,
-    input_schema: { type: "object", properties: { doc: { type: "string", description: "The draft's id or title. Leave out for the draft on screen." } } },
+    input_schema: { type: "object", properties: { doc: { type: "string", description: "The draft's id or title. Leave out for the draft on screen." }, brand: brandArg } },
     async run(ctx, args) {
       if (!ctx.canEdit) throw new ToolError("Only editors and admins can add visuals.");
-      const doc = await articleOf(ctx, str(args.doc, DOC_REF_CHARS));
+      const doc = await articleOf(ctx, str(args.doc, DOC_REF_CHARS), args.brand);
       const out = await addVisuals(ctx.db, { workspaceId: ctx.ws, docId: doc.id, by: ctx.userId });
       if ("refused" in out) throw new ToolError(((await out.refused.json().catch(() => ({}))) as { error?: string }).error ?? "There aren't enough tasks left to add visuals.");
       if (!out.ok) throw new ToolError(out.error);
@@ -429,12 +438,15 @@ export const WRITER_TOOLS: ZippieTool[] = [
       if (blocked) throw new ToolError(((await blocked.json().catch(() => ({}))) as { error?: string }).error ?? "Refreshing pages isn't available on this plan.");
       let url = str(args.url, 1000);
       const itemId = str(args.item_id, 60) || null;
-      if (!url && itemId) {
-        const { data } = await ctx.db.from("calendar_items").select("url, current_url").eq("id", itemId).eq("workspace_id", ctx.ws).maybeSingle();
-        url = (data?.url as string | null) ?? (data?.current_url as string | null) ?? "";
+      let whose = args.brand;
+      if (itemId) {
+        const { data } = await ctx.db.from("calendar_items").select("site_id, url, current_url").eq("id", itemId).eq("workspace_id", ctx.ws).maybeSingle();
+        url ||= (data?.url as string | null) ?? (data?.current_url as string | null) ?? "";
+        const { data: site } = data ? await ctx.db.from("sites").select("brand_id").eq("id", data.site_id).maybeSingle() : { data: null };
+        whose = site?.brand_id ?? whose;
       }
       if (!url) throw new ToolError("Say which page to refresh: its address, or the item_id of an update piece with a live address.");
-      const b = await brandOf(ctx, args.brand);
+      const b = await brandOf(ctx, whose);
       const { prepareRefresh } = await import("./pageRefreshServer");
       const r = await prepareRefresh(ctx.db, { ws: ctx.ws, userId: ctx.userId, brandId: b.id, url, itemId });
       await linkPiece(ctx.db, ctx.ws, ctx.threadId, r.refresh.item_id, ctx.userId);
@@ -485,7 +497,7 @@ async function autopilotRun(db: SupabaseClient, ws: string, siteId: string, bran
   // The day's chat first, so a piece published later (writerPublish.ts) can say so in it.
   // It goes into the Content writing folder, marked as Autopilot's (writingChats.ts).
   const project = await writingProject(db, ws, a.by);
-  const { data: t } = await insertThread(db, { workspace_id: ws, title: `Autopilot · ${day}`, created_by: a.by, project_id: project, kind: "autopilot" });
+  const { data: t } = await insertThread(db, { workspace_id: ws, title: `Autopilot · ${day}`, created_by: a.by, project_id: project, kind: "autopilot", brand_id: brandId });
   const thread = (t as { id: string } | null)?.id ?? null;
   const publish = a.stop === "draft" && a.after !== "keep" ? { publish_after: a.after } : {};
   const started: string[] = [];

@@ -85,11 +85,13 @@ export async function discordSend(url: string, text: string, lines: string[] = [
   if (!res.ok) throw new Error(`Discord returned ${res.status}: ${(await res.text()).slice(0, 120)}`);
 }
 
-/** Send one alert to the workspace's Teams and Discord channels, when set. Errors are logged and never thrown. */
-export async function teamChatSend(cfg: { teams_webhook?: string | null; discord_webhook?: string | null } | null, text: string, lines: string[] = []) {
+/** Send one message to the Slack, Teams and Discord channels that are set. Errors are logged and never thrown. */
+export async function teamChatSend(to: { slack: string | null; teams: string | null; discord: string | null }, text: string, lines: string[] = []) {
+  const failed = (name: string) => (e: unknown) => console.error(`${name} message failed:`, e instanceof Error ? e.message : e);
   await Promise.all([
-    cfg?.teams_webhook ? teamsSend(cfg.teams_webhook, text, lines).catch((e) => console.error("Teams alert failed:", e instanceof Error ? e.message : e)) : null,
-    cfg?.discord_webhook ? discordSend(cfg.discord_webhook, text, lines).catch((e) => console.error("Discord alert failed:", e instanceof Error ? e.message : e)) : null,
+    to.slack ? slackSend(to.slack, text, lines).catch(failed("Slack")) : null,
+    to.teams ? teamsSend(to.teams, text, lines).catch(failed("Teams")) : null,
+    to.discord ? discordSend(to.discord, text, lines).catch(failed("Discord")) : null,
   ]);
 }
 
@@ -110,6 +112,22 @@ export async function slackSend(url: string, text: string, lines: string[] = [])
 }
 
 /** Send an event to every webhook that listens for it. A webhook that is gone (410) is removed, the way Zapier asks. */
+/** The brand an event is about, as every event names it. */
+export async function eventBrandOf(db: SupabaseClient, brandId: string | null | undefined): Promise<{ brand?: { id: string; name: string; domain: string } }> {
+  const { data } = brandId ? await db.from("brands").select("id, name, domain").eq("id", brandId).maybeSingle() : { data: null };
+  return data ? { brand: data as { id: string; name: string; domain: string } } : {};
+}
+
+/** The brand's own team chat channels and alert size, each falling back to the workspace's. No brand: the workspace's. */
+export async function alertTargetFor(db: SupabaseClient, ws: string, brandId: string | null) {
+  const [{ data: cfg }, { data: own }] = await Promise.all([
+    // "*" so columns a migration adds are read when they exist, without failing before it.
+    db.from("integrations").select("*").eq("workspace_id", ws).maybeSingle(),
+    brandId ? db.from("brand_settings").select("*").eq("brand_id", brandId).maybeSingle() : { data: null },
+  ]);
+  return alertTarget(own, cfg);
+}
+
 export async function dispatch(db: SupabaseClient, ws: string, event: EventName, payload: Record<string, unknown>) {
   // Automations listening for this event start first, on every plan (zippieTasksServer.ts). Webhooks are Pro and up.
   await import("./zippieTasksServer").then((m) => m.fireAutomations(db, ws, event, payload)).catch(() => {});
@@ -166,13 +184,8 @@ export async function afterDaily(db: SupabaseClient, ws: string, brandId: string
   await dispatch(db, ws, "daily.result", result);
   if (youBefore === null) return;
 
-  // The brand's own channel and alert size, falling back to the workspace's. Before 048_brand_integrations.sql there is no brand row.
-  const [{ data: cfg }, { data: own }] = await Promise.all([
-    // "*" so Teams and Discord columns (091) are read when they exist, without failing before the migration.
-    db.from("integrations").select("*").eq("workspace_id", ws).maybeSingle(),
-    db.from("brand_settings").select("slack_channel, alert_points").eq("brand_id", brandId).maybeSingle(),
-  ]);
-  const { slack, points } = alertTarget(own, cfg);
+  const to = await alertTargetFor(db, ws, brandId);
+  const { points } = to;
   const reasons: string[] = [];
   if (change !== null && Math.abs(change) >= points) reasons.push(`AI visibility ${change < 0 ? "fell" : "rose"} ${Math.abs(change)} points, to ${you}%`);
   for (const r of rivals) {
@@ -189,8 +202,5 @@ export async function afterDaily(db: SupabaseClient, ws: string, brandId: string
   const { emailAlert } = await import("./notify");
   await emailAlert(db, ws, brand, day, { you, before: youBefore, overtaken, engines, prevDay: prevDay! }).catch((err) => console.error("Alert email failed:", err instanceof Error ? err.message : err));
   const title = `${brand.name}: AI visibility ${change! < 0 ? "dropped" : change! > 0 ? "changed" : "alert"}`;
-  if (slack) {
-    await slackSend(slack, title, reasons).catch((err) => console.error("Slack alert failed:", err instanceof Error ? err.message : err));
-  }
-  await teamChatSend(cfg, title, reasons);
+  await teamChatSend(to, title, reasons);
 }

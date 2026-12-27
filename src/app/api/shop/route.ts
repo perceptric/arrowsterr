@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       case "state": {
         const [sources, stores, products] = await Promise.all([
           db.from("shop_sources").select(SOURCE_COLS).eq("brand_id", brand.id).order("created_at"),
-          db.from("cms_connections").select("id, name").eq("workspace_id", ws).eq("kind", "shopify").order("created_at"),
+          db.from("cms_connections").select("id, name").eq("workspace_id", ws).eq("kind", "shopify").or(`brand_id.eq.${brand.id},brand_id.is.null`).order("created_at"),
           db.from("shop_catalog").select("id, title, url, image, price_min, price_max, currency, in_stock, variants, product_type").eq("brand_id", brand.id).order("title").limit(2000),
         ]);
         const { data: names } = await db.from("brands").select("shop_aliases").eq("id", brand.id).maybeSingle();
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
         return Response.json({ ok: true });
       }
       case "shopify": {
-        const { data: conn } = await db.from("cms_connections").select("id, name").eq("id", String(body.connectionId ?? "")).eq("workspace_id", ws).eq("kind", "shopify").maybeSingle();
+        const { data: conn } = await db.from("cms_connections").select("id, name").eq("id", String(body.connectionId ?? "")).eq("workspace_id", ws).eq("kind", "shopify").or(`brand_id.eq.${brand.id},brand_id.is.null`).maybeSingle();
         if (!conn) return fail("Connect the Shopify store first. Open Content plan, then Publishing sites.");
         const { data, error } = await db
           .from("shop_sources")

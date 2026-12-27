@@ -3,7 +3,8 @@ import type { Chat, Run } from "./chats";
 
 const CONCURRENCY = 3; // Few at once keeps the small server from running out of memory.
 
-export type RunAuth = { workspaceId: string; token: () => Promise<string> };
+/** brandId is the brand on screen: work that names no brand of its own counts on it (brandTasks.ts). */
+export type RunAuth = { workspaceId: string; token: () => Promise<string>; brandId?: string | null };
 
 /** Error text when the workspace used all its AI answers for today. The run stops when it sees this. */
 export const LIMIT_ERROR = "Daily limit reached";

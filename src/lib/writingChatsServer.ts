@@ -6,6 +6,7 @@ import "server-only";
 // found by its name and links come only from Autopilot's mark on each piece, so nothing breaks.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { before121 } from "./brandTasks";
 import { PROJECT_NAME, piecesByThread, type WritingPiece } from "./writingChats";
 
 /** The error means 103_writing_chats.sql hasn't run yet. */
@@ -41,9 +42,11 @@ export async function writingProject(db: SupabaseClient, ws: string, userId: str
   return null;
 }
 
-/** Start a chat row, with its kind when the column is there. */
-export async function insertThread(db: SupabaseClient, row: { workspace_id: string; title: string; created_by: string | null; project_id: string | null; kind: string | null }) {
+/** Start a chat row, with its brand and kind when the columns are there. */
+export async function insertThread(db: SupabaseClient, { brand_id, ...row }: { workspace_id: string; title: string; created_by: string | null; project_id: string | null; kind: string | null; brand_id: string | null }) {
   const cols = "id, title, created_by, project_id";
+  const branded = await db.from("ask_threads").insert({ ...row, brand_id }).select(cols).single();
+  if (!before121(branded.error)) return branded;
   const first = await db.from("ask_threads").insert(row).select(cols).single();
   if (!before103(first.error)) return first;
   return db.from("ask_threads").insert({ workspace_id: row.workspace_id, title: row.title, created_by: row.created_by, project_id: row.project_id }).select(cols).single();

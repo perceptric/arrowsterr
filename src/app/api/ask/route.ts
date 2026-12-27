@@ -9,7 +9,8 @@ import { cleanTitle, firstLine, titlePrompt } from "@/lib/chatTitle";
 import { cleanFollowups, FOLLOWUPS_BLOCK, followupsPrompt, savedFollowups } from "@/lib/followups";
 import { before103, chatsOfItem, insertThread, writingPieces, writingProjectId } from "@/lib/writingChatsServer";
 import { take } from "@/lib/entitlements";
-import { meteredRoute, streamed } from "@/lib/meter";
+import { chargeTo, meteredRoute, streamed } from "@/lib/meter";
+import { before121 } from "@/lib/brandTasks";
 import { TASK_COST } from "@/lib/plans";
 import { adminClient, isEditor, requireRole } from "@/lib/serverAuth";
 import { errorResponse, report } from "@/lib/errorsServer";
@@ -29,8 +30,9 @@ type Card = { kind: "changeset" | "setup"; id: string } | { kind: "proposal"; id
 //                                     each writing chat's Calendar pieces (writingChats.ts)
 //   item_chats: { itemId }            the chats that worked on one Calendar piece, newest first
 //   thread: { threadId }              one chat's messages
-//   send: { threadId?, message, where? }  answer one message, streamed as one JSON event per line.
-//                                     where is the brand and page the person asks from
+//   send: { threadId?, message, brandId?, where? }  answer one message, streamed as one JSON event per line.
+//                                     brandId is the brand on screen: a new chat is about it. where is the page
+//   brand: { threadId, brandId }      give a chat to another brand, or to every brand with none
 //   rename: { threadId, title }       delete: { threadId }
 async function handle(request: Request) {
   const body = await request.json().catch(() => ({}));
@@ -50,7 +52,8 @@ async function handle(request: Request) {
 
   if (body.action === "threads") {
     const list = (cols: string) => db.from("ask_threads").select(cols).eq("workspace_id", ws).order("updated_at", { ascending: false }).limit(100);
-    let { data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at, task_id");
+    let { data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at, task_id, brand_id");
+    if (before121(error)) ({ data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at, task_id"));
     // Before 113_zippie_tasks.sql there are no scheduled tasks.
     if (error && /task_id/.test(error.message)) ({ data, error } = await list("id, title, created_by, updated_at, project_id, kind, pinned_at, archived_at"));
     // Before 110_chat_pins.sql there is no pin or archive yet.
@@ -71,8 +74,14 @@ async function handle(request: Request) {
   }
 
   const threadOf = async (id: unknown) => {
-    const { data } = await db.from("ask_threads").select("id, title, created_by, project_id").eq("id", str(id, 60)).eq("workspace_id", ws).maybeSingle();
-    return data as { id: string; title: string; created_by: string | null; project_id: string | null } | null;
+    // "*" so its brand is read when 121 has run.
+    const { data } = await db.from("ask_threads").select("*").eq("id", str(id, 60)).eq("workspace_id", ws).maybeSingle();
+    return data as { id: string; title: string; created_by: string | null; project_id: string | null; brand_id?: string | null } | null;
+  };
+
+  const brandById = async (id: string) => {
+    const { data } = await db.from("brands").select("id, name").eq("id", id).eq("workspace_id", ws).maybeSingle();
+    return data as { id: string; name: string } | null;
   };
 
   if (body.action === "thread") {
@@ -138,7 +147,7 @@ async function handle(request: Request) {
     return Response.json({ thread: t, messages: shown.filter((m) => m.text || m.tools.length || m.cards.length) });
   }
 
-  if (body.action === "rename" || body.action === "delete" || body.action === "move" || body.action === "pin" || body.action === "archive") {
+  if (body.action === "rename" || body.action === "delete" || body.action === "move" || body.action === "brand" || body.action === "pin" || body.action === "archive") {
     const t = await threadOf(body.threadId);
     if (!t) return err("Chat not found.", 404);
     if (t.created_by !== userId && !(await isEditor(auth.sb, ws))) return err("Only the person who started this chat can change it.", 403);
@@ -148,9 +157,12 @@ async function handle(request: Request) {
       if (!p) return err("Project not found.", 404);
       projectId = p.id;
     }
+    const brandId = body.action === "brand" && body.brandId ? str(body.brandId, 60) : null;
+    if (brandId && !(await brandById(brandId))) return err("That brand is not in this workspace.", 404);
     const at = body.on ? new Date().toISOString() : null;
     const change: Record<string, Record<string, unknown>> = {
       move: { project_id: projectId },
+      brand: { brand_id: brandId },
       rename: { title: str(body.title, 80) || "New chat" },
       // A pin and an archive leave updated_at alone, so the chat keeps its place by day.
       pin: { pinned_at: at },
@@ -174,6 +186,11 @@ async function handle(request: Request) {
     if (!process.env.ANTHROPIC_API_KEY) return err("Add ANTHROPIC_API_KEY to the server's settings to use Zippie.", 500);
     let thread = body.threadId ? await threadOf(body.threadId) : null;
     if (body.threadId && !thread) return err("Chat not found.", 404);
+    // A chat stays with the brand it's about, whichever one is on screen. One about every brand works on the one on screen.
+    const onScreen = str(body.brandId, 60);
+    const about = thread?.brand_id ?? onScreen;
+    const brand = about ? await brandById(about) : null;
+    chargeTo(brand?.id ?? null);
     const took = await take(ws, "tasks", TASK_COST.ai, { refundIfFree: false });
     if (!took.ok) return took.response;
     // A new chat starts with its first line as its name; Haiku names it while the reply streams (chatTitle.ts).
@@ -185,7 +202,7 @@ async function handle(request: Request) {
         const { data: p } = await db.from("ask_projects").select("id").eq("id", str(body.projectId, 60)).eq("workspace_id", ws).maybeSingle();
         projectId = p?.id ?? null;
       }
-      const { data, error } = await insertThread(db, { workspace_id: ws, title, created_by: userId, project_id: projectId, kind: null });
+      const { data, error } = await insertThread(db, { workspace_id: ws, title, created_by: userId, project_id: projectId, kind: null, brand_id: brand?.id ?? null });
       if (missing(error)) return err(NOT_READY, 500);
       if (error || !data) return errorResponse(error ?? new Error("Could not start a chat."), "api/ask");
       thread = data;
@@ -195,23 +212,25 @@ async function handle(request: Request) {
     const out = new TransformStream<string, string>();
     const writer = out.writable.getWriter();
     let said = "";
-    const line = (x: AskEvent | { type: "thread"; id: string; title: string; projectId: string | null } | { type: "title"; id: string; title: string }) => {
+    const line = (x: AskEvent | { type: "thread"; id: string; title: string; projectId: string | null; brandId: string | null } | { type: "title"; id: string; title: string }) => {
       if (x.type === "text") said += x.text;
       void writer.write(JSON.stringify(x) + "\n").catch(() => {});
     };
-    line({ type: "thread", id: thread.id, title: thread.title, projectId: thread.project_id });
+    line({ type: "thread", id: thread.id, title: thread.title, projectId: thread.project_id, brandId: thread.brand_id ?? brand?.id ?? null });
     if (thread.project_id) void db.from("ask_projects").update({ updated_at: new Date().toISOString() }).eq("id", thread.project_id);
-    const w = body.where && typeof body.where === "object" ? body.where : null;
+    // What's on screen is another brand's when the chat is about a different one: leave it out.
+    const w = body.where && typeof body.where === "object" && (!onScreen || about === onScreen) ? body.where : null;
+    const place = { brand: brand?.name ?? null, brandId: brand?.id ?? null };
     const where = w
       ? {
-          brand: str(w.brand, 120) || null,
+          ...place,
           page: str(w.page, 80),
           id: str(w.id, 60) || null,
           kind: w.kind === "draft" || w.kind === "outline" || w.kind === "piece" ? (w.kind as "draft" | "outline" | "piece") : null,
           item: str(w.item, 60) || null,
           title: str(w.title, 200) || null,
         }
-      : null;
+      : { ...place, page: "" };
     const naming = named ? nameChat(db, thread.id, message, named, line) : Promise.resolve();
     const threadId = thread.id;
     const work = answer({ db, ws, userId, canEdit, threadId: thread.id, projectId: thread.project_id, where }, message, line, str(body.skill, 120) || null, files, body.retry === true && Boolean(body.threadId))
