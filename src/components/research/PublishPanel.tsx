@@ -4,6 +4,7 @@ import { track } from "@/lib/analytics";
 import { DateField, Dropdown } from "../Pickers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { articleSchema } from "@/lib/articleSchema";
 import { CMS, type CmsConnection, type Published } from "@/lib/cmsTypes";
 import { getDocMeta } from "@/lib/db";
 import type { RunAuth } from "@/lib/runner";
@@ -58,7 +59,9 @@ const STATE: Record<NonNullable<Publication["status"]>, { label: string; tone: s
   deleted: { label: "Deleted in WordPress", tone: "aw-tag--neg" },
 };
 
-type Fields = { title: string; slug: string; metaTitle: string; description: string; image: string; schema: string; tags: string };
+type Fields = { title: string; slug: string; metaTitle: string; description: string; image: string; tags: string };
+/** What's kept while it's typed. A schema of null is the one made from the article, which most posts have. */
+type Typed = Partial<Fields> & { schema?: string | null };
 
 /** Send a draft to a connected CMS: where it goes and when, then its SEO details, then its address. WordPress posts stay in sync; other sites schedule with a cms_publish job. */
 export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }: { sb: SupabaseClient; auth: RunAuth; docId: string; brandId?: string; title: string; html: () => string; onClose: () => void }) {
@@ -67,7 +70,10 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
   const [meta, setMeta] = useState<(DocPublishMeta & { published?: Published[] }) | null>(null);
   // What's typed here stays until it's sent, so leaving to check something doesn't lose it.
   const kept = `publish:${docId}`;
-  const [f, setF] = useState<Fields>({ title, slug: slugify(title), metaTitle: "", description: "", image: "", schema: "", tags: "" });
+  const [f, setF] = useState<Fields>({ title, slug: slugify(title), metaTitle: "", description: "", image: "", tags: "" });
+  const [ownSchema, setOwnSchema] = useState<string | null>(null);
+  // The article can't change while this page covers it.
+  const [body] = useState(html);
   const [to, setTo] = useState("");
   const [mode, setMode] = useState<Mode>("draft");
   const [day, setDay] = useState("");
@@ -116,7 +122,9 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
       const pm = m as DocPublishMeta & { published?: Published[] };
       setMeta(pm);
       const d: Defaults = c.defaults ?? {};
-      setF((x) => ({ ...x, title: pm.title || x.title, slug: pm.slug || d.slug || x.slug, metaTitle: pm.metaTitle || d.metaTitle || "", description: pm.description || d.metaDescription || "", image: pm.image ?? "", schema: pm.schema ?? "", ...peek<Partial<Fields>>(kept) }));
+      setF((x) => ({ ...x, title: pm.title || x.title, slug: pm.slug || d.slug || x.slug, metaTitle: pm.metaTitle || d.metaTitle || "", description: pm.description || d.metaDescription || "", image: pm.image ?? "", ...peek<Partial<Fields>>(kept) }));
+      const typed = peek<Typed>(kept)?.schema;
+      setOwnSchema(typed !== undefined ? typed : pm.schemaAuto ? null : pm.schema || null);
       if (d.dueDate) setDay(d.dueDate);
       applyPub(c.publications.find((p) => p.connectionId === first));
       applyRec(pm.published?.find((p) => p.connectionId === first && p.kind !== "wordpress"));
@@ -182,7 +190,14 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
   }
 
   const scheduleAt = useMemo(() => (day ? new Date(`${day}T${time}:00`).toISOString() : ""), [day, time]);
-  const [hasModules] = useState(() => /data-aw-module=|data-embed=/.test(html()));
+  const [hasModules] = useState(() => /data-aw-module=|data-embed=/.test(body));
+
+  // The page it updates, when it's live already. A post that was deleted there goes out as a new one.
+  const livePage = gone ? null : pub?.status === "publish" ? pub : before?.live ? before : null;
+  const goesLive = mode === "schedule" ? scheduleAt : mode === "publish" ? new Date(now).toISOString() : "";
+  const schema =
+    ownSchema ??
+    articleSchema({ title: f.title, description: f.description, image: f.image, html: body, brand, at: goesLive || null, ...(livePage ? { url: livePage.url, was: meta?.schema ?? null } : {}) });
 
   async function publish() {
     setBusy(true);
@@ -205,8 +220,9 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
         metaTitle: f.metaTitle,
         description: f.description,
         image: f.image,
-        schema: f.schema,
-        html: html(),
+        schema,
+        schemaAuto: ownSchema === null,
+        html: body,
       });
       setDone(r.published);
       putStash(kept, {});
@@ -225,7 +241,11 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
 
   const type = (id: keyof Fields, value: string) => {
     setF({ ...f, [id]: value });
-    putStash(kept, { ...peek<Partial<Fields>>(kept), [id]: value });
+    putStash(kept, { ...peek<Typed>(kept), [id]: value });
+  };
+  const typeSchema = (value: string | null) => {
+    setOwnSchema(value);
+    putStash(kept, { ...peek<Typed>(kept), schema: value });
   };
   const field = (id: keyof Fields, label: string, hint: string, area = false) => (
     <label className="flex flex-col gap-1.5">
@@ -234,7 +254,7 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
         <span className="text-tiny text-muted">{hint}</span>
       </span>
       {area ? (
-        <textarea value={f[id]} onChange={(e) => type(id, e.target.value)} rows={id === "schema" ? 5 : 3} className="aw-textarea text-ui" />
+        <textarea value={f[id]} onChange={(e) => type(id, e.target.value)} rows={3} className="aw-textarea text-ui" />
       ) : (
         <input value={f[id]} onChange={(e) => type(id, e.target.value)} className="aw-input py-2 text-lead" />
       )}
@@ -451,7 +471,14 @@ export function PublishPanel({ sb, auth, docId, brandId, title, html, onClose }:
           {field("tags", "Tags", "Comma-separated")}
         </>
       ) : null}
-      {field("schema", "Schema (JSON-LD)", f.schema ? "Added to the post" : "Optional", true)}
+      <Field label="Schema" hint={ownSchema === null ? "Made from your article" : undefined}>
+        <textarea value={schema} onChange={(e) => typeSchema(e.target.value)} rows={5} className="aw-textarea text-ui" />
+      </Field>
+      {ownSchema === null ? null : (
+        <Button variant="secondary" size="sm" className="self-start" onClick={() => typeSchema(null)}>
+          Generate schema
+        </Button>
+      )}
       {siteError ? <ErrorNote error={siteError} /> : null}
       {wp && site && hasModules && !site.plugin?.current ? (
         <div className="aw-callout flex flex-col gap-2 text-ui">

@@ -7,7 +7,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { addCalendarItems, keywordRunResult, listKeywordRuns, saveKeywordRunResult, saveSite, type KeywordRun, type Profile, type Site } from "@/lib/db";
 import { buildOffer, failedRun, isRunning, planRows, stepIndex, STEPS, toItem, type Offer, type Refresh } from "@/lib/planBuild";
-import { nextMonday, schedulePlan } from "@/lib/research";
 import type { RunAuth } from "@/lib/runner";
 import { putStash, useStash } from "@/lib/stash";
 import { askConfirm } from "../Dialogs";
@@ -93,29 +92,27 @@ export function usePlanBuild({ sb, auth, site, brandId, canEdit, refresh, reload
     wasRunning.current = run?.id ?? "";
   }, [run]);
 
-  /** Put a finished run's pieces on the plan: the first plan with dates, a refresh as ideas. Ones already there stay as they are. */
+  /** Put a finished run's pieces on the plan, which gives them their dates. Ones already there stay as they are. */
   const land = useCallback(
-    async (r: KeywordRun, first: boolean) => {
+    async (r: KeywordRun) => {
       landed.add(r.id);
       try {
         const result = await keywordRunResult(sb, r.id);
         if (!result.banked) {
-          const rows = planRows(result);
-          await addCalendarItems(sb, workspaceId, (first ? schedulePlan(rows, nextMonday()) : rows).map((row) => toItem(site.id, row)));
+          await addCalendarItems(sb, workspaceId, planRows(result).map((row) => toItem(site.id, row)));
           await saveKeywordRunResult(sb, r.id, { ...result, banked: true });
         }
         setProblem(null);
         refreshPlan.current();
       } catch {
-        setProblem({ error: "Your plan is ready, but its pieces couldn't be added.", retry: () => void land(r, first) });
+        setProblem({ error: "Your plan is ready, but its pieces couldn't be added.", retry: () => void land(r) });
       }
     },
     [sb, workspaceId, site.id],
   );
   useEffect(() => {
     if (!canEdit || !runs) return;
-    const done = runs.filter((r) => r.status === "done");
-    for (const r of done) if (!r.banked && !landed.has(r.id)) void land(r, r.id === done[done.length - 1].id);
+    for (const r of runs) if (r.status === "done" && !r.banked && !landed.has(r.id)) void land(r);
   }, [runs, canEdit, land]);
 
   // Keywords saved in the old topic bank move onto the plan as ideas, once. The site is read again, so nothing newer is lost.
@@ -186,7 +183,7 @@ export function usePlanBuild({ sb, auth, site, brandId, canEdit, refresh, reload
       setProblem(null);
       try {
         const result = await keywordRunResult(sb, lastDone.id);
-        const rows = schedulePlan(planRows({ ...result, approved: [] }), nextMonday());
+        const rows = planRows({ ...result, approved: [] });
         await settle();
         await addCalendarItems(sb, workspaceId, rows.map((row) => toItem(site.id, row)));
         await refreshPlan.current();

@@ -264,13 +264,18 @@ export function groupBySerp(list: AgentKeyword[], serps: Map<string, string[]>):
   });
 }
 
-/** Dates (YYYY-MM-DD) for `count` posts at `perWeek` a week, on weekdays, from `start`. */
+/** Pieces a week until the brand picks its own pace (`PlanBrief.perWeek`): one every day. */
+export const DAILY = 7;
+
+/** Dates (YYYY-MM-DD) for `count` posts at `perWeek` a week from `start`: on weekdays, and on weekends too past 5 a week. */
 export function slots(start: Date, perWeek: number, count: number): string[] {
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const out: string[] = [];
   const monday = new Date(start);
   monday.setDate(start.getDate() - ((start.getDay() + 6) % 7));
-  const offsets = Array.from({ length: Math.min(Math.max(perWeek, 1), 5) }, (_, i) => Math.floor((i * 5) / Math.min(Math.max(perWeek, 1), 5)));
+  const pace = Math.min(Math.max(perWeek, 1), DAILY);
+  const span = pace > 5 ? DAILY : 5;
+  const offsets = Array.from({ length: pace }, (_, i) => Math.floor((i * span) / pace));
   for (let week = 0; out.length < count && week < 520; week++)
     for (const o of offsets) {
       const d = new Date(monday);

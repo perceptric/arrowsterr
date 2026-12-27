@@ -126,7 +126,7 @@ export function BrowserPicture({ url, title, lead, live = false, shows = "site",
         </span>
         <span className="aw-stage__url">
           <NavIcon name="lock" />
-          {at ? <span className="min-w-0 flex-1 wrap-anywhere text-ink">{at}</span> : <Bar w="60%" />}
+          {at ? <span className="min-w-0 flex-1 truncate text-ink">{at}</span> : <Bar w="60%" />}
           {live ? <span className="size-2 shrink-0 rounded-full bg-pos" /> : null}
         </span>
       </div>

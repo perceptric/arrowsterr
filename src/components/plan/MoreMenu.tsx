@@ -23,7 +23,7 @@ export function MoreMenu({ items }: { items: MoreItem[] }) {
         <PlanIcon name="more" />
       </IconButton>
       {anchor ? (
-        <Pop anchor={anchor} onClose={leave} width={180} label="More" align="end">
+        <Pop anchor={anchor} onClose={leave} width={230} label="More" align="end">
           <div className="aw-pop__list" role="menu">
             {items.map((item, i) => (
               <button
@@ -39,7 +39,7 @@ export function MoreMenu({ items }: { items: MoreItem[] }) {
                 }}
               >
                 <NavIcon name={item.icon} />
-                {item.label}
+                <span className="min-w-0 flex-1">{item.label}</span>
               </button>
             ))}
           </div>

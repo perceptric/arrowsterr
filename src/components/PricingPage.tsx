@@ -127,7 +127,7 @@ export function PricingPage() {
 
         <section className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-4 pt-10 pb-12 text-center sm:px-8">
           <h1 className="aw-display mb-0">Pricing</h1>
-          <p className="aw-lede max-w-2xl">Be the brand AI recommends. Tick what you need on any plan: AI Visibility, SEO Research or both. Every plan starts with a 7-day free trial, no card.</p>
+          <p className="aw-lede max-w-2xl">Get more customers from Google and AI answers. Tick what you need on any plan: AI Visibility, SEO Research or both. Every plan starts with a 7-day free trial, no card.</p>
           <ul className="flex flex-wrap justify-center gap-2">
             {AIS.map((a) => (
               <li key={a.name} className="flex items-center gap-2 rounded-full border border-rule bg-paper py-1.5 pr-3.5 pl-1.5 text-ui font-medium text-ink shadow-aw-sm">

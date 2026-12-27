@@ -1,16 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyCheck, buildDoc, faqSchema, type Section } from "../src/lib/writerDraft.ts";
-import { aiText, brandText, promptsFor, type WriterBrief, type WriterContext } from "../src/lib/writerBrief.ts";
+import { applyCheck, type Section } from "../src/lib/writerDraft.ts";
+import { aiText, brandText, promptsFor, type WriterContext } from "../src/lib/writerBrief.ts";
 import { holdReasons } from "../src/lib/writerProof.ts";
 import { backedBy, values } from "../src/lib/factAudit.ts";
 import { splitSentences } from "../src/lib/sentences.ts";
 
 const p = (text: string) => ({ type: "p" as const, text, items: [], rows: [] });
-const h3 = (text: string) => ({ type: "h3" as const, text, items: [], rows: [] });
 const ul = (items: string[]) => ({ type: "ul" as const, text: "", items, rows: [] });
 const has = (text: string, part: string, why?: string) => assert.ok(text.includes(part), why ?? `expected "${part}"`);
-const PAIRS = 2; // questions in the FAQ fixture
 const CITED_TIMES = 4;
 
 // ─────────────── the fact check repairs ───────────────
@@ -56,23 +54,6 @@ test("the sentence splitter keeps initials, abbreviations and closing quotes ins
   assert.equal(splitSentences(text).join(" "), text);
 });
 
-
-// ─────────────── the FAQ ───────────────
-test("the FAQ becomes FAQPage structured data in the doc's meta", () => {
-  const sections: Section[] = [
-    { key: "intro", h2: "", blocks: [p("Intro.")] },
-    { key: "faq", h2: "Frequently asked questions", blocks: [h3("What is the cheapest CRM?"), p("HubSpot has a [free plan](https://a.com/crm)."), h3("Is Attio for startups?"), p("Yes, it is **built** for them."), ul(["It grows with you."])] },
-  ];
-  const json = JSON.parse(faqSchema(sections));
-  assert.equal(json["@type"], "FAQPage");
-  assert.equal(json.mainEntity.length, PAIRS);
-  assert.equal(json.mainEntity[0].acceptedAnswer.text, "HubSpot has a free plan.");
-  assert.equal(json.mainEntity[1].acceptedAnswer.text, "Yes, it is built for them. It grows with you.");
-  const brief = { titles: ["T"], h1: "T", metaDescription: "", slug: "t", images: [] } as unknown as WriterBrief;
-  assert.equal(buildDoc(brief, sections, []).meta.schema, faqSchema(sections));
-  assert.equal(buildDoc(brief, sections.slice(0, 1), []).meta.schema, undefined);
-  assert.equal(faqSchema(sections.slice(0, 1)), "");
-});
 
 // ─────────────── brand facts and AI answers ───────────────
 test("the writer reads the brand's facts and what AI answers say today", () => {

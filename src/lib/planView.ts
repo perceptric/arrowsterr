@@ -80,7 +80,10 @@ export function matches(p: PlanPiece, search: string, clusterName: (id: string |
   return [p.keyword, clusterName(p.cluster_id ?? null), ...p.secondary].some((s) => s.toLowerCase().includes(q));
 }
 
-const byVolume = (a: PlanPiece, b: PlanPiece) => (b.volume ?? NO_VOLUME) - (a.volume ?? NO_VOLUME);
+/** What a date depends on. */
+type Schedulable = Pick<PlanItem, "id" | "stage" | "volume">;
+
+const byVolume = (a: Schedulable, b: Schedulable) => (b.volume ?? NO_VOLUME) - (a.volume ?? NO_VOLUME);
 
 /** Whether a piece is in Drafts: work on it has begun, even if it's only an outline, and it isn't live yet. */
 export const inDrafts = (p: PlanPiece) => p.shown !== "published" && (p.shown !== "planned" || p.write.kind !== "outline");
@@ -218,13 +221,13 @@ function freeDays(start: string, perWeek: number, count: number, taken: Set<stri
   return free.slice(0, count);
 }
 
-const stageOrder = (p: PlanPiece) => {
+const stageOrder = (p: Schedulable) => {
   const at = STAGE_ORDER.indexOf(p.stage);
   return at < 0 ? STAGE_ORDER.length : at;
 };
 
-/** A date for every undated piece: pages closest to a sale first, then by volume, on days not taken. */
-export function autoDates(undated: PlanPiece[], taken: string[], start: string, perWeek: number): { id: string; due_date: string }[] {
+/** A date for every piece given: pages closest to a sale first, then by volume, on days not taken. */
+export function autoDates(undated: Schedulable[], taken: string[], start: string, perWeek: number): { id: string; due_date: string }[] {
   const ordered = [...undated].sort((a, b) => stageOrder(a) - stageOrder(b) || byVolume(a, b));
   const days = freeDays(start, perWeek, ordered.length, new Set(taken));
   return ordered.map((p, i) => ({ id: p.id, due_date: days[i]! }));

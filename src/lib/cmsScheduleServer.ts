@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { schemaFor } from "./articleSchemaServer";
 import { CMS_API } from "./cms";
 import { freshConfig } from "./cmsTokens";
 import { runCmsSchedule } from "./cmsSchedule";
@@ -34,15 +35,16 @@ export async function cmsPublishJob(db: SupabaseClient, job: Job) {
         const d = await doc();
         if (!d) throw new Error("The article was deleted.");
         const m = d.meta ?? {};
-        const input: PublishInput = {
+        const article = {
           title: cut(m.title || d.title, 300) || "Untitled",
           html: framedModules(docToHtml(d.content)),
           slug: cut(m.slug, 120),
           description: cut(m.description, 400),
           image: /^https?:\/\//.test(cut(m.image, 1000)) ? cut(m.image, 1000) : "",
-          schema: cut(m.schema, 50_000),
           live: true,
         };
+        const { schema } = await schemaFor(db, (conn.brand_id as string | null) ?? null, m, { ...article, at: new Date().toISOString() });
+        const input: PublishInput = { ...article, schema };
         return CMS_API[conn.kind as CmsKind].publish(await freshConfig(db, conn), input, id);
       },
       save: async (rec) => {

@@ -82,10 +82,8 @@ export function draftStore(db: SupabaseClient): DraftStore {
         if (there?.meta?.writer_draft_id === d.id) mine = there;
         else if (there) must(await db.from("docs").update({ calendar_item_id: null }).eq("id", there.id));
       }
-      // A person's own meta wins over the draft's, except the FAQ schema the draft made itself: it follows the new FAQ.
-      const old = mine?.meta ?? {};
-      const schema = doc.meta.schema && (!old.schema || old.schemaAuto) ? { schema: doc.meta.schema, schemaAuto: true } : {};
-      const meta = { ...doc.meta, ...old, ...schema, status: "ready", writer_draft_id: d.id };
+      // A person's own meta wins over the draft's.
+      const meta = { ...doc.meta, ...mine?.meta, status: "ready", writer_draft_id: d.id };
       const row = { title: doc.title, content: doc.content, words: doc.words, meta, updated_at: at };
       if (mine) {
         // The old text is saved first (053_library_review.sql), so a regenerate can always be undone by hand.

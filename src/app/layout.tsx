@@ -27,7 +27,7 @@ const mono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Arrowsterr",
-  description: "See how AI engines talk about your brand.",
+  description: "Get more customers from Google, ChatGPT, Claude, Gemini and AI Overviews.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

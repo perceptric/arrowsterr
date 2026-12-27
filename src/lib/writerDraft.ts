@@ -75,7 +75,7 @@ export type DraftRow = {
   ready_at: string | null;
 };
 
-export type DocOut = { title: string; content: Record<string, unknown>; words: number; meta: { title: string; metaTitle: string; description: string; slug: string; image?: string; schema?: string; schemaAuto?: boolean } };
+export type DocOut = { title: string; content: Record<string, unknown>; words: number; meta: { title: string; metaTitle: string; description: string; slug: string; image?: string } };
 
 export type DraftStore = {
   draft(id: string): Promise<DraftRow | null>;
@@ -316,19 +316,6 @@ export function cellPlan(b: Pick<WriterBrief, "outline" | "angle" | "cards">, pa
 }
 
 const plainOf = (b: Block) => (b.type === "table" ? b.rows.map((r) => r.join(" ")).join(" ") : b.type === "ul" || b.type === "ol" ? b.items.join(" ") : b.text);
-/**
- * The FAQ section as FAQPage structured data (JSON-LD, as a string), from its h3 questions and the text under each.
- * Empty when the draft has no FAQ. Publishing sends it with the article (writerPublish.ts, wpSync.ts).
- */
-export function faqSchema(sections: Section[]): string {
-  const faq = sections.find((s) => s.key === "faq");
-  const pairs = (faq?.blocks ?? [])
-    .reduce<{ q: string; a: string[] }[]>((acc, b) => (b.type === "h3" ? [...acc, { q: inlinePlain(b.text), a: [] }] : acc.length ? [...acc.slice(0, -1), { ...acc.at(-1)!, a: [...acc.at(-1)!.a, inlinePlain(plainOf(b))] }] : acc), [])
-    .map((p) => ({ q: p.q, a: p.a.filter(Boolean).join(" ") }))
-    .filter((p) => p.q && p.a);
-  if (!pairs.length) return "";
-  return JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: pairs.map((p) => ({ "@type": "Question", name: p.q, acceptedAnswer: { "@type": "Answer", text: p.a } })) });
-}
 export const sectionPlain = (s: Section) => [s.h2, ...s.blocks.map(plainOf)].filter(Boolean).map(inlinePlain).join("\n\n");
 const countWords = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
@@ -397,14 +384,13 @@ export function buildDoc(
   const rest = modules.filter((_, i) => !placed.has(i)).flatMap(moduleNodes);
   if (rest.length) content.splice(faq >= 0 ? faq : content.length, 0, ...rest);
   const words = countWords(sections.map(sectionPlain).join(" "));
-  const schema = faqSchema(sections);
   const h1 = title || b.h1;
   const metaTitle = title && b.titles[0] === b.h1 ? title : (b.titles[0] ?? h1);
   return {
     title: h1,
     content: { type: "doc", content: content.length ? content : [{ type: "paragraph" }] },
     words,
-    meta: { title: metaTitle, metaTitle, description: b.metaDescription, slug: b.slug, ...(images?.featured ? { image: images.featured.src } : {}), ...(schema ? { schema, schemaAuto: true } : {}) },
+    meta: { title: metaTitle, metaTitle, description: b.metaDescription, slug: b.slug, ...(images?.featured ? { image: images.featured.src } : {}) },
   };
 }
 

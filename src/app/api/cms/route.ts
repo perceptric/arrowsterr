@@ -2,6 +2,7 @@ import { SITES_SLUG } from "@/lib/contentRoutes";
 import { CMS_API } from "@/lib/cms";
 import { CMS, mayPublish, showMoveNotice, type CmsKind, type Published, type PublishInput } from "@/lib/cmsTypes";
 import { adminClient, requireRole } from "@/lib/serverAuth";
+import { schemaFor } from "@/lib/articleSchemaServer";
 import { requireWriter } from "@/lib/entitlements";
 import { dispatch, eventBrandOf } from "@/lib/integrations";
 import { indexNow } from "@/lib/indexing";
@@ -301,28 +302,29 @@ export async function POST(request: Request) {
     // The site picked, or the one this article went to last, or the brand's first.
     const pick = mine.find((c) => c.id === str(body.connectionId, 60)) ?? mine.find((c) => meta.published?.some((p) => p.connectionId === c.id)) ?? mine[0];
     const { data: full } = await auth.sb.from("docs").select("title, content").eq("id", d.doc.id).maybeSingle();
-    const input: PublishInput = {
+    const article = {
       title: String(full?.title ?? "").trim() || "Untitled",
       html: docToHtml(full?.content),
       slug: str(meta.slug, 120),
       description: str(meta.description, 400),
       image: /^https?:\/\//.test(str(meta.image, 1000)) ? str(meta.image, 1000) : "",
-      schema: str(meta.schema, 50_000),
       live: false,
     };
+    const sent = meta.published?.find((p) => p.connectionId === pick.id);
+    const made = await schemaFor(db, d.brand_id, meta, { ...article, ...(sent?.live ? { url: sent.url, at: new Date().toISOString(), was: meta.schema ?? null } : { at: null }) });
+    const input: PublishInput = { ...article, schema: made.schema };
     if (pick.kind === "wordpress") {
       // The category and tags picked at the last Publish stay; a one-click sync never clears them.
       const { data: pub } = await db.from("doc_publications").select("remote_status, options").eq("doc_id", d.doc.id).eq("connection_id", pick.id).maybeSingle();
       const last = (pub?.options ?? {}) as { categoryId?: number | null; tags?: string[]; metaTitle?: string };
       const mode: Mode = pub?.remote_status === "publish" ? "publish" : "draft";
-      return publishWordPress(db, auth.sb, ws, d.brand_id, d.doc, pick as { id: string; config: Record<string, string> }, { ...input, live: mode === "publish" }, { mode, categoryId: last.categoryId ?? null, tags: last.tags ?? [], metaTitle: meta.metaTitle || last.metaTitle || "" });
+      return publishWordPress(db, auth.sb, ws, d.brand_id, d.doc, pick as { id: string; config: Record<string, string> }, { ...input, live: mode === "publish" }, { mode, schemaAuto: made.schemaAuto, categoryId: last.categoryId ?? null, tags: last.tags ?? [], metaTitle: meta.metaTitle || last.metaTitle || "" });
     }
-    const before = meta.published?.find((p) => p.connectionId === pick.id);
     try {
-      const live = before?.live ?? false;
-      const out = await CMS_API[pick.kind as CmsKind].publish(await freshConfig(db, pick), { ...input, html: framedModules(input.html), live }, before?.id);
+      const live = sent?.live ?? false;
+      const out = await CMS_API[pick.kind as CmsKind].publish(await freshConfig(db, pick), { ...input, html: framedModules(input.html), live }, sent?.id);
       const rec: Published = { connectionId: pick.id, kind: pick.kind as CmsKind, id: out.id, url: out.url, live, at: new Date().toISOString() };
-      await auth.sb.from("docs").update({ meta: { ...meta, published: [...(meta.published ?? []).filter((p) => p.connectionId !== pick.id), rec] } }).eq("id", d.doc.id);
+      await auth.sb.from("docs").update({ meta: { ...meta, ...made, published: [...(meta.published ?? []).filter((p) => p.connectionId !== pick.id), rec] } }).eq("id", d.doc.id);
       return Response.json({ published: rec });
     } catch (e) {
       return errorResponse(e, "api/cms", { status: 502, hint: "Couldn't sync." });
@@ -367,7 +369,7 @@ export async function POST(request: Request) {
       // Only WordPress reads the module contract; other sites get each module as a self-contained frame.
       const out = await CMS_API[conn.kind as CmsKind].publish(await freshConfig(db, conn), { ...input, html: framedModules(input.html) }, before?.id);
       const rec: Published = { connectionId: conn.id, kind: conn.kind as CmsKind, id: out.id, url: out.url ?? (before?.id === out.id ? before.url : null), live: input.live, at: new Date().toISOString(), ...(plan.at ? { scheduledFor: plan.at } : {}) };
-      const next = { ...meta, title: input.title, slug: input.slug, description: input.description, image: input.image, schema: input.schema, published: [...(meta.published ?? []).filter((p) => p.connectionId !== conn.id), rec] };
+      const next = { ...meta, title: input.title, slug: input.slug, description: input.description, image: input.image, schema: input.schema, schemaAuto: body.schemaAuto === true, published: [...(meta.published ?? []).filter((p) => p.connectionId !== conn.id), rec] };
       await auth.sb.from("docs").update({ meta: next }).eq("id", doc.id);
       // On the date, a job puts it live with the article as it is then (cmsSchedule.ts).
       if (plan.at)
@@ -424,7 +426,7 @@ async function publishWordPress(
   };
   try {
     const { pub, warnings } = await publishToWp(wpClient(openConfig(conn.config)), pubStore(db), { workspaceId: ws, docId: doc.id, connectionId: conn.id, title: input.title, html: input.html, mode, scheduleAt, options, asNew: Boolean(body.asNew) });
-    await mirrorMeta(db, doc.id, { title: input.title, slug: options.slug, description: input.description, image: input.image, schema: input.schema }).catch((e) => console.error("Publish meta failed:", e instanceof Error ? e.message : e));
+    await mirrorMeta(db, doc.id, { title: input.title, slug: options.slug, description: input.description, image: input.image, schema: input.schema, schemaAuto: body.schemaAuto === true }).catch((e) => console.error("Publish meta failed:", e instanceof Error ? e.message : e));
     const live = pub.remote_status === "publish";
     if (live && doc.calendar_item_id) await sb.from("calendar_items").update({ status: "published", ...(pub.url ? { url: pub.url } : {}) }).eq("id", doc.calendar_item_id);
     if (live) await dispatch(db, ws, "post.published", { ...(await eventBrandOf(db, brandId)), title: input.title, url: pub.url, cms: "wordpress" }).catch(() => {});

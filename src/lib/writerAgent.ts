@@ -27,7 +27,7 @@ export function tasksFor(heading: string, level: number, first: boolean): Exclud
   return out;
 }
 
-export type DocPublishMeta = { title?: string; metaTitle?: string; description?: string; slug?: string; image?: string; imageAlt?: string; schema?: string };
+export type DocPublishMeta = { title?: string; metaTitle?: string; description?: string; slug?: string; image?: string; imageAlt?: string; schema?: string; /** The schema was made from the article (articleSchema.ts), so publishing makes it again. */ schemaAuto?: boolean };
 
 export type WriterAgentResult =
   | { task: "write" | "table" | "custom" | "stats" | "rewrite" | "paragraph"; html: string; note?: string }

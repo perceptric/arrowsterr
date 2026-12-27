@@ -86,7 +86,7 @@ export const StatusMark = ({ word }: { word: PlanWord }) => (
   </span>
 );
 
-export const StatusPill = ({ piece }: { piece: Pick<PlanPiece, "shown" | "needs"> }) => <StatusWord word={piece.needs === null ? piece.shown : "needs_attention"} />;
+const StatusPill = ({ piece }: { piece: Pick<PlanPiece, "shown" | "needs"> }) => <StatusWord word={piece.needs === null ? piece.shown : "needs_attention"} />;
 
 /** Where a piece stands, with the step Zippie is on and an outline that waits for a person (DRAFT_GROUPS). */
 export function PieceStatus({ piece: p }: { piece: PlanPiece }) {
@@ -146,10 +146,10 @@ export function Due({ date, today, late }: { date: string | null; today: string;
 }
 
 /** The button for a piece's next step, in red when the piece needs attention. */
-export function NextStep({ piece: p, onAct, className = "" }: { piece: PlanPiece; onAct: () => void; className?: string }) {
+export function NextStep({ piece: p, onAct }: { piece: PlanPiece; onAct: () => void }) {
   if (!p.next) return null;
   return (
-    <Button variant="ghost" size="sm" className={`${className} ${p.needs === null ? "" : "text-neg"}`} title={p.needs ?? undefined} aria-label={`${p.next.label}: ${p.keyword}`} onClick={onAct}>
+    <Button variant="ghost" size="sm" className={p.needs === null ? "" : "text-neg"} title={p.needs ?? undefined} aria-label={`${p.next.label}: ${p.keyword}`} onClick={onAct}>
       {p.next.label}
     </Button>
   );

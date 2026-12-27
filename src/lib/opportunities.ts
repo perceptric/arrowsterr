@@ -23,9 +23,11 @@ import {
   type ClusterPage,
   type Level,
 } from "./clusters";
+import { addDays } from "./contentPlan";
 import type { Profile } from "./db";
 import { overview, type Market, type Spend } from "./keywords";
-import type { AgentGroup, AgentKeyword, AgentUpdate, Keyword, Stage } from "./research";
+import { autoDates } from "./planView";
+import { DAILY, type AgentGroup, type AgentKeyword, type AgentUpdate, type Keyword, type Stage } from "./research";
 
 // Opportunities on the server (docs/content-v3-backend.md, section 2): topics from AI answers that name competitors,
 // clusters with a pillar and a name, a score for every page, and saving it all as ideas on the plan.
@@ -295,10 +297,24 @@ export async function buildOpportunities(p: {
   return { clusters, pages };
 }
 
+/** A day for each new page: the brand's pace from tomorrow on, around the pieces that have a day already. */
+async function freeDates(db: SupabaseClient, siteId: string, pages: OppPage[]): Promise<Map<string, string>> {
+  const [site, dated] = await Promise.all([
+    db.from("sites").select("profile").eq("id", siteId).maybeSingle(),
+    db.from("calendar_items").select("due_date").eq("site_id", siteId).not("due_date", "is", null),
+  ]);
+  const failed = site.error ?? dated.error;
+  if (failed) throw new Error(failed.message);
+  const pace = (site.data?.profile as Profile | null)?.planBrief?.perWeek ?? DAILY;
+  const taken = (dated.data ?? []).map((r) => r.due_date as string);
+  const tomorrow = addDays(new Date().toISOString().slice(0, 10), 1);
+  return new Map(autoDates(pages.map((x) => ({ id: x.keyword, stage: x.stage, volume: x.volume })), taken, tomorrow, pace).map((d) => [d.id, d.due_date]));
+}
+
 /**
  * Save a plan's opportunities (section 2.8): clusters keep their id when half their keywords match an older one,
- * and rows keep what people did with them (dates, drafts, dismissals). A dismissed row comes back only when its
- * score has doubled.
+ * and rows keep what people did with them (dates, drafts, dismissals). New rows get the next free days at the brand's
+ * pace, so the calendar is full when the plan is ready. A dismissed row comes back only when its score has doubled.
  */
 export async function saveOpportunities(db: SupabaseClient, p: { workspaceId: string; siteId: string; runId: string; opp: Opportunities; source: (page: OppPage) => string }) {
   const { data: oldRows, error: e1 } = await db.from("content_clusters").select("id, keywords").eq("site_id", p.siteId).is("archived_at", null);
@@ -347,9 +363,10 @@ export async function saveOpportunities(db: SupabaseClient, p: { workspaceId: st
     reason_engine: x.engine,
     ai_prompt: x.prompt,
   });
-  const fresh = p.opp.pages
-    .filter((x) => !existing.has(x.keyword))
-    .map((x) => ({ ...plan(x), workspace_id: p.workspaceId, site_id: p.siteId, keyword: x.keyword, source: p.source(x), action: x.action, current_url: x.url, due_date: null }));
+  const added = p.opp.pages.filter((x) => !existing.has(x.keyword));
+  const dates = await freeDates(db, p.siteId, added);
+  const fresh = added
+    .map((x) => ({ ...plan(x), workspace_id: p.workspaceId, site_id: p.siteId, keyword: x.keyword, source: p.source(x), action: x.action, current_url: x.url, due_date: dates.get(x.keyword) ?? null }));
   for (let i = 0; i < fresh.length; i += 200) {
     const { error } = await db.from("calendar_items").upsert(fresh.slice(i, i + 200), { onConflict: "site_id,keyword", ignoreDuplicates: true });
     if (error) throw new Error(error.message);

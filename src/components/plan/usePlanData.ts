@@ -5,20 +5,22 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createElement, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { byRank, localIsoDay, memberName, type PlanItem } from "@/lib/contentPlan";
+import { addDays, byRank, localIsoDay, memberName, type PlanItem } from "@/lib/contentPlan";
 import { listPlan, savePiece, savePieceNotes, StaleError, type PieceChange } from "@/lib/contentPlanDb";
 import { CONTENT_SLUGS } from "@/lib/contentRoutes";
-import { addCalendarItems, deleteCalendarItems, listMembers, restoreCalendarItems, type Member, type Site } from "@/lib/db";
+import { addCalendarItems, deleteCalendarItems, listMembers, restoreCalendarItems, saveSite, type Member, type Profile, type Site } from "@/lib/db";
 import { docsFromOutside, draftPreviews, stateOf, type DraftPreview, type Known, type Writer } from "@/lib/draftList";
 import { errorText } from "@/lib/errors";
 import { readMark } from "@/lib/keptText";
 import { statusUpdate } from "@/lib/piece";
 import { ClusterChanged, listPlanClusters, saveCluster as writeCluster, type PlanCluster } from "@/lib/planClusters";
 import { pieceTitle, savedTitle } from "@/lib/planTitles";
-import { asPiece, bulkWrite, dayLabel, keywordLines, mergePoll, type PlanPiece } from "@/lib/planView";
+import { asPiece, autoDates, bulkWrite, dayLabel, inDrafts, keywordLines, mergePoll, type PlanPiece } from "@/lib/planView";
 import { ranksBefore } from "@/lib/rank";
 import { planClosed } from "@/lib/researchUrl";
+import { DAILY } from "@/lib/research";
 import type { RunAuth } from "@/lib/runner";
+import { putStash } from "@/lib/stash";
 import { recordUndo } from "@/lib/undo";
 import type { WriteState } from "@/lib/writeFlow";
 import { writerStates } from "@/lib/writerLibrary";
@@ -34,6 +36,8 @@ const IDLE_POLL_MS = 30_000;
 /** Articles from outside the writer change rarely, so a poll reads them at most this often. */
 const SLOW_READS_MS = 30_000;
 const UNDO_MS = 10_000;
+/** After this many tries in a row that saved no date, pieces with none wait for the next visit. */
+const FILL_TRIES = 3;
 /** Deleting more pieces than this asks first. */
 const DELETE_FREELY = 10;
 /** After a next step starts, others wait this long: cards move, so a double click would hit whatever took the button's place. */
@@ -546,6 +550,41 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
     offerUndo(said, () => void undo().catch((e) => toast(errorText(e), "error")));
   }
 
+  // Every piece gets a day, however it was added, so the calendar is always full.
+  const pace = site.profile.planBrief?.perWeek ?? DAILY;
+  const filling = useRef(false);
+  const fillsFailed = useRef(0);
+  useEffect(() => {
+    const undated = (pieces ?? []).filter((p) => !p.due_date && p.shown !== "published");
+    if (!editable || !undated.length || filling.current || fillsFailed.current >= FILL_TRIES) return;
+    filling.current = true;
+    const taken = pieces!.flatMap((p) => p.due_date ?? []);
+    const moves = autoDates(undated, taken, addDays(today, 1), pace).map(({ id, due_date }) => ({ id, from: null, to: due_date }));
+    void applyDates(moves).then(({ held }) => {
+      filling.current = false;
+      fillsFailed.current = held.length ? 0 : fillsFailed.current + 1;
+    });
+  });
+
+  /** Change how many pieces go out a week, and spread the ones nobody has started over the days again. */
+  async function setPace(perWeek: number) {
+    try {
+      // The site is read again, so nothing newer is lost.
+      const { data, error } = await sb.from("sites").select("name, profile").eq("id", site.id).single();
+      if (error) throw new Error(error.message);
+      const fresh = data as { name: string; profile: Profile };
+      const next = { ...site, ...fresh, profile: { ...fresh.profile, planBrief: { ...fresh.profile.planBrief, perWeek } } };
+      await saveSite(sb, next);
+      putStash(`site:${brandId}`, next);
+    } catch (e) {
+      return toast(errorText(e), "error");
+    }
+    const all = latest.current.pieces;
+    const open = all.filter((p) => p.shown === "planned" && !inDrafts(p));
+    const taken = all.filter((p) => !open.includes(p)).flatMap((p) => p.due_date ?? []);
+    await setDates(autoDates(open, taken, addDays(today, 1), perWeek));
+  }
+
   /** Add a piece for each line of text, at the top of Planned. True once they're on the plan. */
   async function add(text: string, opts: { cluster_id?: string | null; due_date?: string | null } = {}): Promise<boolean> {
     const keywords = keywordLines(text);
@@ -637,7 +676,7 @@ export function usePlanData({ sb, auth, site, brandId, canEdit, writer: access }
   };
   const overlays: ReactNode = createElement(Fragment, null, actions.overlays, note ? createElement(UndoBar, { text: note.text, onUndo: undoNote }) : null);
 
-  return { pieces, previews, titleOf, today, clusters, people, began, error, noWriter, reload, save, saveNotes, saveCluster, act, writeAgain: actions.writeAgain, writeMany, remove, settle, add, setDates, overlays };
+  return { pieces, previews, titleOf, today, clusters, people, began, error, noWriter, reload, save, saveNotes, saveCluster, act, writeAgain: actions.writeAgain, writeMany, remove, settle, add, pace, setPace, overlays };
 }
 
 export type PlanData = ReturnType<typeof usePlanData>;

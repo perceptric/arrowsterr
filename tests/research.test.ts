@@ -30,6 +30,8 @@ test("pick takes turns across themes", () => {
 test("slots puts 2 posts a week on Monday and Wednesday, never before the start", () => {
   // 2026-10-07 is a Wednesday.
   assert.deepEqual(slots(new Date(2026, 9, 7), 2, 4), ["2026-10-07", "2026-10-12", "2026-10-14", "2026-10-19"]);
+  // Every day, weekends too.
+  assert.deepEqual(slots(new Date(2026, 9, 9), 7, 4), ["2026-10-09", "2026-10-10", "2026-10-11", "2026-10-12"]);
 });
 
 test("cleanUrl keeps real pages and drops junk", async () => {

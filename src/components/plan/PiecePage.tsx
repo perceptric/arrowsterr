@@ -365,7 +365,7 @@ function Properties({ piece: p, data, canEdit, onSave }: { piece: PlanPiece; dat
       </Prop>
       <Prop name="Due date" icon="calendar">
         {canEdit && p.shown !== "published" ? (
-          <DateField label="Due date" placeholder="Pick a date" value={p.due_date ?? ""} onChange={(due_date) => onSave({ due_date })} />
+          <DateField label="Due date" value={p.due_date ?? ""} clearable={false} onChange={(due_date) => onSave({ due_date })} />
         ) : (
           <span className="aw-piece-value">{p.due_date ? dayLabel(p.due_date, today) : "No date"}</span>
         )}

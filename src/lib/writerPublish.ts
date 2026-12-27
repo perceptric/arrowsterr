@@ -6,6 +6,7 @@ import "server-only";
 // date still ahead. The person picked this in Autopilot's settings; nothing here runs for a piece they wrote by hand.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { schemaFor } from "./articleSchemaServer";
 import { CMS_API } from "./cms";
 import { cmsScheduleKey } from "./cmsSchedule";
 import { freshConfig } from "./cmsTokens";
@@ -18,7 +19,7 @@ import type { DocPublishMeta } from "./writerAgent";
 import { framedModules } from "./wpModules";
 import { holdReasons } from "./writerProof";
 import { publishToWp, scheduleKey } from "./wpSync";
-import { pubStore, wpClient } from "./wpSyncServer";
+import { mirrorMeta, pubStore, wpClient } from "./wpSyncServer";
 import { openConfig } from "./cmsSecrets";
 
 type Meta = DocPublishMeta & { published?: Published[] };
@@ -46,6 +47,7 @@ export async function autoPublish(db: SupabaseClient, ws: string, docId: string,
   const title = cut(meta.title || doc.title, 300) || "Untitled";
   const html = docToHtml(doc.content);
   const now = live && !at;
+  const made = await schemaFor(db, brandId, meta, { title, html, description: meta.description, image: meta.image, at: live ? (at ?? new Date().toISOString()) : null });
 
   if (conn.kind === "wordpress") {
     const { pub } = await publishToWp(wpClient(openConfig(conn.config)), pubStore(db), {
@@ -56,16 +58,17 @@ export async function autoPublish(db: SupabaseClient, ws: string, docId: string,
       html,
       mode: !live ? "draft" : at ? "schedule" : "publish",
       scheduleAt: at,
-      options: { slug: cut(meta.slug, 120), metaDescription: cut(meta.description, 400), image: cut(meta.image, 1000), imageAlt: cut(meta.imageAlt, 200), schema: cut(meta.schema, 50_000) },
+      options: { slug: cut(meta.slug, 120), metaDescription: cut(meta.description, 400), image: cut(meta.image, 1000), imageAlt: cut(meta.imageAlt, 200), schema: made.schema },
     });
+    await mirrorMeta(db, doc.id, made);
     if (at) await enqueue("wp_publish", { pubId: pub.id, at }, { workspaceId: ws, key: scheduleKey(pub.id, at), runAt: new Date(Date.parse(at) + 90_000), maxAttempts: 8 }).catch(() => {});
     if (now) await wentLive(db, ws, doc.calendar_item_id, title, pub.url ?? null, "wordpress", brandId);
   } else {
     const before = meta.published?.find((p) => p.connectionId === conn.id);
-    const input: PublishInput = { title, html: framedModules(html), slug: cut(meta.slug, 120), description: cut(meta.description, 400), image: cut(meta.image, 1000), schema: cut(meta.schema, 50_000), live: now };
+    const input: PublishInput = { title, html: framedModules(html), slug: cut(meta.slug, 120), description: cut(meta.description, 400), image: cut(meta.image, 1000), schema: made.schema, live: now };
     const out = await CMS_API[conn.kind as CmsKind].publish(await freshConfig(db, conn), input, before?.id);
     const rec: Published = { connectionId: conn.id, kind: conn.kind as CmsKind, id: out.id, url: out.url ?? before?.url ?? null, live: now, at: new Date().toISOString(), ...(at ? { scheduledFor: at } : {}) };
-    await db.from("docs").update({ meta: { ...meta, published: [...(meta.published ?? []).filter((p) => p.connectionId !== conn.id), rec] } }).eq("id", doc.id);
+    await db.from("docs").update({ meta: { ...meta, ...made, published: [...(meta.published ?? []).filter((p) => p.connectionId !== conn.id), rec] } }).eq("id", doc.id);
     if (at) await enqueue("cms_publish", { docId: doc.id, connectionId: conn.id, at }, { workspaceId: ws, key: cmsScheduleKey(doc.id, conn.id, at), runAt: new Date(at), maxAttempts: 8 }).catch(() => {});
     if (now) await wentLive(db, ws, doc.calendar_item_id, title, rec.url, conn.kind, brandId);
   }

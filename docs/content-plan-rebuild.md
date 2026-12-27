@@ -26,9 +26,9 @@ Title, search and one primary button, **Add piece**. Under it: Calendar (the fir
 
 **Drafts.** The List's table without its groups: each draft's own title, what it needs, cluster, owner, due date, words and one action, in the order they need someone: needs attention, outlines to review, ready to publish, being written. A dropdown shows one kind at a time. It holds only the pieces that have been started and aren't live yet, also one with only an outline.
 
-**Calendar.** Month or week. Pieces sit on their day. "No date" on the right holds the rest, with a pace (1, 2 or 3 a week) and Auto-schedule, which can be undone.
+**Calendar.** Month or week. Every piece sits on a day: building the plan fills the calendar, and a piece added any other way gets the next free day when the plan opens. Pages closest to a sale go first, then the most searched. The pace starts at one a day. Picking another (1 to 5 a week) spreads the pieces nobody has started over the days again, which can be undone.
 
-**Dragging.** A piece moves to another day, or to No date. Its status moves by itself or with the next step.
+**Moving a piece.** Nothing is dragged. A piece's due date changes on its own page. Its status moves by itself or with the next step.
 
 ## 3. The piece page
 
@@ -59,6 +59,5 @@ The Writer page is gone too, since the Writer is Zippie. `/writer` opens Zippie.
 
 ## 7. Everywhere
 
-- Viewers see everything and get no action buttons, dragging or editing. Plans without the writer get Upgrade where Write would be.
-- On a phone the Calendar's "No date" list goes under the month.
+- Viewers see everything and get no action buttons or editing. Plans without the writer get Upgrade where Write would be.
 - Color never carries a meaning alone: a status always has its word, a cluster its name.
