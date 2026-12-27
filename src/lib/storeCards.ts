@@ -1,4 +1,4 @@
-// What Zippie's question card and permission card hold (docs/store-skills-plan.md, sections 7 and 8). No server code
+// What Zippie's question card and permission card hold (docs/store-skills-plan.md, section 3). No server code
 // here: the tools make them, the chat draws them, and a reload reads them back from the saved tool result.
 
 export type QuestionCard = { questions: { question: string; options: string[]; many: boolean }[] };

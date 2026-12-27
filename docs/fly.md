@@ -60,7 +60,7 @@ These are all the settings the app reads. Copy the ones you have on Render.
 | Email | `RESEND_API_KEY`, `EMAIL_FROM` |
 | Google Analytics and Merchant Center | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY` (Merchant Center for AI Shopping also needs the Merchant API turned on in the same Google Cloud project, and the `content` scope on its consent screen) |
 | Webflow sign-in | `WEBFLOW_CLIENT_ID`, `WEBFLOW_CLIENT_SECRET` (a Webflow Data Client app, redirect URI `<APP_URL>/api/cms/webflow/callback`, scopes `sites:read cms:read cms:write`) |
-| Shopify sign-in | `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET` (a Shopify public app, redirect URL `<APP_URL>/api/cms/shopify/callback`, scopes `read_content,write_content,read_products`; `read_products` is for AI Shopping's catalog) |
+| Shopify sign-in | `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET` (a Shopify public app, redirect URL `<APP_URL>/api/cms/shopify/callback`, scopes `read_content,write_content,read_products,write_products,write_files`; `read_products` is for AI Shopping's catalog, and Zippie asks a store for the last two only when it fixes products) |
 | HubSpot sign-in | `HUBSPOT_CLIENT_ID`, `HUBSPOT_CLIENT_SECRET` (a HubSpot public app, redirect URL `<APP_URL>/api/cms/hubspot/callback`, scopes `oauth` and `content`) |
 | Partner API | `PARTNER_RETURN_HOSTS` (hosts a partner's connect `return_url` may use, comma-separated, like `chat.morningtelos.com`), `COMPOSIO_API_KEY` (also Apps for Zippie) |
 | Website tracking | `UMAMI_URL`, `UMAMI_API_KEY`, `UMAMI_USERNAME`, `UMAMI_PASSWORD` |

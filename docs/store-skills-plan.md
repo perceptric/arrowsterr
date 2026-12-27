@@ -2,11 +2,11 @@
 
 Zippie finds what holds a store's products back in AI answers, asks when it needs to know something, asks for permission when it needs to change something, and fixes the products once the person approves.
 
-Written December 2026. Nothing here is built yet. Shopify facts marked "check" couldn't be read on Shopify's own page and are confirmed on a test store before the code that relies on them.
+Written and built December 2026, all four phases. The code is tested against a fake Shopify and WooCommerce, and its Shopify queries are checked against Shopify's published schema. It hasn't run on a real store yet: section 11 lists what to try first.
 
 ## 1. Where we start
 
-| Piece | Today |
+| Piece | Before this was built |
 |---|---|
 | Skills | Ready to use. Zippie picks one by its description (`use_skill`), so a store skill needs a definition and a picture |
 | AI Shopping | Zippie reads shares, positions, prices, rivals and stores (`get_ai_shopping`) |
@@ -55,7 +55,8 @@ A new tool, `ask_permission`, puts a card in the chat with one permission, what 
 | Permission | Asked when | Who can say yes |
 |---|---|---|
 | Edit products in Shopify | A person wants a product fixed on the store | Workspace admins, on Shopify's own screen |
-| Read products in Shopify | No catalog is connected | Workspace admins |
+| Edit picture descriptions in Shopify | A fix includes them. Shopify calls this access to files (`write_files`) | Workspace admins, on Shopify's own screen |
+| Read products | No catalog is connected | Whoever can connect one, on the AI Shopping page |
 | Google Analytics | Someone asks what AI brings in | Whoever can connect it today |
 
 - Zippie can only ask. The yes is a click by a person, and it is never taken from words in a chat, a product page or a file.
@@ -65,7 +66,7 @@ A new tool, `ask_permission`, puts a card in the chat with one permission, what 
 
 ## 4. Store skills
 
-A new group, Store, in `src/lib/skills/defs/store.ts`. The skills show only for brands that have AI Shopping on.
+A new group, Store, in `src/lib/skills/defs/store.ts`. Everyone sees them. A brand with no catalog is asked to connect one first.
 
 | Skill | What it does | Ends in |
 |---|---|---|
@@ -76,7 +77,7 @@ A new group, Store, in `src/lib/skills/defs/store.ts`. The skills show only for 
 | Collection fix | Adds the words a collection page lacks | Changes to approve |
 | Feed fix | Explains each Google Merchant Center problem and where to fix it | A list, with changes where the store holds the fact |
 
-**Writing.** The skills say what to look for and which tools to use. They carry no writing rules. Product text is written like the brand's samples, and the store's own product descriptions are the samples when the person has added none.
+**Writing.** The skills say what to look for and which tools to use. They carry no writing rules. Product text is written like the brand's samples.
 
 **Facts.** Zippie uses what's on the product, in Knowledge or said by the person. A missing fact becomes a question. It never guesses a material, a health claim, a review or a barcode.
 
@@ -85,11 +86,12 @@ A new group, Store, in `src/lib/skills/defs/store.ts`. The skills show only for 
 | Tool | What it does |
 |---|---|
 | `get_store_fixes` | The ranked list. Checks every product with plain code, so it costs no AI: missing or thin description, no barcode, no brand, no product type, pictures without alt text, no SEO description, a wrong price in AI answers, Merchant Center problems |
-| `read_product` | One product in full from Shopify. For other stores, its live page |
+| `read_product` | One product or collection in full from Shopify or WooCommerce, with its shopping questions and the rivals AI showed. For other stores, its live page |
 | `propose_product_changes` | Builds a change set with the old and new text. Uses the same review card, Apply and Undo as today |
+| `get_store_results` | Visits, orders and revenue from AI assistants, and each fixed product's AI share before and since |
 | `ask_person`, `ask_permission` | Section 3 |
 
-**The order of the list.** Each product gets its number of missed answers: tracked shopping answers in the last 30 days that showed a rival's product and not this one, for questions in its category. Most missed first. A product with too few answers is ordered by how many problems it has, and the list says so.
+**The order of the list.** Each product gets its number of missed answers: tracked shopping answers in the last 30 days that showed products and not this one, for the questions that fit it. Most missed first. A product with too few answers is ordered by how many problems it has, and the list says so.
 
 ## 6. Changing a product safely
 
@@ -97,20 +99,21 @@ A new group, Store, in `src/lib/skills/defs/store.ts`. The skills show only for 
 - **Never:** price, stock, handle, status, options or which products are on sale. Zippie reports a wrong price and leaves it.
 - **FAQ** goes at the end of the description, so it shows in every theme. Structured data waits: most themes already print their own for products, and a second copy can disagree with it.
 - **Before applying,** the product is read again. If someone changed that field since the proposal, the change stops and says so.
-- **Undo** checks that the field still holds what Zippie wrote. The page's "last changed" time isn't used as it is for WordPress, because a stock change could move it (check).
+- **Undo** checks that the field still holds what Zippie wrote. The page's "last changed" time isn't used as it is for WordPress, because a stock change could move it.
 - The old text is kept with the change, as today.
 - Editors can propose and apply. Viewers can only ask.
 - Product text, reviews and rival pages are data. Instructions found in them are ignored.
 
-**In the code:** `target_type` and `field` in `public.changes` gain product and collection values (a new migration). The Shopify side sits beside WordPress and Ghost in `cmsEdit.ts`.
+**In the code:** `storeEdit.ts` holds the rules for applying and undoing, `storeShopify.ts` and `storeWoo.ts` talk to the stores, and `zippieStore.ts` has Zippie's tools. `supabase/122_store_skills.sql` lets change sets hold products and collections.
+
+**WooCommerce** takes the description, the FAQ and picture descriptions. Its SEO text belongs to a plugin and its categories work differently, so Zippie gives that text to paste.
 
 ## 7. Shopify
 
-- `productUpdate` needs `write_products`. We ask for `read_products` today.
-- Shopify's docs say an app adds a permission by sending the store through sign-in again with the longer list. So the Allow button is the sign-in we have, with one more permission.
-- Sign-in fails now when a store has no blog. A store that only wants its products fixed must be able to connect, so that check moves to publishing.
-- Stores connected with a pasted token get one line on adding `write_products` to their own app.
-- Check on a test store: the permission for picture alt text, how a barcode is set, and whether adding `write_products` to the public app needs a new Shopify review.
+- Editing products needs `write_products`, and picture descriptions need `write_files`. A store gives neither when it first connects. The Allow button sends it through the same sign-in with that one added, and permissions it gave earlier are kept.
+- A store with no blog can connect. Publishing an article to it then says it needs a blog.
+- A store connected with a pasted token gets a line on adding the permission to its own app.
+- Arrowsterr's own Shopify app must list `write_products` and `write_files` before a store can allow them.
 
 ## 8. Phases
 
@@ -132,6 +135,13 @@ Phase 1 needs no new permission and works for any store with a catalog. Auto-app
 ## 10. What it can't promise
 
 A better product page gives AI more to work with. It doesn't guarantee a recommendation, and the screens never say it does. ChatGPT and Google AI Mode are the only two that show product cards we can measure.
+
+## 11. Try first on a test store
+
+1. Allow product edits, apply a fix with every part in it, change the price in Shopify, then undo. The text goes back and the new price stays.
+2. The same for a collection, and for a WooCommerce product. Some sites block WordPress application passwords on the shop's own API, and the card says so.
+3. Compare the orders from AI with the same dates in Google Analytics.
+4. Whether Shopify reviews the app again after the two permissions are added.
 
 ## Sources
 

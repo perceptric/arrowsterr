@@ -8,7 +8,7 @@ import { NavIcon } from "../NavIcon";
 import { Button, Chip, ErrorNote, Input } from "../ui";
 import { goTo, type SendFn, type useApi } from "./Cards";
 
-// The two cards where Zippie asks the person something (docs/store-skills-plan.md, sections 7 and 8). Both go quiet
+// The two cards where Zippie asks the person something (docs/store-skills-plan.md, section 3). Both go quiet
 // once the chat has moved on: `past` is true when a later message is there.
 
 /** One to three questions with answers to press, room for the person's own words, and Skip. */
@@ -39,7 +39,7 @@ export function AskPersonCard({ card, past, onSend }: { card: QuestionCard; past
           <legend className="mb-2.5 text-lead font-medium text-ink">{q.question}</legend>
           <div className="flex flex-wrap gap-2">
             {q.options.map((o) => (
-              <Chip key={o} on={picked[i].includes(o)} onClick={past ? undefined : () => toggle(i, o)}>
+              <Chip key={o} className="py-1 text-left whitespace-normal" on={picked[i].includes(o)} onClick={past ? undefined : () => toggle(i, o)}>
                 {o}
               </Chip>
             ))}
