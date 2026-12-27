@@ -4,7 +4,7 @@ import { track } from "@/lib/analytics";
 import { useEffect, useState } from "react";
 import { CmsLogo } from "./CmsLogo";
 import { CMS_GUIDE } from "@/lib/cmsGuide";
-import { CMS, type CmsConnection, type CmsKind } from "@/lib/cmsTypes";
+import { CMS, NO_BLOG, type CmsConnection, type CmsKind } from "@/lib/cmsTypes";
 import { authorizeUrl, siteAddress, WP_ANSWER_KEY, type WpAnswer } from "@/lib/wpAuthorize";
 import type { RunAuth } from "@/lib/runner";
 import { errorText, httpError } from "@/lib/errors";
@@ -223,7 +223,7 @@ export function ConnectWizard({
       <Wizard
         {...page}
         title={`${done.c.name} is connected`}
-        sub={`Arrowsterr can now publish to it. ${done.check}.`}
+        sub={done.check === NO_BLOG ? "Zippie can work on your products now. To publish articles too, add a blog in Shopify under Online Store, then Blog posts." : `Arrowsterr can now publish to it. ${done.check}.`}
         footer={
           <Button variant="primary" onClick={onClose}>
             Done

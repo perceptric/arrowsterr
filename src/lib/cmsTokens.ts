@@ -1,11 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { needsRefresh, pickBlog, refreshed } from "./cmsOauth";
+import { needsRefresh, pickBlog, refreshed, shopifyGid } from "./cmsOauth";
+import { NO_BLOG } from "./cmsTypes";
 import { openConfig, sealConfig } from "./cmsSecrets";
 
 // One-click sign-in for Shopify and HubSpot (docs/drafts-plan.md, phase 3). Each needs its app's keys on the server:
 // SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET (redirect <app>/api/cms/shopify/callback, scopes read_content,
-// write_content and read_products for AI Shopping's catalog), HUBSPOT_CLIENT_ID and HUBSPOT_CLIENT_SECRET (redirect <app>/api/cms/hubspot/callback, scopes
+// write_content and read_products for AI Shopping's catalog; write_products and write_files are asked for later, when a
+// person first wants Zippie to fix products or picture descriptions), HUBSPOT_CLIENT_ID and HUBSPOT_CLIENT_SECRET (redirect <app>/api/cms/hubspot/callback, scopes
 // oauth and content). Both hand out short access tokens with a refresh token; freshConfig renews them before each call.
 
 export type OauthKind = "shopify" | "hubspot";
@@ -15,9 +17,14 @@ const env = (k: string) => process.env[k]?.trim() ?? "";
 export const oauthReady = (kind: OauthKind) => (kind === "shopify" ? Boolean(env("SHOPIFY_CLIENT_ID") && env("SHOPIFY_CLIENT_SECRET")) : Boolean(env("HUBSPOT_CLIENT_ID") && env("HUBSPOT_CLIENT_SECRET")));
 export const oauthRedirect = (kind: OauthKind, origin: string) => `${origin}/api/cms/${kind}/callback`;
 
-export function oauthUrl(kind: OauthKind, origin: string, state: string, shop = "") {
+const SHOPIFY_SCOPES = ["read_content", "write_content", "read_products"];
+/** What a store may be asked for on top, one at a time (storeCards.ts). */
+export const SHOPIFY_EXTRAS = ["write_products", "write_files"];
+
+/** more: Shopify permissions on top of the usual ones. Signing in again replaces the old list, so pass what the store allowed before too. */
+export function oauthUrl(kind: OauthKind, origin: string, state: string, shop = "", more: string[] = []) {
   if (kind === "shopify") {
-    const q = new URLSearchParams({ client_id: env("SHOPIFY_CLIENT_ID"), scope: "read_content,write_content,read_products", redirect_uri: oauthRedirect(kind, origin), state });
+    const q = new URLSearchParams({ client_id: env("SHOPIFY_CLIENT_ID"), scope: [...SHOPIFY_SCOPES, ...SHOPIFY_EXTRAS.filter((s) => more.includes(s))].join(","), redirect_uri: oauthRedirect(kind, origin), state });
     return `https://${shop}/admin/oauth/authorize?${q}`;
   }
   const q = new URLSearchParams({ client_id: env("HUBSPOT_CLIENT_ID"), scope: "oauth content", redirect_uri: oauthRedirect(kind, origin), state });
@@ -61,15 +68,20 @@ export async function shopifyGql<T>(c: Record<string, string>, query: string, va
   return data.data as T;
 }
 
-/** After the sign-in: the site's name and blog, saved with the tokens like a pasted connection. */
-export async function oauthSetup(kind: OauthKind, t: Tokens, shop = ""): Promise<{ name: string; config: Record<string, string>; check: string }> {
+/** The blog a Shopify store's articles go to. A store can have none: products work without one. */
+export async function shopifyBlog(c: Record<string, string>) {
+  const d = await shopifyGql<{ shop: { name: string }; blogs: { nodes: { id: string; title: string }[] } }>(c, "{ shop { name } blogs(first: 50) { nodes { id title } } }");
+  return { shop: d.shop.name, blogs: d.blogs.nodes, blog: pickBlog(d.blogs.nodes) };
+}
+
+/** After the sign-in: the site's name and blog, saved with the tokens like a pasted connection. blogId: the blog it had before, kept while it's still there. */
+export async function oauthSetup(kind: OauthKind, t: Tokens, shop = "", blogId = ""): Promise<{ name: string; config: Record<string, string>; check: string }> {
   const base: Record<string, string> = { token: t.access_token, ...(t.refresh_token ? { refreshToken: t.refresh_token } : {}), expiresAt: new Date(Date.now() + (t.expires_in ?? 1800) * 1000).toISOString() };
   if (kind === "shopify") {
     const c = { ...base, shop };
-    const d = await shopifyGql<{ shop: { name: string }; blogs: { nodes: { id: string; title: string }[] } }>(c, "{ shop { name } blogs(first: 50) { nodes { id title } } }");
-    const blog = pickBlog(d.blogs.nodes);
-    if (!blog) throw new Error("This store has no blog yet. Add one in Shopify under Online Store, then Blog posts, and connect again.");
-    return { name: d.shop.name || shop, config: { ...c, blogId: blog.id, shopName: d.shop.name }, check: `Blog: ${blog.title}` };
+    const d = await shopifyBlog(c);
+    const blog = (blogId && d.blogs.find((b) => b.id === shopifyGid("Blog", blogId))) || d.blog;
+    return { name: d.shop || shop, config: { ...c, ...(blog ? { blogId: blog.id } : {}), shopName: d.shop }, check: blog ? `Blog: ${blog.title}` : NO_BLOG };
   }
   const res = await fetch("https://api.hubapi.com/cms/v3/blog-settings/settings?limit=50", { headers: { Authorization: `Bearer ${t.access_token}`, Accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
   const data = (await res.json().catch(() => ({}))) as { results?: { id: string; name?: string; publicTitle?: string; absoluteUrl?: string }[]; message?: string };

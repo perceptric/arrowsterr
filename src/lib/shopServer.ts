@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { openConfig } from "./cmsSecrets";
 import { freshConfig, shopifyGql } from "./cmsTokens";
 import { getRaw, postRaw } from "./dataforseo";
 import { accessToken, api, seal } from "./google";
@@ -7,7 +8,8 @@ import { enqueue, enqueueMany, finish, rateOk, retry, type Job } from "./jobs";
 import { healthAdd, healthDone, healthStart, type HealthProduct } from "./merchantHealth";
 import { rematch } from "./shopMatchServer";
 import { safeFetch } from "./safeFetch";
-import { fold, pullMerchant, pullShopify, SHOPIFY_PRODUCTS, type CatalogRow, type MerchantPage, type ShopifyPage, type SourceProduct } from "./shopCatalog";
+import { wooCurrency, wooList } from "./storeWoo";
+import { fold, pullMerchant, pullShopify, pullWoo, SHOPIFY_PRODUCTS, type CatalogRow, type MerchantPage, type ShopifyPage, type SourceProduct } from "./shopCatalog";
 import { decide, probeFacts, productLinks, siteFacts, slimPage, type ProbeFacts, type ShopMode, type SiteFacts, type SlimPage } from "./shopDetect";
 
 // AI Shopping on the server (docs/ai-shopping-plan.md, sections 3, 3.1, 9 and 10): the catalog sync, the detection
@@ -26,7 +28,7 @@ export type ShopSource = {
   id: string;
   workspace_id: string;
   brand_id: string;
-  kind: "shopify" | "merchant" | "csv";
+  kind: "shopify" | "woocommerce" | "merchant" | "csv";
   cms_connection_id: string | null;
   account: string | null;
   name: string | null;
@@ -50,7 +52,10 @@ export async function saveCatalog(db: SupabaseClient, src: Pick<ShopSource, "id"
   const ids: string[] = [];
   for (let i = 0; i < rows.length; i += 500) {
     const chunk = rows.slice(i, i + 500).map((r) => ({ ...r, workspace_id: src.workspace_id, brand_id: src.brand_id, source_id: src.id, synced_at: now }));
-    const { data, error } = await db.from("shop_catalog").upsert(chunk, { onConflict: "source_id,external_id" }).select("id, price_min, price_max, currency, in_stock");
+    const put = (list: unknown[]) => db.from("shop_catalog").upsert(list as typeof chunk, { onConflict: "source_id,external_id" }).select("id, price_min, price_max, currency, in_stock");
+    let { data, error } = await put(chunk);
+    // Before supabase/122_store_skills.sql the facts column is missing; the catalog still saves.
+    if (error && /facts/.test(error.message)) ({ data, error } = await put(chunk.map((r) => ({ ...r, facts: undefined }))));
     if (error) throw new Error(error.message);
     ids.push(...(data ?? []).map((d) => d.id as string));
     const prices = (data ?? []).map((d) => ({ product_id: d.id, day: day(), price_min: d.price_min, price_max: d.price_max, currency: d.currency, in_stock: d.in_stock }));
@@ -84,6 +89,12 @@ async function pull(db: SupabaseClient, src: ShopSource): Promise<SourceProduct[
         throw e;
       }
     });
+  }
+  if (src.kind === "woocommerce") {
+    const { data: conn } = await db.from("cms_connections").select("config").eq("id", src.cms_connection_id ?? "").maybeSingle();
+    if (!conn) throw Object.assign(new Error("The WordPress site was removed from Publishing sites. Connect it again."), { final: true });
+    const c = openConfig(conn.config);
+    return pullWoo((page) => wooList(c, page), await wooCurrency(c));
   }
   if (src.kind === "merchant") {
     if (!src.refresh_token) throw Object.assign(new Error("Sign in to Google Merchant Center again."), { final: true });

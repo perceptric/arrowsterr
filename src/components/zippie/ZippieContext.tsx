@@ -361,6 +361,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, brands, onBrand,
               // A writer tool just linked a piece to this chat: show it in Working on.
               loadThreads();
             }
+            else if (e.type === "question" || e.type === "permission") patch((m) => ({ ...m, cards: [...m.cards, { kind: e.type, id: `q${Date.now()}${m.cards.length}`, card: e.card }] }));
             else if (e.type === "done") settle();
             else if (e.type === "followups") patch((m) => ({ ...m, followups: e.items }));
             else if (e.type === "error") setError(errorText(e));

@@ -135,7 +135,7 @@ function Thread({ compact = false, content }: { compact?: boolean; content: Reac
             <div className="zp-user">{m.text}</div>
           </div>
         ) : (
-          <Reply key={m.id} m={m} api={z.api} auth={z.auth} canEdit={z.canEdit} onSend={(t, k) => z.send(t, k ?? null)} />
+          <Reply key={m.id} m={m} past={m !== last || z.busy} api={z.api} auth={z.auth} canEdit={z.canEdit} onSend={(t, k) => z.send(t, k ?? null)} />
         ),
       )}
       {next?.length ? <FollowUps items={next} /> : null}

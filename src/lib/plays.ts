@@ -8,6 +8,7 @@ import { take } from "./entitlements";
 import { brandOfSite } from "./brandPick";
 import { charge, chargeTo, claudeCost } from "./meter";
 import { openConfig } from "./cmsSecrets";
+import { runStoreSet } from "./storeServer";
 
 // Plays: Zippie's site-wide fixes. Each one reads the CMS, proposes a change per page,
 // and waits in a change set until someone approves it. Applying and undoing also live here.
@@ -20,6 +21,9 @@ export const PLAYS: Record<Play, { label: string; cap: keyof Omit<Caps, "note">;
   faq: { label: "FAQ sections", cap: "faq", limit: 5, cost: (pages) => pages * 5, what: "Adds 3 to 5 questions buyers really ask, with answers from the page, to the end of each post." },
   links: { label: "Internal links", cap: "links", limit: 10, cost: (pages) => pages * 3, what: "Links each post to up to 3 related pages on your site, using words already in the text." },
 };
+
+/** A change set of product fixes, made by propose_product_changes (zippieStore.ts) instead of a play. */
+export const STORE = "store";
 
 /** A page address without scheme, www, fragment or trailing slash, for matching pages by address. */
 const pageKey = (url: string) => url.trim().replace(/#.*$/, "").replace(/^https?:\/\/(www\.)?/i, "").replace(/\/+(\?|$)/, "$1").toLowerCase();
@@ -340,8 +344,9 @@ function fieldsFor(c: Change, item: Item, caps: Caps): { fields: Fields; keys: (
 
 /** Apply the approved changes in a set, one page at a time, keeping what each page looked like before. */
 export async function applySet(db: SupabaseClient, setId: string) {
-  const { data: set } = await db.from("change_sets").select("id, workspace_id, connection_id").eq("id", setId).maybeSingle();
+  const { data: set } = await db.from("change_sets").select("id, workspace_id, connection_id, play").eq("id", setId).maybeSingle();
   if (!set) return;
+  if (set.play === STORE) return runStoreSet(db, set, false);
   let conn: Conn;
   let caps: Caps;
   try {
@@ -373,8 +378,9 @@ export async function applySet(db: SupabaseClient, setId: string) {
 
 /** Put every page back the way it was before this set, unless someone edited it since. */
 export async function undoSet(db: SupabaseClient, setId: string) {
-  const { data: set } = await db.from("change_sets").select("id, workspace_id, connection_id").eq("id", setId).maybeSingle();
+  const { data: set } = await db.from("change_sets").select("id, workspace_id, connection_id, play").eq("id", setId).maybeSingle();
   if (!set) return;
+  if (set.play === STORE) return runStoreSet(db, set, true);
   let conn: Conn;
   try {
     conn = await connection(db, set.workspace_id, set.connection_id);

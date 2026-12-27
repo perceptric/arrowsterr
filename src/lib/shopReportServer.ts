@@ -8,7 +8,7 @@ import { changed, entityNumbers, numbers, total, weekly, type DailyRow, type Num
 const DAY_MS = 86_400_000;
 const dayAgo = (n: number) => new Date(Date.now() - n * DAY_MS).toISOString().slice(0, 10);
 
-async function rowsBetween(db: SupabaseClient, brandId: string, from: string, to: string): Promise<DailyRow[]> {
+export async function rowsBetween(db: SupabaseClient, brandId: string, from: string, to: string): Promise<DailyRow[]> {
   const out: DailyRow[] = [];
   for (let start = 0; start < 50_000; start += 1000) {
     const { data, error } = await db.from("shop_daily").select("day, engine, prompt_id, runs, card_runs, cards, stats").eq("brand_id", brandId).gte("day", from).lt("day", to).range(start, start + 999);

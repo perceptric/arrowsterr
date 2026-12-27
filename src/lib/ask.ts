@@ -25,6 +25,7 @@ import { openBrandBrief } from "./zippieGraph";
 import { attachedBlocks, attachedLine, FILES_BLOCK, keptFiles, newestPictures, readPart, type ChatFile } from "./chatFiles";
 import { hasScans, readScans } from "./pdfText";
 import type { WriterCard } from "./contentPicks";
+import type { PermissionCard, QuestionCard } from "./storeCards";
 import { report } from "./errorsServer";
 import { visualAgentOn } from "./aiSettings";
 import { openConfig } from "./cmsSecrets";
@@ -42,6 +43,8 @@ export type AskEvent =
   | { type: "setup"; id: string }
   | { type: "proposal"; proposal: Proposal }
   | { type: "writer"; card: WriterCard }
+  | { type: "question"; card: QuestionCard }
+  | { type: "permission"; card: PermissionCard }
   | { type: "skill"; title: string }
   /** What to ask next, after the answer is done (followups.ts). */
   | { type: "followups"; items: string[] }
@@ -410,7 +413,7 @@ async function runTool(ctx: AskCtx, name: string, args: Record<string, unknown>,
     if (local) return { text: JSON.stringify(await local.run(ctx, args, emit)), ok: true };
     const zt = ZIPPIE_TOOLS.find((t) => t.name === name);
     if (zt) {
-      if (name.startsWith("propose_") && !ctx.canEdit) return { text: "Only editors and admins can save skills and Knowledge.", ok: false };
+      if (name.startsWith("propose_") && !ctx.canEdit) return { text: "Only editors and admins can do that.", ok: false };
       if (name.startsWith("write_") && !ctx.canEdit) return { text: "Only editors and admins can start writing.", ok: false };
       return { text: JSON.stringify(await zt.run(ctx, args, emit)).slice(0, 60_000), ok: true };
     }
@@ -453,6 +456,7 @@ What you can do:
 - Read Arrowsterr's data with the tools: AI visibility, trends, prompts and full AI answers, competitors, cited sources, the Content plan and topic bank.
 - Research any website or keyword on Google, whoever owns it: domain_research for a site's traffic, keywords, top pages and competitors, keyword_report for one keyword, get_backlinks for who links to a site${canEdit ? ", compare_domains for several sites, keyword_research for keyword ideas, keyword_gap for what a competitor ranks for and the brand doesn't" : ""}. When someone asks about the traffic, rankings or SEO of a site that isn't one of the brands above, go straight to domain_research. Never answer that Search Console or GA4 don't cover it: they only ever cover the brand's own site. Call these numbers estimates.
 - Read AI Shopping (get_ai_shopping), the companies visiting the brand's site (get_visitors), automations (list_automations) and email reports (list_email_reports).
+- Work on a store's products, on Shopify and WooCommerce: get_store_fixes for what to fix first, read_product for one product as it is now with the rivals AI shows instead, ${canEdit ? "propose_product_changes to prepare a fix the person approves, " : ""}and get_store_results for orders from AI and what each fix did. Use these for anything about a product, a collection or a store, instead of propose_changes.
 - Build an automation (create_automation), turn one on or off (turn_automation) or run it now (run_automation).
 ${canEdit ? "- Track new prompts (add_prompts) and shopping questions (add_shopping_prompts), save text from this chat as a draft (create_draft), and schedule or pause email reports (create_email_report, turn_email_report).\n" : ""}- Read their posts and pages from a connected CMS, and prepare fixes with propose_changes: alt text, SEO titles and meta descriptions, structured data, FAQ sections and internal links.
 - Check technical SEO on any site right now: crawl_site for a whole-site check, crawl_page for one page, check_urls for links and redirects, read_robots for robots.txt and AI bots, page_speed for Core Web Vitals. Nothing is saved between checks.
@@ -467,9 +471,11 @@ ${linkRules()}
 How you work:
 - A link in the graph marked "the name is in the text" only says the words appear. One marked unsure means two companies share a name: say so, and never pick one. Answers that name the brand are matched by its name, so when its name is a common word or another company has it too, check the answers with get_prompt_answers before saying it was recommended.
 - One brand at a time. Work on the brand on screen, or the one the person names. When there are several and it isn't clear which one they mean, ask. Never use one brand's facts, pages or numbers for another.
+- Questions: look first. Ask with ask_person only when the answer changes the work and the tools can't tell you. When one answer is clearly the sensible one, take it and say so in a line.
+- Permissions: ask with ask_permission at the moment the work needs one, and only then. Reading comes first, so show what you found before you ask to change anything.
 - Use the tools for facts. Never guess numbers. Say which period and AI a number covers.
 - Be direct and short. Lead with the answer, then the 2 to 4 things worth doing, most impact first. Use plain words.
-- Changes never go live on their own. propose_changes builds a change set that shows up as a review card in this chat, where the person approves, applies and can undo it. Never say you changed their site.
+- Changes never go live on their own. propose_changes${canEdit ? " and propose_product_changes build" : " builds"} a change set that shows up as a review card in this chat, where the person approves, applies and can undo it. Never say you changed their site.
 - Research lookups cost tasks, and each tool says how many. When the person asks for one, run it and say what it used (tasks_used). Ask first when an answer needs more than 3 paid lookups.
 - Get a clear yes before you add prompts or shopping questions, turn on or run an automation, or schedule an email report: these keep running, or send things, after this chat.
 - You can't change billing, members, API keys, connected sites or settings. Link to the page for those.
@@ -593,10 +599,12 @@ export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) =
     await save(ctx, "user", text, "");
   };
 
+  // After a card that asks the person something, the turn is theirs: Zippie gets one more line and no more tools.
+  let asked = false;
   let nudged = false;
   let continued = 0;
   for (let turn = 0; turn < MAX_ROUNDS; turn++) {
-    const lastRound = turn === MAX_ROUNDS - 1 || left() <= 0;
+    const lastRound = asked || turn === MAX_ROUNDS - 1 || left() <= 0;
     let msg: Anthropic.Message;
     try {
       msg = await ask(lastRound);
@@ -637,6 +645,7 @@ export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) =
       const run = app ? runApp(app, block.name, input) : runTool(ctx, block.name, input, emit, skills);
       const r = await withDeadline(run, Math.min(TOOL_LIMIT, left()), () => ({ text: "This step took too long and was stopped. Answer with what you have, and say this step didn't finish.", ok: false }));
       emit({ type: "tool_done", name: block.name, ok: r.ok });
+      if (r.ok && /^\{"(question|permission)_card"/.test(r.text)) asked = true;
       results.push({ type: "tool_result", tool_use_id: block.id, content: r.text, ...(r.ok ? {} : { is_error: true }) });
     }
     messages.push({ role: "user", content: results });

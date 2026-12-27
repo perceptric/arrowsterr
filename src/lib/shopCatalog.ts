@@ -1,5 +1,7 @@
 
 
+import { faqsIn, textOf } from "./htmlEdit.ts";
+
 /** One sellable version of a product (a size or color), as a source gives it. */
 export type SourceVariant = { sku?: string | null; gtin?: string | null; mpn?: string | null; price?: number | null; currency?: string | null; inStock?: boolean | null };
 
@@ -12,8 +14,12 @@ export type SourceProduct = {
   handle?: string | null;
   image?: string | null;
   type?: string | null;
+  facts?: ProductFacts | null;
   variants: SourceVariant[];
 };
+
+/** What a product's page has, for finding what to fix (storeFixes.ts). Null in a field: this source doesn't say. */
+export type ProductFacts = { words: number; faqs: number | null; seo_description: boolean | null; pictures: number | null; no_alt: number | null; no_barcode: number | null };
 
 /** One row of shop_catalog. */
 export type CatalogRow = {
@@ -32,6 +38,7 @@ export type CatalogRow = {
   currency: string | null;
   in_stock: boolean | null;
   variants: number;
+  facts: ProductFacts | null;
 };
 
 const clean = (s: unknown): string | null => {
@@ -96,19 +103,24 @@ export function fold(products: SourceProduct[]): CatalogRow[] {
       currency: clean(p.variants.find((v) => v.currency)?.currency)?.toUpperCase() ?? null,
       in_stock: stock.length ? stock.some(Boolean) : null,
       variants: Math.max(1, p.variants.length),
+      facts: p.facts ?? null,
     };
   });
 }
 
 // ─────────────── Shopify ───────────────
 
-/** The Admin GraphQL query for one page of products. 25 products × 30 variants keeps each page under Shopify's cost limit. */
+const wordsIn = (html: string) => textOf(html).split(/\s+/).filter(Boolean).length;
+
+/** The Admin GraphQL query for one page of products. 15 products × 30 variants and 10 pictures keeps each page under Shopify's cost limit. */
 export const SHOPIFY_PRODUCTS = `query Products($after: String) {
   shop { currencyCode primaryDomain { url } }
-  products(first: 25, after: $after, query: "status:active") {
+  products(first: 15, after: $after, query: "status:active") {
     pageInfo { hasNextPage endCursor }
     nodes {
-      id title vendor productType handle onlineStoreUrl
+      id title vendor productType handle onlineStoreUrl descriptionHtml
+      seo { description }
+      media(first: 10) { nodes { alt mediaContentType } }
       featuredMedia { preview { image { url } } }
       variants(first: 30) { pageInfo { hasNextPage } nodes { sku barcode price availableForSale } }
     }
@@ -122,6 +134,9 @@ type ShopifyNode = {
   productType?: string | null;
   handle: string;
   onlineStoreUrl?: string | null;
+  descriptionHtml?: string | null;
+  seo?: { description?: string | null } | null;
+  media?: { nodes?: { alt?: string | null; mediaContentType?: string }[] };
   featuredMedia?: { preview?: { image?: { url?: string } | null } | null } | null;
   variants?: { nodes?: { sku?: string | null; barcode?: string | null; price?: string | number | { amount?: string } | null; availableForSale?: boolean | null }[] };
 };
@@ -129,6 +144,19 @@ export type ShopifyPage = {
   shop?: { currencyCode?: string; primaryDomain?: { url?: string } };
   products: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: ShopifyNode[] };
 };
+
+function shopifyFacts(n: ShopifyNode): ProductFacts | null {
+  if (typeof n.descriptionHtml !== "string") return null;
+  const pictures = (n.media?.nodes ?? []).filter((m) => m.mediaContentType === "IMAGE");
+  return {
+    words: wordsIn(n.descriptionHtml),
+    faqs: faqsIn(n.descriptionHtml).length,
+    seo_description: Boolean(n.seo?.description?.trim()),
+    pictures: pictures.length,
+    no_alt: pictures.filter((m) => !m.alt?.trim()).length,
+    no_barcode: (n.variants?.nodes ?? []).filter((v) => !gtin14(v.barcode)).length,
+  };
+}
 
 export function fromShopify(page: ShopifyPage): SourceProduct[] {
   const currency = page.shop?.currencyCode ?? null;
@@ -141,6 +169,7 @@ export function fromShopify(page: ShopifyPage): SourceProduct[] {
     handle: n.handle,
     image: n.featuredMedia?.preview?.image?.url ?? null,
     type: n.productType ?? null,
+    facts: shopifyFacts(n),
     variants: (n.variants?.nodes ?? []).map((v) => ({
       sku: v.sku,
       gtin: v.barcode,
@@ -151,11 +180,56 @@ export function fromShopify(page: ShopifyPage): SourceProduct[] {
   }));
 }
 
+// ─────────────── WooCommerce ───────────────
+
+export type WooProduct = {
+  id: number;
+  name: string;
+  slug?: string;
+  permalink?: string;
+  description?: string;
+  short_description?: string;
+  sku?: string;
+  global_unique_id?: string;
+  price?: string;
+  stock_status?: string;
+  type?: string;
+  categories?: { name: string }[];
+  brands?: { name: string }[];
+  images?: { id: number; src: string; alt?: string }[];
+};
+
+/** Products from WooCommerce's own API. A product with sizes keeps its barcodes on each size, so those aren't counted. */
+export function fromWoo(items: WooProduct[], currency: string | null): SourceProduct[] {
+  return items.map((p) => {
+    const html = `${p.short_description ?? ""}\n${p.description ?? ""}`;
+    return {
+      externalId: String(p.id),
+      title: p.name,
+      brand: p.brands?.[0]?.name ?? null,
+      url: p.permalink ?? null,
+      handle: p.slug ?? null,
+      image: p.images?.[0]?.src ?? null,
+      type: p.categories?.[0]?.name ?? null,
+      facts: {
+        words: wordsIn(html),
+        faqs: faqsIn(html).length,
+        seo_description: null,
+        pictures: p.images?.length ?? 0,
+        no_alt: (p.images ?? []).filter((i) => !i.alt?.trim()).length,
+        no_barcode: p.type === "simple" && p.global_unique_id !== undefined ? (gtin14(p.global_unique_id) ? 0 : 1) : null,
+      },
+      variants: [{ sku: p.sku, gtin: p.global_unique_id, price: priceOf(p.price), currency, inStock: p.stock_status ? p.stock_status !== "outofstock" : null }],
+    };
+  });
+}
+
 // ─────────────── Google Merchant Center (Merchant API, products v1) ───────────────
 
 type Money = { amountMicros?: string | number; currencyCode?: string } | null | undefined;
 type MerchantAttrs = {
   title?: string;
+  description?: string;
   brand?: string;
   link?: string;
   imageLink?: string;
@@ -188,6 +262,7 @@ export function fromMerchant(items: MerchantProduct[]): SourceProduct[] {
       handle: null,
       image: a.imageLink ?? null,
       type: a.productTypes?.[0] ?? null,
+      facts: { words: wordsIn(a.description ?? ""), faqs: null, seo_description: null, pictures: null, no_alt: null, no_barcode: null },
       variants: (gtins.length ? gtins : [null]).map((g) => ({
         sku: offer || null,
         gtin: g,
@@ -237,7 +312,7 @@ export function csvRows(text: string): string[][] {
   return rows;
 }
 
-const HEADS: Record<keyof Omit<SourceProduct, "variants" | "externalId"> | "id" | "group" | "sku" | "gtin" | "mpn" | "price" | "currency" | "stock", RegExp> = {
+const HEADS: Record<keyof Omit<SourceProduct, "variants" | "externalId" | "facts"> | "id" | "group" | "sku" | "gtin" | "mpn" | "price" | "currency" | "stock", RegExp> = {
   id: /^(id|product[ _]?id|offer[ _]?id)$/i,
   group: /^(item[ _]?group[ _]?id|parent[ _]?(id|sku)|handle)$/i,
   title: /^(title|name|product[ _]?(name|title))$/i,
@@ -297,11 +372,11 @@ export function fromCsv(text: string): CsvResult {
 
 // ─────────────── Paging (the server passes the real API calls in, tests pass fakes) ───────────────
 
-/** Every active product in a Shopify store, page by page. Stops at 200 pages (5,000 products). */
+/** Every active product in a Shopify store, page by page. Stops at 334 pages (about 5,000 products). */
 export async function pullShopify(gql: (after: string | null) => Promise<ShopifyPage>): Promise<SourceProduct[]> {
   const out: SourceProduct[] = [];
   let after: string | null = null;
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 334; i++) {
     const page = await gql(after);
     out.push(...fromShopify(page));
     if (!page.products.pageInfo.hasNextPage || !page.products.pageInfo.endCursor) break;
@@ -321,6 +396,17 @@ export async function pullMerchant(list: (pageToken: string | null) => Promise<M
     out.push(...fromMerchant(page.products ?? []));
     if (!page.nextPageToken) break;
     token = page.nextPageToken;
+  }
+  return out;
+}
+
+/** Every published product in a WooCommerce store, 100 a page. Stops at 50 pages. */
+export async function pullWoo(list: (page: number) => Promise<WooProduct[]>, currency: string | null): Promise<SourceProduct[]> {
+  const out: SourceProduct[] = [];
+  for (let page = 1; page <= 50; page++) {
+    const items = await list(page);
+    out.push(...fromWoo(items, currency));
+    if (items.length < 100) break;
   }
   return out;
 }

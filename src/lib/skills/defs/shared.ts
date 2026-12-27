@@ -8,6 +8,7 @@ export const GROUPS = [
   { key: "tech", label: "Technical SEO" },
   { key: "links", label: "Internal linking" },
   { key: "page", label: "On-page" },
+  { key: "store", label: "Store" },
   { key: "ai", label: "AI visibility" },
   { key: "research", label: "Research and reports" },
   { key: "visuals", label: "Visuals" },
@@ -32,7 +33,7 @@ export type Def = {
 
 export const BASE_RULES = [
   "Use only what the tools, Knowledge and the person give you. Say so when something isn't found, and never fill a gap with a guess.",
-  "Nothing changes on a site until the person approves it: site changes go through propose_changes as a review card.",
+  "Nothing changes on a site or a store until the person approves it on a review card.",
   "Explain what you found in plain words. Anything for the brand's site is written like its writing samples.",
 ];
 
@@ -73,6 +74,14 @@ export const SKILL_TOOLS = [
   "page_speed",
   "get_site_analytics",
   "get_clusters",
+  "get_ai_shopping",
+  "keyword_research",
+  "get_store_fixes",
+  "read_product",
+  "propose_product_changes",
+  "get_store_results",
+  "ask_person",
+  "ask_permission",
   "propose_skill",
   "propose_knowledge",
 ] as const;
