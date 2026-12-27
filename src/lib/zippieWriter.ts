@@ -272,8 +272,8 @@ export const WRITER_TOOLS: ZippieTool[] = [
     name: "write_article",
     label: "Starting the article",
     description:
-      "Write a whole article for one piece from the Content plan. With no outline yet, it writes the outline first and then the draft, without stopping. With an outline ready, it writes the draft from it. Runs in the background (about 10 to 20 minutes from scratch) and counts as one of the month's drafts; the article lands in Drafts. Pass the keyword or item_id. A note steers the draft.",
-    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" }, brand: brandArg, note: { type: "string", description: "One line to steer the draft." } } },
+      "Write a whole article for one piece from the Content plan. With no outline yet, it writes the outline first and then the draft, without stopping. With an outline ready, it writes the draft from it. Runs in the background (about 10 to 20 minutes from scratch) and counts as one of the month's drafts; the article lands in Drafts. A finished article is only written again with again: true: a new outline from the same research, then a new article, not counted; the old text stays in its version history. Pass the keyword or item_id. A note steers the draft.",
+    input_schema: { type: "object", properties: { keyword: { type: "string" }, item_id: { type: "string" }, brand: brandArg, note: { type: "string", description: "One line to steer the draft." }, again: { type: "boolean", description: "True to write a finished article again, once the person said to replace it." } } },
     async run(ctx, args, emit) {
       await canWrite(ctx);
       const item = await findItem(ctx, args);
@@ -281,19 +281,14 @@ export const WRITER_TOOLS: ZippieTool[] = [
       const show = () => card(emit, { view: "piece", item_id: item.id, keyword: item.keyword });
       const [draft, b] = await Promise.all([draftOf(ctx.db, ctx.ws, item.id), briefOf(ctx.db, ctx.ws, item.id)]);
       if (draft?.status === "generating") return { already: "writing the draft", keyword: item.keyword, step: stepLabel("draft", draft.step), writer_card: show() };
-      if (draft?.status === "ready") return { already: "has a draft", keyword: item.keyword, title: b?.brief?.h1 ?? null, words: draft.words, next: "Ask before writing it again: a new draft replaces this one.", writer_card: show() };
-      if (b && (b.status === "ready" || b.status === "approved") && b.brief) {
-        // An outline is ready: approve it and write the draft from it, as the outline screen's Write draft does.
-        let brief = b;
-        if (b.status === "ready") {
-          const now = new Date().toISOString();
-          const { error } = await ctx.db.from("writer_briefs").update({ status: "approved", approved_by: ctx.userId, approved_at: now, updated_at: now }).eq("id", b.id).eq("status", "ready");
-          if (error) throw new Error(error.message);
-          brief = { ...b, status: "approved" };
-        }
+      const redo = draft?.status === "ready" && args.again === true;
+      if (draft?.status === "ready" && b?.status === "generating") return { already: "writing it again", keyword: item.keyword, step: stepLabel("brief", b.step), writer_card: show() };
+      if (draft?.status === "ready" && !redo) return { already: "has a draft", keyword: item.keyword, title: b?.brief?.h1 ?? null, words: draft.words, next: "Ask before writing it again, then pass again: true. A new outline and article replace this one, hand edits too; its text stays in the version history.", writer_card: show() };
+      if (b && (redo || ((b.status === "ready" || b.status === "approved") && b.brief))) {
         const e = await entitlement(ctx.ws);
-        const out = await startDraft(ctx.db, { brief, ...draftQuota(e.limits, periodOf("tasks", new Date(), e.anchor)), note, confirm: false, userId: ctx.userId });
+        const out = await startDraft(ctx.db, { brief: b, ...draftQuota(e.limits, periodOf("tasks", new Date(), e.anchor)), note, confirm: redo, userId: ctx.userId });
         if (!out.ok) throw new ToolError(out.error);
+        if (redo && b.status !== "ready") return { started: "a new outline, then the article again", keyword: item.keyword, takes: "about 10 to 20 minutes", writer_card: show() };
         return { started: "draft from the outline", keyword: item.keyword, takes: "about 5 to 10 minutes", writer_card: show() };
       }
       if (b?.status === "generating") {

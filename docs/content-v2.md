@@ -44,7 +44,7 @@ Removed from the sidebar: Zippie, Content Intelligence. Content Intelligence for
 - Every finished draft lands here with status Ready.
 - Opening an article shows a plain editor: headings, text, lists, links, images, tables and interactive module blocks. It saves as you type. No AI inside the editor.
 - A right panel shows the research: Google's top 10, the AI answers and the sources they cited, and the brief.
-- Actions: **Regenerate** (with a one-line note, for example "shorter intro"; uses no extra article and replaces the draft after a confirm), **Export** (HTML, Markdown, Google Doc) and **Publish**.
+- Actions: **Regenerate** (with a one-line note, for example "shorter intro"; uses no extra article, makes a new outline first and replaces the draft after a confirm), **Export** (HTML, Markdown, Google Doc) and **Publish**.
 - **Publish:** pick one of the brand's connected sites (WordPress through `wp-plugin`, Webflow, Shopify, HubSpot, Ghost from `src/lib/cms.ts`), as a draft or live, now or on the calendar date. The article keeps the published link and its status turns Published.
 - Removed: the AI bar (`AiBar.tsx`), the AI parts of `DocsEditor.tsx`, comments (`CommentRail.tsx`) and agentic edits. The plain editing in `DocsEditor.tsx` stays.
 

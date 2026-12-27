@@ -10,7 +10,7 @@ import { allSuggestions } from "./kwReport";
 import { publishAfterDraft } from "./writerPublish";
 import { drive, profileText, WRITER_ROUNDS, promptsFor, runBrief, toPack, type AiView, type ResearchRows, type BriefDeps, type BriefRow, type BriefStore, type Outcome, type ResearchPack, type WriterContext } from "./writerBrief";
 import { latestAnswersFor, listRuns, type Profile } from "./db";
-import { chainDraft, CHECK_SCHEMA, requestDraft, runDraft, type DraftAsk, type DraftDeps, type DraftRow, type DraftStore, type QuotaStore, type ChainStore } from "./writerDraft";
+import { chainDraft, CHECK_SCHEMA, requestDraft, requestRewrite, runDraft, type DraftAsk, type DraftDeps, type DraftRow, type DraftStore, type QuotaStore, type ChainStore } from "./writerDraft";
 import { MODULE_SCHEMA } from "./writerModules";
 import { ensureBrandSetup } from "./brandSetupServer";
 import { entitlement, take } from "./entitlements";
@@ -282,11 +282,20 @@ export const draftVisuals = (db: SupabaseClient): NonNullable<DraftDeps["visuals
 
 // ─────────────── the queue ───────────────
 /** Make sure a brief or draft has a live job for its version. A job that died is woken up again. */
-async function queue(db: SupabaseClient, kind: "writer_brief" | "writer_draft", payload: { id: string; version: number }, workspaceId: string) {
+async function queue(db: SupabaseClient, kind: "writer_brief" | "writer_draft", payload: { id: string; version: number; rewrite?: true }, workspaceId: string) {
   const key = `${kind}:${payload.id}:${payload.version}`;
   const made = await enqueue(kind, payload, { workspaceId, key, maxAttempts: 4 });
   if (made !== null) return;
   await db.from("jobs").update({ status: "queued", attempts: 0, run_at: stamp(), finished_at: null, last_error: null }).eq("key", key).in("status", ["dead", "done"]);
+}
+
+/** Write an outline over again, or leave it be when it's being written. rewrite: its finished article follows it (requestRewrite). */
+async function restartBrief(db: SupabaseClient, have: { id: string; status: string; version: number }, workspaceId: string, note: string | null, rewrite?: true) {
+  if (have.status === "generating") return queue(db, "writer_brief", { id: have.id, version: have.version, rewrite }, workspaceId);
+  const version = have.version + 1;
+  // The research stays: a regenerated brief never pays for it again.
+  must(await db.from("writer_briefs").update({ status: "generating", step: "research", version, note, error: null, updated_at: stamp() }).eq("id", have.id).eq("version", have.version));
+  await queue(db, "writer_brief", { id: have.id, version, rewrite }, workspaceId);
 }
 
 /**
@@ -299,16 +308,9 @@ export async function startBrief(
 ): Promise<{ ok: true; briefId: string } | { ok: false; status: number; error: string }> {
   const have = must(await db.from("writer_briefs").select("id, status, version").eq("item_id", opts.item.id).maybeSingle()) as { id: string; status: string; version: number } | null;
   if (have?.status === "approved") return { ok: false, status: 409, error: "This piece already has an outline. Write the draft instead." };
-  if (have?.status === "generating") {
-    await queue(db, "writer_brief", { id: have.id, version: have.version }, opts.workspaceId);
-    return { ok: true, briefId: have.id };
-  }
   const note = opts.note?.trim().slice(0, 300) || null;
   if (have) {
-    const version = have.version + 1;
-    // The research stays: a regenerated brief never pays for it again.
-    must(await db.from("writer_briefs").update({ status: "generating", step: "research", version, note, error: null, updated_at: stamp() }).eq("id", have.id).eq("version", have.version));
-    await queue(db, "writer_brief", { id: have.id, version }, opts.workspaceId);
+    await restartBrief(db, have, opts.workspaceId, note);
     return { ok: true, briefId: have.id };
   }
   const site = must(await db.from("sites").select("brand_id").eq("id", opts.item.site_id).maybeSingle()) as { brand_id: string | null } | null;
@@ -323,16 +325,26 @@ export async function startBrief(
   return { ok: true, briefId: made.id };
 }
 
-/** Generate Draft or Regenerate it, counted against the brand's month (see requestDraft). */
+/**
+ * Generate Draft, counted against the brand's month (see requestDraft), or write a finished article again from a new
+ * outline (requestRewrite). A ready outline is approved on the way, so the draft follows the outline as it is now.
+ */
 export async function startDraft(db: SupabaseClient, ask: DraftAsk) {
-  const out = await requestDraft(quotaStore(db), ask);
+  const store = quotaStore(db);
+  const again = await requestRewrite(store, ask, (note) => restartBrief(db, ask.brief, ask.brief.workspace_id, note, true));
+  if (again) return again;
+  if (ask.brief.status === "ready") {
+    must(await db.from("writer_briefs").update({ status: "approved", approved_by: ask.userId ?? null, approved_at: stamp(), updated_at: stamp() }).eq("id", ask.brief.id).eq("status", "ready"));
+    ask = { ...ask, brief: { ...ask.brief, status: "approved" } };
+  }
+  const out = await requestDraft(store, ask);
   if (out.ok) await queue(db, "writer_draft", { id: out.draftId, version: out.version }, ask.brief.workspace_id);
   return out;
 }
 
 // ─────────────── the jobs ───────────────
 const Q = { finish, retry: (id: number, why: string, seconds: number, opts: { count: boolean; payload?: Record<string, unknown> }) => retry(id, why, seconds, opts) };
-const payloadOf = (job: Job) => job.payload as { id?: string; version?: number };
+const payloadOf = (job: Job) => job.payload as { id?: string; version?: number; rewrite?: boolean };
 
 /** The outline-to-draft step's database side (chainDraft in writerDraft.ts). */
 function chainStore(db: SupabaseClient): ChainStore {
@@ -350,12 +362,12 @@ function chainStore(db: SupabaseClient): ChainStore {
   };
 }
 
-/** Start the draft for a finished outline, counted against the brand's month like Write draft. */
-export async function draftFromOutline(db: SupabaseClient, briefId: string) {
+/** Start the draft for a finished outline, counted against the brand's month like Write draft. rewrite: over the finished article. */
+export async function draftFromOutline(db: SupabaseClient, briefId: string, rewrite = false) {
   const row = must(await db.from("writer_briefs").select("workspace_id").eq("id", briefId).maybeSingle()) as { workspace_id: string } | null;
   if (!row) return { state: "skipped" as const, why: "gone" };
   const e = await entitlement(row.workspace_id);
-  return chainDraft(chainStore(db), quotaStore(db), briefId, draftQuota(e.limits, periodOf("tasks", new Date(), e.anchor)));
+  return chainDraft(chainStore(db), quotaStore(db), briefId, { ...draftQuota(e.limits, periodOf("tasks", new Date(), e.anchor)), rewrite });
 }
 
 /**
@@ -378,10 +390,11 @@ async function outlineOnly(db: SupabaseClient, briefId: string): Promise<boolean
  * to review (docs/drafts-plan.md): once the outline is written, the draft starts in the same turn.
  */
 export async function writerBriefJob(db: SupabaseClient, job: Job) {
-  const { id = "", version } = payloadOf(job);
+  const { id = "", version, rewrite = false } = payloadOf(job);
   const step = async (): Promise<Outcome> => {
     const out = await runBrief(briefStore(db), briefDeps(db), id, version);
-    if (out.state === "done" && !(await outlineOnly(db, id))) await draftFromOutline(db, id);
+    // Writing an article again never stops at its outline, but the mark still goes.
+    if (out.state === "done" && (!(await outlineOnly(db, id)) || rewrite)) await draftFromOutline(db, id, rewrite);
     return out;
   };
   await drive(

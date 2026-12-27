@@ -14,8 +14,9 @@ import { NOT_READY } from "@/lib/errors";
 //                                                    (or the piece already there is used), then the research and outline
 //   { action: "brief", itemId, note? }               Write draft: research and outline in the background; the draft
 //                                                    starts on its own when the outline is done (docs/drafts-plan.md)
-//   { action: "draft", briefId, note?, confirm? }    Write draft from an outline that has none yet, or Regenerate it
-//                                                    (confirm: replace hand edits). A ready outline is approved first.
+//   { action: "draft", briefId, note?, confirm? }    Write draft from an outline that has none yet, or Write again: a
+//                                                    finished article gets a new outline, then a new text (confirm:
+//                                                    replace hand edits). A ready outline is approved and used as it is.
 //   { action: "remove", itemId }                     take a topic out of the writer; its brief and draft stay
 //   { action: "edit", briefId, patch }               the outline screen's edits (editBrief): headings, points, facts
 //                                                    dropped, visuals and modules turned off, H1, slug and meta
@@ -71,7 +72,10 @@ export async function POST(request: Request) {
       if (!b?.brief) return fail("Outline not found.", 404);
       if (b.status === "generating") return fail("This outline is still being written.", 409);
       const next = editBrief(b.brief, body.patch);
-      const { error } = await db.from("writer_briefs").update({ brief: next, updated_at: new Date().toISOString() }).eq("id", b.id);
+      // An outline changed after its article was written is ready again, so Write again uses it instead of a new one.
+      const written = await db.from("writer_drafts").select("id").eq("item_id", b.item_id).eq("status", "ready").maybeSingle();
+      if (written.error) return errorResponse(written.error, "api/agentic-writer");
+      const { error } = await db.from("writer_briefs").update({ brief: next, ...(written.data ? { status: "ready" } : {}), updated_at: new Date().toISOString() }).eq("id", b.id).neq("status", "generating");
       if (error) return errorResponse(error, "api/agentic-writer");
       return Response.json({ ok: true, brief: next });
     }
@@ -119,15 +123,8 @@ export async function POST(request: Request) {
     }
 
     // action === "draft"
-    let b = await brief();
+    const b = await brief();
     if (!b) return fail("Brief not found.", 404);
-    // Generate Draft approves a ready brief on the way, so the draft follows the brief as it is now.
-    if (b.status === "ready") {
-      const { error } = await db.from("writer_briefs").update({ status: "approved", approved_by: userId, approved_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", b.id).eq("status", "ready");
-      if (error) return errorResponse(error, "api/agentic-writer");
-      b = await brief();
-      if (!b) return fail("Brief not found.", 404);
-    }
     const e = await entitlement(ws);
     const out = await startDraft(db, {
       brief: b,

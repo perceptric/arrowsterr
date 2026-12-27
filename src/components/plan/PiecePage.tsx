@@ -6,6 +6,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { friendly } from "@/lib/errors";
 import { assigneeKey, ZIPPIE } from "@/lib/contentPlan";
 import type { PieceChange } from "@/lib/contentPlanDb";
 import { pieceHref } from "@/lib/contentRoutes";
@@ -151,6 +152,7 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
   };
   const menu: MoreItem[] = [{ label: "Copy link", icon: "chain", run: copyLink }];
   if (canEdit && skills && !forZippie && !zippieWrites && p.shown !== "published") menu.unshift({ label: SKILLS.research.label, icon: SKILLS.research.icon, disabled: skills.busy, run: () => skills.run("research") });
+  if (canEdit && !data.noWriter && article && draft?.status === "ready" && brief && p.write.kind === "publish") menu.unshift({ label: "Write again", icon: "pen", run: () => void data.writeAgain(p, brief.id, brief.status === "ready") });
   if (canEdit)
     menu.push({
       label: "Delete piece",
@@ -225,6 +227,7 @@ function Piece({ piece: p, sb, auth, site, data, view, userId, canEdit, onBack, 
       ) : null}
       {error ? <ErrorNote error={error} onRetry={load} /> : null}
       {waits && p.shown !== "planned" ? <Thinking text="Opening the piece" /> : null}
+      {article && draft?.status === "ready" && brief?.status === "failed" ? <ErrorNote error={`Zippie couldn't write this again, so the article is as it was. ${friendly(brief.error).message}`} /> : null}
       {written && (zippieWrites || stopped) ? <PieceWriting piece={p} brief={brief} draft={draft} /> : null}
       {planned && canEdit && !data.noWriter ? (
         <div role="group" aria-label="Start with" className="grid gap-3 sm:grid-cols-2">

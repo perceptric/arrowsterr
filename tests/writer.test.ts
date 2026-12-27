@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { drive, runBrief, WRITER_ROUNDS, type BriefDeps, type BriefRow, type BriefStore, type Outcome, type ResearchPack, type WriterBrief, type WriterContext } from "../src/lib/writerBrief.ts";
-import { applyCheck, buildDoc, chainDraft, requestDraft, runDraft, type ChainStore, type DraftDeps, type DraftRef, type DraftRow, type DraftStore, type QuotaStore, type Section } from "../src/lib/writerDraft.ts";
+import { applyCheck, buildDoc, chainDraft, requestDraft, requestRewrite, runDraft, type ChainStore, type DraftDeps, type DraftRef, type DraftRow, type DraftStore, type QuotaStore, type Section } from "../src/lib/writerDraft.ts";
 import { validateModule, wrapModule } from "../src/lib/writerModules.ts";
 import { UnreadableReply } from "../src/lib/claudeRequest.ts";
 
@@ -483,6 +483,78 @@ test("an outline written again never replaces an existing draft", async () => {
   assert.equal(out.state, "skipped");
   assert.equal(q.db.drafts[0].version, 3);
   assert.equal(m.row.status, "ready", "the outline stays as it was");
+});
+
+// ─────────────── write again: a new plan, then the article ───────────────
+const finished = (brief: BriefRow) => ({ id: "old", item_id: brief.item_id, brand_id: brief.brand_id, period: "2026-10", status: "ready" as const, doc_id: "doc1", ready_at: null, version: 3 });
+
+test("writing a finished article again makes a new plan first, and the article stays as it is meanwhile", async () => {
+  const brief = await approvedBrief();
+  const q = quotaMemory();
+  q.db.drafts.push(finished(brief));
+  const plans: (string | null)[] = [];
+  const replan = async (note: string | null) => void plans.push(note);
+  const out = await requestRewrite(q.store, { brief, note: " shorter intro " }, replan);
+  assert.ok(out?.ok && !out.counted && out.draftId === "old");
+  assert.deepEqual(plans, ["shorter intro"]);
+  assert.equal(q.db.drafts[0].status, "ready");
+  assert.equal(q.db.drafts[0].version, 3);
+
+  // A plan that stopped can be asked for again.
+  assert.ok((await requestRewrite(q.store, { brief: { ...brief, status: "failed" } }, replan))?.ok);
+  assert.equal(plans.length, 2);
+});
+
+test("writing again asks before it replaces hand edits, plan or no plan", async () => {
+  const brief = await approvedBrief();
+  const q = quotaMemory();
+  q.db.drafts.push(finished(brief));
+  q.db.edited.add("old");
+  let plans = 0;
+  const replan = async () => void plans++;
+  for (const status of ["approved", "ready"] as const) {
+    const no = await requestRewrite(q.store, { brief: { ...brief, status } }, replan);
+    assert.ok(no && !no.ok && no.edited && no.status === 409);
+  }
+  assert.equal(plans, 0);
+  assert.ok((await requestRewrite(q.store, { brief, confirm: true }, replan))?.ok);
+  assert.equal(plans, 1);
+});
+
+test("an outline changed since the article was written is kept, and first drafts and stopped ones keep theirs", async () => {
+  const brief = await approvedBrief();
+  const q = quotaMemory();
+  let plans = 0;
+  const replan = async () => void plans++;
+  assert.equal(await requestRewrite(q.store, { brief }, replan), null, "no draft yet");
+  q.db.drafts.push(finished(brief));
+  assert.equal(await requestRewrite(q.store, { brief: { ...brief, status: "ready" } }, replan), null, "a newer outline");
+  for (const status of ["failed", "generating"] as const) {
+    q.db.drafts[0].status = status;
+    assert.equal(await requestRewrite(q.store, { brief }, replan), null, status);
+  }
+  assert.equal(plans, 0);
+});
+
+test("the new plan writes the article again for free, once, with the note", async () => {
+  const brief = await approvedBrief();
+  const m = chainMemory({ ...brief, note: "shorter intro" });
+  const q = quotaMemory();
+  q.db.drafts.push(finished(brief));
+  const notes: (string | null)[] = [];
+  const again = q.store.regenerate;
+  q.store.regenerate = async (id, set) => {
+    notes.push(set.note);
+    return again(id, set);
+  };
+  const plan = { limit: 0, period: "2026-11", rewrite: true };
+  const [a, b] = await Promise.all([chainDraft(m.store, q.store, brief.id, plan), chainDraft(m.store, q.store, brief.id, plan)]);
+  assert.equal([a, b].filter((o) => o.state === "started").length, 1);
+  assert.equal(q.db.drafts.length, 1);
+  assert.equal(q.db.drafts[0].version, 4);
+  assert.equal(q.db.drafts[0].status, "generating");
+  assert.deepEqual(m.queued, ["old"]);
+  assert.deepEqual(notes, ["shorter intro"]);
 });
 
 test("a full month keeps the outline with the reason, and failed or missing outlines start nothing", async () => {
