@@ -1,5 +1,8 @@
 // CMS publishing, shared by the server and the browser. Secrets never come back to the browser.
 
+/** What the sign-in says about a Shopify store with no blog. The connect page explains it (ConnectWizard.tsx). */
+export const NO_BLOG = "No blog yet";
+
 export type CmsKind = "wordpress" | "webflow" | "framer" | "shopify" | "hubspot" | "ghost" | "wix" | "contentful" | "sanity" | "strapi" | "webhook";
 /** brand_id is the brand that publishes to it. backfilled: given to the first brand by 048_brand_integrations.sql, not moved yet. */
 export type CmsConnection = { id: string; kind: CmsKind; name: string; created_at: string; brand_id?: string | null; backfilled?: boolean };
@@ -68,7 +71,7 @@ export const CMS: { id: CmsKind; label: string; help: string; fields: CmsField[]
   {
     id: "shopify",
     label: "Shopify blog",
-    help: "Sign in with Shopify, or open Settings → Apps → Develop apps, make an app with write_content access and paste its Admin API token with the blog ID from the blog's URL in your admin.",
+    help: "Sign in with Shopify, or open Settings → Apps → Develop apps, make an app with write_content and write_products access and paste its Admin API token with the blog ID from the blog's URL in your admin.",
     fields: [
       { id: "shop", label: "Store address", placeholder: "your-store.myshopify.com" },
       { id: "token", label: "Admin API token", placeholder: "shpat_...", secret: true },

@@ -51,6 +51,13 @@ export const SKILL_FIGURES: Record<string, FigureName> = {
   "content-refresh": "turntable",
   "answer-first": "lead",
   "content-brief": "riffle",
+  // Store
+  "store-check": "list",
+  "product-fix": "exploded",
+  "product-compare": "columns",
+  "product-questions": "talk",
+  "collection-fix": "lockers",
+  "feed-fix": "rail",
   // AI visibility
   "ai-visibility-review": "dish",
   "competitor-teardown": "vault",

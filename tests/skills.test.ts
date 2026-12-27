@@ -1,4 +1,4 @@
-// Zippie's system skills (docs/zippie-skills-plan.md, section 3): 39 skills in 7 groups, each a valid SKILL.md that names
+// Zippie's system skills (docs/zippie-skills-plan.md, section 3): 45 skills in 8 groups, each a valid SKILL.md that names
 // only tools Zippie has, says when to use it, and passes the same checks a person's own skill must pass to save.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,11 +6,11 @@ import { CATALOG_MAX, chatSkill, filesProblems, MAIN, matchSkills, parseSkill, s
 import { AGENT_TOOLS, GROUPS, SKILL_TOOLS, SYSTEM_SKILLS } from "../src/lib/skills/system.ts";
 import { readFileSync } from "node:fs";
 
-test("39 system skills in 7 groups, none of them about how to write, with unique slugs", () => {
-  assert.equal(SYSTEM_SKILLS.length, 39);
-  assert.equal(new Set(SYSTEM_SKILLS.map((s) => s.slug)).size, 39);
+test("45 system skills in 8 groups, none of them about how to write, with unique slugs", () => {
+  assert.equal(SYSTEM_SKILLS.length, 45);
+  assert.equal(new Set(SYSTEM_SKILLS.map((s) => s.slug)).size, 45);
   const count = (g: string) => SYSTEM_SKILLS.filter((s) => s.group === g).length;
-  assert.deepEqual(Object.fromEntries(GROUPS.map((g) => [g.key, count(g.key)])), { tech: 12, links: 6, page: 9, ai: 5, research: 4, visuals: 1, helpers: 2 });
+  assert.deepEqual(Object.fromEntries(GROUPS.map((g) => [g.key, count(g.key)])), { tech: 12, links: 6, page: 9, store: 6, ai: 5, research: 4, visuals: 1, helpers: 2 });
 });
 
 test("every system skill is a valid SKILL.md that says when to use it", () => {
@@ -26,9 +26,9 @@ test("every system skill is a valid SKILL.md that says when to use it", () => {
 });
 
 test("system skills name only tools Zippie has, and a job's skill only its job's tools", () => {
-  // Zippie's tools are the read-only MCP tools, the Content Plan tools and the local ones in ask.ts, zippieTools.ts and zippieWriter.ts.
+  // Zippie's tools are the read-only MCP tools, the Content Plan tools and the local ones in ask.ts, and the zippie*.ts files.
   const read = (files: string[]) => files.map((f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8")).join("\n");
-  const zippie = read(["src/lib/mcp/tools.ts", "src/lib/ask.ts", "src/lib/zippieTools.ts", "src/lib/zippieWriter.ts"]);
+  const zippie = read(["src/lib/mcp/tools.ts", "src/lib/ask.ts", "src/lib/zippieTools.ts", "src/lib/zippieWriter.ts", "src/lib/zippiePlatform.ts", "src/lib/zippieStore.ts"]);
   const agent = read(["src/lib/visuals/tools.ts"]);
   for (const t of SKILL_TOOLS) assert.ok(zippie.includes(`name: "${t}"`), `${t} is not one of Zippie's tools`);
   for (const t of AGENT_TOOLS) assert.ok(agent.includes(`"${t}"`), `${t} is not one of the visual agent's tools`);

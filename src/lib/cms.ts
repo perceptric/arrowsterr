@@ -43,7 +43,7 @@ import {
   type CfField,
 } from "./cmsHeadless";
 import { shopifyGid, webhookBody, webhookResult, webhookSignature } from "./cmsOauth";
-import { shopifyGql } from "./cmsTokens";
+import { shopifyBlog, shopifyGql } from "./cmsTokens";
 import { safeFetch, safePost } from "./safeFetch";
 import type { CmsKind, PublishInput } from "./cmsTypes";
 import { wpClient } from "./wpSyncServer";
@@ -133,6 +133,9 @@ const shopify = {
     return `Blog: ${d.blog.title}`;
   },
   publish: async (c: Config, p: PublishInput, id?: string): Promise<Result> => {
+    // A store connected before it had a blog: use the one it has now.
+    const blogId = c.blogId || (await shopifyBlog(c)).blog?.id;
+    if (!blogId) throw new Error("This store has no blog yet. Add one in Shopify under Online Store, then Blog posts, and publish again.");
     const article: Record<string, unknown> = {
       title: p.title,
       body: withSchema(p),
@@ -144,7 +147,7 @@ const shopify = {
     const pick = "article { id handle blog { handle } } userErrors { field message }";
     const out = id
       ? (await shopifyGql<{ articleUpdate: ArticleOut }>(c, `mutation Update($id: ID!, $article: ArticleUpdateInput!) { articleUpdate(id: $id, article: $article) { ${pick} } }`, { id: shopifyGid("Article", id), article })).articleUpdate
-      : (await shopifyGql<{ articleCreate: ArticleOut }>(c, `mutation Create($article: ArticleCreateInput!) { articleCreate(article: $article) { ${pick} } }`, { article: { ...article, blogId: shopifyGid("Blog", c.blogId), author: { name: c.shopName || "Editorial team" } } })).articleCreate;
+      : (await shopifyGql<{ articleCreate: ArticleOut }>(c, `mutation Create($article: ArticleCreateInput!) { articleCreate(article: $article) { ${pick} } }`, { article: { ...article, blogId: shopifyGid("Blog", blogId), author: { name: c.shopName || "Editorial team" } } })).articleCreate;
     if (out.userErrors?.length || !out.article) throw new Error(out.userErrors.map((e) => e.message).join(" ") || "Shopify didn't save the article.");
     // The live address: the store's own domain, then /blogs/<blog>/<article>.
     let url: string | null = null;

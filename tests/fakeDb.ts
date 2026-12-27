@@ -152,6 +152,9 @@ export function fakeDb(seed: Record<string, Row[]> = {}) {
       lte: (c: string, v: unknown) => (filters.push((r) => String(r[c]) <= String(v)), q),
       lt: (c: string, v: unknown) => (filters.push((r) => String(r[c]) < String(v)), q),
       ilike: (c: string, v: string) => (filters.push((r) => new RegExp(`^${v.replace(/%/g, ".*")}$`, "i").test(String(r[c] ?? ""))), q),
+      // Only not("col", "is", null).
+      not: (c: string) => (filters.push((r) => r[c] !== null && r[c] !== undefined), q),
+      overlaps: (c: string, v: unknown[]) => (filters.push((r) => ((r[c] as unknown[] | undefined) ?? []).some((x) => v.includes(x))), q),
       or: (expr: string) => (filters.push(orFilter(expr)), q),
       order: (col: string, o: { ascending?: boolean; nullsFirst?: boolean } = {}) => (orderBy.push({ col, asc: o.ascending !== false }), q),
       limit: (n: number) => ((lim = n), q),

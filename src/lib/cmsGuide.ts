@@ -42,10 +42,10 @@ export const CMS_GUIDE: Record<CmsKind, CmsGuide> = {
     open: () => ({ label: "Open Webflow", href: "https://webflow.com/dashboard" }),
   },
   shopify: {
-    blurb: "Zippie needs an Admin API token from a custom app with write_content access.",
+    blurb: "Zippie needs an Admin API token from a custom app that can write articles.",
     steps: [
       "Type your store address below, then click Open Shopify.",
-      "Click Create an app, name it Arrowsterr, and give it the write_content scope.",
+      "Click Create an app, name it Arrowsterr, and give it the write_content scope. Add write_products and write_files too if you want Zippie to fix your products.",
       "Install the app and copy the Admin API access token. Paste it below.",
       "Open your blog in the Shopify admin. The number at the end of its address is the blog ID.",
     ],

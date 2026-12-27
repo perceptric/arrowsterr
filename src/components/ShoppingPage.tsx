@@ -19,7 +19,7 @@ import { errorText } from "@/lib/errors";
 // AI Shopping (docs/ai-shopping-plan.md). Phase 2: the switch, the Catalog side panel and the product list.
 
 type BrandRef = { id: string; name: string; domain: string };
-type Source = { id: string; kind: "shopify" | "merchant" | "csv"; name: string | null; account: string | null; email: string | null; status: "new" | "syncing" | "ok" | "error"; error: string | null; products: number; variants: number; synced_at: string | null };
+type Source = { id: string; kind: "shopify" | "woocommerce" | "merchant" | "csv"; name: string | null; account: string | null; email: string | null; status: "new" | "syncing" | "ok" | "error"; error: string | null; products: number; variants: number; synced_at: string | null };
 type Product = { id: string; title: string; url: string | null; image: string | null; price_min: number | null; price_max: number | null; currency: string | null; in_stock: boolean | null; variants: number };
 type ReviewGroup = { keys: string[]; title: string; seller: string | null; price: number | null; image: string | null; engine: string; cards: number; score: number; suggestion: { productId: string; title: string; image: string | null; price: number | null } | null };
 export type ShopState = {
@@ -31,6 +31,7 @@ export type ShopState = {
   auto: { on: boolean; reason: ShopReason | null; checkedAt: string | null };
   sources: Source[];
   shopifyStores: { id: string; name: string }[];
+  wordpressSites?: { id: string; name: string }[];
   merchantReady: boolean;
   products: Product[];
 };
@@ -321,11 +322,23 @@ function SourceStatus({ s }: { s: Source }) {
   return <span className="aw-tag aw-tag--pos">{s.products.toLocaleString()} products</span>;
 }
 
+/** The connected site to read products from: one button, with a picker when there are several. */
+function PickSite({ label, sites, busy, onUse }: { label: string; sites: { id: string; name: string }[]; busy: boolean; onUse: (id: string) => void }) {
+  const [id, setId] = useState(sites[0].id);
+  return (
+    <>
+      {sites.length > 1 ? <Dropdown label={label} value={id} onChange={setId} className="aw-dropdown--sm" options={sites.map((s) => ({ id: s.id, label: s.name }))} /> : null}
+      <Button variant="secondary" size="sm" disabled={busy} onClick={() => onUse(id)}>
+        {sites.length > 1 ? "Use this one" : `Use ${sites[0].name}`}
+      </Button>
+    </>
+  );
+}
+
 export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, notice }: { auth: RunAuth; brand: BrandRef; canEdit: boolean; onClose: () => void; onPublishing: () => void; notice?: string }) {
   const { state, error, reload, act } = useShop(auth, brand.id);
   const [busy, setBusy] = useState("");
   const [fail, setFail] = useState("");
-  const [store, setStore] = useState("");
   const [accounts, setAccounts] = useState<{ id: string; name: string }[] | null>(null);
   const [account, setAccount] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -403,6 +416,7 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
   );
 
   const shopify = src("shopify");
+  const woo = src("woocommerce");
   const csv = src("csv");
   const total = state?.sources.reduce((n, s) => n + s.products, 0) ?? 0;
   return (
@@ -436,14 +450,7 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
             "Shopify",
             shopify,
             shopify ? null : state.shopifyStores.length ? (
-              <>
-                {state.shopifyStores.length > 1 ? (
-                  <Dropdown label="Shopify store" value={store || state.shopifyStores[0].id} onChange={setStore} className="aw-dropdown--sm" options={state.shopifyStores.map((s) => ({ id: s.id, label: s.name }))} />
-                ) : null}
-                <Button variant="secondary" size="sm" disabled={Boolean(busy)} onClick={() => run("shopify", () => act("shopify", { connectionId: store || state.shopifyStores[0].id }))}>
-                  {state.shopifyStores.length > 1 ? "Use this store" : `Use ${state.shopifyStores[0].name}`}
-                </Button>
-              </>
+              <PickSite label="Shopify store" sites={state.shopifyStores} busy={Boolean(busy)} onUse={(connectionId) => run("shopify", () => act("shopify", { connectionId }))} />
             ) : (
               <Button variant="secondary" size="sm" onClick={onPublishing}>
                 Connect Shopify
@@ -451,6 +458,16 @@ export function CatalogPanel({ auth, brand, canEdit, onClose, onPublishing, noti
             ),
             "Shopify",
           )}
+
+          {woo || state.wordpressSites?.length
+            ? tile(
+                <BrandLogo src={favicon("woocommerce.com")} name="WooCommerce" size={22} />,
+                "WooCommerce",
+                woo,
+                woo ? null : <PickSite label="WordPress site" sites={state.wordpressSites ?? []} busy={Boolean(busy)} onUse={(connectionId) => run("woocommerce", () => act("woocommerce", { connectionId }))} />,
+                "WooCommerce",
+              )
+            : null}
 
           {tile(
             <BrandLogo src={favicon("google.com")} name="Google Merchant Center" size={22} />,

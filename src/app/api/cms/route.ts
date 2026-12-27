@@ -18,6 +18,8 @@ import { webflowAuthUrl, webflowReady } from "@/lib/webflowAuth";
 import { freshConfig, oauthReady, oauthUrl } from "@/lib/cmsTokens";
 import { openConfig, sealConfig } from "@/lib/cmsSecrets";
 import { shopDomain } from "@/lib/cmsOauth";
+import { savedSite } from "@/lib/oauthAnswer";
+import { shopifyScopes } from "@/lib/storeShopify";
 import { errorResponse, report } from "@/lib/errorsServer";
 import { NOT_READY } from "@/lib/errors";
 
@@ -51,6 +53,7 @@ async function draftBrand(
 //            Other sites schedule by going up as a draft now; a cms_publish job puts them live at the time.
 //   oauth_start: { kind, brandId, shop? }      admins: the sign-in link for Webflow, Shopify (with the store's address) or
 //                                              HubSpot; its callback saves the site. webflow_start is the older name.
+//                                              { connectionId, scopes } asks a connected Shopify store for more.
 //   publish_info: { docId }                    the draft's brand's sites, where the draft went (WordPress), and defaults from its plan
 //   wp_site: { docId, connectionId }           a WordPress site's categories and whether the Arrowsterr plugin is on it
 //   sync: { docId }                            read each WordPress post back: status, address, last edit, or deleted
@@ -101,21 +104,30 @@ export async function POST(request: Request) {
     const kind = body.action === "webflow_start" ? "webflow" : String(body.kind ?? "");
     if (kind !== "webflow" && kind !== "shopify" && kind !== "hubspot") return err("Pick a site to sign in to.");
     if (!oauth()[kind]) return err("Sign-in for this site is not set up on this server. Paste its keys instead.", 500);
-    const shop = kind === "shopify" ? shopDomain(str(body.shop, 200)) : null;
+    // Adding a permission to a store that's already connected: its address and brand come from the saved site.
+    const { data: site } = kind === "shopify" && body.connectionId ? await db.from("cms_connections").select("id, brand_id, config").eq("id", str(body.connectionId, 60)).eq("workspace_id", ws).eq("kind", kind).maybeSingle() : { data: null };
+    if (body.connectionId && !site) return err("That store isn't connected anymore.", 404);
+    const shop = kind === "shopify" ? shopDomain(site ? (openConfig(site.config).shop ?? "") : str(body.shop, 200)) : null;
     if (kind === "shopify" && !shop) return err("Type your store address, like acme.myshopify.com.");
-    let brandId = await brandIn(body.brandId);
+    let brandId = (site?.brand_id as string | null | undefined) ?? (await brandIn(body.brandId));
     if (body.brandId && !brandId) return err("That brand is not in this workspace.", 404);
     if (!brandId) {
       const { data: first } = await auth.sb.from("brands").select("id").eq("workspace_id", ws).order("created_at").limit(1).maybeSingle();
       brandId = (first?.id as string | undefined) ?? null;
     }
     if (!brandId) return err("Add a brand first.");
+    // Signing in again replaces what the store allowed, so what it allows today is asked for again.
+    let more = Array.isArray(body.scopes) ? body.scopes.map(String) : [];
+    if (shop) {
+      const old = await savedSite(db, { workspaceId: ws, brandId, connection: site?.id }, "shopify", (c) => shopDomain(c.shop ?? "") === shop);
+      if (old) more = [...more, ...(await freshConfig(db, { id: old.id, kind: "shopify", config: old.config }).then(shopifyScopes).catch(() => []))];
+    }
     const { data: me } = await auth.sb.auth.getUser();
     if (!me.user) return err("Sign in again.", 401);
     const host = request.headers.get("x-forwarded-host");
     const base = host ? `https://${host}` : new URL(request.url).origin;
-    const state = signState({ brandId, workspaceId: ws, userId: me.user.id, back: SITES_SLUG, kind, ...(shop ? { shop } : {}) });
-    return Response.json({ url: kind === "webflow" ? webflowAuthUrl(base, state) : oauthUrl(kind, base, state, shop ?? "") });
+    const state = signState({ brandId, workspaceId: ws, userId: me.user.id, back: SITES_SLUG, kind, ...(shop ? { shop } : {}), ...(site ? { connection: site.id as string } : {}) });
+    return Response.json({ url: kind === "webflow" ? webflowAuthUrl(base, state) : oauthUrl(kind, base, state, shop ?? "", more) });
   }
 
   if (body.action === "connect") {

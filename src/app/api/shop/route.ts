@@ -7,12 +7,15 @@ import { merchantAccounts, saveCatalog, storeAdded, pickMerchantAccount, type Sh
 import { decide, rematch, reviewList } from "@/lib/shopMatchServer";
 import { shopReport } from "@/lib/shopReportServer";
 import { addShopPrompts, deepCheck, postNew, suggestPrompts } from "@/lib/shopRunsServer";
+import { openConfig } from "@/lib/cmsSecrets";
+import { wooList } from "@/lib/storeWoo";
 import { NOT_READY } from "@/lib/errors";
 import { errorResponse } from "@/lib/errorsServer";
 
 // AI Shopping's catalog and switch for one brand (docs/ai-shopping-plan.md, sections 3 and 3.1).
 //   action "state" (viewers): the switch, the sources and the products.
-//   Editors: "mode" (auto, on, off), "shopify" (use a store from Publishing sites), "merchant" (Google's sign-in link),
+//   Editors: "mode" (auto, on, off), "shopify" (use a store from Publishing sites), "woocommerce"
+//   (use a WordPress site's shop), "merchant" (Google's sign-in link),
 //   "accounts" and "account" (pick the Merchant Center account), "csv" (upload a file's text), "sync", "remove",
 //   "decide" (Is this yours? yes with a product, or not ours) and "aliases" (other names the brand goes by).
 //   "review" (viewers): the cards in doubt. "report" (viewers): the numbers and tables for a range.
@@ -43,7 +46,7 @@ export async function POST(request: Request) {
       case "state": {
         const [sources, stores, products] = await Promise.all([
           db.from("shop_sources").select(SOURCE_COLS).eq("brand_id", brand.id).order("created_at"),
-          db.from("cms_connections").select("id, name").eq("workspace_id", ws).eq("kind", "shopify").or(`brand_id.eq.${brand.id},brand_id.is.null`).order("created_at"),
+          db.from("cms_connections").select("id, name, kind").eq("workspace_id", ws).in("kind", ["shopify", "wordpress"]).or(`brand_id.eq.${brand.id},brand_id.is.null`).order("created_at"),
           db.from("shop_catalog").select("id, title, url, image, price_min, price_max, currency, in_stock, variants, product_type").eq("brand_id", brand.id).order("title").limit(2000),
         ]);
         const { data: names } = await db.from("brands").select("shop_aliases").eq("id", brand.id).maybeSingle();
@@ -56,7 +59,8 @@ export async function POST(request: Request) {
           on: shopOn(brand.shop_mode as ShopMode, brand.shop_on),
           auto: { on: brand.shop_on, reason: brand.shop_reason, checkedAt: brand.shop_checked_at },
           sources: sources.data ?? [],
-          shopifyStores: stores.data ?? [],
+          shopifyStores: (stores.data ?? []).filter((s) => s.kind === "shopify"),
+          wordpressSites: (stores.data ?? []).filter((s) => s.kind === "wordpress"),
           merchantReady: googleReady(),
           products: products.data ?? [],
         });
@@ -69,14 +73,24 @@ export async function POST(request: Request) {
         if (mode === "auto") await enqueue("shop_detect", { brandId: brand.id }, { workspaceId: ws, key: `shop_detect:${brand.id}:${Date.now()}` });
         return Response.json({ ok: true });
       }
-      case "shopify": {
-        const { data: conn } = await db.from("cms_connections").select("id, name").eq("id", String(body.connectionId ?? "")).eq("workspace_id", ws).eq("kind", "shopify").or(`brand_id.eq.${brand.id},brand_id.is.null`).maybeSingle();
-        if (!conn) return fail("Connect the Shopify store first. Open Content plan, then Publishing sites.");
+      case "shopify":
+      case "woocommerce": {
+        const woo = body.action === "woocommerce";
+        const { data: conn } = await db.from("cms_connections").select("id, name, config").eq("id", String(body.connectionId ?? "")).eq("workspace_id", ws).eq("kind", woo ? "wordpress" : "shopify").or(`brand_id.eq.${brand.id},brand_id.is.null`).maybeSingle();
+        if (!conn) return fail(`Connect the ${woo ? "WordPress site" : "Shopify store"} first. Open Content plan, then Publishing sites.`);
+        if (woo) {
+          try {
+            await wooList(openConfig(conn.config), 1, 1);
+          } catch (e) {
+            return (e as { final?: boolean }).final ? fail((e as Error).message) : errorResponse(e, "api/shop", { hint: "The WordPress site didn't answer." });
+          }
+        }
         const { data, error } = await db
           .from("shop_sources")
-          .upsert({ workspace_id: ws, brand_id: brand.id, kind: "shopify", cms_connection_id: conn.id, name: conn.name, status: "new", error: null }, { onConflict: "brand_id,kind" })
+          .upsert({ workspace_id: ws, brand_id: brand.id, kind: woo ? "woocommerce" : "shopify", cms_connection_id: conn.id, name: conn.name, status: "new", error: null }, { onConflict: "brand_id,kind" })
           .select("id")
           .single();
+        if (error && /shop_sources_kind_check/.test(error.message)) return fail(NOT_READY, 500); // before supabase/122_store_skills.sql
         if (error) throw new Error(error.message);
         await sync(data.id);
         await storeAdded(db, brand.id);

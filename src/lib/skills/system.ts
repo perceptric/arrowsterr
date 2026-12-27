@@ -8,13 +8,14 @@ import { AI } from "./defs/ai.ts";
 import { HELPERS } from "./defs/helpers.ts";
 import { LINKS } from "./defs/links.ts";
 import { PAGE } from "./defs/page.ts";
+import { STORE_SKILLS } from "./defs/store.ts";
 import { BASE_RULES, GROUPS, type Def } from "./defs/shared.ts";
 import { TECH } from "./defs/tech.ts";
 import { VISUALS } from "./defs/visuals.ts";
 
 export { AGENT_TOOLS, GROUPS, SKILL_TOOLS, type Group } from "./defs/shared.ts";
 
-export const DEFS: Def[] = [...TECH, ...LINKS, ...PAGE, ...AI, ...VISUALS, ...HELPERS];
+export const DEFS: Def[] = [...TECH, ...LINKS, ...PAGE, ...STORE_SKILLS, ...AI, ...VISUALS, ...HELPERS];
 
 function markdown(d: Def): string {
   return `---

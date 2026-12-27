@@ -7,11 +7,14 @@ import { CMS, type CmsKind } from "@/lib/cmsTypes";
 import { MAIN, parseSkill } from "@/lib/skills/format";
 import type { Proposal } from "@/lib/zippieTools";
 import type { WriterCard } from "@/lib/contentPicks";
+import type { PermissionCard, QuestionCard } from "@/lib/storeCards";
+import { linesOf } from "@/lib/storeEdit";
 import { ConnectWizard } from "../ConnectWizard";
 import { Markdown } from "../Markdown";
 import { Zippie } from "../Zippie";
 import { figureOf } from "@/lib/skillFigures";
 import { Figure } from "../Figure";
+import { AskPermissionCard, AskPersonCard } from "./AskCards";
 import { DraftsCard } from "./DraftsCard";
 import { useOpenInApp } from "./ZippieContext";
 import { OutlineEditCard, PicksCard, PieceCard, ReviseCard } from "./WriterCards";
@@ -21,7 +24,7 @@ import { Button, ErrorNote } from "../ui";
 // Zippie's replies and the cards inside them: a change set to review, a Connect card, and a skill or Knowledge page to
 // save. Shared by the chat bar's panel and the Zippie page.
 
-export type Card = { kind: "changeset" | "setup"; id: string } | { kind: "proposal"; id: string; proposal: Proposal } | { kind: "writer"; id: string; card: WriterCard };
+export type Card = { kind: "changeset" | "setup"; id: string } | { kind: "proposal"; id: string; proposal: Proposal } | { kind: "writer"; id: string; card: WriterCard } | { kind: "question"; id: string; card: QuestionCard } | { kind: "permission"; id: string; card: PermissionCard };
 /** sent and files: what a message sent, kept so Try again can send it the same way (text shows the files' names too). */
 export type Msg = { id: number | string; role: "user" | "assistant"; text: string; tools: string[]; cards: Card[]; working?: string; skill?: string; /** The skill at work, so its picture can play beside the step. */ run?: { title: string; slug: string }; context?: string; /** What to ask next, shown while this is the latest answer. */ followups?: string[]; sent?: string; files?: { name: string; content?: string; pdf?: string }[] };
 export type SendFn = (text: string, skillKey?: string | null) => void;
@@ -63,6 +66,12 @@ const TOOL_LABEL: Record<string, string> = {
   edit_outline: "Prepared changes to the outline",
   read_draft: "Read the draft",
   show_drafts: "Opened Drafts",
+  ask_person: "Asked you",
+  ask_permission: "Asked for permission",
+  get_store_fixes: "Looked for product fixes",
+  read_product: "Read the product",
+  propose_product_changes: "Prepared the product fix",
+  get_store_results: "Read the results",
   COMPOSIO_SEARCH_TOOLS: "Looked in your apps",
   COMPOSIO_GET_TOOL_SCHEMAS: "Looked in your apps",
   COMPOSIO_MULTI_EXECUTE_TOOL: "Worked in your apps",
@@ -145,7 +154,8 @@ export const I = {
   expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
 };
 
-export function Reply({ m, api, auth, canEdit, onSend }: { m: Msg; api: ReturnType<typeof useApi>; auth: RunAuth; canEdit: boolean; onSend: SendFn }) {
+/** past: the chat has moved on since this reply, so a card that asks something no longer takes an answer. */
+export function Reply({ m, past, api, auth, canEdit, onSend }: { m: Msg; past: boolean; api: ReturnType<typeof useApi>; auth: RunAuth; canEdit: boolean; onSend: SendFn }) {
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState(false);
   const openInApp = useOpenInApp();
@@ -183,6 +193,10 @@ export function Reply({ m, api, auth, canEdit, onSend }: { m: Msg; api: ReturnTy
             <ChangeSetCard key={c.id} id={c.id} api={api} canEdit={canEdit} />
           ) : c.kind === "proposal" ? (
             <ProposalCard key={c.id} proposal={c.proposal} api={api} canEdit={canEdit} />
+          ) : c.kind === "question" ? (
+            <AskPersonCard key={c.id} card={c.card} past={past} onSend={onSend} />
+          ) : c.kind === "permission" ? (
+            <AskPermissionCard key={c.id} card={c.card} past={past} api={api} auth={auth} onSend={onSend} />
           ) : c.kind === "writer" ? (
             c.card.view === "drafts" ? (
               <DraftsCard key={c.id} brand={c.card.brand} siteId={c.card.site_id} group={c.card.group} />
@@ -238,7 +252,7 @@ export function Reply({ m, api, auth, canEdit, onSend }: { m: Msg; api: ReturnTy
 
 // ─────────────── Cards in the chat ───────────────
 
-type SetRow = { id: string; title: string; status: string; step: string; error: string | null; cms_connections: { name: string; kind: string } | null };
+type SetRow = { id: string; title: string; play?: string; status: string; step: string; error: string | null; cms_connections: { name: string; kind: string } | null };
 type Change = { id: number; url: string | null; label: string; field: string; before: Record<string, unknown> | null; after: Record<string, unknown>; note: string; status: string; error: string | null };
 const STATUS: Record<string, string> = {
   ready: "aw-tag--warn",
@@ -378,11 +392,11 @@ export function ChangeSetCard({ id, api, canEdit }: { id: string; api: ReturnTyp
             {approved.length ? (
               <Button variant="primary" size="sm" disabled={Boolean(busy)} aria-busy={busy === "apply" || undefined} onClick={() => act("apply", { action: "apply" }, `Make ${approved.length} change${approved.length === 1 ? "" : "s"} live on ${set.cms_connections?.name ?? "your site"}? You can undo them.`)}>
                 {busy === "apply" ? <span className="aw-spin" aria-hidden="true" /> : null}
-                Apply {approved.length} to the site
+                Apply {approved.length} to the {set.play === "store" ? "store" : "site"}
               </Button>
             ) : null}
             {live.length ? (
-              <Button variant="secondary" size="sm" disabled={Boolean(busy)} aria-busy={busy === "undo" || undefined} onClick={() => act("undo", { action: "undo" }, `Put ${live.length} page${live.length === 1 ? "" : "s"} back the way they were?`)}>
+              <Button variant="secondary" size="sm" disabled={Boolean(busy)} aria-busy={busy === "undo" || undefined} onClick={() => act("undo", { action: "undo" }, `Undo ${live.length} change${live.length === 1 ? "" : "s"}? Everything goes back the way it was.`)}>
                 {busy === "undo" ? <span className="aw-spin" aria-hidden="true" /> : null}
                 Undo
               </Button>
@@ -455,6 +469,30 @@ function Diff({ c }: { c: Change }) {
           <p className="text-muted">{String(a.description ?? "")}</p>
         </div>
       </div>
+    );
+  }
+  if (c.field === "description" || c.field === "type") {
+    const words = (v: Record<string, unknown> | null) => (c.field === "type" ? [String(v?.type ?? "")].filter(Boolean) : linesOf(String(v?.html ?? "")));
+    return (
+      <div className="grid gap-2 text-ui sm:grid-cols-2">
+        {[{ name: "Now", lines: words(c.before), mine: false }, { name: "Zippie's version", lines: words(a), mine: true }].map((side) => (
+          <div key={side.name} className={`max-h-80 overflow-auto rounded-aw p-3 ${side.mine ? "bg-brand-pale" : "bg-surface-2"}`}>
+            <p className={`mb-1 text-tiny font-medium ${side.mine ? "text-brand" : "text-muted"}`}>{side.name}</p>
+            {side.lines.length ? side.lines.map((l, i) => <p key={i} className="mb-1 wrap-break-word text-body">{l}</p>) : <p className="text-muted">Nothing yet</p>}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (c.field === "barcode") {
+    return (
+      <ul className="flex flex-col gap-1 text-ui">
+        {((a.variants as { id: string; title: string; barcode: string }[]) ?? []).map((v) => (
+          <li key={v.id} className="text-muted">
+            {v.title}: <span className="aw-num text-ink">{v.barcode}</span>
+          </li>
+        ))}
+      </ul>
     );
   }
   if (c.field === "alt") {

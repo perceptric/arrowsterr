@@ -25,9 +25,9 @@ export type Item = {
 export type Fields = { html?: string; metaTitle?: string; metaDescription?: string; schema?: string };
 export type Caps = { alt: boolean; meta: boolean; schema: boolean; faq: boolean; links: boolean; note?: string };
 
-const base = (u: string) => (/^https?:\/\//i.test(u) ? u : `https://${u}`).replace(/\/+$/, "");
+export const base = (u: string) => (/^https?:\/\//i.test(u) ? u : `https://${u}`).replace(/\/+$/, "");
 
-async function call(url: string, init: RequestInit & { json?: unknown } = {}) {
+export async function call(url: string, init: RequestInit & { json?: unknown } = {}) {
   const { json, ...rest } = init;
   const res = await fetch(url, {
     ...rest,
@@ -52,7 +52,7 @@ async function call(url: string, init: RequestInit & { json?: unknown } = {}) {
 
 // ─────────────── WordPress ───────────────
 
-const wpAuth = (c: Config) => ({ Authorization: `Basic ${Buffer.from(`${c.username}:${c.appPassword.replace(/\s+/g, "")}`).toString("base64")}` });
+export const wpAuth = (c: Config) => ({ Authorization: `Basic ${Buffer.from(`${c.username}:${c.appPassword.replace(/\s+/g, "")}`).toString("base64")}` });
 type WpPost = { id: number; link: string; title: { raw: string }; content: { raw: string }; date: string; modified: string; author: number; arrowsterr?: { title: string; description: string; schema: string } };
 
 /** The Arrowsterr Connector plugin, if installed: its version and the SEO plugin it writes through. */

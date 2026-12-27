@@ -3,6 +3,7 @@ import { chatFiles, fileProblem, type ChatFile } from "@/lib/chatFiles";
 import { READERS } from "@/lib/pdfText";
 import type { Proposal } from "@/lib/zippieTools";
 import type { WriterCard } from "@/lib/contentPicks";
+import type { PermissionCard, QuestionCard } from "@/lib/storeCards";
 import { pieceStatus } from "@/lib/zippieWriter";
 import { askClaude } from "@/lib/claude";
 import { cleanTitle, firstLine, titlePrompt } from "@/lib/chatTitle";
@@ -23,7 +24,7 @@ const err = (error: string, status = 400) => Response.json({ error }, { status }
 const missing = (e: { message: string } | null) => e && /ask_threads|ask_messages|change_sets/.test(e.message);
 
 type Block = { type: string; text?: string; name?: string; content?: unknown; items?: unknown };
-type Card = { kind: "changeset" | "setup"; id: string } | { kind: "proposal"; id: string; proposal: Proposal } | { kind: "writer"; id: string; card: WriterCard };
+type Card = { kind: "changeset" | "setup"; id: string } | { kind: "proposal"; id: string; proposal: Proposal } | { kind: "writer"; id: string; card: WriterCard } | { kind: "question"; id: string; card: QuestionCard } | { kind: "permission"; id: string; card: PermissionCard };
 
 // Zippie. Everyone in the workspace can chat and read; only editors prepare changes.
 //   threads: {}                       the workspace's chats, newest first, with the Content writing folder and
@@ -110,6 +111,16 @@ async function handle(request: Request) {
             try {
               const w = (JSON.parse(raw) as { writer_card?: WriterCard }).writer_card;
               if (w) owner.cards.push({ kind: "writer", id: `${m.id}:${owner.cards.length}`, card: w });
+            } catch {
+              /* a result cut short: no card */
+            }
+          }
+          if (owner && /^\{"(question|permission)_card"/.test(raw)) {
+            try {
+              const c = JSON.parse(raw) as { question_card?: QuestionCard; permission_card?: PermissionCard };
+              const id = `${m.id}:${owner.cards.length}`;
+              if (c.question_card) owner.cards.push({ kind: "question", id, card: c.question_card });
+              if (c.permission_card) owner.cards.push({ kind: "permission", id, card: c.permission_card });
             } catch {
               /* a result cut short: no card */
             }
@@ -212,8 +223,10 @@ async function handle(request: Request) {
     const out = new TransformStream<string, string>();
     const writer = out.writable.getWriter();
     let said = "";
+    let asked = false;
     const line = (x: AskEvent | { type: "thread"; id: string; title: string; projectId: string | null; brandId: string | null } | { type: "title"; id: string; title: string }) => {
       if (x.type === "text") said += x.text;
+      if (x.type === "question" || x.type === "permission") asked = true;
       void writer.write(JSON.stringify(x) + "\n").catch(() => {});
     };
     line({ type: "thread", id: thread.id, title: thread.title, projectId: thread.project_id, brandId: thread.brand_id ?? brand?.id ?? null });
@@ -235,7 +248,8 @@ async function handle(request: Request) {
     const threadId = thread.id;
     const work = answer({ db, ws, userId, canEdit, threadId: thread.id, projectId: thread.project_id, where }, message, line, str(body.skill, 120) || null, files, body.retry === true && Boolean(body.threadId))
       .then(async () => {
-        await suggestNext(db, threadId, message, said, canEdit, line);
+        // A card already asks what comes next.
+        if (!asked) await suggestNext(db, threadId, message, said, canEdit, line);
         return true;
       })
       .catch((e) => {

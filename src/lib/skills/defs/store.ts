@@ -1,0 +1,145 @@
+// Stores: finding, fixing and comparing products, so AI answers show and describe them well (docs/store-skills-plan.md).
+
+import { def, type Def } from "./shared.ts";
+
+const READ_FIRST = "Read it with read_product. Its details, options and pictures are the facts you may use, and the questions show what shoppers ask AI.";
+const NO_PERMISSION = "When the tool says the store hasn't allowed changes, show the new text first, then call ask_permission. If they'd rather not, give them the text ready to paste, one part under each heading.";
+const NO_INVENTING = "Never invent a material, size, claim, review, certificate or barcode. When a fact shoppers ask about is missing, ask for it with ask_person, or leave it out and say so.";
+
+export const STORE_SKILLS: Def[] = [
+  def({
+    slug: "store-check",
+    title: "Store check",
+    group: "store",
+    speed: "quick",
+    result: "Products to fix, in order",
+    tools: ["get_store_fixes", "get_ai_shopping", "get_store_results", "ask_permission"],
+    description:
+      'Checks every product in a store and lists what to fix first, starting with the ones that miss the most AI shopping answers. Use it when someone says "check my store", "what should I fix on my products", "why doesn\'t ChatGPT show my products" or "how is my shop doing in AI".',
+    intro: "Finds the products worth fixing first, and says why each one is on the list.",
+    use: ["Someone asks what to fix on their store, or why AI doesn't show their products.", "A regular look at the store's products."],
+    notFor: ["One product they named: use product-fix.", "The brand's website and articles: use site-health-check."],
+    steps: [
+      "Call get_store_fixes. When it says there are no products yet, call ask_permission with kind catalog and stop there.",
+      "Call get_ai_shopping for how often AI shows the brand's products next to rivals.",
+      "Call get_store_results for orders from AI and how earlier fixes did.",
+      "Pick the five products where a fix matters most: most missed answers first, and among those the ones with the most missing.",
+      "Offer to fix the first one with product-fix, or the first five one after another.",
+    ],
+    hard: ["When the list isn't ordered by missed answers, say there are too few AI answers to rank by yet.", "A wrong price or an out of stock product in AI answers comes from the store's feed or an old page: point to feed-fix."],
+    output: ["One line on how the store does in AI answers.", "A table of the products to fix first: product, missed answers, what's missing.", "What several products share, in a line, when one job would fix many.", "One next step."],
+  }),
+  def({
+    slug: "product-fix",
+    title: "Product fix",
+    group: "store",
+    speed: "deep",
+    result: "Fix to approve",
+    tools: ["get_store_fixes", "read_product", "ask_person", "propose_product_changes", "ask_permission"],
+    description:
+      'Rewrites a product so shoppers and AI answers know what it is, who it\'s for and how it compares: description, FAQ, SEO title and description, product type, picture descriptions and barcodes. Use it when someone says "fix this product", "rewrite the description for X", "improve my product page" or "add an FAQ to X".',
+    intro: "Prepares one product's fix as a review card. The person approves each part, applies it and can undo it.",
+    use: ["Someone names a product to fix, or says yes to one from store-check."],
+    notFor: ["A collection's text: use collection-fix.", "Only questions and answers: use product-questions."],
+    steps: [
+      "With no product named, take the first one from get_store_fixes and say which.",
+      READ_FIRST,
+      "Compare it with the rivals AI showed: what AI says about them that this product also has, but its page never says.",
+      "Write it in the brand's own voice, like its writing samples.",
+      "Call propose_product_changes once, with only the parts that get better. Keep every picture, video and embed the description has now.",
+      NO_PERMISSION,
+      "For several products, do them one after another, each with its own card.",
+    ],
+    hard: [NO_INVENTING, "A description that's already good stays: fix the other parts and say why.", "Barcodes come from the maker or the person, never from you. List the variants that need one."],
+    output: ["One or two lines on what the page was missing.", "The review card. Don't repeat its text.", "What you still need from the person, when something is missing."],
+  }),
+  def({
+    slug: "product-compare",
+    title: "Product compare",
+    group: "store",
+    speed: "deep",
+    result: "Side by side",
+    tools: ["read_product", "get_ai_shopping", "get_prompt_answers", "crawl_page", "ask_person"],
+    description:
+      'Puts a product next to the rivals AI recommends for the same questions, and says what makes AI pick them. Use it when someone says "compare my product with X", "why does AI recommend X instead", or "how do we stack up against X".',
+    intro: "Shows what AI says about rival products, what their pages say, and what this one is missing.",
+    use: ["Someone asks why AI shows a rival's product, or how theirs compares."],
+    notFor: ["Whole brands: use competitor-teardown.", "Publishing a comparison article: use write-article."],
+    steps: [
+      READ_FIRST,
+      "Take the rivals it lists, or the one the person named. Pick the two or three AI shows most for this product's questions.",
+      "Read each rival's own page with crawl_page when you know its address. Say so when it can't be opened.",
+      "Compare what shoppers ask about: price, what it's made of, who it's for, sizes, what's included, guarantees and what AI says about each.",
+      "Offer product-fix for what's true of this product but missing from its page.",
+    ],
+    hard: ["Be fair: say where the rival is better. Never guess a rival's facts.", "AI's words about a product can be wrong. When they clash with a page, trust the page and say so."],
+    output: ["One line on why AI picks the rival.", "A table: this product and each rival, a row for each thing shoppers ask about, with a dash for what isn't stated.", "What to add to the product's page, most useful first."],
+  }),
+  def({
+    slug: "product-questions",
+    title: "Product questions",
+    group: "store",
+    speed: "deep",
+    result: "FAQ to approve",
+    tools: ["read_product", "keyword_research", "ask_person", "propose_product_changes", "ask_permission"],
+    description:
+      'Finds what shoppers ask about a product and answers it on its page. Use it when someone says "what do people ask about X", "write product questions", "add questions to my product" or "answer what shoppers ask".',
+    intro: "Turns real shopper questions into an FAQ on the product, with answers that are true.",
+    use: ["Someone wants a product's FAQ, or to know what shoppers ask about it."],
+    notFor: ["Questions for a blog post or page: use faq-builder.", "A whole product rewrite: use product-fix."],
+    steps: [
+      READ_FIRST,
+      "Collect questions from its AI shopping questions and what AI said about rivals. Use keyword_research for the product type only when those give fewer than four, and say what it cost.",
+      "Keep the four to six that decide a purchase, like fit, use, care, what's included and how it compares.",
+      "Answer each from the product's own facts. Ask with ask_person for the ones only the person can answer.",
+      "Call propose_product_changes with the FAQ. When the product has an FAQ already, add the new ones inside the description instead.",
+      NO_PERMISSION,
+    ],
+    hard: [NO_INVENTING, "Shipping, returns and warranty change: answer them only from Knowledge or the person."],
+    output: ["Where the questions came from, in a line.", "The review card.", "Questions left out for want of an answer."],
+  }),
+  def({
+    slug: "collection-fix",
+    title: "Collection fix",
+    group: "store",
+    speed: "deep",
+    result: "Fix to approve",
+    tools: ["get_store_fixes", "read_product", "ask_person", "propose_product_changes", "ask_permission"],
+    description:
+      'Writes the text of a Shopify collection: what\'s in it, who it\'s for and how to choose, plus its SEO title and description. Use it when someone says "fix my collections", "write a description for this collection" or "improve my category pages".',
+    intro: "Prepares a collection's description and SEO text as a review card.",
+    use: ["Someone names a collection, or asks for help with collection or category pages on Shopify."],
+    notFor: ["Single products: use product-fix.", "WooCommerce categories: they can't be changed from here, so give the text to paste."],
+    steps: [
+      "With none named, call get_store_fixes with what: collections and take the biggest one with no description.",
+      "Read it with read_product and kind: collection, and read two or three of its best products so you know what's in it.",
+      "Write a short description: what the collection is, who it suits, and how to pick between what's in it.",
+      "Call propose_product_changes with kind: collection.",
+      NO_PERMISSION,
+    ],
+    hard: [NO_INVENTING, "Don't name prices or stock: they change, and the text stays."],
+    output: ["One line on what was missing.", "The review card.", "The other collections that need the same, by name."],
+  }),
+  def({
+    slug: "feed-fix",
+    title: "Feed fix",
+    group: "store",
+    speed: "quick",
+    result: "Feed problems, solved",
+    tools: ["get_store_fixes", "read_product", "ask_person", "propose_product_changes", "ask_permission"],
+    description:
+      'Works through Google Merchant Center problems and missing product details: barcodes, product types, descriptions, wrong prices and disapproved items. Use it when someone says "fix my feed", "why are my products disapproved", "Merchant Center errors" or "missing GTINs".',
+    intro: "Explains each feed problem in plain words, fixes what can be fixed in the store, and lists the rest.",
+    use: ["Someone asks about their product feed, Merchant Center or missing barcodes."],
+    notFor: ["Better product text: use product-fix."],
+    steps: [
+      "Call get_store_fixes. Its merchant_center part has Google's own problems. When that's empty, call ask_permission with kind catalog only if no catalog is connected; otherwise say Merchant Center can be added at /ai-shopping.",
+      "Group the problems: disapproved first, then shown less, then details that are missing.",
+      "For a missing product type or description, prepare the fix with propose_product_changes.",
+      "For missing barcodes, list the products and variants and ask for the numbers. Then add them with propose_product_changes.",
+      "For everything else, say what to change and where it is in Shopify or Merchant Center.",
+    ],
+    hard: ["A barcode is the maker's number. For products the brand makes itself, they come from GS1. Never make one up.", "Prices and stock are never changed from here: say where the right value goes.", "Fixes reach Merchant Center after the store's next sync with it, not at once."],
+    output: ["One line: how many items are approved, limited and disapproved.", "A table of problems: what it means, how many items, how to fix it.", "The review card for what can be fixed now.", "What the person has to do, as a short list."],
+  }),
+];

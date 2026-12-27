@@ -1,7 +1,7 @@
 import { shopDomain, shopifyHmacOk } from "@/lib/cmsOauth";
 import { oauthExchange, oauthReady, oauthSetup } from "@/lib/cmsTokens";
 import { readState, stateReady } from "@/lib/google";
-import { callbackBase, mayConnect, oauthAnswer, saveSite } from "@/lib/oauthAnswer";
+import { callbackBase, mayConnect, oauthAnswer, savedSite, saveSite } from "@/lib/oauthAnswer";
 import { adminClient } from "@/lib/serverAuth";
 import { report } from "@/lib/errorsServer";
 
@@ -23,8 +23,9 @@ export async function GET(request: Request) {
     const no = await mayConnect(db, state);
     if (no) return answer({ ok: false, reason: no });
     const tokens = await oauthExchange("shopify", url.searchParams.get("code") ?? "", base, shop);
-    const { name, config, check } = await oauthSetup("shopify", tokens, shop);
-    await saveSite(db, state, "shopify", name, config, (old) => old.shop === shop);
+    const same = (old: Record<string, string>) => shopDomain(old.shop ?? "") === shop;
+    const { name, config, check } = await oauthSetup("shopify", tokens, shop, (await savedSite(db, state, "shopify", same))?.config.blogId);
+    await saveSite(db, state, "shopify", name, config, same);
     return answer({ ok: true, check });
   } catch (e) {
     return answer({ ok: false, reason: report(e, "api/cms/shopify/callback", "Couldn't connect Shopify.").error });
