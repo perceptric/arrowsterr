@@ -13,7 +13,7 @@ export type FakeDb = ReturnType<typeof fakeDb>;
 const UNIQUE: Record<string, string[][]> = {
   brands: [["workspace_id", "external_id"]],
   api_keys: [["hash"]],
-  sites: [["workspace_id", "domain"]],
+  sites: [["brand_id"]],
   docs: [["workspace_id", "external_id"], ["calendar_item_id"]],
   calendar_items: [["site_id", "keyword"]],
 };
@@ -30,7 +30,8 @@ function orFilter(expr: string): Filter {
   const parts = expr.split(",").map((p) => {
     const [col, op, ...rest] = p.split(".");
     const val = rest.join(".").replace(/^"|"$/g, "");
-    if (op !== "eq") throw new Error(`fakeDb: or() supports eq only, got ${op}`);
+    if (op === "is" && val === "null") return (r: Row) => r[col] === null || r[col] === undefined;
+    if (op !== "eq") throw new Error(`fakeDb: or() supports eq and is.null only, got ${op}`);
     return (r: Row) => String(r[col]) === val;
   });
   return (r) => parts.some((f) => f(r));

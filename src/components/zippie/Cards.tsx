@@ -1,7 +1,7 @@
 "use client";
 
 import { askConfirm } from "@/components/Dialogs";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { RunAuth } from "@/lib/runner";
 import { CMS, type CmsKind } from "@/lib/cmsTypes";
 import { MAIN, parseSkill } from "@/lib/skills/format";
@@ -70,12 +70,17 @@ const TOOL_LABEL: Record<string, string> = {
 const toolLabel = (n: string) => TOOL_LABEL[n] ?? n.replace(/_/g, " ");
 
 export function useApi(auth: RunAuth) {
+  // Read when a request goes out, so switching brands never makes a new function and reloads what's on screen.
+  const brand = useRef(auth.brandId);
+  useEffect(() => {
+    brand.current = auth.brandId;
+  }, [auth.brandId]);
   return useCallback(
     async <T,>(path: string, body: Record<string, unknown>): Promise<T> => {
       const res = await fetch(path, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.token()}` },
-        body: JSON.stringify({ ...body, workspaceId: auth.workspaceId }),
+        body: JSON.stringify({ openBrand: brand.current, ...body, workspaceId: auth.workspaceId }),
       });
       const out = await res.json().catch(() => ({}));
       if (!res.ok) throw httpError(res.status, out);
@@ -519,7 +524,7 @@ function ProposalCard({ proposal, api, canEdit }: { proposal: Proposal; api: Ret
     setError("");
     try {
       if (proposal.kind === "skill") await api("/api/ask/library", { action: "skill_save", files: proposal.files, scope: proposal.scope });
-      else await api("/api/ask/library", { action: "knowledge_save", name: proposal.title, content: proposal.body, scope: proposal.scope, replaces: proposal.replaces });
+      else await api("/api/ask/library", { action: "knowledge_save", name: proposal.title, content: proposal.body, scope: proposal.scope, brandId: proposal.brand?.id ?? null, replaces: proposal.replaces });
       setState("saved");
       window.dispatchEvent(new Event("zippie:library"));
     } catch (e) {
@@ -536,7 +541,7 @@ function ProposalCard({ proposal, api, canEdit }: { proposal: Proposal; api: Ret
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-ui font-medium text-ink wrap-break-word">{title}</span>
           <span className="text-note text-muted">
-            {isSkill ? "Skill" : proposal.replaces ? `Knowledge, replaces ${proposal.replaces}` : "Knowledge page"} · {proposal.scope === "personal" ? "Personal" : "Workspace"}
+            {isSkill ? "Skill" : proposal.replaces ? `Knowledge, replaces ${proposal.replaces}` : "Knowledge page"} · {proposal.scope === "personal" ? "Personal" : isSkill ? "Workspace" : (proposal.brand?.name ?? "All brands")}
           </span>
         </span>
       </div>

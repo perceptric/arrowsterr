@@ -89,8 +89,8 @@ Each webhook gets a JSON `POST` with `event` and the fields below. Answer `410 G
 |---|---|
 | `daily.result` | After each brand's daily check: `visibility`, `previous`, `change`, `competitors`. |
 | `visibility.alert` | Visibility moved by the workspace's alert size, or a competitor overtook the brand. Adds `reasons`. |
-| `brief.ready` | A content brief is ready: `keyword`, `item_id`, `url`. |
-| `post.published` | A draft was published live: `title`, `url`, `cms`. |
+| `brief.ready` | A content brief is ready: `brand`, `keyword`, `item_id`, `url`. |
+| `post.published` | A draft was published live: `brand` (`id`, `name`, `domain`), `title`, `url`, `cms`. |
 | `draft.created` | A draft came in from outside the app (MCP, the API, a file, a Google Doc, a Drive folder or a page): `draft`, as `/drafts` lists it. |
 | `draft.updated` | A draft was updated from outside the app, including a Drive folder sync: `draft`. |
 | `shopping.alert` | AI Shopping found a wrong price, a price under your floor, a product out of stock, a new reseller or a drop in product share. Adds `reasons`. |

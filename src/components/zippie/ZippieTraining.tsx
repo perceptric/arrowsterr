@@ -17,8 +17,8 @@ export const TRAINING_TABS: { id: TrainingTab; label: string; icon: string }[] =
 ];
 
 export function ZippieTraining({ tab, onTab }: { tab: TrainingTab; onTab: (t: TrainingTab) => void }) {
-  const { lib } = useZippie();
-  const count: Partial<Record<TrainingTab, number>> = { knowledge: lib.knowledge.length, skills: lib.skills.length };
+  const { lib, brandId } = useZippie();
+  const count: Partial<Record<TrainingTab, number>> = { knowledge: lib.knowledge.filter((d) => !d.brand_id || d.brand_id === brandId).length, skills: lib.skills.length };
   return (
     <div className="zp-training print:hidden">
       <Tabs

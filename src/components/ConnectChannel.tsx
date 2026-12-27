@@ -7,7 +7,7 @@ import { Permissions, Wizard } from "./Wizard";
 import { appMark, LinkPicture } from "./WizardPictures";
 
 // Alerts in Slack, Microsoft Teams or Discord: the setup page that takes a channel's webhook URL, sends a test message
-// and says it's on. For the whole workspace (Settings → Integrations) or one brand (Settings → Brand → Slack and alerts).
+// and says it's on. For the whole workspace (Settings → Integrations) or one brand (Settings → Brand → Team chat and alerts).
 
 export type Channel = "slack" | "teams" | "discord";
 type Spec = { name: string; logo: string; field: string; example: string; steps: string[] };

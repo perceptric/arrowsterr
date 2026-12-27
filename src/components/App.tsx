@@ -779,7 +779,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
       ? usable.map((e) => ({ engine: e, done: liveRun?.chats.filter((c) => c.engine === e).length ?? 0, total: Math.round(progress.total / usable.length) }))
       : null;
 
-  const auth: RunAuth = { workspaceId: ws.id, token };
+  const auth: RunAuth = { workspaceId: ws.id, token, brandId: active?.id ?? null };
   // What the plan includes of the monthly content plan and the writer, for the Content plan and research pages.
   const refresh = { paid: Boolean(plan && plan.plan !== "free" && plan.plan !== "trial"), onUpgrade: () => go("billing") };
   const writer = { open: !plan || plan.limits.writer === "full", onUpgrade: () => go("billing") };
@@ -895,7 +895,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   };
 
   return (
-    <ZippieProvider key={ws.id} auth={auth} canEdit={canEdit} where={zippieWhere} brandId={active?.id ?? null} onZippiePage={page === "zippie"}>
+    <ZippieProvider key={ws.id} auth={auth} canEdit={canEdit} where={zippieWhere} brandId={active?.id ?? null} brands={(brands ?? []).map((b) => ({ id: b.id, name: b.name }))} onBrand={setActiveId} onZippiePage={page === "zippie"}>
     <div className="aw-shell">
       <UndoKeys />
       {navHidden ? <Rail {...shell} /> : <Sidebar {...shell} />}
@@ -913,7 +913,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
           }}
           onAdd={() => setAdding(true)}
           onRemove={async (b) => {
-            if (await askConfirm({ title: `Stop tracking ${b.name}?`, text: "This deletes its results, its Content plan with every outline and article, its voice and guidelines, and its publishing sites. Articles already on your site stay there. You can't undo this.", action: "Stop tracking", danger: true, about: { icon: "trend", kind: "Brand", name: b.name } })) remove(b.id);
+            if (await askConfirm({ title: `Stop tracking ${b.name}?`, text: "This deletes its results, its Content plan with every outline and article, its voice and guidelines, its Knowledge, chats and automations, and its publishing sites. Articles already on your site stay there. You can't undo this.", action: "Stop tracking", danger: true, about: { icon: "trend", kind: "Brand", name: b.name } })) remove(b.id);
           }}
           sidebar={{ hidden: navHidden, onToggle: toggleNav }}
           trial={plan && (plan.plan === "trial" || plan.status !== "active") ? { label: trialLabel(plan), onOpen: () => go("billing") } : undefined}
@@ -1043,6 +1043,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                 sb={sb}
                 auth={auth}
                 brands={brands.map((b) => ({ id: b.id, name: b.name, domain: b.domain, logo: b.logo }))}
+                activeId={active?.id ?? null}
                 canEdit={canEdit}
                 limits={plan ? reportLimits(plan.plan) : null}
                 historyDays={plan?.limits.historyDays ?? 30}
@@ -1088,6 +1089,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                   sb={sb}
                   ws={ws}
                   brands={brands ?? []}
+                  activeId={active?.id ?? null}
                   onBrand={update}
                   files={<DownloadsTab sb={sb} auth={auth} brands={brands ?? []} canEdit={canEdit} />}
                   links={<LinksTab sb={sb} auth={auth} brands={brands ?? []} canEdit={canEdit} secure={plan ? reportLimits(plan.plan).secure : false} />}

@@ -1,6 +1,7 @@
 import "server-only";
 import { access, cycleEnd, effectivePlan, firstWith, limitsFor, TRACKS, METRICS, nextPlan, PLANS, periodOf, type Extras, type Metric, type Plan, type PlanId, type Track } from "./plans";
-import { onRefund } from "./meter";
+import { meterBrand, onRefund } from "./meter";
+import { brandLimitReached, giveBackBrandTasks, takeBrandTasks } from "./brandTasks";
 import { adminClient } from "./serverAuth";
 
 // What a workspace may use right now, and the allowance checks every paid route runs.
@@ -104,8 +105,9 @@ export type Taken = { ok: true; giveBack: () => Promise<void>; used: number; lim
  * Use n of a counted allowance. In a metered route it is handed back on its own when the route fails
  * or spends nothing. Elsewhere, call giveBack().
  * Fails open (allows) when counting is not set up, so a missing migration never blocks customers.
+ * Tasks count on the brand whose work is running too (meter.ts), and stop at that brand's own limit when it has one.
  */
-export async function take(workspaceId: string, metric: Metric, n = 1, opts: { refundIfFree?: boolean } = {}): Promise<Taken> {
+export async function take(workspaceId: string, metric: Metric, n = 1, opts: { refundIfFree?: boolean; brandId?: string | null } = {}): Promise<Taken> {
   const e = await entitlement(workspaceId);
   if (e.readOnly) return { ok: false, response: readOnly(e) };
   const limit = METRICS[metric].limit(e.limits);
@@ -114,13 +116,22 @@ export async function take(workspaceId: string, metric: Metric, n = 1, opts: { r
   const noop = { ok: true as const, giveBack: async () => {}, used: 0, limit, period };
   if (!db) return noop;
   if (metric === "tasks") {
+    const brandId = opts.brandId ?? (await meterBrand());
+    if (brandId && !(await takeBrandTasks(db, brandId, workspaceId, period, n))) return { ok: false, response: await brandLimitReached(db, brandId) };
+    const brandBack = async () => {
+      if (brandId) await giveBackBrandTasks(db, brandId, period, n);
+    };
     // The month's tasks first, then task packs.
     const { data, error } = await db.rpc("take_tasks", { p_ws: workspaceId, p_period: period, p_limit: limit, p_n: n });
     if (!error) {
-      if (data === -1) return { ok: false, response: limitReached(e, metric, limit) };
+      if (data === -1) {
+        await brandBack();
+        return { ok: false, response: limitReached(e, metric, limit) };
+      }
       const fromPack = Number(data);
       const giveBack = async () => {
         await db.rpc("give_back_tasks", { p_ws: workspaceId, p_period: period, p_plan_n: n - fromPack, p_pack_n: fromPack });
+        await brandBack();
       };
       onRefund(giveBack, opts.refundIfFree ?? true);
       forgetEntitlement(workspaceId);

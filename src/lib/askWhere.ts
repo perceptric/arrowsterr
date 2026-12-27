@@ -1,10 +1,11 @@
 // Where the person asks Zippie from, as one line of its system prompt (ask.ts). Kept apart so tests can load it.
 
-/** Where the person asks from: the brand, the page and the record on screen (a written draft, an outline with no draft yet, or a piece with neither). */
-export type AskWhere = { brand: string | null; page: string; id?: string | null; kind?: "draft" | "outline" | "piece" | null; item?: string | null; title?: string | null };
+/** Where the person asks from: the brand (by name, and by id once the server checked it), the page and the record on screen (a written draft, an outline with no draft yet, or a piece with neither). No page: nobody is on one, like in an automation. */
+export type AskWhere = { brand: string | null; brandId?: string | null; page: string; id?: string | null; kind?: "draft" | "outline" | "piece" | null; item?: string | null; title?: string | null };
 
 /** The line that tells Zippie where the person is and what's open, so "it" and "this" mean the thing on screen. */
 export function whereText(w: AskWhere): string {
+  if (!w.page) return w.brand ? `This chat is about the brand ${w.brand}. Work on that brand, and on another one only when it's named.` : "";
   const at = `The person is on the ${w.page} page${w.brand ? ` with the brand ${w.brand} picked` : ""}.`;
   const name = w.title ? `"${w.title}"` : "a piece";
   const item = w.item ? ` Its Content Plan item_id is ${w.item}.` : "";

@@ -5,7 +5,8 @@ import { askJson, claudeModel, parseJson } from "./claude";
 import { addLink, capsOf, faqHtml, faqsIn, getItem, imagesWithoutAlt, linksIn, listItems, setAlts, snapshot, textOf, writeItem, type Caps, type Fields, type Item, type ItemType } from "./cmsEdit";
 import type { CmsKind } from "./cmsTypes";
 import { take } from "./entitlements";
-import { charge, claudeCost } from "./meter";
+import { brandOfSite } from "./brandPick";
+import { charge, chargeTo, claudeCost } from "./meter";
 import { openConfig } from "./cmsSecrets";
 
 // Plays: Zippie's site-wide fixes. Each one reads the CMS, proposes a change per page,
@@ -30,7 +31,7 @@ export function matchesPages(item: { id: string; url: string }, ids: string[]): 
   return keys.has(pageKey(item.url));
 }
 
-type Conn = { id: string; kind: CmsKind; name: string; config: Record<string, string> };
+type Conn = { id: string; kind: CmsKind; name: string; config: Record<string, string>; brand_id: string | null };
 type Proposal = { item: Item; after: Record<string, unknown>; note: string; images?: number };
 const FIELD: Record<Play, string> = { alt: "alt", meta: "meta", schema: "schema", faq: "faq", links: "links" };
 
@@ -49,14 +50,15 @@ const abs = (src: string, page: string) => {
 };
 
 async function connection(db: SupabaseClient, ws: string, id: string): Promise<Conn> {
-  const { data } = await db.from("cms_connections").select("id, kind, name, config").eq("id", id).eq("workspace_id", ws).maybeSingle();
+  const { data } = await db.from("cms_connections").select("id, kind, name, config, brand_id").eq("id", id).eq("workspace_id", ws).maybeSingle();
   if (!data) throw new Error("That CMS connection is gone. Connect it again in Content plan → Publishing sites.");
   return { ...data, config: openConfig(data.config) } as Conn;
 }
 
-async function brandOf(db: SupabaseClient, ws: string) {
-  const { data } = await db.from("brands").select("name, domain, prompts").eq("workspace_id", ws).order("created_at").limit(1).maybeSingle();
-  return data as { name: string; domain: string; prompts: string[] } | null;
+/** The brand whose website this is: its name and prompts go into the titles, FAQs and structured data. */
+async function brandOf(db: SupabaseClient, ws: string, brandId: string | null, host: string) {
+  const { data } = await db.from("brands").select("id, name, domain, prompts").eq("workspace_id", ws).order("created_at");
+  return brandOfSite((data ?? []) as { id: string; name: string; domain: string; prompts: string[] }[], brandId, host);
 }
 
 // ─────────────── Alt text: Claude looks at each image ───────────────
@@ -264,7 +266,8 @@ export async function preparePlay(db: SupabaseClient, setId: string) {
     let items = await listItems(conn.kind, conn.config, 300);
     // Ids can be CMS ids or page addresses from a crawl, written with or without www or a trailing slash.
     if (opts.ids?.length) items = items.filter((i) => matchesPages(i, opts.ids!));
-    const brand = await brandOf(db, set.workspace_id);
+    const brand = await brandOf(db, set.workspace_id, conn.brand_id, items[0] ? new URL(items[0].url).hostname : "");
+    if (brand) chargeTo(brand.id);
     const site = items[0] ? new URL(items[0].url).origin : `https://${brand?.domain ?? ""}`;
     const brandInfo = { name: brand?.name ?? new URL(site).hostname, domain: brand?.domain ?? new URL(site).hostname };
 

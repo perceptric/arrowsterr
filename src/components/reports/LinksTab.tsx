@@ -1,5 +1,6 @@
 "use client";
 
+import { useBrandFilter } from "../BrandFilter";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
 import type { RunAuth } from "@/lib/runner";
@@ -72,6 +73,7 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
     }
   }
 
+  const { filter, keep } = useBrandFilter(brands);
   if (!links) return error ? <ErrorNote error={error} className="max-w-2xl" /> : <Thinking text="Loading your links..." />;
   const brandName = (id: string | null) => brands.find((b) => b.id === id)?.name ?? "–";
   const state = (l: LinkRow) =>
@@ -86,6 +88,7 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
   return (
     <>
       {error ? <ErrorNote error={error} /> : null}
+      {links.length ? filter : null}
       {!links.length ? (
         <EmptyScreen figure="chain" title="Shared links" fill={false}>
           Click Share on Prompts or Competitors to make one.
@@ -105,7 +108,7 @@ export function LinksTab({ sb, auth, brands, canEdit, secure }: { sb: SupabaseCl
               </tr>
             </thead>
             <tbody>
-              {links.map((l) => {
+              {links.filter((l) => keep(l.brand_id)).map((l) => {
                 const open = !l.revoked_at;
                 return (
                   <tr key={l.id}>

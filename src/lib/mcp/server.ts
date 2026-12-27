@@ -6,7 +6,7 @@ import { take } from "../entitlements";
 import { TASK_COST } from "../plans";
 import { brandTasks } from "./brandUsage";
 import { BAD_PARAMS, fail, INVALID_REQUEST, NO_METHOD, ok, PARSE_ERROR, planError, ToolError, VERSIONS, errorResult, type RpcReply, type RpcRequest } from "./protocol";
-import { PROMPTS, TOOLS, type Ctx } from "./tools";
+import { PROMPTS, taskBrand, TOOLS, type Ctx } from "./tools";
 import { BRAND_KEY_INSTRUCTIONS, BRAND_KEY_SERVER, brandKeyError } from "./whiteLabel";
 
 const INSTRUCTIONS = `Arrowsterr tracks how AI answers (ChatGPT, Perplexity, Gemini, Claude, Google AI Overview) talk about a brand, plus its SEO and content plan.
@@ -114,9 +114,10 @@ export async function handleOne(ctx: Ctx, m: RpcRequest): Promise<RpcReply | nul
       if (!tool) return fail(m.id, BAD_PARAMS, `Unknown tool: ${String(p.name)}`);
       if (!allowed(ctx.brandId ?? ctx.ws)) return ok(m.id, errorResult(`Rate limit: ${MAX_CALLS} tool calls a minute. Wait a moment and try again.`));
       const args = p.arguments && typeof p.arguments === "object" ? (p.arguments as Record<string, unknown>) : {};
+      const brandId = await taskBrand(ctx, args.brand);
       // Every call uses a task; keyword_research and domain_overview take their own, larger charge (tool.tasks).
       if (!tool.tasks) {
-        const took = await take(ctx.ws, "tasks", TASK_COST.mcp, { refundIfFree: false });
+        const took = await take(ctx.ws, "tasks", TASK_COST.mcp, { refundIfFree: false, brandId });
         if (!took.ok) {
           const e = await planError(took.response);
           return ok(m.id, errorResult(white ? brandKeyError(e) : e.message));
@@ -132,7 +133,7 @@ export async function handleOne(ctx: Ctx, m: RpcRequest): Promise<RpcReply | nul
             // nothing here (its run is a job) and counts its own.
             if (tool.tasks && meterTotal() > 0) brandTasks(ctx, tool.tasks);
             return result;
-          }),
+          }, { brandId }),
         );
       } catch (e) {
         if (e instanceof ToolError) return ok(m.id, errorResult(white ? brandKeyError(e) : e.message));

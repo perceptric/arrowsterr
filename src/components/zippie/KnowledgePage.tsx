@@ -8,14 +8,15 @@ import { Markdown } from "../Markdown";
 import { goTo, I, Icon } from "./Cards";
 import { FILE_TYPES, readFile } from "./pickedFile";
 import { useZippie, type KnowledgeRow } from "./ZippieContext";
-import { Button, ErrorNote, Input, Seg, SidePanel, Thinking, toast } from "../ui";
+import { Dropdown } from "../Pickers";
+import { Button, ErrorNote, Input, SidePanel, Tabs, Thinking, toast } from "../ui";
 import { errorText } from "@/lib/errors";
 import { useAutoSave } from "../useAutoSave";
 
 export const TREE_W = 288;
 
-// Knowledge, laid out like Omniscient's: the pages on the left (the team's Workspace pages, then your Personal ones),
-// the open page on the right with Preview and Edit. Onboarding writes the first pages; "Fill in from a website" does it later. Zippie reads every page; the writer reads the team pages that are on in Settings → Writing → Knowledge. Files and links become
+// Knowledge, laid out like Omniscient's: the pages on the left (the brand's on screen, those for all brands, then your Personal ones),
+// the open page on the right with Preview and Edit. Onboarding writes the first pages; "Fill in from a website" does it later. Zippie reads all of those; the writer reads the team pages that are on in Settings → Writing → Knowledge. Files and links become
 // pages too; their text can be edited like any other.
 
 const ago = (iso: string) => {
@@ -34,18 +35,34 @@ function writeOpen(id: string) {
   window.history.replaceState(null, "", window.location.pathname + (p.size ? `?${p}` : ""));
 }
 
+/** The Knowledge groups to show: the brand's on screen, those for every brand, and your own. Another brand's pages stay out. */
+function useGroups() {
+  const z = useZippie();
+  const brand = z.brands.length > 1 ? z.brands.find((b) => b.id === z.brandId) : undefined;
+  const team = z.lib.knowledge.filter((d) => d.scope === "workspace");
+  const personal = { id: "personal" as const, label: "Personal", scope: "personal" as const, brandId: null, pages: z.lib.knowledge.filter((d) => d.scope === "personal") };
+  // With one brand there's nothing to tell apart: its pages are the workspace's.
+  if (!brand) return [{ id: "workspace" as const, label: "Workspace", scope: "workspace" as const, brandId: z.brandId, pages: team }, personal];
+  return [
+    { id: "brand" as const, label: brand.name, scope: "workspace" as const, brandId: z.brandId, pages: team.filter((d) => d.brand_id === brand.id) },
+    { id: "all" as const, label: "All brands", scope: "workspace" as const, brandId: null, pages: team.filter((d) => !d.brand_id) },
+    personal,
+  ];
+}
+
 /** Knowledge on the right of any page, opened from the chat box: the pages, and a way to the full Knowledge page. */
 export function KnowledgePanel() {
   const z = useZippie();
-  const [scope, setScope] = useState<"workspace" | "personal">("workspace");
+  const groups = useGroups();
+  const [picked, setPicked] = useState("");
   if (!z.knowledgeOpen) return null;
   const close = () => z.setKnowledgeOpen(false);
   const open = (path: string) => {
     close();
     goTo(path);
   };
-  const shown = z.lib.knowledge.filter((d) => d.scope === scope);
-  const count = (s: "workspace" | "personal") => z.lib.knowledge.filter((d) => d.scope === s).length;
+  const group = groups.find((g) => g.id === picked) ?? groups[0];
+  const shown = group.pages;
   return (
     <SidePanel
       title="Knowledge"
@@ -53,7 +70,7 @@ export function KnowledgePanel() {
       onClose={close}
       footer={
         <div className="flex w-full items-center gap-2">
-          <span className="aw-small flex-1">Zippie reads every page. The writer reads the team pages you turn on.</span>
+          <span className="aw-small flex-1">Zippie reads all of these pages. The writer reads the team pages you turn on.</span>
           {z.canEdit ? (
             <Button size="sm" onClick={() => open("/knowledge")}>
               <Icon d={I.plus} size={13} /> Add page
@@ -63,14 +80,11 @@ export function KnowledgePanel() {
       }
     >
       <div className="flex flex-col items-start gap-3">
-        <Seg
+        <Tabs
           label="Whose pages"
-          value={scope}
-          onChange={setScope}
-          options={[
-            { id: "workspace", label: `Workspace ${count("workspace")}` },
-            { id: "personal", label: `Personal ${count("personal")}` },
-          ]}
+          value={group.id as string}
+          onChange={setPicked}
+          options={groups.map((g) => ({ id: g.id as string, label: `${g.label} ${g.pages.length}` }))}
         />
         {shown.length ? (
           <div className="flex w-full flex-col gap-0.5">
@@ -85,7 +99,7 @@ export function KnowledgePanel() {
             ))}
           </div>
         ) : (
-          <p className="aw-small">{scope === "workspace" ? "No workspace pages yet. Add your product facts and how you write." : "No personal pages yet."}</p>
+          <p className="aw-small">{group.id === "personal" ? "No personal pages yet." : group.id === "all" ? "No pages for every brand yet." : "No pages yet. Add your product facts and how you write."}</p>
         )}
       </div>
     </SidePanel>
@@ -97,10 +111,11 @@ export function useKnowledgeAdd(onOpen: (id: string) => void) {
   const z = useZippie();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-  async function create(scope: "workspace" | "personal") {
+  /** A blank page. It belongs to the brand on screen unless `brandId` says otherwise: null is every brand's. */
+  async function create(scope: "workspace" | "personal", brandId: string | null = z.brandId) {
     setError("");
     try {
-      const r = await z.api<{ item: KnowledgeRow }>("/api/ask/library", { action: "knowledge_save", name: "Untitled", content: "", scope });
+      const r = await z.api<{ item: KnowledgeRow }>("/api/ask/library", { action: "knowledge_save", name: "Untitled", content: "", scope, brandId });
       z.reloadLib();
       onOpen(r.item.id);
     } catch (e) {
@@ -115,7 +130,7 @@ export function useKnowledgeAdd(onOpen: (id: string) => void) {
     for (const f of [...list]) {
       setBusy(`Reading ${f.name}`);
       try {
-        const r = await z.api<{ missed: string }>("/api/ask/library", { action: "knowledge_add", kind: "file", ...(await readFile(f)) });
+        const r = await z.api<{ missed: string }>("/api/ask/library", { action: "knowledge_add", kind: "file", brandId: z.brandId, ...(await readFile(f)) });
         if (r.missed) said.push(`${f.name}: ${r.missed}`);
       } catch (e) {
         const text = errorText(e);
@@ -132,7 +147,7 @@ export function useKnowledgeAdd(onOpen: (id: string) => void) {
     setBusy("Reading the page");
     setError("");
     try {
-      const r = await z.api<{ item: KnowledgeRow }>("/api/ask/library", { action: "knowledge_add", kind: "url", url });
+      const r = await z.api<{ item: KnowledgeRow }>("/api/ask/library", { action: "knowledge_add", kind: "url", url, brandId: z.brandId });
       z.reloadLib();
       onOpen(r.item.id);
     } catch (e) {
@@ -202,7 +217,8 @@ function FillFromSite({ site, onFilled, onBlank }: { site: string; onFilled: (id
 export function KnowledgePage({ site }: { /** The website of the brand on screen. */ site: string }) {
   const z = useZippie();
   const [filling, setFilling] = useState(false);
-  const docs = z.lib.knowledge;
+  const groups = useGroups();
+  const docs = groups.flatMap((g) => g.pages);
   const [openId, setOpenId] = useState(readOpen);
   // A page picked in the Knowledge panel while this page is open.
   useEffect(() => {
@@ -220,14 +236,12 @@ export function KnowledgePage({ site }: { /** The website of the brand on screen
   const current = docs.find((d) => d.id === openId) ?? docs[0] ?? null;
   const total = docs.reduce((n, d) => n + d.chars, 0);
 
-  const group = (scope: "workspace" | "personal", label: string) => {
-    const mine = docs.filter((d) => d.scope === scope);
-    return (
-      <>
+  const group = ({ id, label, scope, brandId, pages: mine }: (typeof groups)[number]) => (
+      <div key={id}>
         <div className="zp-tree__head">
           <span className="aw-micro flex-1 px-2">{label}</span>
           {z.canEdit ? (
-            <button type="button" className="aw-iconbtn aw-iconbtn--sm" onClick={() => void create(scope)} aria-label={`New ${label.toLowerCase()} page`} title={`New ${label.toLowerCase()} page`}>
+            <button type="button" className="aw-iconbtn aw-iconbtn--sm" onClick={() => void create(scope, brandId)} aria-label={`New ${label.toLowerCase()} page`} title={`New ${label.toLowerCase()} page`}>
               <Icon d={I.plus} size={14} />
             </button>
           ) : null}
@@ -245,9 +259,9 @@ export function KnowledgePage({ site }: { /** The website of the brand on screen
         ) : (
           <p className="zp-tree__none">No pages</p>
         )}
-      </>
-    );
-  };
+        {id === "all" && mine.length && z.canEdit ? <p className="px-2 pt-1 text-note text-faint">Zippie and the writer use these for every brand. If one is about a single brand, open it and pick that brand at the top.</p> : null}
+      </div>
+  );
 
   return (
     <div className="zp-split">
@@ -262,15 +276,14 @@ export function KnowledgePage({ site }: { /** The website of the brand on screen
           </Button>
           <input ref={fileInput} type="file" multiple accept={FILE_TYPES} className="hidden" onChange={(e) => (void upload(e.target.files), (e.target.value = ""))} />
         </div>
-        {group("workspace", "Workspace")}
-        {group("personal", "Personal")}
+        {groups.map(group)}
         {docs.length && z.canEdit ? (
           <button type="button" className={`zp-tree__row mt-3 ${filling ? "is-on" : ""}`} onClick={() => setFilling(true)}>
             <NavIcon name="spark" />
             Fill in from a website
           </button>
         ) : null}
-        <p className="px-2 pt-4 text-note text-faint">Zippie reads every page, and the writer reads the team pages that are on in Settings → Writing → Knowledge. {total >= 1000 ? `${Math.round(total / 1000).toLocaleString("en-US")}K characters.` : null}</p>
+        <p className="px-2 pt-4 text-note text-faint">Zippie reads all of these pages, and the writer reads the team pages that are on in Settings → Writing → Knowledge. {total >= 1000 ? `${Math.round(total / 1000).toLocaleString("en-US")}K characters.` : null}</p>
       </aside>
       <section className="zp-pane">
         {busy ? <p className="mx-6 mt-4 text-ui text-muted">{busy}...</p> : null}
@@ -326,10 +339,33 @@ export function KnowledgeDoc({ doc, onDeleted }: { doc: KnowledgeRow; onDeleted:
     });
   };
 
+  /** Say whose page it is: one brand's, or "" for every brand. */
+  const give = async (brandId: string) => {
+    try {
+      await saver.flush();
+      await z.api("/api/ask/library", { action: "knowledge_save", id: doc.id, name, content: body ?? "", brandId: brandId || null });
+      toast(brandId ? `Only ${z.brands.find((b) => b.id === brandId)?.name} uses this page now` : "Every brand uses this page now");
+      z.reloadLib();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
   return (
     <div className="zp-pane__in">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`aw-tag ${doc.scope === "workspace" ? "aw-tag--brand" : ""}`}>{doc.scope === "workspace" ? "Shared with the team" : "Only you"}</span>
+        {doc.scope === "workspace" && z.brands.length > 1 ? (
+          <Dropdown
+            label="Brand"
+            value={doc.brand_id ?? ""}
+            disabled={!editable || body === null}
+            onChange={(id) => void give(id)}
+            className="aw-dropdown--sm"
+            options={[{ id: "", label: "All brands" }, ...z.brands.map((b) => ({ id: b.id, label: b.name }))]}
+          />
+        ) : (
+          <span className={`aw-tag ${doc.scope === "workspace" ? "aw-tag--brand" : ""}`}>{doc.scope === "workspace" ? "Shared with the team" : "Only you"}</span>
+        )}
         {doc.source ? <span className="text-note text-muted wrap-anywhere">{doc.kind === "url" ? doc.source : `From ${doc.source}`}</span> : null}
         <span className="text-note text-faint">{state}</span>
         <span className="ml-auto flex items-center gap-2">

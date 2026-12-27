@@ -377,16 +377,17 @@ const SITE_COLS = "id, workspace_id, brand_id, domain, name, profile";
 
 /**
  * The research website for a brand. Every brand has exactly one, made on first use,
- * and it always follows the brand's business answers.
+ * and it always follows the brand's business answers. Two brands with the same website each have their own.
  */
 export async function siteForBrand(sb: SupabaseClient, brand: Brand, canEdit: boolean): Promise<Site | null> {
-  const find = async () =>
-    (check(await sb.from("sites").select(SITE_COLS).eq("workspace_id", brand.workspace_id).or(`brand_id.eq.${brand.id},domain.eq."${brand.domain}"`)) as Site[]).sort(
-      (a, b) => Number(b.brand_id === brand.id) - Number(a.brand_id === brand.id),
-    )[0] ?? null;
-  let site = await find();
+  const sites = () => sb.from("sites").select(SITE_COLS).eq("workspace_id", brand.workspace_id);
+  const find = async () => check(await sites().eq("brand_id", brand.id).maybeSingle()) as Site | null;
+  // One made before websites had brands goes to the brand with its address.
+  let site = (await find()) ?? (check(await sites().is("brand_id", null).eq("domain", brand.domain).limit(1).maybeSingle()) as Site | null);
   if (!site && canEdit) {
-    check(await sb.from("sites").upsert({ workspace_id: brand.workspace_id, brand_id: brand.id, domain: brand.domain, name: brand.name, profile: brand.profile ?? {} }, { onConflict: "workspace_id,domain", ignoreDuplicates: true }));
+    const made = await sb.from("sites").insert({ workspace_id: brand.workspace_id, brand_id: brand.id, domain: brand.domain, name: brand.name, profile: brand.profile ?? {} });
+    // Made in another tab at the same moment: that one is it.
+    if (made.error?.code !== "23505") check(made);
     site = await find();
   }
   if (!site) return null;

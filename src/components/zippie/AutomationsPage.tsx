@@ -30,7 +30,7 @@ import { EmptyScreen } from "../Figure";
 import { Dropdown, Pop, useAnchoredPop } from "../Pickers";
 import { Choice, Wizard } from "../Wizard";
 import { FlowPicture } from "../WizardPictures";
-import { Button, ErrorNote, Field, IconButton, Input, Tabs, Tag, TextArea, Thinking, toast } from "../ui";
+import { Button, ErrorNote, Field, IconButton, Input, Tabs, Tag, TextArea, Seg, Thinking, toast } from "../ui";
 import { UndoBar } from "../plan/parts";
 import { useAutoSave } from "../useAutoSave";
 import { NAVIGATE_EVENT } from "../wizardStack";
@@ -125,18 +125,22 @@ export function AutomationsPage({ onChat, brands }: { onChat: () => void; brands
     window.addEventListener(NAVIGATE_EVENT, moved);
     return () => window.removeEventListener(NAVIGATE_EVENT, moved);
   }, [openId]);
-  return openId ? <Builder key={openId} id={openId} brands={brands} onBack={() => open("")} onChat={onChat} /> : <List onOpen={open} />;
+  return openId ? <Builder key={openId} id={openId} brands={brands} onBack={() => open("")} onOpen={open} onChat={onChat} /> : <List brands={brands} onOpen={open} />;
 }
 
 // ─────────────── the list ───────────────
 
-function List({ onOpen }: { onOpen: (id: string) => void }) {
+function List({ brands, onOpen }: { brands: Brand[]; onOpen: (id: string) => void }) {
   const z = useZippie();
   const { api } = z;
   const [list, setList] = useState<{ automations: ZippieTask[]; setup?: string } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [tries, setTries] = useState(0);
+  // With several brands: the ones that work on the brand on screen, or everyone's.
+  const [every, setEvery] = useState(false);
+  const here = brands.length > 1 ? brands.find((b) => b.id === z.brandId) : undefined;
+  const shown = (list?.automations ?? []).filter((a) => !here || every || !a.brand_id || a.brand_id === here.id);
   const retry = () => {
     setError("");
     setTries((n) => n + 1);
@@ -156,7 +160,7 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
   const create = async (automation: Partial<Automation> & { name?: string } = {}) => {
     setBusy("new");
     try {
-      const r = await api<{ automation: ZippieTask }>("/api/zippie-tasks", { action: "create", automation: { timezone: browserZone(), ...automation } });
+      const r = await api<{ automation: ZippieTask }>("/api/zippie-tasks", { action: "create", automation: { timezone: browserZone(), brand_id: z.brandId, ...automation } });
       onOpen(r.automation.id);
     } catch (e) {
       setError(errorText(e));
@@ -209,13 +213,29 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
           </div>
         </>
       ) : (
+        <>
+        {here ? (
+          <div className="mt-4">
+            <Seg
+              label="Whose automations"
+              value={every ? "all" : "open"}
+              onChange={(v) => setEvery(v === "all")}
+              options={[
+                { id: "open", label: here.name },
+                { id: "all", label: "All brands" },
+              ]}
+            />
+          </div>
+        ) : null}
+        {!shown.length ? <p className="mt-6 text-ui text-muted">No automations for {here?.name} yet. Make a new one, or open another brand&apos;s and copy it here.</p> : null}
         <ul className="zp-tasks">
-          {list.automations.map((a) => (
+          {shown.map((a) => (
             <li key={a.id} className="zp-task">
               <button type="button" className="zp-task__open" onClick={() => onOpen(a.id)} aria-label={`Open ${a.name}`} />
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="zp-task__name">{a.name}</h3>
                 <StateTag a={a} />
+                {here ? <Tag>{brands.find((b) => b.id === a.brand_id)?.name ?? "All brands"}</Tag> : null}
                 {a.last_status === "failed" ? <Tag tone="neg">Last run failed</Tag> : null}
                 <span className="flex-1" />
                 <Button variant="secondary" size="sm" className="relative" onClick={() => void run(a)} disabled={busy === a.id || Boolean(runProblem(a))} aria-label={`Run ${a.name} now`}>
@@ -250,6 +270,7 @@ function List({ onOpen }: { onOpen: (id: string) => void }) {
             </li>
           ))}
         </ul>
+        </>
       )}
     </>
   );
@@ -285,7 +306,7 @@ const UNDO_MS = 8000;
 
 type Panel = { kind: "trigger" } | { kind: "step"; id: string } | null;
 
-function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; onBack: () => void; onChat: () => void }) {
+function Builder({ id, brands, onBack, onOpen, onChat }: { id: string; brands: Brand[]; onBack: () => void; onOpen: (id: string) => void; onChat: () => void }) {
   const z = useZippie();
   const { api } = z;
   const [a, setA] = useState<ZippieTask | null>(null);
@@ -421,6 +442,19 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
     }
   };
 
+  /** The same automation for another brand, turned off so it can be checked first. */
+  const copyTo = async (b: Brand) => {
+    try {
+      await saver.flush();
+      const { name, trigger, repeat, weekday, monthday, hour, timezone, event, steps } = a;
+      const r = await api<{ automation: ZippieTask }>("/api/zippie-tasks", { action: "create", automation: { name, trigger, repeat, weekday, monthday, hour, timezone, event, steps, brand_id: b.id } });
+      toast(`Copied to ${b.name}. Turn it on when you're happy with it.`);
+      onOpen(r.automation.id);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
   const step = panel?.kind === "step" ? a.steps.find((s) => s.id === panel.id) : null;
   const index = step ? a.steps.indexOf(step) : -1;
   // The setup page of the trigger or a step: the whole automation as the picture, under the brand it's for.
@@ -462,6 +496,7 @@ function Builder({ id, brands, onBack, onChat }: { id: string; brands: Brand[]; 
             <span className="text-note text-faint" aria-live="polite">
               {saving === "saving" ? "Saving…" : saving === "saved" ? "Saved" : saving === "unsaved" ? "Not saved" : ""}
             </span>
+            <CopyTo brands={brands.filter((b) => b.id !== a.brand_id)} onPick={(b) => void copyTo(b)} />
             {canEdit ? (
               <IconButton label="Delete automation" onClick={() => void remove()}>
                 <Icon d={I.trash} size={15} />
@@ -662,6 +697,32 @@ function Link({ onAdd, end }: { onAdd?: (type: StepType) => void; end?: boolean 
   );
 }
 
+/** Copy an automation to another brand. Nothing to show with one brand. */
+function CopyTo({ brands, onPick }: { brands: Brand[]; onPick: (b: Brand) => void }) {
+  const menu = useAnchoredPop();
+  const many = useZippie().brands.length > 1;
+  if (!many || !brands.length) return null;
+  return (
+    <>
+      <IconButton label="Copy to a brand" aria-expanded={Boolean(menu.anchor)} onClick={(e) => menu.toggle(e.currentTarget)}>
+        <Icon d={I.copy} size={15} />
+      </IconButton>
+      {menu.anchor ? (
+        <Pop anchor={menu.anchor} onClose={menu.close} width={220} label="Copy to a brand" align="end">
+          <div className="aw-pop__group">Copy to</div>
+          <div className="aw-pop__list">
+            {brands.map((b) => (
+              <button key={b.id} type="button" className="aw-pop__item" onClick={() => (menu.close(), onPick(b))}>
+                {b.name}
+              </button>
+            ))}
+          </div>
+        </Pop>
+      ) : null}
+    </>
+  );
+}
+
 const field = (text: string, el: React.ReactNode, hint?: string) => (
   <Field label={text} hint={hint}>
     {el}
@@ -688,6 +749,9 @@ function TriggerForm({ a, brands, disabled, onChange }: { a: ZippieTask; brands:
           />
         ))}
       </div>
+      {brands.length > 1
+        ? field("Brand", <Dropdown label="Brand" value={a.brand_id ?? ""} onChange={(b) => onChange({ brand_id: b || null })} className="aw-dropdown--field w-full" options={[{ id: "", label: "All brands" }, ...brands.map((b) => ({ id: b.id, label: b.name }))]} />, a.brand_id ? (a.trigger === "event" ? "Only this brand's events start it, and Zippie works on this brand." : "Zippie works on this brand in every step.") : "Zippie does the steps for all of your brands.")
+        : null}
       {a.trigger === "schedule" ? (
         <>
           {field("Repeats", <Dropdown label="Repeats" value={a.repeat === "manual" ? "weekly" : a.repeat} onChange={(repeat) => onChange({ repeat })} className="aw-dropdown--field w-full" options={REPEATS} />)}
@@ -707,7 +771,6 @@ function TriggerForm({ a, brands, disabled, onChange }: { a: ZippieTask; brands:
             <Dropdown label="Event" value={a.event ?? ""} onChange={(event) => onChange({ event: (event || null) as EventName | null })} className="aw-dropdown--field w-full" options={[{ id: "", label: "Pick an event" }, ...(Object.keys(EVENTS) as EventName[]).map((e) => ({ id: e, label: EVENT_LABELS[e] }))]} />,
             a.event ? `${EVENTS[a.event]} Zippie gets the details with the first Ask Zippie step.` : undefined,
           )}
-          {brands.length > 1 ? field("For", <Dropdown label="Brand" value={a.brand_id ?? ""} onChange={(b) => onChange({ brand_id: b || null })} className="aw-dropdown--field w-full" options={[{ id: "", label: "Every brand" }, ...brands.map((b) => ({ id: b.id, label: b.name }))]} />) : null}
         </>
       ) : null}
       {a.trigger !== "manual" ? <p className="text-note leading-5 text-muted">Turn it on at the top when you&apos;re happy with the steps. You can press Run any time to try it first.</p> : null}
@@ -745,7 +808,7 @@ function StepForm({ s, disabled, onChange }: { s: Step; disabled: boolean; onCha
         <p className="text-note leading-5 text-muted">The email holds Zippie&apos;s latest answer in this run, with a link to the whole chat.</p>
       </div>
     );
-  return <p className="text-ui leading-5 text-muted">Zippie&apos;s latest answer in this run goes to the Slack, Teams or Discord channel connected in Settings, then Integrations. If none is connected, this step is skipped and the run carries on.</p>;
+  return <p className="text-ui leading-5 text-muted">Zippie&apos;s latest answer in this run goes to the brand&apos;s Slack, Teams or Discord channel, or the workspace&apos;s when the brand has none of its own. Connect one in Settings, under Team chat and alerts. If none is connected, this step is skipped and the run carries on.</p>;
 }
 
 // ─────────────── runs ───────────────

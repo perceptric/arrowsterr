@@ -9,7 +9,7 @@ import { useShowBrand } from "@/lib/shownBrand";
 import type { RunAuth } from "@/lib/runner";
 import { LockedNote } from "./Locked";
 import { Dropdown } from "./Pickers";
-import { ConnectChannel } from "./ConnectChannel";
+import { CHANNELS, ConnectChannel, type Channel } from "./ConnectChannel";
 import { Confirm } from "./Dialogs";
 import { post } from "./research/shared";
 import type { BrandTab } from "./SettingsPage";
@@ -19,7 +19,7 @@ import { BrandKitPanel } from "./BrandKit";
 import { BrandVoiceSettings } from "./BrandVoice";
 import { StyleSamples } from "./StyleSamples";
 import { WriterPersonaSettings } from "./WriterPersona";
-import { Button, ErrorNote, favicon, Thinking } from "./ui";
+import { Button, ErrorNote, Thinking } from "./ui";
 import { WritingSettings } from "./writer/WritingSettings";
 import { ShoppingSwitch } from "./ShoppingPage";
 import { errorText, httpError } from "@/lib/errors";
@@ -159,16 +159,16 @@ function BrandGoogle({ auth, brand }: { auth: RunAuth; brand: BrandRef }) {
 
 type Ga4 = { email: string; property: string | null; name: string | null };
 
-type AlertState = { allowed: boolean; setup?: string; slack?: boolean; workspaceSlack?: boolean; points?: number | null; defaultPoints?: number };
+type AlertState = { allowed: boolean; setup?: string; own?: Record<Channel, boolean>; workspace?: Record<Channel, boolean>; points?: number | null; defaultPoints?: number };
 
-/** This brand's Slack channel and alert size. Empty means the workspace's. */
+/** This brand's own Slack, Teams and Discord channels, and its alert size. Empty means the workspace's. */
 function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef; isAdmin: boolean }) {
   const [s, setS] = useState<AlertState | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<Channel | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<Channel | null>(null);
 
   const load = useCallback(
     () =>
@@ -205,26 +205,20 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
       {error ? <ErrorNote error={error} /> : null}
       {notice ? <div className="aw-callout">{notice}</div> : null}
 
-      <div className="aw-frame flex flex-col gap-3 p-5">
-        <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-2 text-read font-medium text-ink">
-            <BrandLogo src={favicon("slack.com")} name="Slack" size={18} />
-            Slack channel
+      {(Object.keys(CHANNELS) as Channel[]).map((c) => (
+        <div key={c} className="aw-frame flex flex-wrap items-center gap-3 p-5">
+          <span className="flex flex-1 items-center gap-2 text-read font-medium text-ink">
+            <BrandLogo src={CHANNELS[c].logo} name={CHANNELS[c].name} size={18} />
+            {CHANNELS[c].name}
           </span>
-          <span className="aw-tag">{s.slack ? "Own channel" : s.workspaceSlack ? "Workspace channel" : "Not connected"}</span>
-        </div>
-        {can ? (
-          s.slack ? (
-            <button type="button" className="aw-text-link self-start text-ui text-neg" onClick={() => setAsking(true)}>
-              Disconnect
-            </button>
-          ) : (
-            <Button variant="primary" size="sm" className="self-start" onClick={() => setAdding(true)}>
-              Connect
+          <span className="aw-tag">{s.own?.[c] ? "Own channel" : s.workspace?.[c] ? "Workspace channel" : "Not connected"}</span>
+          {can ? (
+            <Button variant={s.own?.[c] ? "ghost" : "secondary"} size="sm" disabled={Boolean(busy)} aria-label={`${s.own?.[c] ? "Disconnect" : "Connect"} ${CHANNELS[c].name}`} onClick={() => (s.own?.[c] ? setAsking(c) : setAdding(c))}>
+              {s.own?.[c] ? "Disconnect" : "Connect"}
             </Button>
-          )
-        ) : null}
-      </div>
+          ) : null}
+        </div>
+      ))}
 
       <div className="aw-frame flex flex-wrap items-center justify-between gap-3 p-5">
         <span className="text-read font-medium text-ink">Alert size</span>
@@ -241,25 +235,25 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
       {asking ? (
         <Confirm
           title="Disconnect channel"
-          text={`${brand.name}'s alerts go back to the workspace's channel.`}
+          text={s.workspace?.[asking] ? `${brand.name}'s alerts go back to the workspace's channel.` : `${brand.name}'s alerts stop going to ${CHANNELS[asking].name}.`}
           action="Disconnect"
-          about={{ icon: "bell", kind: "Alerts", name: "Slack channel", logo: "/logos/slack.png" }}
+          about={{ icon: "bell", kind: "Alerts", name: `${CHANNELS[asking].name} channel`, logo: CHANNELS[asking].logo }}
           onConfirm={() => {
-            setAsking(false);
-            act("off", { action: "brandSlackOff" });
+            setAsking(null);
+            act("off", { action: "brandChatOff", channel: asking });
           }}
-          onClose={() => setAsking(false)}
+          onClose={() => setAsking(null)}
         />
       ) : null}
       {adding ? (
         <ConnectChannel
-          channel="slack"
+          channel={adding}
           scope={`${brand.name}'s alerts go to a channel of their own.`}
           connect={async (url) => {
-            await post(auth, "/api/integrations", { action: "brandSlack", url, brandId: brand.id });
+            await post(auth, "/api/integrations", { action: "brandChat", channel: adding, url, brandId: brand.id });
             await load();
           }}
-          onClose={() => setAdding(false)}
+          onClose={() => setAdding(null)}
         />
       ) : null}
     </section>

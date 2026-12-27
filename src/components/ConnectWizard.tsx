@@ -17,7 +17,7 @@ async function call<T>(auth: RunAuth, body: Record<string, unknown>): Promise<T>
   const res = await fetch("/api/cms", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${await auth.token()}` },
-    body: JSON.stringify({ ...body, workspaceId: auth.workspaceId }),
+    body: JSON.stringify({ openBrand: auth.brandId, ...body, workspaceId: auth.workspaceId }),
   });
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw httpError(res.status, out);

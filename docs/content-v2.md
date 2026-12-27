@@ -75,20 +75,32 @@ A `write_article` job on the worker (VPS), step by step. Each step saves its out
 
 ## Per brand and per workspace
 
-Today Search Console (`gsc_connections`, by site) and Google Analytics (`ga4_connections`, by brand) are per brand. CMS connections (`cms_connections`) and Slack (`integrations`) are per workspace, so every brand in a workspace publishes to the same sites.
+An agency keeps each client as a brand in one workspace. What belongs to a client stays with that brand, and what runs the workspace is shared.
 
 | Per brand (Settings › Brand) | Per workspace (Settings › Workspace) |
 |---|---|
 | Publishing sites: WordPress, Webflow, Shopify, HubSpot, Ghost | Members and roles |
 | Search Console, Google Analytics | Plan, billing, tasks |
-| Brand Voice | API keys, MCP, OAuth apps |
-| Slack channel for this brand's alerts | Slack connection (the workspace's Slack) |
-| Alert thresholds | Default alert thresholds |
+| Brand Voice, samples, guidelines, Brand Kit | API keys, MCP, OAuth apps, webhooks |
+| Its own Slack, Teams and Discord channels | Default Slack, Teams and Discord channels |
+| Alert size | Default alert size |
+| Knowledge about the brand, and its writer persona | Knowledge marked All brands |
+| Content plan, outlines and drafts, even when two brands share a website | Skills |
+| Zippie chats and automations about the brand | Automations for all brands |
+| Tasks used, with an optional limit (Plans & billing) | The month's tasks, one pool for every brand |
 
 **Change (migration `048_brand_integrations.sql`):**
 - `cms_connections` gets `brand_id`. Existing rows go to the workspace's first brand, and a workspace with several brands gets a one-time notice to move them.
 - `integrations` keeps the Slack connection. A new `brand_settings` table holds each brand's Slack channel and alert thresholds, falling back to the workspace's.
 - Settings splits into **Brand** (the left column above) and **Workspace** (the right).
+
+**Change (migration `121_brand_separation.sql`):**
+- `ask_knowledge` and `ask_threads` get `brand_id`. Null means every brand. Pages read from a brand's website and "Persona: {Brand} writer" pages went to that brand; every other page stayed All brands until someone gives it one. `knowledgeFor` (`knowledgeServer.ts`) is the one place work reads Knowledge.
+- An automation has a brand whatever starts it, and goes when its brand is deleted. `post.published` and `brief.ready` say which brand they're about.
+- `brand_settings` gets `teams_webhook`, `discord_webhook` and `task_limit`. `alertTargetFor` (`integrations.ts`) picks the channel.
+- `sites` is unique by brand and no longer by website.
+- `brand_tasks` counts each brand's tasks a month (`brandTasks.ts`, `take` in `entitlements.ts`). `brand_usage` stays apart: partners are billed from it.
+- **Zippie never guesses a brand.** `brandOf` (`zippieBrand.ts`) takes the one named, else the chat's, else the only one, else it asks.
 
 ## Interactive modules
 

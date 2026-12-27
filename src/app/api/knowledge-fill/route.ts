@@ -1,4 +1,5 @@
 import { brandPages } from "@/lib/brandKnowledge";
+import { addKnowledge } from "@/lib/knowledgeServer";
 import { researchBrand } from "@/lib/brandResearch";
 import type { Profile } from "@/lib/db";
 import { take } from "@/lib/entitlements";
@@ -22,7 +23,7 @@ async function handle(request: Request) {
   const db = adminClient();
   if (!db) return err("Add SUPABASE_SECRET_KEY to the server's settings.", 500);
   const ws = String(body.workspaceId);
-  const { data: brand } = await auth.sb.from("brands").select("name, domain, url, profile").eq("id", String(body.brandId ?? "")).eq("workspace_id", ws).maybeSingle();
+  const { data: brand } = await auth.sb.from("brands").select("id, name, domain, url, profile").eq("id", String(body.brandId ?? "")).eq("workspace_id", ws).maybeSingle();
   const typed = typeof body.website === "string" ? body.website : "";
   if (!typed && !brand) return err("That brand is not in this workspace.", 404);
   const site = normalizeSite(typed || brand!.domain);
@@ -41,17 +42,19 @@ async function handle(request: Request) {
     const pages = known ? brandPages({ name: known.name, url: site.url }, known.profile) : [];
     if (!pages.length) return typed ? err("Couldn't learn enough from that website. Add a page yourself, or try another address.", 422) : Response.json({ ids: [], added: 0 });
 
-    const had = await db.from("ask_knowledge").select("id, name").eq("workspace_id", ws).eq("scope", "workspace").is("project_id", null).in("name", pages.map((p) => p.name));
+    const had = await db.from("ask_knowledge").select("*").eq("workspace_id", ws).eq("scope", "workspace").is("project_id", null).in("name", pages.map((p) => p.name));
     if (had.error) return err(NOT_READY, 500);
-    const old = new Map((had.data as { id: string; name: string }[]).map((k) => [k.name, k.id]));
+    // The brand's own page or one for every brand. Another brand's page with the same name is left alone.
+    const mine = (had.data as { id: string; name: string; brand_id?: string | null }[]).filter((k) => !k.brand_id || k.brand_id === brand?.id);
+    const old = new Map(mine.map((k) => [k.name, k.id]));
     const fresh = pages.filter((p) => !old.has(p.name));
     const { data: who } = await auth.sb.auth.getUser();
     const userId = who.user?.id ?? null;
     const made = fresh.length
-      ? await db.from("ask_knowledge").insert(fresh.map((p) => ({ workspace_id: ws, kind: "url", name: p.name, source: site.url, content: p.content, chars: p.content.length, scope: "workspace", owner_id: userId, created_by: userId }))).select("id, name")
+      ? await addKnowledge(db, fresh.map((p) => ({ workspace_id: ws, brand_id: brand?.id ?? null, kind: "url", name: p.name, source: site.url, content: p.content, chars: p.content.length, scope: "workspace", owner_id: userId, created_by: userId })), "id, name")
       : { data: [], error: null };
     if (made.error) return errorResponse(made.error, "api/knowledge-fill");
-    const ids = new Map([...old, ...(made.data as { id: string; name: string }[]).map((k) => [k.name, k.id] as const)]);
+    const ids = new Map([...old, ...(made.data as unknown as { id: string; name: string }[]).map((k) => [k.name, k.id] as const)]);
     return Response.json({ ids: pages.map((p) => ids.get(p.name)).filter(Boolean), added: fresh.length });
   } catch (e) {
     return errorResponse(e, "api/knowledge-fill");

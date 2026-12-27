@@ -6,7 +6,7 @@ import "server-only";
 
 import { ToolError } from "./mcp/protocol";
 import { PLAN_WORDS, planQuery, planWord, readStatus, statusUpdate } from "./piece";
-import { brandOf } from "./zippieBrand";
+import { brandOf, siteIdsOf } from "./zippieBrand";
 import type { ToolCtx, ZippieTool } from "./zippieTools";
 
 const PRIORITIES = ["high", "medium", "low"] as const;
@@ -22,7 +22,6 @@ const today = () => new Date().toISOString().slice(0, ISO_DAY_LENGTH);
 // A plain date: matches "2026-12-18"; rejects "Dec 18" and "2026-12-18T10:00". https://regex101.com/?regex=%5E%5Cd%7B4%7D-%5Cd%7B2%7D-%5Cd%7B2%7D%24&testString=2026-12-18
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 // A double quote, to keep it out of a PostgREST filter: matches '"' in 'a"b'; rejects "ab". https://regex101.com/?regex=%22&testString=a%22b
-const QUOTE = /"/g;
 // Characters with a meaning in a LIKE pattern or a PostgREST list: matches "%" in "50%"; rejects "seo tools". https://regex101.com/?regex=%5B%25%2C_%5D&testString=50%25
 const LIKE_CHARS = /[%,_]/g;
 // The new task_status column in an error: matches "column task_status does not exist"; rejects "permission denied". https://regex101.com/?regex=task_status&testString=column%20task_status%20does%20not%20exist
@@ -39,8 +38,7 @@ async function membersOf(ctx: ToolCtx): Promise<{ user_id: string; email: string
 /** The brand's site ids in this workspace. */
 async function sitesOf(ctx: ToolCtx, brandArg: unknown): Promise<{ brand: string; ids: string[] }> {
   const brand = await brandOf(ctx, brandArg);
-  const { data } = await ctx.db.from("sites").select("id").eq("workspace_id", ctx.ws).or(`brand_id.eq.${brand.id},domain.eq."${brand.domain.replace(QUOTE, "")}"`);
-  return { brand: brand.name, ids: (data ?? []).map((s) => s.id as string) };
+  return { brand: brand.name, ids: await siteIdsOf(ctx, brand.id) };
 }
 
 /** One piece by its id, or by its keyword on the brand's plan. */

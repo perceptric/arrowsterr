@@ -134,9 +134,9 @@ Zippie is the content writer, so there is no Writer page. Settings holds what th
 | Voice | The writer persona and the brand voice | `brands.writer_persona`, `brands.voice` (as before) |
 | Guidelines | The written rules, links and reference files | `brand_guidelines` (as before) |
 | Rules | The team's own rules in plain words (up to 30) | `writer_settings.settings.custom` |
-| Knowledge | Which of the workspace's Knowledge pages the writer reads | `writer_settings.settings.knowledgeOff` |
+| Knowledge | Which of the brand's own and All brands Knowledge pages the writer reads | `writer_settings.settings.knowledgeOff` |
 
-`writer_settings` (migration 115) has one row per brand; viewers read it and editors change it. A brand with no row has no rules of its own and reads every team Knowledge page. `loadWriterSettings` in `writerServer.ts` reads the row and the workspace's Knowledge pages (team pages only, never someone's personal ones) for every brief and draft. The pages that are on go into the brand text, up to about 12,000 characters, as facts about the brand that the writer uses and never cites. The team's rules go into every brief, article and section.
+`writer_settings` (migration 115) has one row per brand; viewers read it and editors change it. A brand with no row has no rules of its own and reads every one of its own and All brands Knowledge page. `loadWriterSettings` in `writerServer.ts` reads the row and the workspace's Knowledge pages (team pages only, never someone's personal ones) for every brief and draft. The pages that are on go into the brand text, up to about 12,000 characters, as facts about the brand that the writer uses and never cites. The team's rules go into every brief, article and section.
 
 ## 7. The Library
 

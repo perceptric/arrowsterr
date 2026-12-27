@@ -15,7 +15,7 @@ export const BRAND_TABS: { id: BrandTab; label: string; icon: string }[] = [
   { id: "writing", label: "Writing", icon: "pen" },
   { id: "google", label: "Google Analytics", icon: "trend" },
   { id: "shopsettings", label: "AI Shopping", icon: "bag" },
-  { id: "alerts", label: "Slack and alerts", icon: "megaphone" },
+  { id: "alerts", label: "Team chat and alerts", icon: "megaphone" },
 ];
 export const isBrandTab = (t: string): t is BrandTab => BRAND_TABS.some((b) => b.id === t);
 

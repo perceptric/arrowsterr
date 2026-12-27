@@ -3,6 +3,8 @@ import { isIP } from "node:net";
 import * as cheerio from "cheerio";
 import { skillsOf } from "@/lib/ask";
 import { brandOfPage } from "@/lib/brandKnowledge";
+import { before121 } from "@/lib/brandTasks";
+import { addKnowledge } from "@/lib/knowledgeServer";
 import { chatFiles, fileProblem } from "@/lib/chatFiles";
 import { fileText, READERS } from "@/lib/pdfText";
 import { filesProblems, MAIN } from "@/lib/skills/format";
@@ -57,7 +59,8 @@ async function readUrl(raw: string): Promise<{ name: string; text: string }> {
 //   list: {}                                                                viewers
 //   knowledge_get: { id }                                                   viewers
 //   knowledge_add: { kind: file|url|note, name, content?, pdf?, office?, image?, url?, scope? }   editors
-//   knowledge_save: { id?, name, content, scope? }   knowledge_delete: { id }    editors
+//   knowledge_save: { id?, name, content, scope?, brandId? }   knowledge_delete: { id }    editors
+//     brandId is whose page it is, on save and add: null is every brand's. Left out of a save, it stays as it is
 //   skill_save: { id?, files, scope? }   skill_delete: { id }                    editors
 //   project_save: { id?, name, instructions }   project_delete: { id }           editors (older chats)
 async function handle(request: Request) {
@@ -73,6 +76,12 @@ async function handle(request: Request) {
   const me = userId ?? "";
   const scopeOf = (v: unknown) => (v === "personal" ? "personal" : "workspace");
   const KN = "id, kind, name, source, chars, project_id, scope, owner_id, created_at, updated_at";
+  /** Whose page it is, for a team page: a brand in this workspace, or null for every brand. */
+  const brandFor = async (v: unknown) => {
+    if (!v) return null;
+    const { data } = await db.from("brands").select("id").eq("id", str(v, 60)).eq("workspace_id", ws).maybeSingle();
+    return (data as { id: string } | null)?.id ?? null;
+  };
   /** A Knowledge row this person may change: their own Personal one, or any Workspace one. */
   const ownKnowledge = async (id: unknown) => {
     const { data } = await db.from("ask_knowledge").select("id, scope, owner_id").eq("id", str(id, 60)).eq("workspace_id", ws).maybeSingle();
@@ -80,13 +89,16 @@ async function handle(request: Request) {
   };
 
   if (body.action === "list") {
-    const knowledge = await db.from("ask_knowledge").select(KN).eq("workspace_id", ws).is("project_id", null).order("updated_at", { ascending: false });
+    const pages = (cols: string) => db.from("ask_knowledge").select(cols).eq("workspace_id", ws).is("project_id", null).order("updated_at", { ascending: false });
+    let knowledge = await pages(`${KN}, brand_id`);
+    const old = before121(knowledge.error);
+    if (old) knowledge = await pages(KN);
     if (missing(knowledge.error)) return Response.json({ knowledge: [], skills: SYSTEM_SKILLS, me, setup: NOT_READY });
     if (knowledge.error) return errorResponse(knowledge.error, "api/ask/library");
-    const visible = (knowledge.data ?? []).filter((k) => k.scope !== "personal" || k.owner_id === me);
-    // A page read from a brand's own site belongs to that brand, so another brand's writer skips it.
-    const { data: brands } = await db.from("brands").select("id, domain").eq("workspace_id", ws);
-    return Response.json({ knowledge: visible.map((k) => ({ ...k, brand_id: brandOfPage(k, brands ?? []) })), skills: await skillsOf(db, ws, me), me });
+    const visible = ((knowledge.data ?? []) as unknown as { kind: string; source: string; scope: string; owner_id: string | null }[]).filter((k) => k.scope !== "personal" || k.owner_id === me);
+    // Before 121 a page's brand is the one whose site it was read from.
+    const { data: brands } = old ? await db.from("brands").select("id, domain").eq("workspace_id", ws) : { data: null };
+    return Response.json({ knowledge: old ? visible.map((k) => ({ ...k, brand_id: brandOfPage(k, brands ?? []) })) : visible, skills: await skillsOf(db, ws, me), me });
   }
 
   if (body.action === "knowledge_get") {
@@ -101,23 +113,26 @@ async function handle(request: Request) {
     const now = new Date().toISOString();
     if (body.id) {
       if (!(await ownKnowledge(body.id))) return err("Page not found.", 404);
-      const { data, error } = await db.from("ask_knowledge").update({ name, content, chars: content.length, updated_at: now, ...(body.scope ? { scope: scopeOf(body.scope) } : {}) }).eq("id", str(body.id, 60)).select(KN).single();
+      const { data, error } = await db.from("ask_knowledge").update({ name, content, chars: content.length, updated_at: now, ...(body.scope ? { scope: scopeOf(body.scope) } : {}), ...(body.brandId !== undefined ? { brand_id: await brandFor(body.brandId) } : {}) }).eq("id", str(body.id, 60)).select(KN).single();
+      if (before121(error)) return err(NOT_READY, 500);
       if (error) return errorResponse(error, "api/ask/library");
       return Response.json({ item: data });
     }
-    // replaces: a page from a chat card that takes the place of an older one with that title.
+    const brandId = scopeOf(body.scope) === "personal" ? null : await brandFor(body.brandId);
+    // replaces: a page from a chat card that takes the place of the brand's older one with that title.
     if (body.replaces) {
-      const { data: old } = await db.from("ask_knowledge").select("id, scope, owner_id").eq("workspace_id", ws).eq("name", str(body.replaces, 200)).limit(1).maybeSingle();
-      if (old && (old.scope !== "personal" || old.owner_id === me)) {
+      const { data: named } = await db.from("ask_knowledge").select("*").eq("workspace_id", ws).eq("name", str(body.replaces, 200)).limit(50);
+      const old = (named ?? []).find((k) => (k.scope !== "personal" || k.owner_id === me) && (k.brand_id === undefined || k.brand_id === brandId));
+      if (old) {
         const { data, error } = await db.from("ask_knowledge").update({ name, content, chars: content.length, updated_at: now }).eq("id", old.id).select(KN).single();
         if (error) return errorResponse(error, "api/ask/library");
         return Response.json({ item: data, replaced: true });
       }
     }
-    const { data, error } = await db.from("ask_knowledge").insert({ workspace_id: ws, kind: "note", name, source: "", content, chars: content.length, scope: scopeOf(body.scope), owner_id: me || null, created_by: userId }).select(KN).single();
+    const { data, error } = await addKnowledge(db, [{ workspace_id: ws, kind: "note", name, source: "", content, chars: content.length, scope: scopeOf(body.scope), owner_id: me || null, created_by: userId, brand_id: brandId }], `${KN}, brand_id`);
     if (missing(error)) return err(NOT_READY, 500);
     if (error) return errorResponse(error, "api/ask/library");
-    return Response.json({ item: data });
+    return Response.json({ item: data?.[0] });
   }
 
   if (body.action === "project_save") {
@@ -172,15 +187,15 @@ async function handle(request: Request) {
       if (!p) return err("Project not found.", 404);
       projectId = p.id;
     }
-    const { data, error } = await db
-      .from("ask_knowledge")
-      .insert({ workspace_id: ws, project_id: projectId, kind, name, source, content: content.slice(0, MAX_CHARS), chars: Math.min(content.length, MAX_CHARS), created_by: userId, scope: scopeOf(body.scope), owner_id: me || null })
-      .select(KN)
-      .single();
+    const { data, error } = await addKnowledge(
+      db,
+      [{ workspace_id: ws, project_id: projectId, kind, name, source, content: content.slice(0, MAX_CHARS), chars: Math.min(content.length, MAX_CHARS), created_by: userId, scope: scopeOf(body.scope), owner_id: me || null, brand_id: scopeOf(body.scope) === "personal" ? null : await brandFor(body.brandId) }],
+      `${KN}, brand_id`,
+    );
     if (missing(error)) return err(NOT_READY, 500);
     if (error) return errorResponse(error, "api/ask/library");
     if (content.length > MAX_CHARS) missed = [missed, `Only the first ${MAX_CHARS.toLocaleString("en-US")} of its ${content.length.toLocaleString("en-US")} characters were kept.`].filter(Boolean).join(" ");
-    return Response.json({ item: data, missed });
+    return Response.json({ item: data?.[0], missed });
   }
 
   if (body.action === "knowledge_delete") {

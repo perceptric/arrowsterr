@@ -12,7 +12,7 @@ import { freshConfig } from "./cmsTokens";
 import type { CmsKind, Published, PublishInput } from "./cmsTypes";
 import { docToHtml } from "./docHtml";
 import { indexNow } from "./indexing";
-import { dispatch } from "./integrations";
+import { dispatch, eventBrandOf } from "./integrations";
 import { enqueue } from "./jobs";
 import type { DocPublishMeta } from "./writerAgent";
 import { framedModules } from "./wpModules";
@@ -59,7 +59,7 @@ export async function autoPublish(db: SupabaseClient, ws: string, docId: string,
       options: { slug: cut(meta.slug, 120), metaDescription: cut(meta.description, 400), image: cut(meta.image, 1000), imageAlt: cut(meta.imageAlt, 200), schema: cut(meta.schema, 50_000) },
     });
     if (at) await enqueue("wp_publish", { pubId: pub.id, at }, { workspaceId: ws, key: scheduleKey(pub.id, at), runAt: new Date(Date.parse(at) + 90_000), maxAttempts: 8 }).catch(() => {});
-    if (now) await wentLive(db, ws, doc.calendar_item_id, title, pub.url ?? null, "wordpress");
+    if (now) await wentLive(db, ws, doc.calendar_item_id, title, pub.url ?? null, "wordpress", brandId);
   } else {
     const before = meta.published?.find((p) => p.connectionId === conn.id);
     const input: PublishInput = { title, html: framedModules(html), slug: cut(meta.slug, 120), description: cut(meta.description, 400), image: cut(meta.image, 1000), schema: cut(meta.schema, 50_000), live: now };
@@ -67,7 +67,7 @@ export async function autoPublish(db: SupabaseClient, ws: string, docId: string,
     const rec: Published = { connectionId: conn.id, kind: conn.kind as CmsKind, id: out.id, url: out.url ?? before?.url ?? null, live: now, at: new Date().toISOString(), ...(at ? { scheduledFor: at } : {}) };
     await db.from("docs").update({ meta: { ...meta, published: [...(meta.published ?? []).filter((p) => p.connectionId !== conn.id), rec] } }).eq("id", doc.id);
     if (at) await enqueue("cms_publish", { docId: doc.id, connectionId: conn.id, at }, { workspaceId: ws, key: cmsScheduleKey(doc.id, conn.id, at), runAt: new Date(at), maxAttempts: 8 }).catch(() => {});
-    if (now) await wentLive(db, ws, doc.calendar_item_id, title, rec.url, conn.kind);
+    if (now) await wentLive(db, ws, doc.calendar_item_id, title, rec.url, conn.kind, brandId);
   }
   const where = CMS_NAME[conn.kind] ?? conn.kind;
   return !live ? `sent to ${where} as a draft` : at ? `scheduled on ${where} for ${at.slice(0, 10)}` : `published on ${where}`;
@@ -75,9 +75,9 @@ export async function autoPublish(db: SupabaseClient, ws: string, docId: string,
 
 const CMS_NAME: Record<string, string> = { wordpress: "WordPress", webflow: "Webflow", shopify: "Shopify", hubspot: "HubSpot", ghost: "Ghost", framer: "Framer" };
 
-async function wentLive(db: SupabaseClient, ws: string, itemId: string | null, title: string, url: string | null, cms: string) {
+async function wentLive(db: SupabaseClient, ws: string, itemId: string | null, title: string, url: string | null, cms: string, brandId: string) {
   if (itemId) await db.from("calendar_items").update({ status: "published", ...(url ? { url } : {}) }).eq("id", itemId);
-  await dispatch(db, ws, "post.published", { title, url, cms }).catch(() => {});
+  await dispatch(db, ws, "post.published", { ...(await eventBrandOf(db, brandId)), title, url, cms }).catch(() => {});
   indexNow(ws, url);
 }
 

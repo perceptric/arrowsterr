@@ -16,14 +16,15 @@ import { GRAPH_TOOLS } from "./zippieGraph";
 import { PLATFORM_TOOLS } from "./zippiePlatform";
 import { RESEARCH_TOOLS } from "./zippieResearch";
 import type { WriterCard } from "./contentPicks";
-import { brandOf } from "./zippieBrand";
+import { brandOf, findOwn, siteIdsOf } from "./zippieBrand";
+import { knowledgeFor } from "./knowledgeServer";
 import { siteSummary } from "./seoAnalyticsServer";
 import { pageFacts, robotsReport, siteIssues, speedReport, urlKey, type CrawledPage, type PageFacts } from "./zippieCrawl";
 
 /** What a tool needs from the chat it runs in. Same shape as AskCtx in ask.ts. unattended: an automation is asking, with nobody watching. */
 export type ToolCtx = { db: SupabaseClient; ws: string; userId: string; canEdit: boolean; threadId: string; where?: AskWhere | null; unattended?: boolean };
 export type ToolEmit = (e: { type: "proposal"; proposal: Proposal } | { type: "writer"; card: WriterCard }) => void;
-export type Proposal = { kind: "skill"; scope: "personal" | "workspace"; files: Record<string, string> } | { kind: "knowledge"; scope: "personal" | "workspace"; title: string; body: string; replaces: string | null };
+export type Proposal = { kind: "skill"; scope: "personal" | "workspace"; files: Record<string, string> } | { kind: "knowledge"; scope: "personal" | "workspace"; title: string; body: string; replaces: string | null; /** Whose page it is. Null: every brand's. */ brand?: { id: string; name: string } | null };
 export type ZippieTool = { name: string; label: string; description: string; input_schema: Anthropic.Tool.InputSchema; run: (ctx: ToolCtx, args: Record<string, unknown>, emit: ToolEmit) => Promise<unknown> };
 
 const str = (v: unknown, n = 300) => (typeof v === "string" ? v.trim().slice(0, n) : "");
@@ -190,8 +191,7 @@ const BASE_TOOLS: ZippieTool[] = [
     input_schema: { type: "object", properties: { brand: { type: "string" }, cluster: { type: "string", description: "Only clusters whose name contains this." } } },
     async run(ctx, args) {
       const brand = await brandOf(ctx, args.brand);
-      const { data: sites } = await ctx.db.from("sites").select("id").eq("workspace_id", ctx.ws).or(`brand_id.eq.${brand.id},domain.eq."${brand.domain.replace(/"/g, "")}"`);
-      const ids = (sites ?? []).map((s) => s.id);
+      const ids = await siteIdsOf(ctx, brand.id);
       if (!ids.length) return { brand: brand.name, clusters: [] };
       let q = ctx.db.from("content_clusters").select("id, name, score, pillar").in("site_id", ids).is("archived_at", null).order("position");
       const want = str(args.cluster, 100);
@@ -214,7 +214,7 @@ const BASE_TOOLS: ZippieTool[] = [
     name: "read_draft",
     label: "Reading the draft",
     description: "Read a draft from Drafts as Markdown. With no id, reads the draft open on screen, or lists the latest drafts to pick from.",
-    input_schema: { type: "object", properties: { id: { type: "string" }, title: { type: "string", description: "Find a draft by title." } } },
+    input_schema: { type: "object", properties: { id: { type: "string" }, title: { type: "string", description: "Find a draft by title." }, brand: { type: "string", description: "Whose drafts. Leave out for the brand on screen." } } },
     async run(ctx, args) {
       const onScreen = ctx.where?.kind === "outline" ? "" : (ctx.where?.id ?? "");
       const id = str(args.id, 60) || onScreen;
@@ -223,15 +223,20 @@ const BASE_TOOLS: ZippieTool[] = [
       if (!id && !title && ctx.where?.kind === "outline")
         throw new ToolError(`The piece on screen${ctx.where.title ? ` ("${ctx.where.title}")` : ""} is an outline with no draft yet. Read it with writing_status${ctx.where.item ? ` (item_id ${ctx.where.item})` : ""} and change it with edit_outline.`);
       if (id || title) {
-        let q = ctx.db.from("docs").select("id, title, content, words, updated_at").eq("workspace_id", ctx.ws);
-        q = id ? q.eq("id", id) : q.ilike("title", `%${title.replace(/[%,]/g, "")}%`);
-        const { data } = await q.order("updated_at", { ascending: false }).limit(1).maybeSingle();
+        const find = async (sites: string[] | null) => {
+          let q = ctx.db.from("docs").select("id, site_id, title, content, words, updated_at").eq("workspace_id", ctx.ws);
+          if (sites) q = q.in("site_id", sites);
+          q = id ? q.eq("id", id) : q.ilike("title", `%${title.replace(/[%,]/g, "")}%`);
+          return ((await q.order("updated_at", { ascending: false }).limit(5)).data ?? []) as { id: string; site_id: string; title: string; content: unknown; words: number; updated_at: string }[];
+        };
+        const [data] = id ? await find(null) : await findOwn(ctx, args.brand, find);
         if (!data) throw new ToolError("No draft found with that id or title.");
         const md = docToMarkdown(data.content as Record<string, unknown>);
         return { id: data.id, title: data.title, words: data.words, updated_at: data.updated_at, markdown: md.slice(0, 60_000), cut: md.length > 60_000 };
       }
-      const { data } = await ctx.db.from("docs").select("id, title, words, updated_at").eq("workspace_id", ctx.ws).order("updated_at", { ascending: false }).limit(20);
-      return { drafts: data ?? [], note: "Ask which draft, or read one by id." };
+      const brand = await brandOf(ctx, args.brand);
+      const { data } = await ctx.db.from("docs").select("id, title, words, updated_at").eq("workspace_id", ctx.ws).in("site_id", await siteIdsOf(ctx, brand.id)).order("updated_at", { ascending: false }).limit(20);
+      return { brand: brand.name, drafts: data ?? [], note: "Ask which draft, or read one by id." };
     },
   },
   {
@@ -257,12 +262,20 @@ const BASE_TOOLS: ZippieTool[] = [
     name: "propose_knowledge",
     label: "Writing a Knowledge page",
     description: 'Show a Knowledge page on a card for the person to save. Titles start with their kind, like "Competitor: Acme", "Proof: customer results" or "Persona: Tavola writer". To update a page, send the whole new page and set replaces to the old title. Nothing saves until they press Save.',
-    input_schema: { type: "object", properties: { title: { type: "string" }, body: { type: "string", description: "Markdown, under 6,000 characters." }, replaces: { type: "string" }, scope: { type: "string", enum: ["workspace", "personal"] } }, required: ["title", "body"] },
-    async run(_ctx, args, emit) {
+    input_schema: { type: "object", properties: { title: { type: "string" }, body: { type: "string", description: "Markdown, under 6,000 characters." }, replaces: { type: "string" }, scope: { type: "string", enum: ["workspace", "personal"] }, brand: { type: "string", description: 'The brand the page is about. Leave out for the brand on screen. "all" only for what\'s true of every brand, like how the agency works.' } }, required: ["title", "body"] },
+    async run(ctx, args, emit) {
       const title = str(args.title, 120);
       const body = String(args.body ?? "").trim().slice(0, 12_000);
       if (!title || !body) throw new ToolError("Give the page a title and a body.");
-      const proposal: Proposal = { kind: "knowledge", scope: args.scope === "personal" ? "personal" : "workspace", title, body, replaces: str(args.replaces, 120) || null };
+      const replaces = str(args.replaces, 120) || null;
+      const mine = args.scope === "personal";
+      let brand = mine || str(args.brand).toLowerCase() === "all" ? null : await brandOf(ctx, args.brand);
+      // A page for every brand stays one when it's updated.
+      if (brand && replaces) {
+        const old = (await knowledgeFor<{ name: string; kind: string; source: string; brand_id?: string | null }>(ctx.db, ctx.ws, brand.id, "id, name, kind, source")).filter((p) => p.name === replaces);
+        if (old.length && !old.some((p) => p.brand_id === brand?.id)) brand = null;
+      }
+      const proposal: Proposal = { kind: "knowledge", scope: mine ? "personal" : "workspace", title, body, replaces, brand };
       emit({ type: "proposal", proposal });
       return { proposal, note: "A card with Save is now in the chat. Say what the page holds in one line." };
     },
