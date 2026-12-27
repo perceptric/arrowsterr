@@ -1,5 +1,5 @@
 import { getSubscription, syncSubscription } from "@/lib/billing";
-import { isPromptsLookup, isTasksLookup, isAddonLookup, lookupKey, PROMPT_STEP, promptsLookupKey, SELF_SERVE, TASK_STEP, tasksLookupKey, type Extras, type Interval, type PlanId } from "@/lib/plans";
+import { isPromptsLookup, isTasksLookup, isAddonLookup, lookupKey, PROMPT_STEP, promptsLookupKey, promptStepsOf, SELF_SERVE, TASK_STEP, tasksLookupKey, type Extras, type Interval, type PlanId } from "@/lib/plans";
 import { adminClient, requireRole } from "@/lib/serverAuth";
 import { originOf, priceFor, stripe, stripeReady, type Subscription } from "@/lib/stripe";
 import { errorResponse } from "@/lib/errorsServer";
@@ -26,8 +26,7 @@ export async function POST(request: Request) {
   if (error || !ws) return errorResponse(error ?? new Error("Workspace not found."), "api/billing/checkout");
   const extras = (ws.extras ?? {}) as Extras;
   const steps: number = body.tasks ?? Math.max(0, Math.floor(extras.tasks ?? 0));
-  // Prompt steps carry over only from a v8 or v9 plan (an older price's extras.prompts were set by hand, not bought here).
-  const promptSteps: number = body.prompts ?? (extras.limitsFrom && extras.limitsFrom !== "v8" ? 0 : Math.max(0, Math.floor((extras.prompts ?? 0) / PROMPT_STEP.prompts)));
+  const promptSteps: number = body.prompts ?? promptStepsOf(extras);
 
   try {
     const price = await priceFor(lookupKey(plan, interval));

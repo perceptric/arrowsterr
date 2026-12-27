@@ -48,7 +48,7 @@ export async function syncSubscription(sub: Subscription) {
   if (!found && status !== "canceled") console.error(`Subscription ${sub.id} has a price with no Arrowsterr lookup key. Plan left as ${w?.plan ?? "trial"}.`);
   const plan = found?.plan ?? w?.plan ?? "trial";
   // A v5 or older price keeps its v5 limits and Starter's toolset pick. A v6 or v7 price keeps the v7 limits, and a v8
-  // price the v8 ones. A v7 or v8 price opens what was ticked on the card (its mix). Prices from v7 on carry the extra
+  // or v9 price its own ones. A v7 or v8 price opens what was ticked on the card (its mix). Prices from v7 on carry the extra
   // tasks bought with them, and from v8 on the extra prompts too.
   const extras = { ...((w?.extras ?? {}) as Extras) };
   if (found) {
@@ -56,6 +56,7 @@ export async function syncSubscription(sub: Subscription) {
     else {
       if (found.version < 8) extras.limitsFrom = "v7";
       else if (found.version < 9) extras.limitsFrom = "v8";
+      else if (found.version < 10) extras.limitsFrom = "v9";
       else delete extras.limitsFrom;
       delete extras.trackAt;
       if (found.mix === "both") delete extras.track;

@@ -14,7 +14,7 @@ const FEATURES = {
   history: { figure: "terrain", title: "A full year of history", line: "See how your AI visibility moved over 12 months.", track: "visibility", open: (l) => l.historyDays >= 365 },
   whitelabel: { figure: "stamp", title: "White-label reports", line: "Put your own logo and colors on every report and PDF.", open: (l) => l.reports === "whitelabel" },
   clientKits: { figure: "cabinet", title: "Client Brand Kits", line: "Give each client a kit with their own logo, colors and fonts.", open: (l) => l.reports === "whitelabel" },
-  brands: { figure: "lockers", title: "Room for 25 brands", line: "Keep every client in one workspace, with 15 seats for your team.", open: (l) => l.brands >= 25 },
+  brands: { figure: "lockers", title: "Room for 10 sites", line: "Keep every client in one workspace, with 5 seats for your team.", open: (l) => l.brands >= 10 },
 } satisfies Record<string, Feature>;
 
 export type FeatureId = keyof typeof FEATURES;

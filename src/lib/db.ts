@@ -7,7 +7,7 @@ import { cleanSources } from "./sources";
 import { cleanMentions } from "./brandNames";
 import { capFirst } from "./names";
 import type { AgentResult, PlanBrief } from "./research";
-import { access, cycleEnd, effectivePlan, limitsFor, METRICS, nextPlan, periodOf as periodFor, type Extras, type Metric, type PlanId, type Track, PROMPT_STEP } from "./plans";
+import { access, cycleEnd, effectivePlan, limitsFor, METRICS, nextPlan, periodOf as periodFor, type Extras, type Metric, type PlanId, type Track, promptStepsOf } from "./plans";
 import type { Brief, Serp } from "./briefTypes";
 import type { BrandGuideline } from "./writerTypes";
 
@@ -349,10 +349,9 @@ export async function getPlanUsage(sb: SupabaseClient, workspaceId: string) {
     track: (w.extras?.track ?? null) as Track | null,
     trackAt: (w.extras?.trackAt ?? null) as string | null,
     taskSteps: Math.max(0, Math.floor(Number(w.extras?.tasks ?? 0))),
-    // Prompt steps bought on a v8 or v9 price; an older price's extra prompts were set by hand and are no steps.
-    promptSteps: w.extras?.limitsFrom && w.extras.limitsFrom !== "v8" ? 0 : Math.max(0, Math.floor(Number(w.extras?.prompts ?? 0) / PROMPT_STEP.prompts)),
+    promptSteps: promptStepsOf(w.extras ?? {}),
     v5: w.extras?.limitsFrom === "v5",
-    // On an older price (v5 to v8): any pick on a card moves the workspace to today's prices.
+    // On an older price (v5 to v9): any pick on a card moves the workspace to today's prices.
     older: Boolean(w.extras?.limitsFrom),
     open: access(now.plan, w.extras?.track),
     name: limits.name,

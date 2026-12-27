@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useState } from "react";
-import { ARTICLE_TASKS, articlesOn, PLANS, PROMPT_STEP, SELF_SERVE, TASK_COST, UNLIMITED, type Interval, type Plan, type PlanId } from "@/lib/plans";
+import { ARTICLE_TASKS, articlesIn, PLANS, PROMPT_STEP, SELF_SERVE, stepPrice, TASK_COST, UNLIMITED, USAGE_STEP, USAGE_TASKS, usageOn, type Interval, type Plan, type PlanId } from "@/lib/plans";
 import { SALES } from "./BillingPage";
 import { BrandLogo } from "./BrandLogo";
 import { Figure } from "./Figure";
@@ -12,7 +12,9 @@ import { CMS, CMS_MORE, IntervalSwitch, LogoRow, LogoStack, LOGOS, MCP_APPS, Pla
 import { buttonClass } from "./ui";
 import { signupHref } from "@/lib/planPick";
 
-const n = (v: number) => (v >= UNLIMITED ? "Unlimited" : v.toLocaleString("en-US"));
+const n = (v: number) => v.toLocaleString("en-US");
+/** Members and sites, where a big number stands for no limit. Tasks are always a real number. */
+const cap = (v: number) => (v >= UNLIMITED ? "Unlimited" : n(v));
 const yes = (on: boolean) => (on ? "✓" : "–");
 const history = (d: number) => (d >= 365 ? `${Math.round(d / 365)} yr` : `${Math.round(d / 30)} months`);
 
@@ -23,21 +25,29 @@ const logo = (l: { name: string; logo: string }) => <BrandLogo src={l.logo} name
 
 const ROWS: { group: string; rows: CompareRow[] }[] = [
   {
+    group: "Usage",
+    rows: [
+      { label: "Usage", icon: icon("zap"), value: (p, id) => `${usageOn(id)}x` },
+      { label: "Tasks a month, for everything Zippie does", icon: icon("gauge"), value: (p) => n(p.tasksPerMonth) },
+      { label: "Articles, if you only write", icon: icon("pen"), value: (p) => `Up to ${n(articlesIn(p.tasksPerMonth))}` },
+      { label: "Connected sites", icon: icon("globe"), value: (p) => cap(p.brands) },
+      { label: "Members", icon: icon("user"), value: (p) => cap(p.seats) },
+    ],
+  },
+  {
     group: "Content that brings customers",
     rows: [
-      { label: "Articles a month", icon: icon("pen"), value: (p, id) => (articlesOn(id) * ARTICLE_TASKS < p.tasksPerMonth ? n(articlesOn(id)) : `Up to ${n(articlesOn(id))}`) },
+      { label: "Zippie with 60+ SEO skills", icon: icon("bot"), value: (p) => yes(p.mcp) },
+      { label: "Revenue-driven content strategy and calendar", icon: icon("calendar"), value: (p) => yes(p.plansPerMonth > 0) },
       { label: "Auto-publish to your website", icon: icon("upload"), logos: <LogoRow logos={CMS} more={CMS_MORE} />, value: (p) => yes(p.writer === "full") },
       { label: "Publish from your favorite AI", icon: icon("code"), logos: <LogoRow logos={MCP_APPS} more={2} />, value: (p) => yes(p.mcp) },
-      { label: "Revenue-driven content strategy and calendar", icon: icon("calendar"), value: (p) => yes(p.plansPerMonth > 0) },
-      { label: "60+ SEO skills", icon: icon("bot"), value: (p) => yes(p.mcp) },
     ],
   },
   {
     group: "Research",
     rows: [
-      { label: "Tasks a month, for articles and research", icon: icon("zap"), value: (p) => n(p.tasksPerMonth) },
-      { label: "Backlink research", icon: icon("chain"), value: () => "✓" },
       { label: "Keyword research, 8.4 billion keywords", icon: icon("search"), value: () => "✓" },
+      { label: "Backlink research", icon: icon("chain"), value: () => "✓" },
       { label: "Competitor and domain research", icon: icon("globe"), value: () => "✓" },
       { label: "Keyword gap", icon: icon("gap"), value: () => "✓" },
     ],
@@ -50,22 +60,15 @@ const ROWS: { group: string; rows: CompareRow[] }[] = [
       { label: "Visits tracked on your site", icon: icon("trend"), value: (p) => (p.pageviewsPerMonth >= 1_000_000 ? `${p.pageviewsPerMonth / 1_000_000}M` : `${p.pageviewsPerMonth / 1000}k`) },
       { label: "8 report templates", icon: icon("doc"), value: (p) => yes(p.reports === "templates" || p.reports === "whitelabel") },
       { label: "White-label reports", icon: icon("tag"), value: (p) => yes(p.reports === "whitelabel") },
-    ],
-  },
-  {
-    group: "Your team",
-    rows: [
-      { label: "Seats", icon: icon("user"), value: (p) => n(p.seats) },
-      { label: "Brands", icon: icon("globe"), value: (p) => n(p.brands) },
       { label: "Slack, Zapier & API", icon: icon("plug"), logos: <LogoRow logos={[LOGOS.slack, LOGOS.zapier]} />, value: (p) => yes(p.alerts) },
     ],
   },
   {
-    group: "AI search",
+    group: "AI visibility",
     rows: [
       { label: "Prompts tracked", icon: icon("radar"), logos: <LogoStack size={16} />, value: (p) => n(p.prompts) },
       { label: "On-demand checks a day", icon: icon("pulse"), value: (p) => n(p.checkNowPerDay) },
-      { label: "Competitors per brand", icon: icon("swap"), value: (p) => n(p.competitors) },
+      { label: "Competitors per site", icon: icon("swap"), value: (p) => n(p.competitors) },
       { label: "History", icon: icon("clock"), value: (p) => history(p.historyDays) },
     ],
   },
@@ -74,21 +77,21 @@ const ROWS: { group: string; rows: CompareRow[] }[] = [
 const FAQ: { q: string; a: string }[] = [
   { q: "Is there a free trial?", a: "Yes. Every plan starts with 7 days free, with the AI Writer and no card. When the trial ends, your workspace waits for you to pick a plan. Nothing is deleted." },
   {
+    q: "What does 1x, 3x and 5x usage mean?",
+    a: `1x is ${n(USAGE_TASKS)} tasks a month. Everything you run uses a few: an article is ${ARTICLE_TASKS}, a content brief ${TASK_COST.brief}, a keyword or backlink lookup ${TASK_COST.keyword} and a message to Zippie ${TASK_COST.ai}. If you only write articles, that's up to ${SELF_SERVE.map((id) => articlesIn(PLANS[id].tasksPerMonth)).join(", ").replace(/, (\d+)$/, " or $1")} a month. Writing an article again is free.`,
+  },
+  {
     q: "What do I get on Starter?",
-    a: `You get ${articlesOn("foundation")} articles a month, written in your brand voice and published to your website for you. Starter also comes with a content strategy, backlink research, 60+ SEO skills, and Google Search Console and GA4. You can bring ${PLANS.foundation.brands} brands and ${PLANS.foundation.seats} people.`,
+    a: `Everything you need to win customers from search on one website: Zippie and its 60+ SEO skills, a content strategy, articles published for you, keyword and backlink research, Google Search Console and GA4, and AI visibility tracking. It has 1x usage. Slack, Zapier and the API start on Pro, and white-label reports are on Agency.`,
   },
   { q: "Can it publish without me?", a: "Yes. Turn on Autopilot, and it writes the next article on your calendar and puts it live at the time you pick. If you'd like to read each one first, it can save them as drafts. It stays off until you turn it on." },
   { q: "Can I publish from Claude or ChatGPT?", a: "Yes, on every plan. Connect your website and your AI app once. Then ask your AI to write the next article, and it sends it to your website, live or as a draft." },
   {
-    q: "What is a task?",
-    a: `Everything you run uses a few tasks: an article is ${ARTICLE_TASKS}, a backlink or keyword lookup ${TASK_COST.keyword}, a competitive analysis ${TASK_COST.gap}, a content brief ${TASK_COST.brief} and a message to Zippie, your AI agent, ${TASK_COST.ai}. Starter has ${n(PLANS.foundation.tasksPerMonth)} a month, so ${articlesOn("foundation")} articles leave ${n(PLANS.foundation.tasksPerMonth - articlesOn("foundation") * ARTICLE_TASKS)} for research. Writing an article again is free.`,
-  },
-  {
-    q: "What if I need more articles?",
-    a: `Press + on any card. Each press adds ${articlesOn("foundation", 1) - articlesOn("foundation")} articles a month, and the price on the card changes as you go. Ran out mid-month? Buy a task pack on the Billing page. Pack tasks never expire and are used after your monthly tasks.`,
+    q: "What if I need more usage?",
+    a: `Press + on any card. Each press adds 1x, which is ${n(USAGE_TASKS)} tasks, for $${stepPrice(USAGE_STEP, "month")} a month, and the price on the card changes as you go. Ran out mid-month? Buy a task pack on the Billing page. Pack tasks never expire and are used after your monthly tasks.`,
   },
   { q: "Will I get more customers?", a: "Nobody can promise that, and new articles often need a few months to climb on Google. You can follow the clicks, visits and conversions for each article as they come in, so you'll know what's working." },
-  { q: "Do you track AI search too?", a: `Yes. Starter tracks ${PLANS.foundation.prompts} prompts, the questions your buyers ask AI, on ChatGPT, Claude, Gemini, Perplexity, Google AI Overviews and AI Mode. Press + on the card to add ${PROMPT_STEP.prompts} more.` },
+  { q: "Do you track AI visibility too?", a: `Yes. Starter tracks ${PLANS.foundation.prompts} prompts, the questions your buyers ask AI, on ChatGPT, Claude, Gemini, Perplexity, Google AI Overviews and AI Mode. Pro tracks ${PLANS.scale.prompts} and Agency ${PLANS.agency.prompts}, and you can add ${PROMPT_STEP.prompts} more for $${PROMPT_STEP.price} a month.` },
   { q: "Can I change plans later?", a: "Any time. Upgrades start right away and you only pay the difference. Downgrades credit what is left of your month." },
 ];
 
@@ -122,7 +125,7 @@ export function PricingPage() {
 
         <section className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-4 pt-10 pb-12 text-center sm:px-8">
           <h1 className="aw-display mb-0">Pricing</h1>
-          <p className="aw-lede max-w-2xl">Get more customers from Google and AI answers, with articles that write and publish themselves. Every plan starts with a 7-day free trial, no card.</p>
+          <p className="aw-lede max-w-2xl">Get more customers from Google and AI answers. Zippie plans, writes and publishes for you. Every plan starts with a 7-day free trial, no card.</p>
           <IntervalSwitch value={cycle} onChange={setCycle} />
         </section>
       </div>

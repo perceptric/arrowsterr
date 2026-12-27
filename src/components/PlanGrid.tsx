@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useId, useState } from "react";
-import { ARTICLE_TASKS, articlesOn, cardPrice, PLANS, PROMPT_STEP, SELF_SERVE, TASK_COST, TASK_STEP, UNLIMITED, type Interval, type Plan, type PlanId } from "@/lib/plans";
+import { ARTICLE_TASKS, articlesIn, betterPlan, cardPrice, PLANS, priceOf, PROMPT_STEP, promptStepPrice, SELF_SERVE, stepPrice, TASK_COST, TASK_STEP, UNLIMITED, USAGE_STEP, USAGE_TASKS, usageOn, type Interval, type Plan, type PlanId } from "@/lib/plans";
 import { BrandLogo } from "./BrandLogo";
 import { ENGINE_LOGOS } from "./Engines";
 import { NavIcon } from "./NavIcon";
@@ -35,23 +35,20 @@ export const MCP_APPS = [{ name: "Claude", logo: ENGINE_LOGOS.Claude }, { name: 
 
 const n = (v: number) => v.toLocaleString("en-US");
 const count = (v: number, one: string, many = `${one}s`) => (v >= UNLIMITED ? `Unlimited ${many}` : `${n(v)} ${v === 1 ? one : many}`);
-/** The website's steps for connecting an AI app and publishing from it. */
-const AI_GUIDE = "https://arrowsterr.com/mcp/#publish";
-
 /** What each feature does, for the (i) tooltips on the cards. The website's aw_plan_tips() has the same words. */
 export const FEATURE_TIPS = {
-  auto: ["Auto-publish", "Turn on Autopilot and pick a time, every day or on weekdays. It takes the next article on your calendar, writes it in your brand voice and puts it live on your website. Want to read it first? It can save drafts instead. Works with WordPress, Shopify, Webflow, Framer, Wix, Ghost, HubSpot, Contentful, Sanity, Strapi or any webhook."],
-  ai: ["Publish from your favorite AI", "Connect your website once, then connect Arrowsterr to Claude, ChatGPT, Cursor or another AI app. Ask it to write your next article, and it sends the article to your website, live or as a draft."],
+  optimize: ["Tell Zippie to optimize", "Ask in plain words, like \"win back clicks on my pricing page\". Zippie reads the page and its Search Console data, rewrites the parts that slipped and shows you every change. Nothing goes live until you approve it."],
   strategy: ["Revenue-driven content strategy", "An AI agent studies your business and finds what people search when they're close to buying. Then it fills your calendar with articles to win those searches, each with a title, a target keyword and its own day."],
-  links: ["Backlink research", "See who links to any website or page, the words they link with and how that changed over 12 months. Look up a competitor to find websites worth asking for a link."],
+  content: ["Shakespeare-level content production", "The AI Writer reads the top results on Google, then writes in your brand voice and cuts any claim its sources don't back. Turn on Autopilot, and it publishes the next article on your calendar at the time you pick. It can save drafts instead if you'd like to read them first."],
+  research: ["Keyword and backlink research", "Look up any keyword in a database of 8.4 billion, with how many people search it and how hard it is to rank. See who links to any website, and look up a competitor to find sites worth asking for a link."],
   google: ["Google Search Console and GA4", "Clicks and positions from Search Console, next to visits and conversions from Google Analytics 4. See which articles bring people in and which pages are slipping."],
-  prompts: ["AI search tracking", "Track the questions your buyers ask AI. We ask ChatGPT, Gemini, AI Overviews and AI Mode every day, and Claude and Perplexity every week. You see if your brand is named, where it ranks and who AI recommends instead."],
+  prompts: ["AI visibility tracking", "Track the questions your buyers ask AI. We ask ChatGPT, Gemini, AI Overviews and AI Mode every day, and Claude and Perplexity every week. You see if your brand is named, where it ranks and who AI recommends instead."],
   api: ["Slack, Zapier & API", "Slack alerts when AI starts or stops naming you. Send your data to Zapier, Make, n8n, Google Sheets and Looker Studio, or build on our REST API."],
   wl: ["White-label reports", "Your logo and colors on every report, with no Arrowsterr branding. Send it to clients as your own."],
 } as const;
 type TipKey = keyof typeof FEATURE_TIPS;
 
-/** What each action uses, for the articles tooltip. */
+/** What each action uses, for the usage tooltip. */
 export const TASK_USES: { text: string; tasks: number }[] = [
   { text: "One article (research, outline, write)", tasks: ARTICLE_TASKS },
   { text: "A content brief", tasks: TASK_COST.brief },
@@ -111,7 +108,7 @@ export function IntervalSwitch({ value, onChange }: { value: Interval; onChange:
   );
 }
 
-/** What someone picked on a card: extra task steps (sold as articles) and extra prompt steps. */
+/** What someone picked on a card: extra task steps (2 steps are 1x usage) and extra prompt steps. */
 export type Choice = { tasks: number; prompts: number };
 const NO_STEPS: Choice = { tasks: 0, prompts: 0 };
 
@@ -120,18 +117,16 @@ const tipBox = "absolute top-full z-40 rounded-aw border border-rule bg-paper p-
 /** Which (i) tooltip is open on the grid. Only one at a time; a click outside or Escape closes it. */
 const OpenTip = createContext<{ open: string | null; setOpen: (id: string | null) => void }>({ open: null, setOpen: () => {} });
 
-/** An (i) button, or the underlined words in `under`. Clicking it opens or closes the box in `children`, which the caller places with `place`. */
-function InfoTip({ label, title, place, under, children }: { label?: string; title: string; place: string; under?: React.ReactNode; children: React.ReactNode }) {
+/** An (i) button. Clicking it opens or closes the box in `children`, which the caller places with `place`. */
+function InfoTip({ label, title, place, children }: { label: string; title: string; place: string; children: React.ReactNode }) {
   const id = useId();
   const { open, setOpen } = useContext(OpenTip);
   const shown = open === id;
-  const look = under
-    ? "cursor-pointer text-left underline decoration-brand decoration-2 underline-offset-4 hover:text-brand"
-    : `inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-current text-tiny leading-none font-medium hover:text-brand ${shown ? "text-brand" : "text-muted"}`;
+  const look = `inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-current text-tiny leading-none font-medium hover:text-brand ${shown ? "text-brand" : "text-muted"}`;
   return (
     <>
       <button type="button" data-tip={id} aria-label={label} aria-expanded={shown} aria-controls={id} onClick={() => setOpen(shown ? null : id)} className={look}>
-        {under ?? "i"}
+        i
       </button>
       {shown ? (
         <span id={id} data-tip={id} role="dialog" aria-label={title} className={`${tipBox} ${place}`}>
@@ -150,62 +145,62 @@ function Check() {
   );
 }
 
-/** One feature: icon, a label with an (i) that explains it on click, and a check, or `end` in its place. */
-function Row({ icon, text, end, logos, tip }: { icon: React.ReactNode; text: React.ReactNode; end?: React.ReactNode; logos?: React.ReactNode; tip?: TipKey }) {
+/** One feature: icon, a label with an (i) that explains it on click, and a check. `off` greys it out: this plan doesn't have it. `more` goes under the tooltip's words. */
+function Row({ icon, text, logos, tip, more, off = false }: { icon: React.ReactNode; text: string; logos?: React.ReactNode; tip: { title: string; body: React.ReactNode }; more?: React.ReactNode; off?: boolean }) {
   return (
-    <li className="relative flex items-start gap-3 py-2 text-read leading-snug text-ink">
-      <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center text-brand">
+    <li className={`relative flex items-start gap-3 py-2 text-read leading-snug ${off ? "text-muted" : "text-ink"}`}>
+      <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center ${off ? "text-faint" : "text-brand"}`}>
         {icon}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="text-balance">
           {text}
-          {tip ? (
-            <span className="ml-1.5 inline-flex align-middle">
-              <InfoTip label={`About ${FEATURE_TIPS[tip][0]}`} title={FEATURE_TIPS[tip][0]} place="-right-2 -left-2 mt-1">
-                <span className="mb-1 block text-lead font-semibold text-ink">{FEATURE_TIPS[tip][0]}</span>
-                {FEATURE_TIPS[tip][1]}
-              </InfoTip>
-            </span>
-          ) : null}
+          <span className="ml-1.5 inline-flex align-middle">
+            <InfoTip label={`About ${tip.title}`} title={tip.title} place="-right-2 -left-2 mt-1">
+              <span className="mb-1 block text-lead font-semibold text-ink">{tip.title}</span>
+              {tip.body}
+              {more}
+            </InfoTip>
+          </span>
         </span>
-        {logos}
+        {logos ? <span className={off ? "opacity-45 grayscale" : undefined}>{logos}</span> : null}
       </span>
-      <span className="ml-2 shrink-0">{end ?? <Check />}</span>
+      <span className="ml-2 shrink-0">
+        {off ? (
+          <span role="img" aria-label="Not included" className="block w-[18px] text-center text-faint">
+            –
+          </span>
+        ) : (
+          <Check />
+        )}
+      </span>
     </li>
   );
 }
+const tipOf = (k: TipKey) => ({ title: FEATURE_TIPS[k][0], body: FEATURE_TIPS[k][1] });
 
 const Icon = ({ name }: { name: string }) => <NavIcon name={name} />;
 const Logo = ({ l }: { l: { name: string; logo: string } }) => <BrandLogo src={l.logo} name={l.name} size={18} />;
 
-/** "60+ SEO skills", with an (i) that lists what they cover. */
-function SkillsRow() {
-  return (
-    <Row
-      icon={<Icon name="bot" />}
-      text={
-        <>
-          60+ SEO skills built from 10+ years of SEO consulting
-          <span className="ml-1.5 inline-flex align-middle">
-            <InfoTip label="What the skills cover" title="What the skills cover" place="-right-2 -left-2 mt-1">
-              <span className="mb-1 block text-lead font-semibold text-ink">What the skills cover</span>
-              {SKILL_GROUPS.map((s) => (
-                <span key={s} className="block">
-                  • {s}
-                </span>
-              ))}
-            </InfoTip>
-          </span>
-        </>
-      }
-    />
-  );
-}
+/** Zippie's row, with an (i) that lists what its skills cover. */
+const SKILLS_TIP = {
+  title: "What Zippie can do",
+  body: (
+    <>
+      <span className="mb-1.5 block">Zippie is the AI agent inside Arrowsterr. Its skills cover:</span>
+      {SKILL_GROUPS.map((s) => (
+        <span key={s} className="block">
+          • {s}
+        </span>
+      ))}
+    </>
+  ),
+};
 
 function Price({ id, pick, interval }: { id: PlanId; pick: Choice; interval: Interval }) {
   const monthly = Math.round(cardPrice(id, "month", pick.prompts, pick.tasks));
   const yearly = cardPrice(id, "year", pick.prompts, pick.tasks);
+  const better = betterPlan(id, interval, pick.prompts, pick.tasks);
   return (
     <div>
       <div className="flex items-end gap-1.5">
@@ -213,7 +208,9 @@ function Price({ id, pick, interval }: { id: PlanId; pick: Choice; interval: Int
         <span className="aw-num text-display leading-none font-semibold text-ink">${n(interval === "year" ? Math.round(yearly) : monthly)}</span>
         <span className="mb-1 text-lead text-muted">/mo</span>
       </div>
-      <p className="aw-small mt-2">{interval === "year" ? `$${n(Math.round(yearly * 12))} billed yearly after your trial` : "Billed monthly after your trial"}</p>
+      <p className="aw-small mt-2">
+        {better ? <strong className="font-medium text-brand">{PLANS[better].name} has {usageOn(better)}x usage for ${n(priceOf(better, interval))}</strong> : interval === "year" ? `$${n(Math.round(yearly * 12))} billed yearly after your trial` : "Billed monthly after your trial"}
+      </p>
     </div>
   );
 }
@@ -221,39 +218,33 @@ function Price({ id, pick, interval }: { id: PlanId; pick: Choice; interval: Int
 const stepBtn = "flex h-7 w-7 items-center justify-center rounded-full bg-paper text-lead text-ink shadow-aw-sm hover:bg-surface-2 disabled:cursor-default disabled:text-faint disabled:opacity-60";
 
 /** A "–  +" pair. Only the card's price changes. */
-function Steps({ value, max, onChange, less, more }: { value: number; max: number; onChange: (v: number) => void; less: string; more: string }) {
+function Steps({ value, by = 1, max, onChange, less, more }: { value: number; by?: number; max: number; onChange: (v: number) => void; less: string; more: string }) {
   return (
     <span className="ml-auto flex shrink-0 gap-2">
-      <button type="button" className={stepBtn} aria-label={less} disabled={value <= 0} onClick={() => onChange(value - 1)}>
+      <button type="button" className={stepBtn} aria-label={less} disabled={value <= 0} onClick={() => onChange(Math.max(0, value - by))}>
         –
       </button>
-      <button type="button" className={stepBtn} aria-label={more} disabled={value >= max} onClick={() => onChange(value + 1)}>
+      <button type="button" className={stepBtn} aria-label={more} disabled={value >= max} onClick={() => onChange(Math.min(max, value + by))}>
         +
       </button>
     </span>
   );
 }
 
-/** "10 articles/mo", underlined: a click shows the tasks behind it. Starter's leave room for research, so only the bigger plans say "up to". */
-function Articles({ id, pick, setPick }: { id: PlanId; pick: Choice; setPick: (p: Choice) => void }) {
-  const articles = articlesOn(id, pick.tasks);
+const perMonth = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: 2 })}/mo`;
+
+/** "3x usage", with an (i) that shows the tasks behind it. Each press of + adds 1x. */
+function Usage({ id, pick, interval, setPick }: { id: PlanId; pick: Choice; interval: Interval; setPick: (p: Choice) => void }) {
   const tasks = PLANS[id].tasksPerMonth + pick.tasks * TASK_STEP.tasks;
-  const upTo = tasks <= articles * ARTICLE_TASKS;
   return (
-    <div className="relative flex items-center gap-3 text-head font-semibold text-ink">
-      <InfoTip
-        title="How articles are counted"
-        place="right-0 left-0 mt-2"
-        under={
-          <>
-            {upTo ? "Up to " : ""}
-            <span className="aw-num">{n(articles)}</span> articles/mo
-          </>
-        }
-      >
-        <span className="mb-1 block text-lead font-semibold text-ink">How articles are counted</span>
+    <div className="relative flex items-center gap-2 text-head font-semibold text-ink">
+      <span>
+        <span className="aw-num">{usageOn(id, pick.tasks).toLocaleString("en-US")}x</span> usage
+      </span>
+      <InfoTip label="How usage works" title="How usage works" place="right-0 left-0 mt-2">
+        <span className="mb-1 block text-lead font-semibold text-ink">How usage works</span>
         <span className="mb-3 block">
-          You get {n(tasks)} tasks a month, and an article takes {ARTICLE_TASKS}. Research and chats use a few each. Press + for {articlesOn(id, 1) - articlesOn(id)} more articles.
+          1x usage is {n(USAGE_TASKS)} tasks a month, and you get {n(tasks)} here. That&apos;s enough for up to {n(articlesIn(tasks))} articles, or a mix of articles, research and chats with Zippie. Each press of + adds 1x for {perMonth(stepPrice(USAGE_STEP, interval))}.
         </span>
         {TASK_USES.map((u, i) => (
           <span key={u.text} className={`flex justify-between gap-3 py-1 ${i ? "border-t border-rule-faint" : ""}`}>
@@ -262,7 +253,7 @@ function Articles({ id, pick, setPick }: { id: PlanId; pick: Choice; setPick: (p
           </span>
         ))}
       </InfoTip>
-      <Steps value={pick.tasks} max={TASK_STEP.max} onChange={(v) => setPick({ ...pick, tasks: v })} less="Fewer articles" more={`${articlesOn(id, 1) - articlesOn(id)} more articles a month`} />
+      <Steps value={pick.tasks} by={USAGE_STEP} max={TASK_STEP.max} onChange={(v) => setPick({ ...pick, tasks: v })} less="Less usage" more="Add 1x usage" />
     </div>
   );
 }
@@ -270,9 +261,8 @@ function Articles({ id, pick, setPick }: { id: PlanId; pick: Choice; setPick: (p
 function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; interval: Interval; current: boolean; pick: Choice; setPick: (p: Choice) => void; action: (plan: PlanId, choice: Choice) => React.ReactNode }) {
   const p: Plan = PLANS[id];
   const hot = id === "scale";
-  const below = SELF_SERVE[SELF_SERVE.indexOf(id) - 1];
   return (
-    <div className={`relative flex flex-col rounded-aw-lg border bg-paper p-6 ${hot || current ? "border-2 border-brand" : "border-rule"}`}>
+    <div className={`relative flex flex-col rounded-aw-lg bg-paper ${hot || current ? "border-2 border-brand p-[23px]" : "border border-rule p-6"}`}>
       {hot ? <span className="aw-tag aw-tag--brand absolute -top-3 left-6">Most popular</span> : null}
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-title text-ink">{p.name}</h3>
@@ -284,63 +274,52 @@ function Card({ id, interval, current, pick, setPick, action }: { id: PlanId; in
       </div>
       <div className="mt-4">{action(id, pick)}</div>
       <div className="mt-6">
-        <Articles id={id} pick={pick} setPick={setPick} />
+        <Usage id={id} pick={pick} interval={interval} setPick={setPick} />
       </div>
-      <div className="mt-5 flex items-center justify-center gap-4 border-y border-dashed border-rule py-3.5 text-read text-muted">
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-y border-dashed border-rule py-3.5 text-read text-muted">
         <span className="flex items-center gap-2">
           <span className="text-brand">
             <Icon name="user" />
           </span>
-          {count(p.seats, "seat")}
+          {count(p.seats, "member")}
         </span>
         <span className="flex items-center gap-2">
           <span className="text-brand">
             <Icon name="globe" />
           </span>
-          {count(p.brands, "brand")}
+          {count(p.brands, "connected site")}
         </span>
       </div>
       <ul className="flex flex-1 flex-col pt-2">
-        {below ? (
-          <li className="py-2 text-read font-semibold text-ink">Everything in {PLANS[below].name}, plus:</li>
-        ) : (
-          <>
-            <Row icon={<Icon name="upload" />} text="Auto-publish to your website" logos={<LogoRow logos={CMS} more={CMS_MORE} />} tip="auto" />
-            <Row
-              icon={<Icon name="code" />}
-              text={
-                <>
-                  Connect your website and publish from your favorite AI (
-                  <a href={AI_GUIDE} target="_blank" rel="noopener" className="text-brand underline underline-offset-2">
-                    guide
-                  </a>
-                  )
-                </>
-              }
-              logos={<LogoRow logos={MCP_APPS} more={2} />}
-              tip="ai"
-            />
-            <Row icon={<Icon name="calendar" />} text="Revenue-driven content strategy" tip="strategy" />
-            <Row icon={<Icon name="chain" />} text="Backlink research" tip="links" />
-            <SkillsRow />
-            <Row icon={<Logo l={LOGOS.gsc} />} text="Google Search Console and GA4" tip="google" />
-          </>
-        )}
-        {id === "scale" ? <Row icon={<Icon name="plug" />} text="Slack, Zapier & API" logos={<LogoRow logos={[LOGOS.slack, LOGOS.zapier]} />} tip="api" /> : null}
-        {id === "agency" ? <Row icon={<Icon name="tag" />} text="White-label reports" tip="wl" /> : null}
+        <Row icon={<Icon name="bot" />} text="Zippie brings 60+ SEO skills built from 10 years of best practices" tip={SKILLS_TIP} />
+        <Row icon={<Icon name="upload" />} text="Connect your website and tell Zippie to optimize" logos={<LogoRow logos={CMS} more={CMS_MORE} />} tip={tipOf("optimize")} />
+        <Row icon={<Icon name="calendar" />} text="Revenue-driven content strategy" tip={tipOf("strategy")} />
+        <Row icon={<Icon name="pen" />} text="Shakespeare-level content production" tip={tipOf("content")} />
+        <Row icon={<Icon name="search" />} text="Keyword & backlink research" tip={tipOf("research")} />
+        <Row icon={<Logo l={LOGOS.gsc} />} text="Google Search Console & GA4 analysis" tip={tipOf("google")} />
         <Row
           icon={<Icon name="radar" />}
-          text={`${n(p.prompts + pick.prompts * PROMPT_STEP.prompts)} prompts tracked in AI search`}
-          tip="prompts"
-          end={<Steps value={pick.prompts} max={PROMPT_STEP.max} onChange={(v) => setPick({ ...pick, prompts: v })} less="Fewer prompts" more={`${PROMPT_STEP.prompts} more prompts`} />}
+          text="AI visibility tracking"
+          tip={tipOf("prompts")}
+          more={
+            <span className="mt-3 flex items-center gap-3 border-t border-rule-faint pt-3">
+              <span>
+                <span className="block font-semibold text-ink">{n(p.prompts + pick.prompts * PROMPT_STEP.prompts)} prompts tracked</span>
+                {PROMPT_STEP.prompts} more for {perMonth(promptStepPrice(1, interval))}
+              </span>
+              <Steps value={pick.prompts} max={PROMPT_STEP.max} onChange={(v) => setPick({ ...pick, prompts: v })} less="Fewer prompts" more={`${PROMPT_STEP.prompts} more prompts`} />
+            </span>
+          }
         />
+        <Row icon={<Icon name="plug" />} text="Slack, Zapier & API" logos={<LogoRow logos={[LOGOS.slack, LOGOS.zapier]} />} tip={tipOf("api")} off={!p.alerts} />
+        <Row icon={<Icon name="tag" />} text="White-label reports" tip={tipOf("wl")} off={p.reports !== "whitelabel"} />
       </ul>
     </div>
   );
 }
 
 /**
- * Starter, Pro and Agency side by side, then Enterprise. Each card has its own articles and prompts steppers. `action` draws each plan's button for what's picked on its card. `current` starts the current plan's card
+ * Starter, Pro and Agency side by side, then Enterprise. Each card has its own usage stepper, and a prompts one inside the AI visibility tooltip. `action` draws each plan's button for what's picked on its card. `current` starts the current plan's card
  * on what it has. `start` does the same for someone with no plan yet, who picked one before signing up.
  */
 export function PlanGrid({
@@ -393,7 +372,7 @@ export function PlanGrid({
             <span className="text-ui font-medium text-muted">Enterprise</span>
             <h3 className="text-title text-ink">{PLANS.enterprise.tagline}</h3>
             <p className="text-read text-body">
-              {n(PLANS.enterprise.articlesPerMonth)}+ articles and {n(PLANS.enterprise.tasksPerMonth)}+ tasks a month, unlimited seats and brands, SSO, a security review and a named success manager. From ${n(PLANS.enterprise.price)}/mo.
+              {n(PLANS.enterprise.tasksPerMonth / USAGE_TASKS)}x usage and up, unlimited members and connected sites, SSO, a security review and a named success manager. From ${n(PLANS.enterprise.price)}/mo.
             </p>
           </div>
           <div className="shrink-0 lg:w-56">{action("enterprise", null)}</div>

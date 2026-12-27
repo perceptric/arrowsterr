@@ -27,8 +27,8 @@ test("SEO Research on its own isn't shown AI Visibility extras", () => {
 });
 
 test("the numbers in the words match the plans", () => {
-  assert.equal(PLANS.agency.brands, 25);
-  assert.equal(PLANS.agency.seats, 15);
+  assert.equal(PLANS.agency.brands, 10);
+  assert.equal(PLANS.agency.seats, 5);
   assert.equal(PLANS.scale.historyDays, 365);
   assert.ok(LADDER.includes("agency"));
 });

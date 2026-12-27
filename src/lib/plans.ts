@@ -30,7 +30,7 @@ export type Plan = {
   draftsPerBrand: number; // Agentic Writer drafts each brand may start a month (pricing v5 and the trial); Regenerate is free
   articlesPerMonth: number; // Agentic Writer drafts the whole workspace may start a month (pricing v6); 0 counts per brand instead
   articlesOnce: boolean; // articlesPerMonth is a one-time allowance, never reset (Free: 1 article to try)
-  articleTasks: number; // pricing v8 and v9: tasks one Agentic Writer article takes instead of counting articles (0: counted by articlesPerMonth or draftsPerBrand)
+  articleTasks: number; // pricing v8 to v10: tasks one Agentic Writer article takes instead of counting articles (0: counted by articlesPerMonth or draftsPerBrand)
   mcp: boolean; // the MCP server and the 60+ skills; each call uses tasks (TASK_COST.mcp)
   reports: Reports;
   alerts: boolean; // Slack, Zapier and the API
@@ -45,19 +45,19 @@ const base = { sso: false, engines: null, briefsPerMonth: 0, planMaxKeywords: 12
 /** Drafts a brand may start each month on plans with the Agentic Writer (docs/content-v2.md: 10 articles a month). */
 export const DRAFTS_PER_BRAND = 10;
 
-/** Pricing v8 and v9: one Agentic Writer article takes this many tasks (research, outline and writing), instead of a monthly article count. */
+/** Pricing v8 to v10: one Agentic Writer article takes this many tasks (research, outline and writing), instead of a monthly article count. */
 export const ARTICLE_TASKS = 200;
 /** Add visuals on an article on its own (visuals/server.ts). A run that Write draft starts costs nothing extra. */
 const VISUALS_TASKS = 30;
 
-// Pricing v9 (docs/pricing-v9.md). Plans sold by articles a month, that grow with the articles and prompts steppers.
+// Pricing v10 (docs/pricing-v10.md). Plans sold by usage: 1x, 3x and 5x, where 1x is 2,000 tasks (PLAN_USAGE).
 // Prices are US dollars a month.
 export const PLANS: Record<PlanId, Plan> = {
   // No longer sold (pricing v7 has no Free plan). Workspaces already on it keep it.
   free: { ...base, id: "free", name: "Free", tagline: "Free forever. See where AI names you.", price: 0, annual: 0, prompts: 15, brands: 1, seats: 1, competitors: 3, historyDays: 30, checkEvery: 7, checkNowPerDay: 0, engines: ["ChatGPT", "AI Overview"], plansPerMonth: 0, planMaxKeywords: 30, tasksPerMonth: 200, pageviewsPerMonth: 10_000, writer: "full", articlesPerMonth: 1, articlesOnce: true, mcp: false, reports: "basic", alerts: false },
-  foundation: { ...base, id: "foundation", name: "Starter", tagline: "For one business that wants more customers", price: 39, annual: 33, prompts: 25, brands: 2, seats: 2, competitors: 10, historyDays: 180, checkEvery: 1, checkNowPerDay: 3, plansPerMonth: 1, tasksPerMonth: 2_500, pageviewsPerMonth: 25_000, writer: "full", articleTasks: ARTICLE_TASKS, mcp: true, reports: "templates", alerts: false },
-  scale: { ...base, id: "scale", name: "Pro", tagline: "More of everything for a growing team", price: 89, annual: 76, prompts: 75, brands: 5, seats: 5, competitors: 15, historyDays: 365, checkEvery: 1, checkNowPerDay: 10, plansPerMonth: 1, tasksPerMonth: 6_000, pageviewsPerMonth: 250_000, writer: "full", articleTasks: ARTICLE_TASKS, mcp: true, reports: "templates", alerts: true },
-  agency: { ...base, id: "agency", name: "Agency", tagline: "Every client, your brand on the report", price: 249, annual: 212, prompts: 200, brands: 25, seats: 15, competitors: 25, historyDays: 730, checkEvery: 1, checkNowPerDay: 30, plansPerMonth: 1, tasksPerMonth: 12_000, pageviewsPerMonth: 2_000_000, writer: "full", articleTasks: ARTICLE_TASKS, mcp: true, reports: "whitelabel", alerts: true },
+  foundation: { ...base, id: "foundation", name: "Starter", tagline: "For one business that wants more customers", price: 39, annual: 33, prompts: 25, brands: 1, seats: 1, competitors: 10, historyDays: 180, checkEvery: 1, checkNowPerDay: 3, plansPerMonth: 1, tasksPerMonth: 2_000, pageviewsPerMonth: 25_000, writer: "full", articleTasks: ARTICLE_TASKS, mcp: true, reports: "templates", alerts: false },
+  scale: { ...base, id: "scale", name: "Pro", tagline: "More room for a growing team", price: 59, annual: 50, prompts: 50, brands: 3, seats: 3, competitors: 15, historyDays: 365, checkEvery: 1, checkNowPerDay: 10, plansPerMonth: 1, tasksPerMonth: 6_000, pageviewsPerMonth: 250_000, writer: "full", articleTasks: ARTICLE_TASKS, mcp: true, reports: "templates", alerts: true },
+  agency: { ...base, id: "agency", name: "Agency", tagline: "Every client, your brand on the report", price: 99, annual: 84, prompts: 75, brands: 10, seats: 5, competitors: 25, historyDays: 730, checkEvery: 1, checkNowPerDay: 15, plansPerMonth: 1, tasksPerMonth: 10_000, pageviewsPerMonth: 2_000_000, writer: "full", articleTasks: ARTICLE_TASKS, mcp: true, reports: "whitelabel", alerts: true },
   enterprise: { ...base, id: "enterprise", name: "Enterprise", tagline: "Custom volume, security and support", price: 1500, annual: 1500, prompts: 1500, brands: UNLIMITED, seats: UNLIMITED, competitors: 50, historyDays: 1095, checkEvery: 1, checkNowPerDay: 500, plansPerMonth: 1, tasksPerMonth: 50_000, pageviewsPerMonth: 10_000_000, writer: "full", articlesPerMonth: 150, mcp: true, reports: "whitelabel", alerts: true, sso: true },
   // No longer sold. Workspaces that bought it keep it.
   thrive: { ...base, id: "thrive", name: "Thrive", tagline: "", price: 149, annual: 127, prompts: 50, brands: UNLIMITED, seats: 5, competitors: 15, historyDays: 365, checkEvery: 1, checkNowPerDay: 10, plansPerMonth: 1, tasksPerMonth: 20_000, pageviewsPerMonth: 500_000, writer: "full", draftsPerBrand: DRAFTS_PER_BRAND, mcp: true, reports: "templates", alerts: true },
@@ -67,11 +67,19 @@ export const PLANS: Record<PlanId, Plan> = {
   legacy: { ...base, id: "legacy", name: "Early access", tagline: "", price: 0, annual: 0, prompts: 50, brands: UNLIMITED, seats: 15, competitors: 25, historyDays: 365, checkEvery: 1, checkNowPerDay: 50, plansPerMonth: 1, tasksPerMonth: 30_000, pageviewsPerMonth: 500_000, writer: "full", draftsPerBrand: DRAFTS_PER_BRAND, mcp: true, reports: "whitelabel", alerts: true },
 };
 
+/** Pricing v9 limits. Workspaces whose Stripe price is v9 keep them (Extras.limitsFrom "v9"). */
+const V9 = {
+  foundation: { ...PLANS.foundation, price: 39, annual: 33, prompts: 25, brands: 2, seats: 2, tasksPerMonth: 2_500 },
+  scale: { ...PLANS.scale, price: 89, annual: 76, prompts: 75, brands: 5, seats: 5, tasksPerMonth: 6_000 },
+  agency: { ...PLANS.agency, price: 249, annual: 212, prompts: 200, brands: 25, seats: 15, checkNowPerDay: 30, tasksPerMonth: 12_000 },
+};
+export const PLANS_V9: Partial<Record<PlanId, Plan>> = V9;
+
 /** Pricing v8 limits. Workspaces whose Stripe price is v8 keep them (Extras.limitsFrom "v8"), with their one-toolset pick if they made one. */
 export const PLANS_V8: Partial<Record<PlanId, Plan>> = {
-  foundation: { ...PLANS.foundation, price: 29, annual: 25, prompts: 25, tasksPerMonth: 1_200 },
-  scale: { ...PLANS.scale, price: 89, annual: 76, prompts: 75, tasksPerMonth: 4_000 },
-  agency: { ...PLANS.agency, price: 249, annual: 212, prompts: 200, tasksPerMonth: 12_000 },
+  foundation: { ...V9.foundation, price: 29, annual: 25, tasksPerMonth: 1_200 },
+  scale: { ...V9.scale, tasksPerMonth: 4_000 },
+  agency: V9.agency,
 };
 
 /** Pricing v6 and v7 limits. Workspaces whose Stripe price is v6 or v7 keep them (Extras.limitsFrom "v7"). */
@@ -91,11 +99,11 @@ export const PLANS_V5: Partial<Record<PlanId, Plan>> = {
   agency: { ...base, id: "agency", name: "Agency", tagline: "Every client, your brand on the report", price: 499, annual: 424, prompts: 400, brands: UNLIMITED, seats: 15, competitors: 25, historyDays: 730, checkEvery: 1, checkNowPerDay: 30, plansPerMonth: 1, tasksPerMonth: 20_000, pageviewsPerMonth: 2_000_000, writer: "full", draftsPerBrand: DRAFTS_PER_BRAND, mcp: true, reports: "whitelabel", alerts: true },
 };
 
-/** No monthly article cap on v8 and v9 plans: each article pays in tasks instead. Fits writer_take_draft's int limit. */
+/** No monthly article cap on v8 to v10 plans: each article pays in tasks instead. Fits writer_take_draft's int limit. */
 const ARTICLE_ROOM = 100_000;
 
 /**
- * How the Agentic Writer counts drafts for these limits: in tasks (v8 and v9), per workspace (v6 and v7), once ever (Free),
+ * How the Agentic Writer counts drafts for these limits: in tasks (v8 to v10), per workspace (v6 and v7), once ever (Free),
  * or per brand (v5 and the trial). `period` is the billing month from periodOf("tasks").
  */
 export function draftQuota(l: Plan, period: string): { limit: number; period: string; scope: "brand" | "workspace"; tasks?: number } {
@@ -165,16 +173,18 @@ export const VIS_TASKS_V7: Partial<Record<PlanId, number>> = { foundation: 500, 
 /** A plan's price for a billing period, US dollars a month. */
 export const priceOf = (plan: PlanId, interval: Interval): number => (interval === "year" ? PLANS[plan].annual : PLANS[plan].price);
 
-/**
- * Articles a month on a plan's card. Starter's tasks cover its 10 with 500 left for research. Pro and Agency reach
- * theirs when every task goes to writing, so their cards say "up to".
- */
-export const PLAN_ARTICLES: Partial<Record<PlanId, number>> = { foundation: 10, scale: 30, agency: 60 };
-/** The card's articles with extra task steps: each step of 1,000 tasks is 5 more. */
-export const articlesOn = (plan: PlanId, taskSteps = 0): number => (PLAN_ARTICLES[plan] ?? 0) + taskSteps * Math.floor(TASK_STEP.tasks / ARTICLE_TASKS);
+/** How many times the base usage each plan has. 1x is USAGE_TASKS a month. */
+export const PLAN_USAGE: Partial<Record<PlanId, number>> = { foundation: 1, scale: 3, agency: 5 };
+export const USAGE_TASKS = 2_000;
+/** The most articles these tasks can write, if they all go to writing. */
+export const articlesIn = (tasks: number): number => Math.floor(tasks / ARTICLE_TASKS);
 
 /** Extra tasks a month, sold in steps on top of a paid plan (Extras.tasks). Yearly is 15% off. */
 export const TASK_STEP = { tasks: 1_000, price: 10, annual: 8.5, max: 100 } as const;
+/** One press of + on a card adds 1x usage: this many task steps. */
+export const USAGE_STEP = USAGE_TASKS / TASK_STEP.tasks;
+/** A card's usage with its extra task steps: Starter with 2 steps is 2x. */
+export const usageOn = (plan: PlanId, taskSteps = 0): number => (PLAN_USAGE[plan] ?? 0) + taskSteps / USAGE_STEP;
 export const stepPrice = (steps: number, interval: Interval) => steps * (interval === "year" ? TASK_STEP.annual : TASK_STEP.price);
 /** Extra prompts checked daily, sold in steps on top of a paid plan (pricing v8; Extras.prompts holds the prompts). Yearly is 15% off. */
 export const PROMPT_STEP = { prompts: 25, price: 15, annual: 12.75, max: 40 } as const;
@@ -182,6 +192,16 @@ export const promptStepPrice = (steps: number, interval: Interval) => steps * (i
 /** A card's whole price: the plan, plus its prompt and task steps. US dollars a month. */
 export function cardPrice(plan: PlanId, interval: Interval, promptSteps: number, taskSteps: number): number {
   return priceOf(plan, interval) + promptStepPrice(promptSteps, interval) + stepPrice(taskSteps, interval);
+}
+
+/** The bigger plan that has at least as much for no more than this card costs, so nobody pays more for less. */
+export function betterPlan(plan: PlanId, interval: Interval, promptSteps: number, taskSteps: number): PlanId | null {
+  const price = cardPrice(plan, interval, promptSteps, taskSteps);
+  const up = SELF_SERVE.slice(SELF_SERVE.indexOf(plan) + 1).filter((id) => {
+    const p = PLANS[id];
+    return priceOf(id, interval) <= price && p.tasksPerMonth >= PLANS[plan].tasksPerMonth + taskSteps * TASK_STEP.tasks && p.prompts >= PLANS[plan].prompts + promptSteps * PROMPT_STEP.prompts;
+  });
+  return up[0] ?? null;
 }
 
 /** What a one-toolset v7 or v8 plan leaves out: SEO Research only tracks no prompts; AI Visibility only has no Writer or Content Plan. */
@@ -223,16 +243,20 @@ export const LADDER: PlanId[] = ["foundation", "scale", "agency", "enterprise"];
 
 /** Paid extras on top of a plan. Stored on the workspace as counts. */
 // partner: the workspace may use the partner API (supabase/098_partner.sql). We set it by hand; billing keeps it.
-// tasks: extra steps of 1,000 tasks a month (TASK_STEP), bought with the plan. prompts: extra prompts (PROMPT_STEP steps on v8 and v9,
+// tasks: extra steps of 1,000 tasks a month (TASK_STEP), bought with the plan. prompts: extra prompts (PROMPT_STEP steps from v8 on,
 // or set by hand). track: the one toolset a v7 or v8 plan, or a v5 Starter, opens. limitsFrom: an older price's limits.
-export type Extras = { prompts?: number; brands?: number; seats?: number; tasks?: number; daily?: boolean; track?: Track; trackAt?: string; limitsFrom?: "v5" | "v7" | "v8"; partner?: boolean };
+export type Extras = { prompts?: number; brands?: number; seats?: number; tasks?: number; daily?: boolean; track?: Track; trackAt?: string; limitsFrom?: "v5" | "v7" | "v8" | "v9"; partner?: boolean };
+
+/** The prompt steps bought with a plan. Older prices (before v8) sold none: their extra prompts were set by hand. */
+export const promptStepsOf = (x: Extras): number => (x.limitsFrom === "v5" || x.limitsFrom === "v7" ? 0 : Math.max(0, Math.floor(Number(x.prompts ?? 0) / PROMPT_STEP.prompts)));
 
 /** What a workspace can use: its plan plus any extras. */
 export function limitsFor(plan: PlanId, extras: Extras = {}): Plan {
   const v5 = extras.limitsFrom === "v5" ? PLANS_V5[plan] : undefined;
   const v7 = extras.limitsFrom === "v7" ? PLANS_V7[plan] : undefined;
   const v8 = extras.limitsFrom === "v8" ? PLANS_V8[plan] : undefined;
-  const sold = v5 ?? v7 ?? v8 ?? PLANS[plan] ?? PLANS.trial;
+  const v9 = extras.limitsFrom === "v9" ? PLANS_V9[plan] : undefined;
+  const sold = v5 ?? v7 ?? v8 ?? v9 ?? PLANS[plan] ?? PLANS.trial;
   const p: Plan = v5 ? (plan === "foundation" ? { ...sold, ...STARTER[extras.track ?? "visibility"] } : sold) : extras.track && SELF_SERVE.includes(plan) ? oneToolset(sold, extras.track, v7 ? VIS_TASKS_V7 : VIS_TASKS_V8) : sold;
   return {
     ...p,
@@ -319,16 +343,18 @@ export function periodOf(m: Metric, at = new Date(), anchor?: string | null) {
 /** Plans sold by card, and the Stripe price lookup key for each. */
 export const SELF_SERVE: PlanId[] = ["foundation", "scale", "agency"];
 export type Interval = "month" | "year";
-// v9 prices follow pricing v9: one key per plan and period, like arrowsterr_v9_scale_month. Older keys (v3 to v8 and
+// v10 prices follow pricing v10: one key per plan and period, like arrowsterr_v10_scale_month. Older keys (v3 to v9 and
 // unversioned) still map, so earlier subscribers keep their plan: `version` below 6 keeps v5 limits, 6 or 7 keeps v7
-// limits and 8 keeps v8 limits (Extras.limitsFrom). v7 and v8 keys also name a mix (arrowsterr_v8_scale_seo_month).
-export const PRICE_VERSION = 9;
+// limits, 8 keeps v8 limits and 9 keeps v9 limits (Extras.limitsFrom). v7 and v8 keys also name a mix (arrowsterr_v8_scale_seo_month).
+export const PRICE_VERSION = 10;
+/** The add-ons cost the same as in v9, so v10 sells them on the v9 prices. */
+export const ADDON_VERSION = 9;
 export const lookupKey = (plan: PlanId, interval: Interval) => `arrowsterr_v${PRICE_VERSION}_${plan}_${interval}`;
 /** The extra-tasks price, sold by quantity: one unit is one TASK_STEP a month. */
-export const tasksLookupKey = (interval: Interval) => `arrowsterr_v${PRICE_VERSION}_tasks_${interval}`;
+export const tasksLookupKey = (interval: Interval) => `arrowsterr_v${ADDON_VERSION}_tasks_${interval}`;
 export const isTasksLookup = (key: string | null | undefined) => /^arrowsterr_v\d+_tasks_(month|year)$/.test(key ?? "");
 /** The extra-prompts price (pricing v8), sold by quantity: one unit is one PROMPT_STEP checked daily. */
-export const promptsLookupKey = (interval: Interval) => `arrowsterr_v${PRICE_VERSION}_prompts_${interval}`;
+export const promptsLookupKey = (interval: Interval) => `arrowsterr_v${ADDON_VERSION}_prompts_${interval}`;
 export const isPromptsLookup = (key: string | null | undefined) => /^arrowsterr_v\d+_prompts_(month|year)$/.test(key ?? "");
 /** True for an add-on price that sits next to the plan on a subscription. */
 export const isAddonLookup = (key: string | null | undefined) => isTasksLookup(key) || isPromptsLookup(key);
