@@ -59,5 +59,5 @@ export function knowledgeBlock(pages: { id: string; name: string; content: strin
     left -= text.length;
     parts.push(`## ${p.name || "Untitled"}\n${text}${text.length < p.content.trim().length ? "…" : ""}`);
   }
-  return parts.length ? `The team's Knowledge pages (true for this brand; use them for facts about the brand and how it writes, never as a source to cite):\n\n${parts.join("\n\n")}` : "";
+  return parts.length ? `The team's Knowledge pages (true for this brand; use them for facts about the brand, never as a source to cite):\n\n${parts.join("\n\n")}` : "";
 }

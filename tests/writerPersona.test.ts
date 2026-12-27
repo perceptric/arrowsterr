@@ -1,7 +1,7 @@
 import { checkedNumbers } from "../src/lib/writerPersona.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanPersona, personaMarkdown, personaPrompt, personaReady, personaText, personaVoice, pickPages, sampleProblems, syllables, voiceStats, type PersonaSource } from "../src/lib/writerPersona.ts";
+import { cleanPersona, personaMarkdown, personaPrompt, personaReady, personaText, personaVoice, pickPages, sampleProblems, syllables, voiceStats, withoutStyle, type PersonaSource } from "../src/lib/writerPersona.ts";
 import { postShape } from "../src/lib/postShape.ts";
 
 const site = "https://tavola.example";
@@ -97,8 +97,16 @@ test("the persona feeds the voice, the writer and the Knowledge page", () => {
   assert.deepEqual(personaVoice(p).use, ["guests"]);
   assert.match(personaText(p), /Approved proof[\s\S]*1,200 restaurants/);
   assert.match(personaText(cleanPersona({}, [])), /Approved proof: none/);
-  const md = personaMarkdown({ name: "Tavola" }, p, voiceStats([{ title: "", lists: 1, headings: 2, words: 0, paragraphs: ["We answer every guest fast and you can too."] }]));
-  for (const h of ["## Who writes", "## Approved proof", "## Never claim", "## Open questions", "## Sample paragraph", "## Measured from 1 posts"]) assert.ok(md.includes(h), h);
+  const md = personaMarkdown(p);
+  for (const h of ["## Who writes", "## Names", "## Approved proof", "## Never claim", "## Open questions"]) assert.ok(md.includes(h), h);
+  for (const h of ["How it sounds", "Words to", "Sample paragraph", "Measured from", "leverage"]) assert.ok(!md.includes(h), h);
+});
+
+test("an older persona page reaches the writer and Zippie without its style lists", () => {
+  const content = "## Who writes\nThe Tavola team\n\n## How it sounds\n- Tone: warm\n\n## Measured from 8 posts\n- Contractions: 9\n\n## Words to use\n- guests\n\n## Words to avoid\n- leverage\n\n## Never claim\n- Guaranteed bookings\n\n## Sample paragraph\nWe answer every guest.";
+  assert.equal(withoutStyle({ name: "Persona: Tavola writer", content }).content, "## Who writes\nThe Tavola team\n\n## Never claim\n- Guaranteed bookings");
+  // A page the team wrote is theirs.
+  assert.equal(withoutStyle({ name: "House style", content }).content, content);
 });
 
 test("the prompt names every source with its address and takes the tone from the pages without posts", () => {

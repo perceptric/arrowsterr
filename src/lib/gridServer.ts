@@ -1,12 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { askClaude, askJson } from "./claude";
+import { askJson } from "./claude";
 import type { PmNode } from "./docHtml";
 import { kindOf } from "./moduleCatalog";
 import { contextPrefix, type BriefRow, type PlannedModule, type WriterContext } from "./writerBrief";
 import { cellPlan, imageNotes, MODULE_TRIES, sectionNodes, sectionPlain, sourcesFor } from "./writerDraft";
 import { MODULE_SCHEMA, modulePrompt, moduleStyle, validateModule, wrapModule } from "./writerModules";
-import { loadResearch, loadWriterContext, writerModel } from "./writerServer";
+import { writerModel, writeText } from "./writerModel";
+import { loadResearch, loadWriterContext } from "./writerServer";
 import { markdownBlocks, sectionAgainPrompt } from "./writerSamples";
 import { layOut } from "./writerFormat";
 
@@ -36,7 +37,7 @@ export async function generateSection(db: SupabaseClient, b: BriefRow, ask: Sect
   const { ctx, brief, prefix } = await setup(db, b);
   const plan = cellPlan(brief, ask.part, ask.points);
   const note = [ask.note.trim(), ask.current.trim() ? `The writer's text so far, to keep what works:\n${ask.current.trim().slice(0, 8000)}` : ""].filter(Boolean).join("\n\n");
-  const { text } = await askClaude(sectionAgainPrompt(brief, plan.h2, plan.points, b.notes, note || null), { prefix, model: writerModel(), maxTokens: 6000 });
+  const { text } = await writeText(sectionAgainPrompt(brief, plan.h2, plan.points, b.notes, note || null), { prefix, maxTokens: 6000 });
   const [section] = layOut([{ key: plan.key, h2: plan.h2, blocks: markdownBlocks(text) }], ctx.brand.domain);
   if (!section?.blocks.length) throw new Error("The writer came back empty. Try again, or change the points.");
   const nodes = [...sectionNodes(section), ...imageNotes(brief, plan.h2)] as PmNode[];

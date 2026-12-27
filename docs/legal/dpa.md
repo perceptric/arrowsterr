@@ -179,7 +179,7 @@ Certain Sub-processors are engaged only where the relevant feature is used.
 | --- | --- | --- |
 | OVH | Hosting of the application, database and authentication service | Canada |
 | Anthropic | AI assistance, writing and analysis, and measurement of AI answers | United States |
-| OpenAI | Measurement of AI answers and research | United States |
+| OpenAI | Writing, measurement of AI answers and research | United States |
 | Google | Measurement of AI answers, connected Google services and page speed testing | United States |
 | Perplexity | Measurement of AI answers and research | United States |
 | DataForSEO | Search, keyword, backlink and AI answer data | Estonia |

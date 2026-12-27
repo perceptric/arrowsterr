@@ -199,7 +199,9 @@ That adds about $147 at Beta and about $1,482 at Growth over today's article cos
 
 **What the writer knows.** The cached prefix carries the brand's profile as brand facts (`knowledgeText` in `writerAgent.ts`), the team's Knowledge pages, approved proof and what AI answers said in the last 30 days about the tracked prompts closest to the keyword. The AI answers show what's missing and are never cited.
 
-**The judge.** The fact check runs on a stronger model than the writer: `JUDGE_MODEL`, Opus 5.5 by default, at effort "high". It gets no samples, and reads each source page up to 12,000 characters.
+**The writer.** ChatGPT (`gpt-6.2-sol`) writes the outline, the article, reworded lines, single sections and page refreshes (`writerModel.ts`). `WRITER_MODEL` picks another model, such as `gpt-6.2-astra` or a Claude one. With no OpenAI key, or when OpenAI fails, Claude writes instead and the server log says why. Fact notes, modules, image specs and the visual agent stay on Claude.
+
+**The judge.** The fact check runs on Claude, on a stronger model than its everyday one: `JUDGE_MODEL`, Opus 5.5 by default, at effort "high". It gets no samples, and reads each source page up to 12,000 characters.
 
 **Repairs.** The fact check returns a fix with each line it names. A fix is kept when every number and quote it adds is in the pages, the notes or the brand facts (`backedBy` in `factAudit.ts`). Otherwise the line is cut.
 
