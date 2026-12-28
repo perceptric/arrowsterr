@@ -184,3 +184,16 @@ test("the 3 days left email goes to a trial, never to someone who picked a plan"
   await sendNudges(db as never);
   assert.ok(!kinds().includes("trial3"));
 });
+
+test("a referred workspace's subscription carries its affiliate, and one that isn't has none", async () => {
+  const sent = () => calls.find((c) => c.path === "checkout/sessions")!.form;
+  start({});
+  await buy();
+  assert.equal(sent().get("subscription_data[metadata][affiliate]"), null);
+  assert.equal(sent().get("allow_promotion_codes"), "true");
+  start({});
+  db.tables.workspace_referrals = [{ workspace_id: "w1", affiliate: "anna" }];
+  await buy();
+  assert.equal(sent().get("subscription_data[metadata][affiliate]"), "anna");
+  assert.equal(sent().get("subscription_data[metadata][workspace_id]"), "w1");
+});

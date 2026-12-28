@@ -93,6 +93,7 @@ import { ShoppingPage } from "./ShoppingPage";
 import { shopOn, type ShopMode } from "@/lib/shopDetect";
 import { CONTENT_ALIASES, CONTENT_SLUGS, forwardOldPlan, SITES_SLUG, type ContentPage } from "@/lib/contentRoutes";
 import { errorText, rawText, readable } from "@/lib/errors";
+import { holdRef, sendRef } from "@/lib/referral";
 import { Button, Chevron, ErrorBoundary, ErrorNote, IconButton, Opening, Tag } from "./ui";
 
 export type { Brand } from "@/lib/db";
@@ -337,6 +338,9 @@ export function App({ config, turnstileSiteKey = null, passkeys = false }: { con
     fetch("/api/auth/seen", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ device }) }).catch(() => {});
   }, [uid, token]);
 
+  // Kept through sign-in: Google and email links come back without it.
+  useEffect(holdRef, []);
+
   if (session === undefined) return null;
   if (recovery && session) return <NewPassword sb={sb} onDone={() => setRecovery(false)} />;
   if (!session) return <AuthScreen sb={sb} invited={Boolean(readLocal(INVITE_KEY))} turnstileSiteKey={turnstileSiteKey} passkeys={passkeys} notice={linkNote} />;
@@ -502,6 +506,11 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   }, [loadWorkspaces]);
 
   const ws = workspaces?.find((w) => w.id === wsId) ?? workspaces?.[0];
+  // An affiliate's link (?via=), saved with the workspace a new person just got.
+  const refWs = ws?.id;
+  useEffect(() => {
+    if (refWs) void token().then((t) => sendRef(t, refWs));
+  }, [refWs, token]);
   // Product analytics (docs/analytics.md): the person, then the workspace they're in and its plan.
   useEffect(() => {
     const meta = (session.user.user_metadata ?? {}) as { full_name?: string; name?: string };

@@ -250,6 +250,8 @@ We obtain Personal Data (a) directly from the individual; (b) automatically, thr
 | Report unlock cookie, valid for 30 days | Password-protected Shared Reports | Remembering that the correct password was entered | Strictly necessary |
 | Report view date marker in local storage | Shared Reports | Counting at most one view per browser per day | Functional |
 | Google Analytics cookies (named "_ga" and similar) | arrowsterr.com | Measuring website use | Analytics, set only with consent |
+| Partner cookie (named "aff_ref"), valid for up to 60 days | arrowsterr.com | Remembering which partner recommended us, so that the partner can be paid | Set only with consent |
+| Partner cookie (named "aff_ref"), valid for 1 day | Application | Keeping the partner's name through sign-up, after which it is saved with the new workspace | Sign-up through a partner's link |
 | Consent choice in local storage | arrowsterr.com | Remembering the choice made in the cookie banner | Strictly necessary |
 | Cloudflare Turnstile | Free tools | Distinguishing humans from automated traffic | Security |
 | Stripe cookies | Stripe checkout and billing pages | Payment processing and fraud prevention, controlled by Stripe | Strictly necessary |

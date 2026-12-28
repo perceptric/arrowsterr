@@ -3,6 +3,7 @@ import { firstChargeAt, isPromptsLookup, isTasksLookup, isAddonLookup, lookupKey
 import { adminClient, requireRole } from "@/lib/serverAuth";
 import { originOf, priceFor, stripe, stripeReady, type Subscription } from "@/lib/stripe";
 import { errorResponse } from "@/lib/errorsServer";
+import { refOf, withRefCode } from "@/lib/referral";
 
 // Pick or change a plan. With no subscription yet, this opens Stripe Checkout.
 // With one, it switches the plan at once and charges or credits the difference.
@@ -73,20 +74,21 @@ export async function POST(request: Request) {
       await db.from("workspaces").update({ stripe_customer_id: customer }).eq("id", ws.id);
     }
     const firstCharge = ws.stripe_subscription_id ? null : firstChargeAt(ws.plan, ws.trial_ends_at);
-    const session = await stripe<{ url: string }>("POST", "checkout/sessions", {
+    const affiliate = await refOf(db, ws.id);
+    const params = {
       mode: "subscription",
       customer,
       client_reference_id: ws.id,
       line_items: [{ price: price.id, quantity: 1 }, ...(tasksPrice ? [{ price: tasksPrice.id, quantity: steps }] : []), ...(promptsPrice ? [{ price: promptsPrice.id, quantity: promptSteps }] : [])],
-      allow_promotion_codes: true,
       billing_address_collection: "auto",
       customer_update: { address: "auto", name: "auto" },
       tax_id_collection: { enabled: true },
-      subscription_data: { metadata: { workspace_id: ws.id }, trial_end: firstCharge ? Math.floor(firstCharge.getTime() / 1000) : undefined },
+      subscription_data: { metadata: { workspace_id: ws.id, affiliate: affiliate ?? undefined }, trial_end: firstCharge ? Math.floor(firstCharge.getTime() / 1000) : undefined },
       metadata: { workspace_id: ws.id },
       success_url: `${origin}/billing?checkout=done`,
       cancel_url: `${origin}/billing`,
-    });
+    };
+    const session = await withRefCode(affiliate, interval === "month", (code) => stripe("GET", "promotion_codes", { code, active: true }), (d) => stripe<{ url: string }>("POST", "checkout/sessions", { ...params, ...d }));
     return Response.json({ url: session.url });
   } catch (e) {
     return errorResponse(e, "api/billing/checkout");
