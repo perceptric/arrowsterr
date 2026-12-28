@@ -1019,7 +1019,7 @@ export function newDeviceEmail(d: { device: string; ip: string; when: Date; rese
 export type AuthKind = "confirm" | "magic" | "recovery" | "invite" | "email_change_old" | "email_change_new" | "reauth";
 
 /**
- * Sign-in emails. The Send Email hook (src/app/api/auth/email-hook) sends them through Resend, and
+ * Sign-in emails. The Send Email hook (src/app/api/auth/email-hook) sends them (src/lib/email.ts), and
  * scripts/email-previews.ts also writes them to supabase/templates/ with Supabase's placeholders.
  */
 export function authEmail(kind: AuthKind, a: { url: string; email: string; code?: string; newEmail?: string; inviter?: string }): Email {

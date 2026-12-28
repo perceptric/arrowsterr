@@ -1,12 +1,15 @@
 import "server-only";
+import { claritiaOn, claritiaTakes, sendClaritia } from "./claritia";
 import type { Email } from "./emailKit";
 
-// Sends email through Resend. Needs RESEND_API_KEY and EMAIL_FROM (like "Arrowsterr <hello@arrowsterr.com>") on the server.
+// Sends email through Claritia, our own email service, when CLARITIA_API_KEY is set, else through Resend
+// (RESEND_API_KEY). EMAIL_FROM is the sender, like "Arrowsterr <hello@arrowsterr.com>".
 
-export const emailReady = () => Boolean(process.env.RESEND_API_KEY?.trim());
+const resendOn = () => Boolean(process.env.RESEND_API_KEY?.trim());
+export const emailReady = () => claritiaOn() || resendOn();
 
-/** More for one email: a plain-text copy, files, who replies go to, the sender's name, and a key so a retry never sends twice. */
-export type EmailExtra = { text?: string; attachments?: { filename: string; content: string }[]; replyTo?: string | null; fromName?: string; idempotencyKey?: string };
+/** More for one email: a plain-text copy, files, who replies go to, the sender's name, a key so a retry never sends twice, how long to wait, and whether people can turn it off (claritia.ts). */
+export type EmailExtra = { text?: string; attachments?: { filename: string; content: string }[]; replyTo?: string | null; fromName?: string; idempotencyKey?: string; timeoutMs?: number; optional?: boolean };
 
 const fromWith = (name: string | undefined) => {
   const from = process.env.EMAIL_FROM?.trim() || "Arrowsterr <hello@arrowsterr.com>";
@@ -16,8 +19,28 @@ const fromWith = (name: string | undefined) => {
   return `${clean} <${address}>`;
 };
 
+const waitFor = (extra: EmailExtra) => (extra.attachments?.length ? 60_000 : 15_000);
+
+/** One email per person, so nobody sees who else got it. Each has its own key: a second try reaches only who's missing. */
+async function viaClaritia(to: string[], subject: string, html: string, headers: Record<string, string> | undefined, extra: EmailExtra) {
+  const failed: string[] = [];
+  for (const [i, address] of to.entries()) {
+    const key = extra.idempotencyKey && (to.length > 1 ? `${extra.idempotencyKey}:${i}:${address}` : extra.idempotencyKey);
+    const r = await sendClaritia(
+      { from: fromWith(extra.fromName), to: address, subject, html, text: extra.text, replyTo: extra.replyTo, headers, attachments: extra.attachments, optional: extra.optional },
+      // Someone is waiting when there's a time limit, so one try.
+      { key, timeout: extra.timeoutMs ?? waitFor(extra), ...(extra.timeoutMs ? { waits: [] } : {}) },
+    );
+    if (!r.sent) failed.push(r.reason);
+  }
+  if (failed.length) throw new Error(failed[0]);
+  return true;
+}
+
 export async function sendEmail(to: string[], subject: string, html: string, headers?: Record<string, string>, extra: EmailExtra = {}) {
   if (!emailReady() || !to.length) return false;
+  // Files too big for Claritia still go through Resend, while it's set up.
+  if (claritiaOn() && (claritiaTakes(extra.attachments) || !resendOn())) return viaClaritia(to, subject, html, headers, extra);
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -35,7 +58,7 @@ export async function sendEmail(to: string[], subject: string, html: string, hea
       ...(extra.replyTo ? { reply_to: extra.replyTo } : {}),
       ...(headers ? { headers } : {}),
     }),
-    signal: AbortSignal.timeout(extra.attachments?.length ? 60_000 : 15_000),
+    signal: AbortSignal.timeout(extra.timeoutMs ?? waitFor(extra)),
   });
   if (!res.ok) throw new Error(`Resend returned ${res.status}: ${(await res.text()).slice(0, 200)}`);
   return true;

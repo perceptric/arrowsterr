@@ -99,7 +99,7 @@ async function sendEach(people: Person[], ws: string, kind: Kind, build: (footer
       ],
     };
     try {
-      if (await sendBuilt([p.email], build(footer), { "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, extra)) sent++;
+      if (await sendBuilt([p.email], build(footer), { "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, { ...extra, optional: true })) sent++;
     } catch (e) {
       console.error(`Email ${kind} to ${p.email} failed:`, e instanceof Error ? e.message : e);
     }
