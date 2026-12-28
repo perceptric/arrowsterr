@@ -9,8 +9,8 @@ import type { Email } from "./emailKit";
 const resendOn = () => Boolean(process.env.RESEND_API_KEY?.trim());
 export const emailReady = () => claritiaOn() || resendOn();
 
-/** More for one email: a plain-text copy, files, who replies go to, the sender's name, a key so a retry never sends twice, how long to wait, and whether people can turn it off (claritia.ts). */
-export type EmailExtra = { text?: string; attachments?: { filename: string; content: string }[]; replyTo?: string | null; fromName?: string; idempotencyKey?: string; timeoutMs?: number; optional?: boolean };
+/** More for one email: a plain-text copy, files, who replies go to, the sender's name, a key so a retry never sends twice, how long to wait, whether people can turn it off (claritia.ts), and whether someone is locked out without it (claritiaFlow.ts). */
+export type EmailExtra = { text?: string; attachments?: { filename: string; content: string }[]; replyTo?: string | null; fromName?: string; idempotencyKey?: string; timeoutMs?: number; optional?: boolean; urgent?: boolean };
 
 const fromWith = (name: string | undefined) => {
   const from = process.env.EMAIL_FROM?.trim() || "Arrowsterr <hello@arrowsterr.com>";
@@ -73,7 +73,7 @@ export { esc } from "./emailKit";
  */
 export async function sendBuilt(to: string[], mail: Email, headers?: Record<string, string>, extra: EmailExtra = {}) {
   if (mail.flow && claritiaOn() && to.length === 1) {
-    const went = await startFlow({ flow: mail.flow, to: to[0]!, replyTo: extra.replyTo, fromName: extra.fromName, headers, optional: extra.optional });
+    const went = await startFlow({ flow: mail.flow, to: to[0]!, replyTo: extra.replyTo, fromName: extra.fromName, headers, optional: extra.optional, urgent: extra.urgent });
     if (went !== "own") return true;
   }
   return sendEmail(to, mail.subject, mail.html, headers, { text: mail.text, ...extra });

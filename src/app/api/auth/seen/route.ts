@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   }
   await db.from("login_devices").insert({ user_id: user.id, device, label });
   if (known?.length && user.email) {
-    await sendBuilt([user.email], newDeviceEmail({ device: label, ip: clientIp(request), when: now, resetUrl: appUrl() }), undefined, { idempotencyKey: `device-${user.id}-${device}` }).catch(() => false);
+    await sendBuilt([user.email], newDeviceEmail({ device: label, ip: clientIp(request), when: now, resetUrl: appUrl() }), undefined, { urgent: true, idempotencyKey: `device-${user.id}-${device}` }).catch(() => false);
   }
   return Response.json({ ok: true, fresh: true });
 }

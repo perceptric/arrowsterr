@@ -466,7 +466,7 @@ ${e.maker ? "" : `<tr><td class="c-ink2" style="font-size:12px;line-height:18px;
   const link = (l: string) => e.footer.links?.find((x) => x.label === l)?.url;
   const flow: Flow = {
     event: e.flow.event,
-    details: { first_name: firstName(e.footer.name), url: e.button?.url, sign: sign?.name, sign_role: sign?.role, stop_url: link("Unsubscribe"), emails_url: link("Choose your emails"), ...e.flow.details },
+    details: { first_name: firstName(e.footer.name), url: e.button?.url || null, sign: sign?.name, sign_role: sign?.role, stop_url: link("Unsubscribe"), emails_url: link("Choose your emails"), billing_url: link("Billing"), ...e.flow.details },
   };
   return { subject, preview, html, text, flow };
 }

@@ -8,7 +8,7 @@
 // Voice: CLAUDE.md, warm voice. The word is always "competitor".
 
 import { day, num, pct, ptsTag, renderEmail, type Block, type Email, type Scene, type Tag } from "./emailKit.ts";
-import { closing, plural, signOff, type Footer } from "./emails.ts";
+import { closing, numbered, plural, signOff, type Footer } from "./emails.ts";
 
 type Row = { title: string; meta?: string; url?: string; tag?: Tag; right?: string };
 const scene = (name: Scene, what: string) => ({ name, alt: `Zippie, the Arrowsterr mascot, ${what}` });
@@ -56,6 +56,7 @@ export function stillHereEmail(d: StillHereData, footer: Footer): Email {
     ],
     button: { label: "Pick a plan →", url: d.url },
     after: [closing("Not the right time? That's completely fine. Your workspace will be here when you're ready."), ...signOff()],
+    flow: { event: "still_here", details: { workspace: d.workspace, subject: has ? `${d.brand} was in ${pct(d.visibility!)} of AI answers` : null, ...(has ? { brand: d.brand, share: pct(d.visibility!), as_of: d.asOf ? `, as of ${day(d.asOf)}` : null } : {}) } },
     footer,
   });
 }
@@ -75,6 +76,7 @@ export function lastLookEmail(d: { workspace: string; url: string }, footer: Foo
     ],
     button: { label: "Pick a plan →", url: d.url },
     after: [closing("Thank you for giving Arrowsterr a try. We hope to see you again."), ...signOff()],
+    flow: { event: "last_look", details: { workspace: d.workspace } },
     footer,
   });
 }
@@ -96,6 +98,7 @@ export function competitorsEmail(d: { brand: string; count: number; ideas: strin
     ],
     button: { label: "Add competitors →", url: d.url },
     after: [closing("A good rule is three to five, so the comparison stays clear and useful."), ...signOff()],
+    flow: { event: "add_competitors", details: { brand: d.brand, count: plural(d.count, "competitor"), ...numbered(d.ideas, 4, (x, i) => ({ [`idea${i}`]: x })) } },
     footer,
   });
 }
@@ -117,6 +120,7 @@ export function sourcesEmail(d: { brand: string; sources: { domain: string; coun
     ],
     button: { label: "See your sources →", url: d.url },
     after: [closing("Tip: ask Zippie to plan outreach to these sites, and he'll draft a short list for you."), ...signOff()],
+    flow: { event: "sources", details: { brand: d.brand, ...numbered(d.sources, 4, (s, i) => ({ [`source${i}`]: s.domain, [`source${i}_count`]: plural(s.count, "answer") })) } },
     footer,
   });
 }
@@ -142,6 +146,7 @@ export function searchConsoleEmail(d: { brand: string; url: string }, footer: Fo
     ],
     button: { label: "Connect Search Console →", url: d.url },
     after: [closing("It's read-only, so we can see your numbers but never change anything in Google."), ...signOff()],
+    flow: { event: "search_console", details: { brand: d.brand } },
     footer,
   });
 }
@@ -160,6 +165,7 @@ export function reportScheduleEmail(d: { brand: string; url: string }, footer: F
     ],
     button: { label: "Schedule a report →", url: d.url },
     after: [closing("Try sending the first one to yourself, so you can see how it looks."), ...signOff()],
+    flow: { event: "report_schedule", details: { brand: d.brand } },
     footer,
   });
 }
@@ -178,6 +184,7 @@ export function chatAlertsEmail(d: { url: string }, footer: Footer): Email {
     ],
     button: { label: "Connect a chat →", url: d.url },
     after: [closing("It takes about a minute, and you can choose how big a change sends an alert."), ...signOff()],
+    flow: { event: "chat_alerts", details: {} },
     footer,
   });
 }
@@ -196,6 +203,7 @@ export function shoppingEmail(d: { brand: string; url: string }, footer: Footer)
     ],
     button: { label: "Turn on AI Shopping →", url: d.url },
     after: [closing("It helps to start with your best sellers, since that's where a mention counts most."), ...signOff()],
+    flow: { event: "ai_shopping", details: { brand: d.brand } },
     footer,
   });
 }
@@ -214,6 +222,7 @@ export function voiceEmail(d: { brand: string; url: string }, footer: Footer): E
     ],
     button: { label: "Set your tone of voice →", url: d.url },
     after: [closing("Blog posts and your About page usually work well, since they sound the most like you."), ...signOff()],
+    flow: { event: "tone_of_voice", details: { brand: d.brand } },
     footer,
   });
 }
@@ -233,6 +242,7 @@ export function publishEmail(d: { brand: string; piece?: string | null; url: str
     ],
     button: { label: "Connect your site →", url: d.url },
     after: [closing("You can send drafts as drafts first, so you always get a final look before they're live."), ...signOff()],
+    flow: { event: "publish_drafts", details: { brand: d.brand, subject: d.piece ? `Publish "${d.piece}" in one click` : null } },
     footer,
   });
 }
@@ -251,6 +261,7 @@ export function autopilotEmail(d: { brand: string; published: number; url: strin
     ],
     button: { label: "Turn on Autopilot →", url: d.url },
     after: [closing("It only uses your monthly tasks, and you can pause it any time."), ...signOff()],
+    flow: { event: "autopilot", details: { brand: d.brand, published: plural(d.published, "piece") } },
     footer,
   });
 }
@@ -276,6 +287,7 @@ export function skillsEmail(d: { url: string }, footer: Footer): Email {
     ],
     button: { label: "Try a skill →", url: d.url },
     after: [closing("Your team can write its own skills too, so Zippie works the way you do."), ...signOff()],
+    flow: { event: "zippie_skills", details: {} },
     footer,
   });
 }
@@ -294,6 +306,7 @@ export function mcpEmail(d: { url: string }, footer: Footer): Email {
     ],
     button: { label: "Connect the app →", url: d.url },
     after: [closing("It only reads what your workspace allows, and you can disconnect it any time."), ...signOff()],
+    flow: { event: "connect_app", details: {} },
     footer,
   });
 }
@@ -312,6 +325,7 @@ export function teamEmail(d: { workspace: string; seats: number; url: string }, 
     ],
     button: { label: "Invite a teammate →", url: d.url },
     after: [closing("Viewers are a nice fit for a boss or a client who wants to look without changing things."), ...signOff()],
+    flow: { event: "invite_team", details: { workspace: d.workspace, seats: plural(d.seats, "seat"), people: plural(d.seats, "person", "people") } },
     footer,
   });
 }
@@ -334,6 +348,7 @@ export function firstNamedEmail(d: { brand: string; engine: string; prompt: stri
     ],
     button: { label: "See the answer →", url: d.url },
     after: [closing("Enjoy this one. You earned it."), ...signOff()],
+    flow: { event: "first_named", details: { brand: d.brand, engine: d.engine, question: d.prompt } },
     footer,
   });
 }
@@ -352,6 +367,7 @@ export function passedEmail(d: { brand: string; competitor: string; you: number;
     ],
     button: { label: "See what moved →", url: d.url },
     after: [closing("Keep going. The pages that got you here will keep working for you."), ...signOff()],
+    flow: { event: "passed_competitor", details: { brand: d.brand, competitor: d.competitor, share: pct(d.you), their_share: pct(d.them) } },
     footer,
   });
 }
@@ -370,6 +386,7 @@ export function bestWeekEmail(d: { brand: string; visibility: number; before: nu
     ],
     button: { label: "See this week →", url: d.url },
     after: [closing("Here's to the next one."), ...signOff()],
+    flow: { event: "best_week", details: { brand: d.brand, share: pct(d.visibility), before: pct(d.before), change: ptsTag(d.visibility - d.before).text } },
     footer,
   });
 }
@@ -389,6 +406,7 @@ export function firstLiveEmail(d: { brand: string; title: string; pageUrl?: stri
     ],
     button: { label: "Write the next piece →", url: d.url },
     after: [closing("A good rule is to publish steadily, since a site that grows each week earns trust faster."), ...signOff()],
+    flow: { event: "first_live", details: { brand: d.brand, piece: d.title, page: d.pageUrl, page_url: d.pageUrl ?? d.url } },
     footer,
   });
 }
@@ -396,9 +414,10 @@ export function firstLiveEmail(d: { brand: string; title: string; pageUrl?: stri
 /** 28 days after publishing, Search Console shows clicks or an AI cites the page. */
 export function pageWorkingEmail(d: { title: string; clicks?: number | null; citedBy?: string[]; url: string }, footer: Footer): Email {
   const cited = d.citedBy?.length ? `Cited by ${d.citedBy.join(", ")}` : "";
+  const preview = [d.clicks ? `${plural(d.clicks, "click")} from Google.` : "", cited].filter(Boolean).join(" ");
   return renderEmail({
     subject: `"${d.title}" is working`,
-    preview: [d.clicks ? `${plural(d.clicks, "click")} from Google.` : "", cited].filter(Boolean).join(" "),
+    preview,
     title: "Your page is working",
     sub: { text: "A month after it went live." },
     hero: { kicker: "Milestone", scene: SCENE.plot },
@@ -414,6 +433,7 @@ export function pageWorkingEmail(d: { title: string; clicks?: number | null; cit
     ],
     button: { label: "See the before and after →", url: d.url },
     after: [closing("Pages like this one are worth refreshing every few months, so they keep their place."), ...signOff()],
+    flow: { event: "page_working", details: { piece: d.title, preview, clicks: d.clicks ? num(d.clicks) : null, cited_by: d.citedBy?.join(", ") } },
     footer,
   });
 }
@@ -429,9 +449,12 @@ export type MonthlyData = {
   url: string;
 };
 
+const MONTH_BRANDS = 10;
+
 /** The first weekday of the month: the month's visibility, what Arrowsterr did, and one thing to try. */
 export function monthlyEmail(d: MonthlyData, footer: Footer): Email {
   const lead = [...d.brands].sort((a, b) => b.visibility - a.visibility)[0];
+  const preview = lead ? `${lead.name} was in ${pct(lead.visibility)} of AI answers in ${d.month}.` : `What Arrowsterr did for ${d.workspace} in ${d.month}.`;
   const did: Row[] = [
     { title: "AI answers checked", right: num(d.did.answers) },
     ...(d.did.drafts ? [{ title: "Drafts written", right: num(d.did.drafts) }] : []),
@@ -440,7 +463,7 @@ export function monthlyEmail(d: MonthlyData, footer: Footer): Email {
   ];
   return renderEmail({
     subject: `Your ${d.month} in AI answers`,
-    preview: lead ? `${lead.name} was in ${pct(lead.visibility)} of AI answers in ${d.month}.` : `What Arrowsterr did for ${d.workspace} in ${d.month}.`,
+    preview,
     title: `Your ${d.month} in AI`,
     sub: { text: `A look back at ${d.workspace}'s month.` },
     hero: {
@@ -459,6 +482,8 @@ export function monthlyEmail(d: MonthlyData, footer: Footer): Email {
     ],
     button: { label: "See the month →", url: d.url },
     after: [closing("Have a great month ahead."), ...signOff()],
+    // More brands than the workflow has lines for: the app's own copy shows them all.
+    ...(d.brands.length > MONTH_BRANDS ? {} : { flow: { event: "monthly_recap", details: { workspace: d.workspace, month: d.month, preview, answers: num(d.did.answers), drafts: d.did.drafts ? num(d.did.drafts) : null, published: d.did.published ? num(d.did.published) : null, tasks: d.did.tasks ? num(d.did.tasks) : null, ...(lead ? { lead: lead.name, lead_share: pct(lead.visibility), lead_change: lead.change !== null ? `, ${ptsTag(lead.change).text}` : null } : {}), ...(d.brands.length > 1 ? numbered(d.brands, MONTH_BRANDS, (b, i) => ({ [`brand${i}`]: b.name, [`brand${i}_share`]: pct(b.visibility), [`brand${i}_change`]: b.change !== null ? ptsTag(b.change).text : null })) : {}), ...(d.tip ? { tip: d.tip.title, tip_about: d.tip.meta, tip_url: d.tip.url } : {}) } } }),
     footer,
   });
 }
@@ -486,6 +511,7 @@ export function promptsFullEmail(d: { brand: string; limit: number; addPrice: nu
     ],
     button: { label: "Add prompts →", url: d.url },
     after: [closing("Happy where you are? That's fine too. Your prompts keep running just as they are."), ...signOff()],
+    flow: { event: "prompts_full", details: { brand: d.brand, limit: num(d.limit), more: num(d.addPrompts), more_price: `$${num(d.addPrice)}`, ...(d.next ? { plan: d.next.name, plan_prompts: num(d.next.prompts), plan_price: `$${num(d.next.price)}` } : {}) } },
     footer,
   });
 }
@@ -505,6 +531,7 @@ export function moreBrandsEmail(d: { brands: number; next: { name: string; price
     ],
     button: { label: `See ${d.next.name} →`, url: d.url },
     after: [closing("Questions about plans? Reply anytime and we'll help you choose."), ...signOff()],
+    flow: { event: "more_brands", details: { brands: plural(d.brands, "brand"), plan: d.next.name, plan_brands: num(d.next.brands), plan_price: `$${num(d.next.price)}` } },
     footer,
   });
 }
@@ -524,6 +551,7 @@ export function whiteLabelEmail(d: { schedules: number; next: { name: string; pr
     ],
     button: { label: `See ${d.next.name} →`, url: d.url },
     after: [closing("Questions about plans? Reply anytime and we'll help you choose."), ...signOff()],
+    flow: { event: "white_label", details: { reports: plural(d.schedules, "report"), plan: d.next.name, plan_price: `$${num(d.next.price)}` } },
     footer,
   });
 }
@@ -550,6 +578,7 @@ export function alertsApiEmail(d: { plan: string; next: { name: string; price: n
     ],
     button: { label: `See ${d.next.name} →`, url: d.url },
     after: [closing("Happy on your plan? That's completely fine, and nothing changes unless you choose."), ...signOff()],
+    flow: { event: "alerts_api", details: { current_plan: d.plan, plan: d.next.name } },
     footer,
   });
 }
@@ -571,6 +600,7 @@ export function cardFailedEmail(d: { workspace: string; amount?: string | null; 
     ],
     button: { label: "Update my card →", url: d.url },
     after: [closing("Stuck on something? Reply to this email and we'll sort it out together."), ...signOff()],
+    flow: { event: "card_failed", details: { workspace: d.workspace, payment: d.amount ? `payment of ${d.amount}` : null, retry: d.retry ? `on ${day(d.retry)}` : null } },
     footer,
   });
 }
@@ -590,6 +620,7 @@ export function beforeYouGoEmail(d: { workspace: string; ends: Date; url: string
     ],
     button: { label: "Keep my plan →", url: d.url },
     after: [closing("Changed your mind? You can keep your plan with one click before it ends."), ...signOff()],
+    flow: { event: "plan_ending", details: { workspace: d.workspace, ends: day(d.ends) } },
     footer,
   });
 }
@@ -609,6 +640,7 @@ export function welcomeBackEmail(d: { workspace: string; plan: string; untried?:
     ],
     button: { label: "Open your workspace →", url: d.url },
     after: [closing("If there's anything we can help with, just reply."), ...signOff()],
+    flow: { event: "welcome_back", details: { workspace: d.workspace, plan: d.plan, ...(d.untried ? { try: d.untried.title, try_about: d.untried.meta, try_url: d.untried.url } : {}) } },
     footer,
   });
 }
@@ -620,11 +652,13 @@ export type TeammateData = { workspace: string; role: "admin" | "editor" | "view
 /** The day someone accepts an invite: what the workspace tracks, with its current numbers. */
 export function teammateWelcomeEmail(d: TeammateData, footer: Footer): Email {
   const viewer = d.role === "viewer";
+  const as = d.role === "viewer" ? "a viewer" : `an ${d.role}`;
+  const sub = d.inviter ? `${d.inviter} added you as ${as}.` : `You're in, as ${as}.`;
   return renderEmail({
     subject: `Welcome to ${d.workspace} on Arrowsterr`,
     preview: viewer ? "Where the reports and share links live." : "What your team tracks, and where to start.",
     title: `Welcome to ${d.workspace}`,
-    sub: { text: d.inviter ? `${d.inviter} added you as ${d.role === "admin" ? "an admin" : `an ${d.role}`}.` : `You're in, as ${d.role === "admin" ? "an admin" : `an ${d.role}`}.` },
+    sub: { text: sub },
     hero: { kicker: "Welcome", scene: SCENE.lockers },
     blocks: [
       { t: "p", text: "We're glad you're here! Arrowsterr shows how AI talks about your brands." },
@@ -638,6 +672,7 @@ export function teammateWelcomeEmail(d: TeammateData, footer: Footer): Email {
     ],
     button: { label: "Open the workspace →", url: d.url },
     after: [closing("Questions? Zippie lives in the app and knows your team's data, so ask him anything."), ...signOff()],
+    flow: { event: viewer ? "team_welcome_viewer" : "team_welcome", details: { workspace: d.workspace, sub, ...numbered(d.brands, 5, (b, i) => ({ [`brand${i}`]: b.name, [`brand${i}_share`]: b.visibility !== null ? `${pct(b.visibility)} of AI answers` : null })) } },
     footer,
   });
 }
@@ -658,6 +693,7 @@ export function teammateDay3Email(d: { workspace: string; role: "admin" | "edito
       ],
       button: { label: "Ask Zippie →", url: d.url },
       after: [closing("You can look all you like, and nothing changes in the workspace."), ...signOff()],
+      flow: { event: "team_tips_viewer", details: { workspace: d.workspace } },
       footer,
     });
   }
@@ -673,6 +709,7 @@ export function teammateDay3Email(d: { workspace: string; role: "admin" | "edito
     ],
     button: { label: "Open the Inbox →", url: d.url },
     after: [closing("We'll email you when something new arrives, so you never miss a handoff."), ...signOff()],
+    flow: { event: "team_tips", details: { workspace: d.workspace } },
     footer,
   });
 }
@@ -695,6 +732,7 @@ export function whatsNewEmail(d: { items: WhatsNewItem[]; app: string; month: st
     blocks,
     button: { label: `Try ${top.title} →`, url: `${d.app}${top.path}` },
     after: [closing("Got an idea for what we should build next? Reply and tell us. We read every one."), ...signOff()],
+    flow: { event: "whats_new", details: { month: d.month, title: top.title, text: top.text, preview: d.items.slice(0, 2).map((x) => x.title).join(", and "), title2: d.items[1]?.title, text2: d.items[1]?.text } },
     footer,
   });
 }
@@ -714,6 +752,9 @@ export function answerParagraphs(text: string, max = 2400): { paras: string[]; c
   return { paras: body.split(/\n{2,}|\n(?=• )/).map((p) => p.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean), cut };
 }
 
+/** The lines its workflow has: a longer answer goes out as the app's own copy. */
+const AUTO_PARAS = 30;
+
 /** An automation's Send email step: Zippie's last answer in the run, with a link to the whole chat. */
 export function automationEmail(d: { name: string; answer: string; subject?: string | null; url: string }, footer: Footer): Email {
   const { paras, cut } = answerParagraphs(d.answer);
@@ -726,6 +767,7 @@ export function automationEmail(d: { name: string; answer: string; subject?: str
     blocks: paras.map((text) => ({ t: "p" as const, text })),
     button: { label: cut ? "Read the rest in the chat →" : "Open the chat →", url: d.url },
     after: [closing("You can change what this automation does, or turn it off, in Zippie, then Automations."), ...signOff()],
+    ...(paras.length > AUTO_PARAS ? {} : { flow: { event: "automation_done", details: { name: d.name, subject: d.subject?.trim() || `${d.name}: Zippie's latest`, preview: paras[0]?.slice(0, 120), button: cut ? "Read the rest in the chat →" : null, ...numbered(paras, AUTO_PARAS, (x, i) => ({ [`line${i}`]: x })) } } }),
     footer,
   });
 }

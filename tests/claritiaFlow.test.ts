@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 import { beforeEach, test } from "node:test";
 import { detailsOf, startFlow } from "../src/lib/claritiaFlow.ts";
-import { firstLookEmail, helpEmail, noBrandEmail, winBackEmail, type Footer } from "../src/lib/emails.ts";
+import { authEmail, firstLookEmail, helpEmail, noBrandEmail, winBackEmail, type Footer } from "../src/lib/emails.ts";
 
 register(new URL("./fixtures/loader/hooks.mjs", import.meta.url));
 let answers: (Response | Error)[] = [];
@@ -90,4 +90,20 @@ test("each version of an email names its own workflow, and an answer that doesn'
 
 test("blank details are left out, so their lines disappear", () => {
   assert.deepEqual(detailsOf({ a: "", b: null, c: undefined, d: 0, e: " " , f: "x" }), { d: "0", f: "x" });
+});
+
+test("a sign-in email always goes: paused, late or refused, the app sends its own at once", async () => {
+  const link = authEmail("magic", { url: "https://a.co/in", email: "a@x.co", code: "123456" });
+  for (const a of [Response.json({ error: { code: "workflow_paused" } }, { status: 409 }), new Error("timeout"), new Response("", { status: 503 })]) {
+    calls.length = 0;
+    answers = [a];
+    assert.equal(await sendBuilt(["a@x.co"], link, undefined, { urgent: true, timeoutMs: 100 }), true);
+    assert.deepEqual(paths(), [EVENTS, SEND]);
+  }
+});
+
+test("details too big for Claritia go out as the app's own copy, without a call", async () => {
+  const lines = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`line${i}`, "x".repeat(2000)]));
+  assert.equal(await startFlow({ flow: { event: "automation_done", details: lines }, to: "a@x.co" }), "own");
+  assert.equal(calls.length, 0);
 });
