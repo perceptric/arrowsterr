@@ -86,7 +86,8 @@ export async function syncSubscription(sub: Subscription) {
       billing_anchor: iso(sub.billing_cycle_anchor),
       period_end: iso(item?.current_period_end ?? sub.current_period_end),
       cancel_at: iso(sub.cancel_at),
-      trial_ends_at: null,
+      // Free days carried over from the trial: the day of the first payment. Only the trial plan is ever stopped by this date.
+      trial_ends_at: found && sub.status === "trialing" ? iso(sub.trial_end) : null,
       brand_limit: limits.brands,
       prompt_limit: limits.prompts,
       daily_answer_limit: dailyAnswers(limits),

@@ -976,6 +976,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                     Buy tasks
                   </Button>
                 ) : null}
+                {limitHit?.boost && plan?.firstCharge && atLeast(ws.role, "admin") ? <span>You won&apos;t be charged until {new Date(plan.firstCharge).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.</span> : null}
                 {limitHit?.boost && atLeast(ws.role, "admin") ? (
                   <Button
                     variant="primary" size="sm"

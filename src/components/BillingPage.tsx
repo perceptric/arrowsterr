@@ -143,7 +143,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
         disabled={!isAdmin || busy !== null}
         title={isAdmin ? undefined : "Ask an admin"}
         onClick={async () => {
-          if (paying && !(await askConfirm({ title: plan?.plan === id ? `Update your ${PLANS[id].name} plan?` : `Switch to ${PLANS[id].name}?`, text: "The difference is charged or credited today.", action: plan?.plan === id ? "Update plan" : "Switch plan", danger: false, about: { icon: "card", kind: "Plan", name: PLANS[id].name } }))) return;
+          if (paying && !(await askConfirm({ title: plan?.plan === id ? `Update your ${PLANS[id].name} plan?` : `Switch to ${PLANS[id].name}?`, text: plan?.firstCharge ? `You won't be charged until ${date(plan.firstCharge)}.` : "The difference is charged or credited today.", action: plan?.plan === id ? "Update plan" : "Switch plan", danger: false, about: { icon: "card", kind: "Plan", name: PLANS[id].name } }))) return;
           act(key, () => choosePlan(auth, id, cycle, choice));
         }}
       >
@@ -180,7 +180,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
             ) : plan.trialLeft !== null ? (
               <span className="aw-tag aw-tag--muted">{plan.trialLeft} days left</span>
             ) : null}
-            {plan.cancelAt ? <span className="aw-small">Ends {date(plan.cancelAt)}</span> : plan.periodEnd && paying ? <span className="aw-small">Renews {date(plan.periodEnd)}</span> : null}
+            {plan.cancelAt ? <span className="aw-small">Ends {date(plan.cancelAt)}</span> : paying && plan.firstCharge ? <span className="aw-small">First payment {date(plan.firstCharge)}</span> : plan.periodEnd && paying ? <span className="aw-small">Renews {date(plan.periodEnd)}</span> : null}
           </div>
           {paying && plan.older ? (
             <p className="text-lead text-muted">
@@ -259,6 +259,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
           <IntervalSwitch value={cycle} onChange={setCycle} />
         </div>
         {plan && start ? <p className="text-lead text-muted">You picked {PLANS[start.plan].name} before you signed up, so its card is ready for you.</p> : null}
+        {plan?.firstCharge && !plan.cancelAt ? <p className="text-lead text-muted">You won&apos;t be charged until {date(plan.firstCharge)}.</p> : null}
         {plan ? <PlanGrid key={current ? `${current.plan}-${current.tasks}-${current.prompts}` : "new"} interval={cycle} current={current} start={start} action={button} /> : null}
       </section>
     </div>

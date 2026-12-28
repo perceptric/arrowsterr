@@ -7,7 +7,7 @@ import { cleanSources } from "./sources";
 import { cleanMentions } from "./brandNames";
 import { capFirst } from "./names";
 import type { AgentResult, PlanBrief } from "./research";
-import { access, cycleEnd, effectivePlan, limitsFor, METRICS, nextPlan, periodOf as periodFor, type Extras, type Metric, type PlanId, type Track, promptStepsOf } from "./plans";
+import { access, cycleEnd, effectivePlan, firstChargeAt, limitsFor, METRICS, nextPlan, periodOf as periodFor, type Extras, type Metric, type PlanId, type Track, promptStepsOf } from "./plans";
 import type { Brief, Serp } from "./briefTypes";
 import type { BrandGuideline } from "./writerTypes";
 
@@ -343,8 +343,11 @@ export async function getPlanUsage(sb: SupabaseClient, workspaceId: string) {
   const today = new Date();
   const resetsAt = (anchor ? cycleEnd(new Date(anchor), today) : new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1))).toISOString();
   const trialLeft = now.plan === "trial" && w.trial_ends_at ? Math.max(0, Math.ceil((Date.parse(w.trial_ends_at) - Date.now()) / 864e5)) : null;
+  // Picking a plan now, or the one picked during the trial, is first charged on this day. Null: no free days left.
+  const firstCharge = now.plan === "trial" ? firstChargeAt(now.plan, w.trial_ends_at) : w.trial_ends_at && now.status === "active" && Date.parse(w.trial_ends_at) > Date.now() ? new Date(w.trial_ends_at) : null;
   return {
     plan: now.plan,
+    firstCharge: firstCharge?.toISOString() ?? null,
     credits: Number(w.task_credits ?? 0),
     track: (w.extras?.track ?? null) as Track | null,
     trackAt: (w.extras?.trackAt ?? null) as string | null,

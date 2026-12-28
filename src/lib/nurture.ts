@@ -241,7 +241,8 @@ async function nurtureOne(db: SupabaseClient, w: Ws): Promise<boolean> {
   const { count: research } = await db.from("cost_ledger").select("id", { count: "exact", head: true }).eq("workspace_id", w.id).in("action", RESEARCH_ACTIONS);
   const { data: seen } = await db.from("login_devices").select("last_seen").eq("user_id", w.created_by).order("last_seen", { ascending: false }).limit(1);
   const lastSeen = seen?.[0]?.last_seen ? new Date(seen[0].last_seen as string) : null;
-  const trialEnd = w.trial_ends_at ? Date.parse(w.trial_ends_at) : null;
+  // e.plan is read just now, so a plan picked since the list was loaded counts.
+  const trialEnd = e.plan === "trial" && w.trial_ends_at ? Date.parse(w.trial_ends_at) : null;
 
   const first = pickStep({
     ageHours: (now - Date.parse(w.created_at)) / HOUR,

@@ -1,11 +1,12 @@
 import { getSubscription, syncSubscription } from "@/lib/billing";
-import { isPromptsLookup, isTasksLookup, isAddonLookup, lookupKey, PROMPT_STEP, promptsLookupKey, promptStepsOf, SELF_SERVE, TASK_STEP, tasksLookupKey, type Extras, type Interval, type PlanId } from "@/lib/plans";
+import { firstChargeAt, isPromptsLookup, isTasksLookup, isAddonLookup, lookupKey, PROMPT_STEP, promptsLookupKey, promptStepsOf, SELF_SERVE, TASK_STEP, tasksLookupKey, type Extras, type Interval, type PlanId } from "@/lib/plans";
 import { adminClient, requireRole } from "@/lib/serverAuth";
 import { originOf, priceFor, stripe, stripeReady, type Subscription } from "@/lib/stripe";
 import { errorResponse } from "@/lib/errorsServer";
 
 // Pick or change a plan. With no subscription yet, this opens Stripe Checkout.
 // With one, it switches the plan at once and charges or credits the difference.
+// Days left in the free trial stay free, for a first subscription only.
 //   { workspaceId, plan, interval, tasks?: extra 1,000-task steps, prompts?: extra 25-prompt steps }
 // Without tasks or prompts, the workspace keeps the extra steps it has. Every plan opens both toolsets, so an older
 // one-toolset plan gets the other one here.
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
   if (body.tasks !== undefined && !(Number.isInteger(body.tasks) && body.tasks >= 0 && body.tasks <= TASK_STEP.max)) return Response.json({ error: `Extra tasks go from 0 to ${TASK_STEP.max} steps.` }, { status: 400 });
   if (body.prompts !== undefined && !(Number.isInteger(body.prompts) && body.prompts >= 0 && body.prompts <= PROMPT_STEP.max)) return Response.json({ error: `Extra prompts go from 0 to ${PROMPT_STEP.max} steps.` }, { status: 400 });
 
-  const { data: ws, error } = await db.from("workspaces").select("id, name, plan_status, stripe_customer_id, stripe_subscription_id, extras").eq("id", body.workspaceId).maybeSingle();
+  const { data: ws, error } = await db.from("workspaces").select("id, name, plan, plan_status, trial_ends_at, stripe_customer_id, stripe_subscription_id, extras").eq("id", body.workspaceId).maybeSingle();
   if (error || !ws) return errorResponse(error ?? new Error("Workspace not found."), "api/billing/checkout");
   const extras = (ws.extras ?? {}) as Extras;
   const steps: number = body.tasks ?? Math.max(0, Math.floor(extras.tasks ?? 0));
@@ -55,6 +56,8 @@ export async function POST(request: Request) {
           items,
           proration_behavior: "always_invoice",
           cancel_at_period_end: false,
+          // Free days carried over from the trial stay, also when the billing period changes.
+          trial_end: sub.status === "trialing" ? sub.trial_end : undefined,
           metadata: { workspace_id: ws.id },
         });
         await syncSubscription(updated);
@@ -69,6 +72,7 @@ export async function POST(request: Request) {
       customer = made.id;
       await db.from("workspaces").update({ stripe_customer_id: customer }).eq("id", ws.id);
     }
+    const firstCharge = ws.stripe_subscription_id ? null : firstChargeAt(ws.plan, ws.trial_ends_at);
     const session = await stripe<{ url: string }>("POST", "checkout/sessions", {
       mode: "subscription",
       customer,
@@ -78,7 +82,7 @@ export async function POST(request: Request) {
       billing_address_collection: "auto",
       customer_update: { address: "auto", name: "auto" },
       tax_id_collection: { enabled: true },
-      subscription_data: { metadata: { workspace_id: ws.id } },
+      subscription_data: { metadata: { workspace_id: ws.id }, trial_end: firstCharge ? Math.floor(firstCharge.getTime() / 1000) : undefined },
       metadata: { workspace_id: ws.id },
       success_url: `${origin}/billing?checkout=done`,
       cancel_url: `${origin}/billing`,

@@ -238,6 +238,18 @@ export function effectivePlan(plan: PlanId, status: string, trialEndsAt: string 
   return { plan, status };
 }
 
+/** Stripe Checkout needs a trial to end at least 48 hours out. The extra hour covers the time to open it. */
+const MIN_FREE_MS = 49 * 3_600_000;
+
+/**
+ * When a plan picked during the free trial is first charged: when the trial ends, or in 49 hours when less than that is
+ * left. Null means it's charged right away (the trial is over, or this isn't a trial).
+ */
+export function firstChargeAt(plan: PlanId, trialEndsAt: string | null, now = Date.now()): Date | null {
+  const end = plan === "trial" && trialEndsAt ? Date.parse(trialEndsAt) : 0;
+  return end > now ? new Date(Math.max(end, now + MIN_FREE_MS)) : null;
+}
+
 /** The plans on the pricing page, in order. */
 export const LADDER: PlanId[] = ["foundation", "scale", "agency", "enterprise"];
 

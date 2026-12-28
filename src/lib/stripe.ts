@@ -51,6 +51,7 @@ export type Subscription = {
   status: string;
   metadata: Record<string, string>;
   cancel_at: number | null;
+  trial_end?: number | null;
   billing_cycle_anchor: number;
   current_period_end?: number;
   items: { data: { id: string; price: Price; quantity?: number; current_period_end?: number }[] };

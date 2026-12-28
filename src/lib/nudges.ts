@@ -72,8 +72,8 @@ export async function sendNudges(db: SupabaseClient) {
     const e = await entitlement(w.id);
     if (e.readOnly) continue;
 
-    // Trial ending in 3 days or less.
-    if (w.plan === "trial" && w.trial_ends_at) {
+    // Trial ending in 3 days or less. e.plan is read just now, so a plan picked since the list was loaded counts.
+    if (w.plan === "trial" && e.plan === "trial" && w.trial_ends_at) {
       const left = Date.parse(w.trial_ends_at) - now;
       if (left > 0 && left <= 3 * DAY) {
         const days = Math.max(1, Math.ceil(left / DAY));
