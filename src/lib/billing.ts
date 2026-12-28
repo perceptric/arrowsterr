@@ -20,7 +20,8 @@ function statusOf(s: string): "active" | "past_due" | "canceled" | null {
 export async function workspaceOf(sub: Subscription) {
   const db = adminClient()!;
   if (sub.metadata?.workspace_id) return sub.metadata.workspace_id;
-  const { data } = await db.from("workspaces").select("id").eq("stripe_customer_id", sub.customer).limit(1).maybeSingle();
+  const { data, error } = await db.from("workspaces").select("id").eq("stripe_customer_id", sub.customer).limit(1).maybeSingle();
+  if (error) throw new Error(error.message);
   return (data?.id as string | undefined) ?? null;
 }
 
@@ -37,7 +38,8 @@ export async function syncSubscription(sub: Subscription) {
   const tasksItem = sub.items.data.find((i) => isTasksLookup(i.price.lookup_key));
   const promptsItem = sub.items.data.find((i) => isPromptsLookup(i.price.lookup_key));
   const found = planOfLookup(item?.price.lookup_key);
-  const { data: w } = await db.from("workspaces").select("plan, extras, stripe_subscription_id").eq("id", ws).maybeSingle();
+  const { data: w, error: readError } = await db.from("workspaces").select("plan, extras, stripe_subscription_id").eq("id", ws).maybeSingle();
+  if (readError) throw new Error(readError.message); // the plan and extras are written back below, so they must have been read
   // An older subscription changing or ending never undoes the workspace's current one.
   if (w?.stripe_subscription_id && w.stripe_subscription_id !== sub.id) {
     if (status === "canceled") return ws;

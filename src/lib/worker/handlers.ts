@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { runAgent } from "../agent";
+import { allRows } from "../allRows";
 import { readAnswer } from "../answer";
 import { runBrief } from "../brief";
 import { BRAND_CHECK_VERSION, cleanMentions, notBrand } from "../brandNames";
@@ -96,18 +97,22 @@ export async function schedule(db: SupabaseClient, job: Job) {
   // Close daily runs that never finished, so a crash never blocks tomorrow.
   await db.from("runs").update({ status: "done" }).eq("source", "daily").eq("status", "running").lt("at", new Date(Date.now() - STALE_MS).toISOString());
 
-  const { data: brands, error } = await db.from("brands").select("id, workspace_id, name, domain, prompts, daily").order("created_at");
+  type DueBrand = { id: string; workspace_id: string; name: string; domain: string; prompts: string[] | null; daily: boolean };
+  const { data: all, error } = await allRows((from, to) => db.from("brands").select("id, workspace_id, name, domain, prompts, daily").order("created_at").order("id").range(from, to));
   if (error) throw new Error(error.message);
-  const { data: ran } = await db.from("runs").select("brand_id").eq("source", "daily").gte("at", dayStart);
-  const started = new Set((ran ?? []).map((r) => r.brand_id));
-  const due = (brands ?? []).filter((b) => b.daily && b.prompts?.length && !started.has(b.id) && slotOf(b.id) <= minute);
+  const brands = all as DueBrand[];
+  // Without the full list of today's runs, brands would be checked and paid for again. So stop, and try again.
+  const { data: ran, error: ranError } = await allRows((from, to) => db.from("runs").select("brand_id").eq("source", "daily").gte("at", dayStart).order("id").range(from, to));
+  if (ranError) throw new Error(ranError.message);
+  const started = new Set((ran as { brand_id: string }[]).map((r) => r.brand_id));
+  const due = brands.filter((b) => b.daily && b.prompts?.length && !started.has(b.id) && slotOf(b.id) <= minute);
 
   const allowance = new Map<string, Map<string, number>>();
   for (const b of due) {
     const e = await entitlement(b.workspace_id);
     if (e.readOnly) continue;
     // Only what the plan covers is checked. The rest stays paused until the plan grows.
-    if (!allowance.has(b.workspace_id)) allowance.set(b.workspace_id, promptAllowance((brands ?? []).filter((x) => x.workspace_id === b.workspace_id), e.limits));
+    if (!allowance.has(b.workspace_id)) allowance.set(b.workspace_id, promptAllowance(brands.filter((x) => x.workspace_id === b.workspace_id), e.limits));
     const prompts: string[] = (b.prompts as string[]).slice(0, allowance.get(b.workspace_id)!.get(b.id) ?? 0);
     if (!prompts.length) continue;
     // Weekly plans check each brand on its own day of the week, so the load stays even.
@@ -120,6 +125,7 @@ export async function schedule(db: SupabaseClient, job: Job) {
       .insert({ workspace_id: b.workspace_id, brand_id: b.id, source: "daily", status: "running", engines: list, prompts, chats: [], expected: list.length * prompts.length })
       .select("id")
       .single();
+    if (err?.code === "23505") continue; // another worker just started it (123_one_daily_run.sql)
     if (err || !run) throw new Error(err?.message ?? "Could not start a run.");
     await enqueueMany(
       list.flatMap((engine) =>

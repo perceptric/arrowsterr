@@ -9,7 +9,8 @@ import { alertEmail, inboxEmail, weeklyEmail, type AlertData, type Footer, type 
 import { entitlement } from "./entitlements";
 import { brandStats, promptMoves } from "./metrics";
 import { isPartnerBrand } from "./partnerBrand";
-import { weekOf, type Metric } from "./visibility";
+import { dailyMetrics } from "./dailyMetrics";
+import { weekOf } from "./visibility";
 
 // Notification emails people choose in Settings → Notifications (supabase/035_notifications.sql):
 //   weekly: a Monday summary of each brand's AI visibility,
@@ -273,11 +274,17 @@ export async function sendWeekly(db: SupabaseClient) {
 
     const since = new Date(Date.parse(`${local.date}T00:00:00Z`) - 14 * DAY).toISOString().slice(0, 10);
     const weeks: (WeeklyBrand & { id: string })[] = [];
-    for (const b of brands) {
-      const { data: rows } = await db.from("daily_metrics").select("day, engine, named, is_you, answers, mentions").eq("brand_id", b.id).gte("day", since).lt("day", local.date);
-      const week = weekOf((rows ?? []) as Metric[], local.date);
-      if (!week) continue;
-      weeks.push({ id: b.id, name: b.name, ...week, ...(await weekDetail(db, b, local.date)) });
+    try {
+      for (const b of brands) {
+        const week = weekOf(await dailyMetrics(db, b.id, since, local.date), local.date);
+        if (!week) continue;
+        weeks.push({ id: b.id, name: b.name, ...week, ...(await weekDetail(db, b, local.date)) });
+      }
+    } catch (e) {
+      // Give the claim back, so the email goes out on the next hourly try with the whole week in it.
+      console.error("Weekly email waits:", w.id, e instanceof Error ? e.message : e);
+      await db.from("email_log").delete().eq("workspace_id", w.id).eq("kind", "weekly").eq("period", local.date);
+      continue;
     }
     if (!weeks.length) continue;
     const people = await recipients(db, w.id, "weekly");

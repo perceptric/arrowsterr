@@ -24,12 +24,16 @@ export async function POST(request: Request) {
   const db = adminClient();
   if (!db) return Response.json({ error: "Add SUPABASE_SECRET_KEY to the server's settings." }, { status: 500 });
 
-  // Each event once. Stripe resends until it gets a 2xx, so a failure below removes the mark.
-  const { error: dupe } = await db.from("stripe_events").insert({ id: event.id, type: event.type });
-  if (dupe) {
-    if (dupe.code === "23505") return Response.json({ ok: true, duplicate: true });
-    if (!/stripe_events/.test(dupe.message)) return errorResponse(dupe, "api/billing/webhook");
-  }
+  // Stripe resends an event until it gets a 2xx. It's marked as handled only after its work is saved, so a crash halfway
+  // never loses it. Everything below is safe to do twice, for two copies that arrive at once.
+  const { data: seen, error: seenError } = await db.from("stripe_events").select("id").eq("id", event.id).maybeSingle();
+  if (seenError) return errorResponse(seenError, "api/billing/webhook");
+  if (seen) return Response.json({ ok: true, duplicate: true });
+  const handled = async () => {
+    const { error } = await db.from("stripe_events").insert({ id: event.id, type: event.type });
+    if (error && error.code !== "23505") console.error(`Stripe event ${event.id} is done but wasn't marked:`, error.message);
+    return Response.json({ ok: true });
+  };
 
   try {
     const o = event.data.object;
@@ -42,12 +46,15 @@ export async function POST(request: Request) {
         if (error) throw new Error(error.message);
         forgetEntitlement(m.workspace_id);
       }
-      return Response.json({ ok: true });
+      return await handled();
     }
     if (event.type === "checkout.session.completed") {
       subId = (o.subscription as string | null) ?? null;
       const ws = (o.client_reference_id as string | null) ?? null;
-      if (ws && o.customer) await db.from("workspaces").update({ stripe_customer_id: o.customer }).eq("id", ws);
+      if (ws && o.customer) {
+        const { error } = await db.from("workspaces").update({ stripe_customer_id: o.customer }).eq("id", ws);
+        if (error) throw new Error(error.message);
+      }
     } else if (event.type.startsWith("invoice.")) {
       const parent = o.parent as { subscription_details?: { subscription?: string } } | null;
       subId = (o.subscription as string | null) ?? parent?.subscription_details?.subscription ?? null;
@@ -63,9 +70,8 @@ export async function POST(request: Request) {
       await syncSubscription(sub);
       await billingEmails(db, event.type, o as Record<string, unknown>, sub, ws, was as Before);
     }
-    return Response.json({ ok: true });
+    return await handled();
   } catch (e) {
-    await db.from("stripe_events").delete().eq("id", event.id);
     return errorResponse(e, "api/billing/webhook");
   }
 }

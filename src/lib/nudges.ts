@@ -11,7 +11,8 @@ import { sendNurture } from "./nurture";
 import { sendJourney } from "./emailJourney";
 import { sendPlaybook } from "./playbook";
 import { cycleEnd, periodOf, PLANS, SELF_SERVE, TASK_PACKS } from "./plans";
-import { weekOf, type Metric } from "./visibility";
+import { dailyMetrics } from "./dailyMetrics";
+import { weekOf } from "./visibility";
 
 // Emails that help people before they hit a wall: tasks at 80% for the month, and a trial with 3 days left.
 // Each one goes out once per workspace and period (email_log). Runs from the worker or the cron, about hourly.
@@ -45,8 +46,7 @@ async function trialStats(db: SupabaseClient, ws: string) {
   const prompts = list.reduce((n, b) => n + flatPrompts(topicsOf({ prompts: b.prompts ?? [], topics: b.topics ?? [] })).length, 0);
   let visibility: number | null = null;
   if (list[0]) {
-    const { data: rows } = await db.from("daily_metrics").select("day, engine, named, is_you, answers, mentions").eq("brand_id", list[0].id).gte("day", since).lt("day", today);
-    visibility = weekOf((rows ?? []) as Metric[], today)?.visibility ?? null;
+    visibility = weekOf(await dailyMetrics(db, list[0].id, since, today), today)?.visibility ?? null;
   }
   const { count } = await db.from("calendar_items").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("brief_status", "done");
   // What's in the trial that nobody has tried yet, so the last days go to the parts they haven't seen.

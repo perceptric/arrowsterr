@@ -67,7 +67,7 @@ export async function POST(request: Request) {
         failed++;
         const message = rawText(e); // kept raw on the job for the logs; the Jobs screen shows friendly words
         console.error(`Job ${job.id} (${job.kind}) failed:`, message);
-        await retry(job.id, message, Math.min(3600, 30 * 2 ** job.attempts)).catch(() => {});
+        await retry(job.id, message, Math.min(3600, 30 * 2 ** job.attempts)).catch((err) => console.error(`Job ${job.id} (${job.kind}) couldn't be put back:`, rawText(err)));
       }
     });
     return Response.json({ claimed: jobs.length, done, failed, idle: !jobs.length });

@@ -10,7 +10,7 @@ import { emailMembers, namesOf } from "./notify";
 import { untriedInTrial, RESEARCH_ACTIONS } from "./nurturePlan";
 import { isPartnerBrand } from "./partnerBrand";
 import type { PlanId } from "./plans";
-import type { Metric } from "./visibility";
+import { dailyMetrics } from "./dailyMetrics";
 import { freshNews, WHATS_NEW } from "./whatsNew";
 
 // The emails that aren't one-a-day nudges (docs/email-flows-plan.md, sections 3.4, 3.5, 3.8 and 3.9):
@@ -65,8 +65,7 @@ async function once(db: SupabaseClient, ws: string, kind: string, period: string
 
 async function metrics(db: SupabaseClient, brandId: string, days: number) {
   const since = new Date(Date.now() - days * DAY).toISOString().slice(0, 10);
-  const { data } = await db.from("daily_metrics").select("day, engine, named, is_you, answers, mentions").eq("brand_id", brandId).gte("day", since);
-  return (data ?? []) as Metric[];
+  return dailyMetrics(db, brandId, since);
 }
 
 /** Milestones for one workspace. Stops at the first one sent, so nobody gets two good-news emails in a day. */
