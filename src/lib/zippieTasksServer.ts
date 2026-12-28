@@ -175,7 +175,10 @@ async function ask(db: SupabaseClient, run: Run, task: Task, s: Extract<Step, { 
   const first = !run.thread_id;
   if (first) {
     const { data: t, error } = await insertThread(db, { workspace_id: run.workspace_id, title: runTitle(task.name, Date.now(), task.timezone), created_by: by, project_id: null, kind: null, brand_id: brand?.id ?? null });
-    if (error || !t) return { ok: false, note: stepLine(s), fatal: "Zippie couldn't start a chat for this run." };
+    if (error || !t) {
+      await took.giveBack();
+      return { ok: false, note: stepLine(s), fatal: "Zippie couldn't start a chat for this run." };
+    }
     run.thread_id = (t as { id: string }).id;
     await db.from("ask_threads").update({ task_id: task.id }).eq("id", run.thread_id);
     await db.from("automation_runs").update({ thread_id: run.thread_id }).eq("id", run.id);
@@ -188,7 +191,10 @@ async function ask(db: SupabaseClient, run: Run, task: Task, s: Extract<Step, { 
   }, s.skill).catch((e) => {
     failed = e instanceof Error ? e.message : String(e);
   });
-  if (failed) console.error("Automation Ask Zippie step failed:", run.id, failed);
+  if (failed) {
+    console.error("Automation Ask Zippie step failed:", run.id, failed);
+    await took.giveBack(); // the same as a chat that fails
+  }
   return failed ? { ok: false, note: stepLine(s), fatal: "Zippie couldn't finish this step. The chat shows how far it got." } : { ok: true, note: stepLine(s) };
 }
 

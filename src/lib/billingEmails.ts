@@ -49,7 +49,7 @@ export async function billingEmails(db: SupabaseClient, type: string, o: Obj, su
     }
     const paid = type === "checkout.session.completed" || type === "customer.subscription.created";
     const wasReadOnly = before ? effectivePlan(before.plan, before.plan_status, before.trial_ends_at).status === "read_only" : false;
-    if (paid && sub && wasReadOnly) {
+    if (paid && sub && ["active", "trialing"].includes(sub.status) && wasReadOnly) {
       const head = (table: string) => db.from(table).select("*", { count: "exact", head: true }).eq("workspace_id", ws);
       const [{ count: zippieChats }, { count: contentPlans }, { count: research }, { count: drafts }] = await Promise.all([
         head("ask_threads"),

@@ -617,7 +617,10 @@ export async function requestDraft(store: QuotaStore, ask: DraftAsk): Promise<Dr
     // Pricing v8: the article's tasks first, handed back when no new draft came of it.
     const paid = ask.tasks && store.pay ? await store.pay(b.workspace_id, ask.tasks) : null;
     if (paid && !paid.ok) return { ok: false, status: 429, error: paid.error };
-    const r = await store.take({ workspace_id: b.workspace_id, brand_id: b.brand_id, site_id: b.site_id, item_id: b.item_id, brief_id: b.id, period: ask.period, created_by: ask.userId ?? null }, ask.limit, ask.scope ?? "brand");
+    const r = await store.take({ workspace_id: b.workspace_id, brand_id: b.brand_id, site_id: b.site_id, item_id: b.item_id, brief_id: b.id, period: ask.period, created_by: ask.userId ?? null }, ask.limit, ask.scope ?? "brand").catch(async (e) => {
+      if (paid?.ok) await paid.giveBack();
+      throw e;
+    });
     if (paid?.ok && !(r.outcome === "created" && r.id)) await paid.giveBack();
     if (r.outcome === "full") return { ok: false, status: 429, error: fullMessage(ask) };
     if (r.outcome === "created" && r.id) return { ok: true, draftId: r.id, version: 1, counted: true, started: true };

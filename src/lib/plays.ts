@@ -260,6 +260,7 @@ export async function preparePlay(db: SupabaseClient, setId: string) {
   const { data: set } = await db.from("change_sets").select("id, workspace_id, connection_id, play, options").eq("id", setId).maybeSingle();
   if (!set) return;
   const step = (s: string) => db.from("change_sets").update({ step: s }).eq("id", setId);
+  let giveBack: (() => Promise<void>) | null = null;
   try {
     const play = set.play as Play;
     const conn = await connection(db, set.workspace_id, set.connection_id);
@@ -289,6 +290,7 @@ export async function preparePlay(db: SupabaseClient, setId: string) {
     const units = play === "alt" ? proposals.reduce((n, p) => n + (p.images ?? 0), 0) : proposals.length;
     const took = await take(set.workspace_id, "tasks", PLAYS[play].cost(units), { refundIfFree: false });
     if (!took.ok) throw new Error(((await took.response.json()) as { error: string }).error);
+    giveBack = took.giveBack;
     const rows = proposals.map((p) => ({
       change_set_id: setId,
       workspace_id: set.workspace_id,
@@ -305,6 +307,7 @@ export async function preparePlay(db: SupabaseClient, setId: string) {
     if (error) throw new Error(error.message);
     await db.from("change_sets").update({ status: "ready", step: `${rows.length} change${rows.length === 1 ? "" : "s"} ready to review` }).eq("id", setId);
   } catch (e) {
+    await giveBack?.();
     await db.from("change_sets").update({ status: "failed", error: e instanceof Error ? e.message : String(e) }).eq("id", setId);
   }
 }

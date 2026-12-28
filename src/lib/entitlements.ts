@@ -101,6 +101,12 @@ export async function requireActive(workspaceId: string): Promise<Response | nul
 
 export type Taken = { ok: true; giveBack: () => Promise<void>; used: number; limit: number; period: string; fromPack?: number } | { ok: false; response: Response };
 
+/** Hand back once, however many times it's called: a route that does it itself and then fails is refunded by its meter too. */
+const onlyOnce = (giveBack: () => Promise<void>) => {
+  let done: Promise<void> | null = null;
+  return () => (done ??= giveBack());
+};
+
 /**
  * Use n of a counted allowance. In a metered route it is handed back on its own when the route fails
  * or spends nothing. Elsewhere, call giveBack().
@@ -129,10 +135,12 @@ export async function take(workspaceId: string, metric: Metric, n = 1, opts: { r
         return { ok: false, response: limitReached(e, metric, limit) };
       }
       const fromPack = Number(data);
-      const giveBack = async () => {
-        await db.rpc("give_back_tasks", { p_ws: workspaceId, p_period: period, p_plan_n: n - fromPack, p_pack_n: fromPack });
+      const giveBack = onlyOnce(async () => {
+        const { error } = await db.rpc("give_back_tasks", { p_ws: workspaceId, p_period: period, p_plan_n: n - fromPack, p_pack_n: fromPack });
+        if (error) console.error(`Handing back ${n} tasks to ${workspaceId} failed:`, error.message);
+        forgetEntitlement(workspaceId);
         await brandBack();
-      };
+      });
       onRefund(giveBack, opts.refundIfFree ?? true);
       forgetEntitlement(workspaceId);
       return { ok: true, used: n, limit, giveBack, period, fromPack };
@@ -146,9 +154,9 @@ export async function take(workspaceId: string, metric: Metric, n = 1, opts: { r
     return noop;
   }
   if (data === -1) return { ok: false, response: limitReached(e, metric, limit) };
-  const giveBack = async () => {
+  const giveBack = onlyOnce(async () => {
     await db.rpc("give_back", { p_ws: workspaceId, p_metric: metric, p_period: period, p_n: n });
-  };
+  });
   // Inside a metered route, a failed or free (saved) result hands the allowance back on its own.
   onRefund(giveBack, opts.refundIfFree ?? true);
   return { ok: true, used: Number(data), limit, giveBack, period };

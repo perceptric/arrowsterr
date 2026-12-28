@@ -33,6 +33,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = url.pathname.replace("/v1/", "");
     calls.push({ method, path, form: new URLSearchParams(String(init?.body ?? "")) });
     if (path === "prices") return Response.json({ data: [{ id: `price_${url.searchParams.get("lookup_keys[0]")}` }] });
+    if (method === "GET" && (path === "subscriptions" || path === "checkout/sessions")) return Response.json({ data: [] });
     if (path === "checkout/sessions") return Response.json({ url: "https://stripe.test/pay" });
     return Response.json(sub);
   }
@@ -71,7 +72,7 @@ const ws = () => db.tables.workspaces[0];
 const buy = async (interval = "month") => {
   const res = await checkout.POST(new Request("https://app.test/api/billing/checkout", { method: "POST", headers: { authorization: "Bearer t" }, body: JSON.stringify({ workspaceId: "w1", plan: "scale", interval }) }));
   assert.equal(res.status, 200, await res.clone().text());
-  return calls.find((c) => c.path === "checkout/sessions")?.form.get("subscription_data[trial_end]") ?? null;
+  return calls.find((c) => c.method === "POST" && c.path === "checkout/sessions")?.form.get("subscription_data[trial_end]") ?? null;
 };
 const stripeSub = (over: Row = {}) => ({
   id: "sub_1", created: 1, schedule: null, customer: "cus_1", status: "trialing", metadata: { workspace_id: "w1" }, cancel_at: null, trial_end: null, billing_cycle_anchor: 1,
