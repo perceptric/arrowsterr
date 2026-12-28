@@ -14,14 +14,18 @@ const db = () => {
   return c;
 };
 
-/** True when the queue tables exist, so routes can fall back to running work inline before the migration. */
-let ready: boolean | null = null;
+/**
+ * True when the queue tables exist, so routes can fall back to running work inline before the migration.
+ * Only a missing table means no. Any other error is a hiccup: the queue is there, and the call that uses it reports the error.
+ */
+let ready = false;
 export async function queueReady() {
-  if (ready !== null) return ready;
+  if (ready) return true;
   const c = adminClient();
-  if (!c) return (ready = false);
+  if (!c) return false;
   const { error } = await c.from("jobs").select("id").limit(1);
-  return (ready = !error);
+  ready = !error;
+  return !error || !["42P01", "PGRST205"].includes(error.code);
 }
 
 export async function enqueue(kind: JobKind, payload: Record<string, unknown>, opts: { workspaceId?: string | null; key?: string; runAt?: Date; maxAttempts?: number } = {}) {
@@ -47,17 +51,48 @@ export async function enqueueMany(rows: { kind: JobKind; payload: Record<string,
   }
 }
 
+/** Save a job's new state, trying again for a few seconds when the database has a hiccup, and never past `withinMs`. */
+async function save(fn: "finish_job" | "retry_job", args: Record<string, unknown>, withinMs = Infinity) {
+  const start = Date.now();
+  for (let wait = 500; ; wait *= 2) {
+    const { error } = await db().rpc(fn, args);
+    if (!error) return;
+    if (wait > 2000 || Date.now() - start + wait >= withinMs) throw new Error(`Queue: ${error.message}`);
+    await new Promise((r) => setTimeout(r, wait));
+  }
+}
+
+/** Jobs that are done but couldn't be saved as done. claim() saves them first, so they don't come back and run again. */
+const unsaved = new Set<number>();
+
 export async function claim(worker: string, limit: number, kinds?: JobKind[], leaseSeconds = 300): Promise<Job[]> {
+  for (const id of unsaved) {
+    const { error } = await db().rpc("finish_job", { p_id: id });
+    if (error) throw new Error(`Queue: ${error.message}`);
+    unsaved.delete(id);
+  }
   const { data, error } = await db().rpc("claim_jobs", { p_worker: worker, p_limit: limit, p_lease_seconds: leaseSeconds, p_kinds: kinds ?? null });
   if (error) throw new Error(`Queue: ${error.message}`);
   return (data ?? []) as Job[];
 }
 
-export const finish = async (id: number) => void (await db().rpc("finish_job", { p_id: id }));
+/** Mark a job done. It never throws: the work is over, and an error here would make the worker run it again. */
+export async function finish(id: number) {
+  try {
+    await save("finish_job", { p_id: id });
+  } catch (e) {
+    unsaved.add(id);
+    console.error(`Job ${id} is done but wasn't saved as done:`, e instanceof Error ? e.message : e);
+  }
+}
 
-/** Run again later. count = false means waiting on something, which does not use up an attempt. */
+/**
+ * Run again later. count = false means waiting on something, which does not use up an attempt. Throws when it can't be saved.
+ * It stops trying before the job's new time, when another worker may already have it.
+ */
 export async function retry(id: number, error: string, seconds: number, opts: { payload?: Record<string, unknown>; count?: boolean } = {}) {
-  await db().rpc("retry_job", { p_id: id, p_error: error.slice(0, 1000), p_seconds: Math.max(1, Math.round(seconds)), p_payload: opts.payload ?? null, p_count: opts.count ?? true });
+  const wait = Math.max(1, Math.round(seconds));
+  await save("retry_job", { p_id: id, p_error: error.slice(0, 1000), p_seconds: wait, p_payload: opts.payload ?? null, p_count: opts.count ?? true }, wait * 1000);
 }
 
 export const prune = async () => void (await db().rpc("prune_jobs"));

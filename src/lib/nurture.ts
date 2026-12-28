@@ -35,7 +35,8 @@ import {
 } from "./journeyEmails";
 import { researchToolEmail, type ResearchTool } from "./emails";
 import type { Source } from "./sources";
-import { weekOf, type Metric } from "./visibility";
+import { dailyMetrics } from "./dailyMetrics";
+import { weekOf } from "./visibility";
 
 // Getting-started emails for a new workspace's first weeks, sent to the person who made it. Which one goes out
 // when: src/lib/nurturePlan.ts. The words: src/lib/emails.ts. Runs about hourly with the other nudges.
@@ -109,8 +110,7 @@ function firstLook(chats: Chat[], brand: BrandRow) {
 
 async function metrics(db: SupabaseClient, brandId: string, days: number) {
   const since = new Date(Date.now() - days * DAY).toISOString().slice(0, 10);
-  const { data } = await db.from("daily_metrics").select("day, engine, named, is_you, answers, mentions").eq("brand_id", brandId).gte("day", since);
-  return (data ?? []) as Metric[];
+  return dailyMetrics(db, brandId, since);
 }
 
 /** Build the email for one step, or null when there's nothing worth sending (no answers yet, say). */

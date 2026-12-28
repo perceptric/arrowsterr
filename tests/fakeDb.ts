@@ -18,6 +18,9 @@ const UNIQUE: Record<string, string[][]> = {
   calendar_items: [["site_id", "keyword"]],
 };
 
+/** The real database answers with at most this many rows at a time. */
+const MAX_ROWS = 1000;
+
 const pick = (row: Row, cols: string) => {
   if (!cols || cols.trim() === "*") return { ...row };
   const out: Row = {};
@@ -35,6 +38,23 @@ function orFilter(expr: string): Filter {
     return (r: Row) => String(r[col]) === val;
   });
   return (r) => parts.some((f) => f(r));
+}
+
+/** Make the reads or writes `fails` picks answer with an error, the way they do while the database is briefly down. */
+export function flaky(db: FakeDb, fails: (table: string, op: string) => boolean) {
+  const from = db.from;
+  db.from = ((table: string) => {
+    const q = from(table) as unknown as Record<string, unknown>;
+    let op = "select";
+    for (const name of ["insert", "update", "upsert", "delete"]) {
+      const real = q[name] as (...a: unknown[]) => unknown;
+      q[name] = (...a: unknown[]) => ((op = name), real(...a));
+    }
+    const then = q.then as (...a: unknown[]) => unknown;
+    q.then = (...a: unknown[]) => (fails(table, op) ? Promise.resolve({ data: null, error: { message: "database is down" } }).then(...(a as [])) : then(...a));
+    return q;
+  }) as unknown as FakeDb["from"];
+  return db;
 }
 
 export function fakeDb(seed: Record<string, Row[]> = {}) {
@@ -97,7 +117,7 @@ export function fakeDb(seed: Record<string, Row[]> = {}) {
       }
       for (const o of [...orderBy].reverse()) hit = [...hit].sort((a, b) => (String(a[o.col]) < String(b[o.col]) ? -1 : String(a[o.col]) > String(b[o.col]) ? 1 : 0) * (o.asc ? 1 : -1));
       if (countMode && head) return { data: null, error: null, count: hit.length };
-      const page = hit.slice(offset, lim === null ? undefined : offset + lim);
+      const page = hit.slice(offset, offset + Math.min(lim ?? MAX_ROWS, MAX_ROWS));
       const out = page.map((r) => pick(r, cols));
       for (const row of out) served.push({ table, row });
       return shape(out, countMode ? hit.length : null);

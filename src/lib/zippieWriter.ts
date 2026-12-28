@@ -471,13 +471,17 @@ export async function runAutopilots(db: SupabaseClient, now = new Date()) {
   for (const site of (data ?? []) as { id: string; workspace_id: string; brand_id: string | null; profile: Record<string, unknown> | null }[]) {
     try {
       const a = cleanAutopilot(site.profile?.autopilot);
-      const { data: w } = await db.from("workspaces").select("timezone").eq("id", site.workspace_id).maybeSingle();
+      const { data: w, error: zoneError } = await db.from("workspaces").select("timezone").eq("id", site.workspace_id).maybeSingle();
+      if (zoneError) throw new Error(zoneError.message);
       const { due, day } = autopilotDue(a, now, (w as { timezone?: string | null } | null)?.timezone);
       if (!due) continue;
       const fresh = await db.from("sites").select("profile").eq("id", site.id).maybeSingle();
-      const profile = ((fresh.data as { profile?: Record<string, unknown> } | null)?.profile ?? {}) as Record<string, unknown>;
+      // The whole profile is written back below, so it must have been read.
+      const profile = (fresh.data as { profile?: Record<string, unknown> } | null)?.profile;
+      if (fresh.error || !profile) throw new Error(fresh.error?.message ?? "The site's profile couldn't be read.");
       if (cleanAutopilot(profile.autopilot).lastRun === day) continue;
-      await db.from("sites").update({ profile: { ...profile, autopilot: { ...a, lastRun: day } } }).eq("id", site.id);
+      const { error: markError } = await db.from("sites").update({ profile: { ...profile, autopilot: { ...a, lastRun: day } } }).eq("id", site.id);
+      if (markError) throw new Error(markError.message);
       await autopilotRun(db, site.workspace_id, site.id, site.brand_id, a, day);
     } catch (e) {
       console.error("Autopilot failed:", site.id, e instanceof Error ? e.message : e);

@@ -4,6 +4,7 @@ import { hashKey, keyKind, keyOf, makeKey, rowProblem, type KeyRow } from "./api
 import { entitlement, type Entitlement } from "./entitlements";
 import type { KeyScope } from "./keyScope";
 import { alertTarget, type EventName } from "./integrationTypes";
+import { dailyMetrics } from "./dailyMetrics";
 import { shares, type Metric } from "./visibility";
 import { adminClient } from "./serverAuth";
 
@@ -157,8 +158,8 @@ export async function afterDaily(db: SupabaseClient, ws: string, brandId: string
   const e = await entitlement(ws);
   if (!e.limits.alerts) return;
   const since = new Date(Date.parse(`${day}T00:00:00Z`) - 14 * 864e5).toISOString().slice(0, 10);
-  const { data } = await db.from("daily_metrics").select("day, engine, named, is_you, answers, mentions").eq("brand_id", brandId).gte("day", since).lte("day", day);
-  const rows = (data ?? []) as Metric[];
+  const next = new Date(Date.parse(`${day}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
+  const rows = await dailyMetrics(db, brandId, since, next);
   const days = [...new Set(rows.map((r) => r.day))].sort();
   const prevDay = days.filter((d) => d < day).pop();
   const { data: brand } = await db.from("brands").select("id, name, domain").eq("id", brandId).maybeSingle();
