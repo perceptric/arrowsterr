@@ -189,5 +189,6 @@ Certain Sub-processors are engaged only where the relevant feature is used.
 | PostHog | Product analytics and session recording in the application, including Shared Reports | United States |
 | Sentry | Error monitoring, where enabled | United States |
 | Amazon Web Services | Delivery of email | United States |
+| Resend | Delivery of email | United States |
 
 Providers that process Personal Data for which Arrowsterr is the Controller, such as Stripe for payments, are listed in the [Privacy Policy](/privacy/).

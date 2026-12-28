@@ -191,6 +191,7 @@ We obtain Personal Data (a) directly from the individual; (b) automatically, thr
 | PostHog | Product analytics and session recording | United States |
 | Sentry | Error monitoring, where enabled | United States |
 | Amazon Web Services | Delivery of email | United States |
+| Resend | Delivery of email | United States |
 | Cloudflare | Protection of free tools against automated abuse (Turnstile) | United States |
 | Web3Forms | Delivery of contact and demonstration requests | India |
 
