@@ -9,6 +9,7 @@ import { errorResponse } from "@/lib/errorsServer";
 // https://YOUR-APP/api/billing/webhook with the events below, and put its signing secret in STRIPE_WEBHOOK_SECRET.
 const EVENTS = new Set([
   "checkout.session.completed",
+  "checkout.session.async_payment_succeeded", // a bank debit or transfer, days after its Checkout
   "customer.subscription.created",
   "customer.subscription.updated",
   "customer.subscription.deleted",
@@ -38,8 +39,9 @@ export async function POST(request: Request) {
   try {
     const o = event.data.object;
     let subId: string | null = null;
-    if (event.type === "checkout.session.completed" && o.mode === "payment") {
-      // A task pack: add its tasks once it is paid.
+    const session = event.type.startsWith("checkout.session.");
+    if (session && o.mode === "payment") {
+      // A task pack: add its tasks once it is paid. add_task_pack counts each Checkout once.
       const m = (o.metadata ?? {}) as Record<string, string>;
       if (m.kind === "task_pack" && o.payment_status === "paid" && m.workspace_id) {
         const { error } = await db.rpc("add_task_pack", { p_id: o.id, p_ws: m.workspace_id, p_tasks: Number(m.tasks), p_amount: Number(o.amount_total ?? 0) });
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
       }
       return await handled();
     }
-    if (event.type === "checkout.session.completed") {
+    if (session) {
       subId = (o.subscription as string | null) ?? null;
       const ws = (o.client_reference_id as string | null) ?? null;
       if (ws && o.customer) {

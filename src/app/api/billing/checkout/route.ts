@@ -1,7 +1,7 @@
-import { getSubscription, syncSubscription } from "@/lib/billing";
+import { closeCheckouts, findSubscription, syncSubscription, unsavedSubscription } from "@/lib/billing";
 import { firstChargeAt, isPromptsLookup, isTasksLookup, isAddonLookup, lookupKey, PROMPT_STEP, promptsLookupKey, promptStepsOf, SELF_SERVE, TASK_STEP, tasksLookupKey, type Extras, type Interval, type PlanId } from "@/lib/plans";
 import { adminClient, requireRole } from "@/lib/serverAuth";
-import { originOf, priceFor, stripe, stripeReady, type Subscription } from "@/lib/stripe";
+import { keyOf, originOf, priceFor, stripe, stripeReady, type Subscription } from "@/lib/stripe";
 import { errorResponse } from "@/lib/errorsServer";
 
 // Pick or change a plan. With no subscription yet, this opens Stripe Checkout.
@@ -37,9 +37,9 @@ export async function POST(request: Request) {
 
     // Already paying: swap the prices on the live subscription.
     if (ws.stripe_subscription_id) {
-      const sub = await getSubscription(ws.stripe_subscription_id).catch(() => null);
-      if (sub && !["canceled", "incomplete_expired"].includes(sub.status)) {
-        const item = sub.items.data.find((i) => !isAddonLookup(i.price.lookup_key)) ?? sub.items.data[0];
+      const sub = await findSubscription(ws.stripe_subscription_id);
+      if (sub && !["canceled", "unpaid", "incomplete_expired"].includes(sub.status)) {
+        const item = sub.items.data.find((i) => !isAddonLookup(keyOf(i.price))) ?? sub.items.data[0];
         const items: Record<string, unknown>[] = [{ id: item.id, price: price.id }];
         // Each add-on item is changed, removed or added to match the card.
         const addon = (have: { id: string } | undefined, want: { id: string } | null, quantity: number) => {
@@ -47,8 +47,8 @@ export async function POST(request: Request) {
           else if (have) items.push({ id: have.id, deleted: true });
           else if (want) items.push({ price: want.id, quantity });
         };
-        addon(sub.items.data.find((i) => isTasksLookup(i.price.lookup_key)), tasksPrice, steps);
-        addon(sub.items.data.find((i) => isPromptsLookup(i.price.lookup_key)), promptsPrice, promptSteps);
+        addon(sub.items.data.find((i) => isTasksLookup(keyOf(i.price))), tasksPrice, steps);
+        addon(sub.items.data.find((i) => isPromptsLookup(keyOf(i.price))), promptsPrice, promptSteps);
         // A downgrade scheduled from the billing portal would switch the plan back at the end of the period. Picking a plan here replaces it.
         const schedule = typeof sub.schedule === "string" ? sub.schedule : sub.schedule?.id;
         if (schedule) await stripe("POST", `subscription_schedules/${schedule}/release`);
@@ -66,7 +66,14 @@ export async function POST(request: Request) {
     }
 
     let customer = ws.stripe_customer_id as string | null;
-    if (!customer) {
+    if (customer) {
+      const paid = await unsavedSubscription(ws.id, customer);
+      if (paid) {
+        await syncSubscription(paid);
+        return Response.json({ error: "This workspace already has a plan. Reload the page to see it or change it." }, { status: 409 });
+      }
+      await closeCheckouts(customer);
+    } else {
       const { data: user } = await auth.sb.auth.getUser();
       const made = await stripe<{ id: string }>("POST", "customers", { email: user.user?.email, name: ws.name, metadata: { workspace_id: ws.id } }, `customer-${ws.id}`);
       customer = made.id;

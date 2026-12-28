@@ -419,6 +419,12 @@ test("pricing v8: a new article takes 200 tasks, Regenerate takes none, and task
   assert.ok(!full.ok && full.status === 429);
   assert.equal(left, 1000, "tasks handed back");
   assert.deepEqual(paid, [200, 200, 200]);
+  // So does a draft that couldn't be saved.
+  store.take = async () => {
+    throw new Error("database is down");
+  };
+  await assert.rejects(ask("b1"));
+  assert.equal(left, 1000, "tasks handed back");
 });
 
 test("Regenerate asks before replacing hand edits, and a draft needs an approved brief", async () => {

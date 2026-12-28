@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { promptsLookupKey, tasksLookupKey, type Interval } from "./plans";
 
 // A small Stripe client over its REST API. Needs STRIPE_SECRET_KEY, and STRIPE_WEBHOOK_SECRET for the webhook.
 
@@ -22,6 +23,15 @@ function encode(params: Params, prefix = "", out = new URLSearchParams()) {
   return out;
 }
 
+/** An error Stripe answered with. `code` is Stripe's own, like resource_missing. */
+export class StripeError extends Error {
+  code?: string;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
 export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST" | "DELETE", path: string, params: Params = {}, idempotencyKey?: string): Promise<T> {
   const key = process.env.STRIPE_SECRET_KEY?.trim();
   if (!key) throw new Error("STRIPE_SECRET_KEY is not set on the server.");
@@ -38,11 +48,24 @@ export async function stripe<T = Record<string, unknown>>(method: "GET" | "POST"
     signal: AbortSignal.timeout(30_000),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Stripe: ${(data as { error?: { message?: string } }).error?.message ?? res.status}`);
+  if (!res.ok) {
+    const { message, code } = (data as { error?: { message?: string; code?: string } }).error ?? {};
+    throw new StripeError(`Stripe: ${message ?? res.status}`, code);
+  }
   return data as T;
 }
 
-export type Price = { id: string; lookup_key: string | null; unit_amount: number | null; recurring: { interval: string } | null };
+export type Price = { id: string; lookup_key: string | null; unit_amount: number | null; recurring: { interval: string } | null; metadata?: Record<string, string> };
+/**
+ * A price's lookup key. Changing a price moves its key to the new one, so the old price, which subscribers keep, has it
+ * in its metadata (scripts/stripe-setup.mjs). Add-ons moved before that are known by their label.
+ */
+export function keyOf(p: Price): string | null {
+  const m = p.metadata ?? {};
+  if (p.lookup_key || m.lookup_key) return p.lookup_key || m.lookup_key;
+  const interval: Interval = m.interval === "year" ? "year" : "month";
+  return m.addon === "tasks" ? tasksLookupKey(interval) : m.addon === "prompts" ? promptsLookupKey(interval) : null;
+}
 export type Subscription = {
   id: string;
   created: number;

@@ -1,3 +1,4 @@
+import { requireActive } from "@/lib/entitlements";
 import { TASK_PACKS } from "@/lib/plans";
 import { adminClient, requireRole } from "@/lib/serverAuth";
 import { originOf, stripe, stripeReady } from "@/lib/stripe";
@@ -14,6 +15,9 @@ export async function POST(request: Request) {
   if (!db) return Response.json({ error: "Add SUPABASE_SECRET_KEY to the server's settings." }, { status: 500 });
   const pack = TASK_PACKS.find((p) => p.id === body.pack);
   if (!pack) return Response.json({ error: "Pick a task pack." }, { status: 400 });
+  // A read-only workspace can't use tasks, so it isn't sold any.
+  const readOnly = await requireActive(body.workspaceId);
+  if (readOnly) return readOnly;
 
   const { data: ws, error } = await db.from("workspaces").select("id, name, stripe_customer_id").eq("id", body.workspaceId).maybeSingle();
   if (error || !ws) return errorResponse(error ?? new Error("Workspace not found."), "api/billing/pack");

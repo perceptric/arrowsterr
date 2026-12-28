@@ -47,6 +47,8 @@ async function price(productId, lk, cents, interval, metadata) {
     console.log(`${lk}: $${cents / 100} ok`);
     return;
   }
+  // The key moves to the new price. The old one keeps it in its metadata, so the app still knows what its subscribers bought.
+  if (data[0]) await stripe("POST", `prices/${data[0].id}`, { metadata: { lookup_key: lk } });
   await stripe("POST", "prices", {
     product: productId,
     currency: "usd",
