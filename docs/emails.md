@@ -207,3 +207,5 @@ Edit the builders in `src/lib/emails.ts` (`authEmail`), run `npm run emails` and
 | **Added to the monthly bill** | **$0** | **$0** |
 
 Emails go through Claritia (`src/lib/claritia.ts`). A send people can turn off is `optional`, so a spam complaint about it never stops their sign-in codes. `/api/email/events` hears about emails that didn't arrive.
+
+**The getting-started and trial emails can be edited in Claritia.** Each has a workflow there, in the Getting started folder of the Arrowsterr workspace. The app still decides who gets which one and when (`nurturePlan.ts`), then calls the workflow with that person's details (`src/lib/claritiaFlow.ts`, and `flow` in `emails.ts`). While the workflow is a draft, or Claritia refuses the call, the app sends its own copy. While it's paused, nobody gets it. Change an email's words in Claritia once it's live there; a change in `emails.ts` only shows in the app's own copy.

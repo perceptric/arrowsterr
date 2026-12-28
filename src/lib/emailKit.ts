@@ -9,6 +9,8 @@
 // Windows shows its first frame. On top, MOTION lets the hero, bars and checks rise in for the clients that run CSS
 // animation (Apple Mail, iOS). Everything starts where it ends, so a client without animation sees the finished email.
 
+import type { Flow } from "./claritiaFlow.ts";
+
 export type Tone = "good" | "bad" | "neutral" | "blue" | "spark";
 export type Tag = { text: string; tone: Tone };
 export type Link = { label: string; url: string };
@@ -74,9 +76,11 @@ export type EmailParts = {
   maker?: { name: string; color: string };
   /** A Signal Blue header carrying the title, the sub line and one big visual. */
   hero?: Hero;
+  /** Its workflow in Claritia, when it has one, and the details that workflow shows (claritiaFlow.ts). */
+  flow?: Flow;
 };
 
-export type Email = { subject: string; preview: string; html: string; text: string };
+export type Email = { subject: string; preview: string; html: string; text: string; flow?: Flow };
 
 export const appUrl = () => (typeof process !== "undefined" ? process.env.APP_URL?.trim().replace(/\/+$/, "") : "") || "https://app.arrowsterr.com";
 
@@ -457,7 +461,14 @@ ${e.maker ? "" : `<tr><td class="c-ink2" style="font-size:12px;line-height:18px;
     ...(e.footer.links ?? []).map((l) => `${l.label}: ${l.url}`),
   ];
   const text = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
-  return { subject, preview, html, text };
+  if (!e.flow) return { subject, preview, html, text };
+  const sign = [...e.blocks, ...(e.after ?? [])].find((b) => b.t === "sign");
+  const link = (l: string) => e.footer.links?.find((x) => x.label === l)?.url;
+  const flow: Flow = {
+    event: e.flow.event,
+    details: { first_name: firstName(e.footer.name), url: e.button?.url, sign: sign?.name, sign_role: sign?.role, stop_url: link("Unsubscribe"), emails_url: link("Choose your emails"), ...e.flow.details },
+  };
+  return { subject, preview, html, text, flow };
 }
 
 // ─────────────── small helpers the emails share ───────────────
