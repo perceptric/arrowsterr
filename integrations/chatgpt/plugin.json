@@ -1,33 +1,105 @@
 {
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "arrowsterr",
   "version": "1.0.0",
+  "description": "See how AI answers talk about your brand, and plan content from ChatGPT.",
+  "author": {
+    "name": "Arrowsterr",
+    "email": "support@arrowsterr.com",
+    "url": "https://arrowsterr.com"
+  },
+  "homepage": "https://arrowsterr.com",
+  "keywords": [
+    "ai visibility",
+    "seo",
+    "content plan"
+  ],
   "extensions": {
     "com.openai": {
-      "displayName": "Arrowsterr",
-      "shortDescription": "AI visibility for your brand",
-      "longDescription": "Arrowsterr tracks how ChatGPT, Gemini, Claude, Perplexity and Google's AI answers talk about your brand. Connect your Arrowsterr workspace to ask about it in plain words: how often AI names your brand, where it ranks next to competitors, which prompts you win or lose, the full AI answers, and the sites AI cites. You can also read your Content Plan and Topic Bank, run keyword research, and, after you say yes, add prompts or plan new pieces.\n\nWho it's for: marketers, SEO teams and agencies who already use Arrowsterr.\n\nLimits: you need an Arrowsterr account on the Starter plan or higher, and a workspace admin approves the connection. The app sees one workspace. Keyword research uses your plan's tasks. Arrowsterr only shows answers it has already collected; it does not run new AI checks from ChatGPT.",
-      "developerName": "Arrowsterr",
-      "category": "Productivity",
-      "capabilities": [
-        "Read AI visibility, position and sentiment for a brand",
-        "Compare competitors named in AI answers",
-        "Read full AI answers and the sites they cite",
-        "Read and add to the Content Plan",
-        "Run Google keyword research"
-      ],
-      "websiteURL": "https://arrowsterr.com",
-      "supportURL": "https://docs.arrowsterr.com",
-      "privacyPolicyURL": "https://arrowsterr.com/privacy",
-      "termsOfServiceURL": "https://arrowsterr.com/terms",
-      "defaultPrompt": [
-        "How did my AI visibility change this week?",
-        "Which competitors beat my brand in AI answers?",
-        "Which sites does AI cite most for my prompts?"
-      ],
-      "brandColor": "#0943B0",
-      "brandColorDark": "#4F7FE0",
-      "logo": "./logo.png",
-      "composerIcon": "./composer-icon.png"
+      "interface": {
+        "displayName": "Arrowsterr",
+        "shortDescription": "AI visibility for your brand",
+        "longDescription": "Arrowsterr tracks how ChatGPT, Gemini, Claude, Perplexity and Google's AI answers talk about your brand. Connect your Arrowsterr workspace to ask about it in plain words: how often AI names your brand, where it ranks next to competitors, which prompts you win or lose, the full AI answers, and the sites AI cites.\n\nYou can also read your Content Plan, Topic Bank and drafts, run keyword and domain research, and see your own Search Console and Google Analytics numbers when they're connected. After you say yes, it can add prompts, change your Content Plan, save drafts and send a draft to your connected website.\n\nWho it's for: marketers, SEO teams and agencies who already use Arrowsterr.\n\nGood to know: you need an existing Arrowsterr account, and a workspace admin approves the connection. The plugin sees one workspace. Some tools use your workspace's tasks. Arrowsterr shows answers it has already collected, so it doesn't run new AI checks from ChatGPT.",
+        "developerName": "Arrowsterr",
+        "category": "Productivity",
+        "capabilities": [
+          "Read AI visibility, position and sentiment for a brand",
+          "Compare competitors named in AI answers",
+          "Read full AI answers and the sites they cite",
+          "Read and change the Content Plan",
+          "Run Google keyword and domain research",
+          "Read Search Console and Google Analytics reports",
+          "Write, score and publish drafts"
+        ],
+        "websiteURL": "https://arrowsterr.com",
+        "supportURL": "https://arrowsterr.com/contact/",
+        "privacyPolicyURL": "https://arrowsterr.com/privacy",
+        "termsOfServiceURL": "https://arrowsterr.com/terms",
+        "defaultPrompt": [
+          "How did my AI visibility change this week?",
+          "Which competitors beat my brand in AI answers?",
+          "Which sites does AI cite most for my prompts?"
+        ],
+        "brandColor": "#0943B0",
+        "brandColorDark": "#4F7FE0",
+        "logo": "./logo.png",
+        "composerIcon": "./composer-icon.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Weekly visibility summary",
+              "prompt": "How did my brand's AI visibility change in the last 7 days?",
+              "tools_triggered": "list_brands, get_ai_visibility",
+              "expected_behavior": "Names the brand's visibility, the change from the week before, and its rank among brands."
+            },
+            {
+              "description": "Competitor comparison",
+              "prompt": "Which competitors are named more than my brand in AI answers this month?",
+              "tools_triggered": "get_competitors",
+              "expected_behavior": "Lists competitors with higher visibility, with their quadrant and the brand's own numbers."
+            },
+            {
+              "description": "Why a competitor wins a prompt",
+              "prompt": "Show me the full AI answers for my prompt about project tools for agencies.",
+              "tools_triggered": "get_prompt_answers",
+              "expected_behavior": "Shows each AI model's latest answer, the brands named in order and the sites cited."
+            },
+            {
+              "description": "Cited sources",
+              "prompt": "Which websites does AI cite most for my brand's prompts?",
+              "tools_triggered": "get_cited_sources",
+              "expected_behavior": "Lists the top cited sites and pages with their type and share of answers."
+            },
+            {
+              "description": "Add to the Content Plan after confirmation",
+              "prompt": "Add 'AI visibility for agencies' to my Content Plan.",
+              "tools_triggered": "add_to_content_plan",
+              "expected_behavior": "Asks the person to confirm first, then adds the keyword and reports what was added."
+            }
+          ],
+          "negative": [
+            {
+              "description": "General question with no Arrowsterr data. It has nothing to do with a brand's AI visibility, so no Arrowsterr tool should run and ChatGPT answers on its own.",
+              "prompt": "What is the capital of France?"
+            },
+            {
+              "description": "Request to run a new live AI check. Arrowsterr only shows answers it already collected, so it should say it can't ask Perplexity now, and may offer the latest saved answers.",
+              "prompt": "Ask Perplexity right now what it thinks of my brand."
+            },
+            {
+              "description": "Data Arrowsterr doesn't have. It isn't connected to Google Ads, so it should say so and never guess a number.",
+              "prompt": "Show me my Google Ads spend for last month."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "This plugin does not sell products or process payments."
+      },
+      "publication": {
+        "release_notes": "First release: AI visibility, competitors, AI answers and cited sites, the Content Plan, keyword and domain research, and drafts."
+      }
     }
   }
 }

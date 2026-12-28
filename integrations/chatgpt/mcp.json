@@ -1,8 +1,22 @@
 {
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
     "arrowsterr": {
+      "type": "streamable-http",
       "url": "https://app.arrowsterr.com/api/mcp",
-      "auth": { "type": "oauth", "registration": "dcr" }
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://app.arrowsterr.com/oauth/authorize",
+            "tokenUrl": "https://app.arrowsterr.com/api/oauth/token",
+            "registrationUrl": "https://app.arrowsterr.com/api/oauth/register",
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
     }
   }
 }
