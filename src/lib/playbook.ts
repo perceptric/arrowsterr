@@ -83,7 +83,7 @@ export async function sendPlaybook(db: SupabaseClient) {
   // Before 034_settings.sql there is no time zone. Use UTC.
   if (res.error) res = await db.from("workspaces").select("id, created_at");
   if (res.error) throw new Error(res.error.message);
-  // One workspace at a time, so sends stay under Resend's rate limit.
+  // One workspace at a time, so sends stay under the email service's rate limit.
   const sent = await ((res.data ?? []) as unknown as Ws[]).reduce(async (count, w) => {
     const before = await count;
     const ok = await playbookOne(db, w).catch((err) => {

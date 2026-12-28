@@ -6,8 +6,11 @@ import { supabaseUrl } from "@/lib/serverAuth";
 import { report } from "@/lib/errorsServer";
 
 // Supabase's Send Email hook: Supabase calls this for every sign-in email, and Arrowsterr designs and sends it
-// through Resend. Turn it on in Supabase: Authentication, Hooks, Send Email, HTTPS, with this address and a
+// (src/lib/email.ts). Turn it on in Supabase: Authentication, Hooks, Send Email, HTTPS, with this address and a
 // generated secret. Put the same secret (v1,whsec_...) in SEND_EMAIL_HOOK_SECRET on the server.
+
+// Supabase gives up after 5 seconds. People can ask for a new email.
+const HOOK_WAIT_MS = 4_000;
 
 type Payload = {
   user: { id: string; email: string; new_email?: string; user_metadata?: Record<string, unknown> };
@@ -52,7 +55,7 @@ export async function POST(request: Request) {
   const d = p.email_data;
   const to = p.user.email;
   const kind = d.email_action_type;
-  const send = (address: string, mail: ReturnType<typeof authEmail>) => sendBuilt([address], mail, undefined, { idempotencyKey: `auth-${request.headers.get("webhook-id")}-${address}` });
+  const send = (address: string, mail: ReturnType<typeof authEmail>) => sendBuilt([address], mail, undefined, { idempotencyKey: `auth-${request.headers.get("webhook-id")}-${address}`, timeoutMs: HOOK_WAIT_MS });
   const make = (k: AuthKind, address: string, hash: string | undefined, token: string | undefined, type: string) =>
     authEmail(k, { url: hash ? verifyUrl(hash, type, d.redirect_to) : appUrl(), email: address, code: token, newEmail: p.user.new_email, inviter: typeof p.user.user_metadata?.invited_by === "string" ? p.user.user_metadata.invited_by : undefined });
 

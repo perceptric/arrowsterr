@@ -62,7 +62,7 @@ async function trialStats(db: SupabaseClient, ws: string) {
 }
 
 export async function sendNudges(db: SupabaseClient) {
-  if (!emailReady()) return { sent: 0, skipped: "RESEND_API_KEY is not set." };
+  if (!emailReady()) return { sent: 0, skipped: "Email isn't set up (CLARITIA_API_KEY)." };
   const { data: list, error } = await db.from("workspaces").select("id, name, plan, trial_ends_at");
   if (error) throw new Error(error.message);
   let sent = 0;

@@ -128,6 +128,7 @@ async function email(db: SupabaseClient, s: Schedule, send: Send, files: FileRow
     // The brand design sends under the kit's name; the address stays the app's.
     fromName: first.tokens.design === "brand" ? first.tokens.maker : undefined,
     idempotencyKey: sendKey(send.id),
+    optional: true,
   });
   const done = { status: "sent", sent_at: new Date().toISOString(), error: null };
   const { error } = await db.from("report_sends").update({ ...done, recipients: s.recipients }).eq("id", send.id);

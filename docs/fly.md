@@ -57,7 +57,7 @@ These are all the settings the app reads. Copy the ones you have on Render.
 | AI answers | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY` |
 | DataForSEO | `DFS_LOGIN`, `DFS_PASSWORD`, `DFS_API_URL`, `DFS_LOCATION_CODE`, `DFS_LANGUAGE_CODE`, `DFS_SCRAPER` |
 | Billing | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
-| Email | `RESEND_API_KEY`, `EMAIL_FROM` |
+| Email | `CLARITIA_API_KEY`, `CLARITIA_WEBHOOK_SECRET`, `EMAIL_FROM` |
 | Google Analytics and Merchant Center | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_TOKEN_KEY` (Merchant Center for AI Shopping also needs the Merchant API turned on in the same Google Cloud project, and the `content` scope on its consent screen) |
 | Webflow sign-in | `WEBFLOW_CLIENT_ID`, `WEBFLOW_CLIENT_SECRET` (a Webflow Data Client app, redirect URI `<APP_URL>/api/cms/webflow/callback`, scopes `sites:read cms:read cms:write`) |
 | Shopify sign-in | `SHOPIFY_CLIENT_ID`, `SHOPIFY_CLIENT_SECRET` (a Shopify public app, redirect URL `<APP_URL>/api/cms/shopify/callback`, scopes `read_content,write_content,read_products,write_products,write_files`; `read_products` is for AI Shopping's catalog, and Zippie asks a store for the last two only when it fixes products) |

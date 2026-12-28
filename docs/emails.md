@@ -187,17 +187,10 @@ This writes every email with sample data to `email-previews/` (HTML and plain te
 
 ## Sign-in emails
 
-The sign-in service on the VPS sends the confirm, sign-in link and reset password emails. They use its plain default templates until these steps are done in its settings.
+The sign-in service on the VPS asks the app to send every sign-in email (its Send Email hook, `src/app/api/auth/email-hook`), and the app designs it (`authEmail` in `src/lib/emails.ts`).
 
-1. **Send through Resend.** Turn on custom SMTP:
-   - Host `smtp.resend.com`, port `465`, user `resend`, password: a Resend API key with sending access.
-   - Sender email `hello@arrowsterr.com`, sender name `Arrowsterr`.
-   - Without this, the sign-in service sends from its own address with a low hourly limit (check).
-2. **Paste the templates** into its email templates:
-   - Confirm signup: `supabase/templates/confirmation.html`
-   - Magic link: `supabase/templates/magic_link.html`
-   - Reset password: `supabase/templates/recovery.html`
-   - Subjects: `supabase/templates/subjects.txt`
+1. **Turn it on** with Claritia's setup script (`deploy/product-emails.sh` in the Claritia repo). It sets `GOTRUE_HOOK_SEND_EMAIL_*` on the sign-in service and the same `SEND_EMAIL_HOOK_SECRET` on the app.
+2. **Keep the templates as a spare** for when the hook is off: `supabase/templates/confirmation.html`, `magic_link.html`, `recovery.html`, with their subjects in `subjects.txt`.
 3. **Keep the code at 6 digits.** Email OTP length: 6. The sign-in screen takes the code under "We sent a link", so a link opened on another device still works.
 
 Edit the builders in `src/lib/emails.ts` (`authEmail`), run `npm run emails` and paste the templates again. Never edit the HTML files by hand.
@@ -206,11 +199,11 @@ Edit the builders in `src/lib/emails.ts` (`authEmail`), run `npm run emails` and
 
 | Item | Beta (50 teams) | Growth (500 teams) |
 |---|---|---|
-| Resend Pro, already paid for the weekly and report emails (`docs/reports.md`). Sign-in emails add about 150 and 1,500 a month, inside the plan. | $0 (check) | $0 (check) |
+| Claritia, our own email service. Amazon delivers at $0.10 per 1,000 emails (check). | under $1 (check) | under $5 (check) |
 | Logo PNGs and scene GIFs (4.5 MB in all), static files | $0 | $0 |
 | Weekly detail (position, sentiment, prompts gained and lost) from saved runs, once a week per brand | $0 | $0 |
 | Alert detail (each AI's move, prompts lost) from saved runs, only on alert days | $0 | $0 |
 | Claude tokens (no AI in any email) | $0 | $0 |
 | **Added to the monthly bill** | **$0** | **$0** |
 
-The email bill stays at Resend Pro, $20 a month at both stages (check).
+Emails go through Claritia (`src/lib/claritia.ts`). A send people can turn off is `optional`, so a spam complaint about it never stops their sign-in codes. `/api/email/events` hears about emails that didn't arrive.
