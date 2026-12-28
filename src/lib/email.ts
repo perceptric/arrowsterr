@@ -1,5 +1,6 @@
 import "server-only";
 import { claritiaOn, claritiaTakes, sendClaritia } from "./claritia";
+import { startFlow } from "./claritiaFlow";
 import type { Email } from "./emailKit";
 
 // Sends email through Claritia, our own email service, when CLARITIA_API_KEY is set, else through Resend
@@ -8,8 +9,8 @@ import type { Email } from "./emailKit";
 const resendOn = () => Boolean(process.env.RESEND_API_KEY?.trim());
 export const emailReady = () => claritiaOn() || resendOn();
 
-/** More for one email: a plain-text copy, files, who replies go to, the sender's name, a key so a retry never sends twice, how long to wait, and whether people can turn it off (claritia.ts). */
-export type EmailExtra = { text?: string; attachments?: { filename: string; content: string }[]; replyTo?: string | null; fromName?: string; idempotencyKey?: string; timeoutMs?: number; optional?: boolean };
+/** More for one email: a plain-text copy, files, who replies go to, the sender's name, a key so a retry never sends twice, how long to wait, whether people can turn it off (claritia.ts), and whether someone is locked out without it (claritiaFlow.ts). */
+export type EmailExtra = { text?: string; attachments?: { filename: string; content: string }[]; replyTo?: string | null; fromName?: string; idempotencyKey?: string; timeoutMs?: number; optional?: boolean; urgent?: boolean };
 
 const fromWith = (name: string | undefined) => {
   const from = process.env.EMAIL_FROM?.trim() || "Arrowsterr <hello@arrowsterr.com>";
@@ -66,7 +67,14 @@ export async function sendEmail(to: string[], subject: string, html: string, hea
 
 export { esc } from "./emailKit";
 
-/** Send an email built with the kit (src/lib/emailKit.ts): its HTML and its plain-text copy. */
-export function sendBuilt(to: string[], mail: Email, headers?: Record<string, string>, extra: EmailExtra = {}) {
+/**
+ * Send an email built with the kit (src/lib/emailKit.ts): its HTML and its plain-text copy. One with a workflow in
+ * Claritia goes through that instead, while it's live there. A paused one counts as done, so the next step isn't held up.
+ */
+export async function sendBuilt(to: string[], mail: Email, headers?: Record<string, string>, extra: EmailExtra = {}) {
+  if (mail.flow && claritiaOn() && to.length === 1) {
+    const went = await startFlow({ flow: mail.flow, to: to[0]!, replyTo: extra.replyTo, fromName: extra.fromName, headers, optional: extra.optional, urgent: extra.urgent });
+    if (went !== "own") return true;
+  }
   return sendEmail(to, mail.subject, mail.html, headers, { text: mail.text, ...extra });
 }

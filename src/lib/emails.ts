@@ -2,6 +2,7 @@
 // The senders (notify.ts, nudges.ts, scheduleServer.ts, freeTools.ts) load the data; scripts/email-previews.ts
 // renders each one with sample data. Look and parts: src/lib/emailKit.ts.
 
+import type { Flow } from "./claritiaFlow.ts";
 import { day, fileSize, firstName, num, pct, plainError, ptsTag, renderEmail, STAGE_TAG, type Block, type Email, type EmailParts, type Scene, type Tag } from "./emailKit.ts";
 import type { Lesson } from "./playbookPlan.ts";
 
@@ -24,6 +25,52 @@ export type WeeklyBrand = {
   gained?: PromptMove[];
   lost?: PromptMove[];
 };
+
+const WEEKLY_BRANDS = 5;
+const WEEKLY_AIS = 8;
+const WEEKLY_TOP = 6;
+
+/** The summary's workflow: one brand line by line, or up to five with a few lines each. More than fit: none, so the app's own copy shows them all. */
+function weeklyFlow(w: { workspace: string; brands: WeeklyBrand[]; appUrl: string }, said: { subject: string; preview: string; range: string }): Flow | undefined {
+  const ais = (b: WeeklyBrand) => [...b.byEngine].sort((x, y) => y.visibility - x.visibility);
+  const beside = (b: WeeklyBrand) => (b.top.length ? [...b.top, { name: b.name, visibility: b.visibility }].sort((x, y) => y.visibility - x.visibility) : []);
+  const gained = (b: WeeklyBrand) => (b.gained ?? []).slice(0, 3);
+  const lost = (b: WeeklyBrand) => (b.lost ?? []).slice(0, 3);
+  const position = (b: WeeklyBrand) => (b.position ? String(Math.round(b.position * 10) / 10) : null);
+  const sentiment = (b: WeeklyBrand) => (b.sentiment !== null && b.sentiment !== undefined ? String(Math.round(b.sentiment)) : null);
+  const shares = (xs: { name: string; visibility: number }[]) => xs.map((x) => `${x.name} ${pct(x.visibility)}`).join(", ");
+  const { subject, preview, range } = said;
+  if (w.brands.some((b) => b.byEngine.length > WEEKLY_AIS || b.top.length >= WEEKLY_TOP) || w.brands.length > WEEKLY_BRANDS) return undefined;
+  const b = w.brands[0];
+  if (b && w.brands.length === 1)
+    return {
+      event: "weekly_summary",
+      details: {
+        subject, preview, range, brand: b.name, share: pct(b.visibility), app_url: w.appUrl, position: position(b), sentiment: sentiment(b),
+        sub: b.change !== null ? `from ${pct(Math.round((b.visibility - b.change) * 10) / 10)} the week before (${ptsTag(b.change).text})` : null,
+        ...numbered(ais(b), WEEKLY_AIS, (x, i) => ({ [`ai${i}`]: x.engine, [`ai${i}_share`]: pct(x.visibility) })),
+        ...numbered(beside(b), WEEKLY_TOP, (x, i) => ({ [`top${i}`]: x.name, [`top${i}_share`]: pct(x.visibility) })),
+        moved: gained(b).length || lost(b).length ? "yes" : null,
+        ...numbered(gained(b), 3, (m, i) => ({ [`new${i}`]: m.prompt, [`new${i}_by`]: list(m.engines) })),
+        ...numbered(lost(b), 3, (m, i) => ({ [`lost${i}`]: m.prompt, [`lost${i}_by`]: list(m.engines) })),
+      },
+    };
+  return {
+    event: "weekly_summary_brands",
+    details: {
+      preview, range, workspace: w.workspace, count: String(w.brands.length), app_url: w.appUrl,
+      ...numbered(w.brands, WEEKLY_BRANDS, (x, i) => ({
+        [`brand${i}`]: x.name,
+        [`brand${i}_share`]: pct(x.visibility),
+        [`brand${i}_more`]: [x.change !== null ? ptsTag(x.change).text : "", position(x) ? `position ${position(x)}` : "", sentiment(x) ? `sentiment ${sentiment(x)}` : ""].filter(Boolean).join(", "),
+        [`brand${i}_ais`]: shares(ais(x).map((e) => ({ name: e.engine, visibility: e.visibility }))),
+        [`brand${i}_top`]: shares(beside(x)),
+        [`brand${i}_new`]: gained(x).map((m) => `"${m.prompt}" (${list(m.engines)})`).join(", "),
+        [`brand${i}_lost`]: lost(x).map((m) => `"${m.prompt}" (${list(m.engines)})`).join(", "),
+      })),
+    },
+  };
+}
 
 export function weeklyEmail(w: { workspace: string; from: Date; to: Date; brands: WeeklyBrand[]; url: string; appUrl: string }, footer: Footer): Email {
   const range = `${day(w.from)} to ${day(w.to)}`;
@@ -73,6 +120,7 @@ export function weeklyEmail(w: { workspace: string; from: Date; to: Date; brands
     button: { label: "See this week →", url: w.url },
     link: { label: "Open Arrowsterr", url: w.appUrl },
     after: [closing("Have a lovely week, and we'll see you next Monday with a fresh summary."), ...signOff()],
+    flow: weeklyFlow(w, { subject, preview, range }),
     footer,
   });
 }
@@ -122,6 +170,7 @@ export function alertEmail(a: AlertData, footer: Footer): Email {
     blocks,
     button: { label: "See what changed →", url: a.url },
     after: [closing(o || change < 0 ? "Dips like this are common, and they often turn around once a page answers the question better." : "Nice work. Keep doing what got you here."), ...signOff()],
+    flow: { event: o ? "alert_passed" : change < 0 ? "alert_down" : "alert_up", details: { brand: a.brand, day: day(a.day), preview, points: Math.abs(change), before: pct(a.before), now: pct(a.you), change: ptsTag(change).text, ...(o ? { rival: o.name, rival_share: pct(o.visibility), rival_change: ptsTag(o.visibility - o.before).text } : {}), ...numbered(moved, 5, (e, i) => ({ [`ai${i}`]: e.engine, [`ai${i}_was`]: `${pct(e.was)} to ${pct(e.now)}`, [`ai${i}_change`]: ptsTag(e.now - e.was).text })), ...numbered(a.lost ?? [], 3, (m, i) => ({ [`lost${i}`]: m.prompt, [`lost${i}_by`]: list(m.engines) })) } },
     footer,
   });
 }
@@ -153,6 +202,7 @@ export function briefEmail(b: BriefData, footer: Footer): Email {
       blocks: [{ t: "p", text: "Sorry about this one. It's usually a short hiccup, so trying again in a few minutes often works." }, { t: "callout", text: plainError(b.error) }, ...(b.tasks ? [{ t: "rows" as const, items: [{ title: "Returned tasks", meta: "Back in this month's plan", tag: { text: plural(b.tasks, "task"), tone: "good" as const } }] }] : [])],
       button: { label: "Try again →", url: b.url },
       after: [closing("If it keeps happening, reply to this email and we'll look into it for you."), ...signOff()],
+      flow: { event: "brief_failed", details: { keyword: b.keyword, reason: plainError(b.error), returned: b.tasks ? plural(b.tasks, "task") : null, preview: b.tasks ? `${plural(b.tasks, "task")} ${b.tasks === 1 ? "is" : "are"} back in your plan. Try again in a few minutes.` : null } },
       footer,
     });
   }
@@ -167,14 +217,16 @@ export function briefEmail(b: BriefData, footer: Footer): Email {
   if (stats.length) blocks.push({ t: "stats", items: stats });
   if (b.outline?.length) blocks.push({ t: "label", text: "Outline" }, { t: "rows", items: b.outline.slice(0, 5).map((h, i) => ({ title: `${i + 1}. ${h}` })) });
   blocks.push({ t: "small", text: `Also inside: search intent${extras.length ? `, ${list(extras)}` : " and the terms to use"}.` });
+  const preview = b.outline?.length ? `${plural(b.outline.length, "section")} in the outline${extras.length ? `, ${list(extras)}` : ""}.` : "Search intent, what to cover and the terms to use.";
   return renderEmail({
     subject: `Your brief for ${kw} is ready`,
-    preview: b.outline?.length ? `${plural(b.outline.length, "section")} in the outline${extras.length ? `, ${list(extras)}` : ""}.` : "Search intent, what to cover and the terms to use.",
+    preview,
     hero: { kicker: "Content brief", scene: { name: "riffle", alt: "Zippie, the Arrowsterr mascot, beside a box of files flipping open" } },
     title: `Your brief for ${kw} is ready`,
     blocks,
     button: { label: "Open the brief →", url: b.url },
     after: [closing("Happy writing! You can ask Zippie to draft any section when you'd like a head start."), ...signOff()],
+    flow: { event: "brief_ready", details: { keyword: b.keyword, preview, volume: b.volume !== null && b.volume !== undefined ? num(b.volume) : null, difficulty: b.difficulty, stage: stage?.text, inside: `search intent${extras.length ? `, ${list(extras)}` : " and the terms to use"}`, ...numbered(b.outline ?? [], 5, (h, i) => ({ [`part${i}`]: `${i}. ${h}` })) } },
     footer,
   });
 }
@@ -201,6 +253,7 @@ export function planEmail(p: PlanData, footer: Footer): Email {
       blocks: [{ t: "p", text: "Sorry about this one. Your plan credit is back, so you can start again whenever you like." }, { t: "callout", text: plainError(p.error) }, { t: "rows", items: [{ title: "Returned plan credit", meta: "You can start again right away", tag: { text: "1 plan", tone: "good" } }] }],
       button: { label: "Try again →", url: p.url },
       after: [closing("If it keeps happening, reply to this email and we'll look into it for you."), ...signOff()],
+      flow: { event: "content_plan_failed", details: { site: p.site, reason: plainError(p.error) } },
       footer,
     });
   }
@@ -239,11 +292,15 @@ export function planEmail(p: PlanData, footer: Footer): Email {
     blocks,
     button: { label: "Open the Content Plan →", url: p.url },
     after: [closing("A good rule is to write one page a week, so the plan keeps moving without taking over your week."), ...signOff()],
+    ...(pages.length ? { flow: { event: "content_plan_ready", details: { site: p.site, preview: `${plural(fresh.length, "page")}, ${num(count("bofu"))} ready to buy.${top ? ` Start with ${top.keyword}.` : ""}`, pages: num(fresh.length), ready_to_buy: num(count("bofu")), comparing: num(count("mofu")), learning: num(count("tofu")), ...numbered(first, 5, (x, i) => ({ [`page${i}`]: x.keyword, [`page${i}_about`]: x.update ? "Update this page" : `${num(x.volume)} searches a month`, [`page${i}_kind`]: x.update ? "Update" : (STAGE_TAG[x.stage]?.text ?? x.stage) })) } } } : {}),
     footer,
   });
 }
 
 // ─────────────── trial and tasks ───────────────
+
+/** Details for a list, numbered from 1: the first `max` items. */
+export const numbered = <T>(items: T[], max: number, of: (x: T, i: number) => Flow["details"]): Flow["details"] => Object.assign({}, ...items.slice(0, max).map((x, i) => of(x, i + 1)));
 
 export type TrialData = {
   workspace: string;
@@ -281,6 +338,20 @@ export function trialEmail(t: TrialData, footer: Footer): Email {
     hero: { kicker: "Trial", scene: { name: "slow", alt: "Zippie, the Arrowsterr mascot, beside a conveyor belt that slows down" } },
     blocks,
     button: { label: "Pick a plan →", url: t.url },
+    flow: {
+      event: "trial_ending",
+      details: {
+        left,
+        ends: day(t.ends),
+        workspace: t.workspace,
+        found: found.length ? "yes" : null,
+        visibility: found.find((x) => x.label === "Visibility")?.value,
+        prompts: t.prompts ? num(t.prompts) : null,
+        briefs: t.briefs ? num(t.briefs) : null,
+        ...numbered(t.untried ?? [], 4, (x, i) => ({ [`try${i}`]: x.title, [`try${i}_about`]: x.meta, [`try${i}_url`]: x.url })),
+        ...numbered(t.plans, 4, (p, i) => ({ [`plan${i}`]: p.name, [`plan${i}_about`]: p.tagline, [`plan${i}_price`]: `$${num(p.price)} a month` })),
+      },
+    },
     after: [{ t: "small", text: "Not sure which plan fits? Write to support@arrowsterr.com and we'll help you choose." }, ...signOff()],
     footer,
   });
@@ -307,6 +378,7 @@ export function tasksEmail(t: TasksData, footer: Footer): Email {
     ],
     button: { label: "Buy tasks →", url: t.url },
     after: [closing("Thanks for putting Arrowsterr to work. It's great to see your team using it so much."), ...signOff()],
+    flow: { event: "tasks_low", details: { workspace: t.workspace, left: num(left), percent: `${share}%`, plan: t.plan, resets: day(t.resets), used: num(t.used), limit: num(t.limit), packs: t.credits ? plural(t.credits, "pack task") : null, ...numbered(t.packs, 5, (p, i) => ({ [`pack${i}`]: `${num(p.tasks)} tasks`, [`pack${i}_price`]: `$${num(p.price)}` })) } },
     footer,
   });
 }
@@ -363,6 +435,10 @@ export function welcomeEmail(w: WelcomeData, footer: Footer): Email {
       { t: "steps", items: w.steps },
     ],
     button: { label: w.brand ? "Open your workspace →" : "Add your brand →", url: w.url },
+    flow: {
+      event: w.brand ? "tips_welcome" : "tips_welcome_no_brand",
+      details: { hi, brand: w.brand, done, sub: w.trialEnds ? `Free trial until ${day(w.trialEnds)}. No card needed.` : null, ...numbered(w.steps, 5, (x, i) => ({ [`mark${i}`]: x.done ? "✓" : String(i) })) },
+    },
     after: [closing("If you get stuck on anything, just reply and our team will help."), ...signOff(w.sign)],
     footer,
   });
@@ -388,10 +464,14 @@ export function noBrandEmail(n: { url: string; sign?: Sign | null }, footer: Foo
       },
     ],
     button: { label: "Add your brand →", url: n.url },
+    flow: { event: "tips_add_brand", details: {} },
     after: [closing("Happy to help if anything feels unclear. Just reply to this email."), ...signOff(n.sign)],
     footer,
   });
 }
+
+/** The bars' names and shares, most first. */
+const barDetails = (bars: { name: string; value: number }[]) => numbered(bars, 4, (b, i) => ({ [`brand${i}`]: b.name, [`share${i}`]: pct(b.value) }));
 
 export type FirstLookData = {
   brand: string;
@@ -405,6 +485,7 @@ export type FirstLookData = {
 export function firstLookEmail(f: FirstLookData, footer: Footer): Email {
   const leader = f.top[0];
   const behind = Boolean(leader && leader.visibility > f.visibility);
+  const bars = f.top.length ? [...f.top.slice(0, 3).map((t) => ({ name: t.name, value: t.visibility, muted: true })), { name: f.brand, value: f.visibility, you: true }].sort((a, b) => b.value - a.value) : [];
   const blocks: Block[] =
     behind && leader
       ? [
@@ -417,7 +498,7 @@ export function firstLookEmail(f: FirstLookData, footer: Footer): Email {
         ];
   if (f.top.length) {
     blocks.push({ t: "label", text: "Top brands" });
-    blocks.push({ t: "bars", items: [...f.top.slice(0, 3).map((t) => ({ name: t.name, value: t.visibility, muted: true })), { name: f.brand, value: f.visibility, you: true }].sort((a, b) => b.value - a.value) });
+    blocks.push({ t: "bars", items: bars });
   }
   if (f.example) {
     blocks.push({ t: "label", text: f.example.youNamed ? "Sample answer" : "Missed answer" });
@@ -441,6 +522,21 @@ export function firstLookEmail(f: FirstLookData, footer: Footer): Email {
     },
     blocks,
     button: { label: "See every answer →", url: f.url },
+    flow: {
+      event: behind ? "tips_first_look_behind" : "tips_first_look_leading",
+      details: {
+        brand: f.brand,
+        share: pct(f.visibility),
+        answers: num(f.answers),
+        rival: leader?.name,
+        rival_share: leader ? pct(leader.visibility) : null,
+        ...barDetails(bars),
+        // The words around it say AI skipped the brand, or named it: an answer that doesn't fit is left out.
+        ...(f.example && f.example.youNamed !== behind
+          ? { engine: f.example.engine, question: f.example.prompt, named: f.example.names.slice(0, 3).map((n, i) => `${i + 1}. ${n}`).join("  ") }
+          : {}),
+      },
+    },
     after: [closing("Pages that answer questions like these are usually how brands climb."), ...signOff()],
     footer,
   });
@@ -461,6 +557,10 @@ export function promptsEmail(p: PromptsData, footer: Footer): Email {
       ...(p.ideas.length ? [{ t: "label" as const, text: "Prompt ideas" }, { t: "rows" as const, items: p.ideas.map((x) => ({ title: x.prompt, tag: STAGE_TAG[x.stage] ?? { text: x.stage, tone: "neutral" as const } })) }] : []),
     ],
     button: { label: "Add prompts →", url: p.url },
+    flow: {
+      event: "tips_prompts",
+      details: { brand: p.brand, prompts: plural(p.count, "prompt"), count: num(p.count), limit: num(p.limit), ...numbered(p.ideas, 4, (x, i) => ({ [`idea${i}`]: x.prompt, [`stage${i}`]: STAGE_TAG[x.stage]?.text ?? x.stage })) },
+    },
     after: [closing("A good rule is to add the ones that sound like your buyers and skip the rest."), ...signOff()],
     footer,
   });
@@ -497,6 +597,7 @@ export function zippieEmail(z: ZippieData, footer: Footer): Email {
       { t: "small", text: `A question usually uses ${plural(z.taskCost, "task")} of the ${num(z.tasks)} in your trial, so there's lots of room to explore.` },
     ],
     button: { label: "Ask Zippie →", url: z.url },
+    flow: { event: "tips_zippie", details: { brand: z.brand, subject: z.competitor ? `Ask Zippie why AI picks ${z.competitor}` : null, question: z.question, cost: plural(z.taskCost, "task"), tasks: num(z.tasks) } },
     after: [closing("Zippie never changes your site on his own. You approve every fix before it goes live."), ...signOff()],
     footer,
   });
@@ -527,6 +628,18 @@ export function firstDraftEmail(d: FirstDraftData, footer: Footer): Email {
     hero: { kicker: "First draft", scene: { name: "laptop", alt: "Zippie, the Arrowsterr mascot, beside a laptop with its lid opening" } },
     blocks,
     button: { label: "Write the draft →", url: d.url },
+    flow: {
+      event: d.trial === false ? "tips_first_draft_plan" : "tips_first_draft",
+      details: {
+        brand: d.brand,
+        drafts: plural(d.draftsPerBrand, "draft"),
+        subject: d.piece ? `Your first draft: ${d.piece.keyword}` : null,
+        piece: d.piece?.keyword,
+        searches: d.piece?.volume ? `${num(d.piece.volume)} searches a month` : null,
+        stage: d.piece?.stage ? STAGE_TAG[d.piece.stage]?.text : null,
+        voice_url: d.voice ? null : d.voiceUrl,
+      },
+    },
     ...(d.voice ? {} : { link: { label: "Set your tone of voice", url: d.voiceUrl } }),
     after: [closing("We'll email you when the draft is ready, so you can get on with your day while it writes."), ...signOff()],
     footer,
@@ -534,6 +647,7 @@ export function firstDraftEmail(d: FirstDraftData, footer: Footer): Email {
 }
 
 export type CompetitorSite = { name: string; domain: string };
+const siteAbout = (c: CompetitorSite) => (c.name.toLowerCase() === c.domain ? "Their keywords, top pages and traffic" : `${c.name}: keywords, top pages and traffic`);
 export type ResearchData = { brand: string; competitors: CompetitorSite[]; taskCost: number; tasks: number; app: string };
 
 /** Research in the trial: what the brand's competitors rank for on Google, one click from each name. */
@@ -547,7 +661,7 @@ export function researchEmail(d: ResearchData, footer: Footer): Email {
   if (d.competitors.length) {
     blocks.push(
       { t: "label", text: "Your competitors" },
-      { t: "rows", items: d.competitors.slice(0, 3).map((c) => ({ title: c.domain, meta: c.name.toLowerCase() === c.domain ? "Their keywords, top pages and traffic" : `${c.name}: keywords, top pages and traffic`, url: domainUrl(c.domain) })) },
+      { t: "rows", items: d.competitors.slice(0, 3).map((c) => ({ title: c.domain, meta: siteAbout(c), url: domainUrl(c.domain) })) },
     );
   }
   blocks.push(
@@ -570,6 +684,17 @@ export function researchEmail(d: ResearchData, footer: Footer): Email {
     hero: { kicker: "Research", scene: { name: "loupe", alt: "Zippie, the Arrowsterr mascot, beside a magnifying glass sweeping over a page" } },
     blocks,
     button: top ? { label: `Look up ${top.domain} →`, url: domainUrl(top.domain) } : { label: "Open Research →", url: `${d.app}/research/domains` },
+    flow: {
+      event: "tips_research",
+      details: {
+        brand: d.brand,
+        subject: top ? `See what ${top.domain} ranks for on Google` : null,
+        button: top ? `Look up ${top.domain} →` : null,
+        cost: plural(d.taskCost, "task"),
+        tasks: num(d.tasks),
+        ...numbered(d.competitors, 3, (c, i) => ({ [`site${i}`]: c.domain, [`site${i}_about`]: siteAbout(c), [`site${i}_url`]: domainUrl(c.domain) })),
+      },
+    },
     after: [closing("A good first lookup is your own site, so you have something to compare competitors against."), ...signOff()],
     footer,
   });
@@ -675,16 +800,18 @@ export function researchToolEmail(d: ResearchToolData, footer: Footer): Email {
     blocks: t.blocks,
     button: t.button,
     after: [closing(t.after), ...signOff()],
+    flow: { event: `research_${d.tool}`, details: { brand: d.brand, site: d.site, competitor: them ?? "a competitor", cost: plural(d.taskCost, "task"), subject: (d.tool === "keywords" ? d.keyword : d.tool === "backlinks" ? null : them) ? t.subject : null, button: (d.tool === "keywords" ? d.keyword : d.tool === "domains" ? them : null) ? t.button.label : null } },
     footer,
   });
 }
 
 export function contentPlanEmail(c: { brand: string; site: string; trialEnds?: Date | null; url: string }, footer: Footer): Email {
+  const sub = c.trialEnds ? `One Content Plan for ${c.site} is in your trial, until ${day(c.trialEnds)}.` : `Planned for ${c.site} in one click.`;
   return renderEmail({
     subject: "Turn your AI gaps into a content plan",
     preview: `The pages to write for ${c.site}, closest to a sale first.`,
     title: "Get the pages to write so AI quotes you",
-    sub: { text: c.trialEnds ? `One Content Plan for ${c.site} is in your trial, until ${day(c.trialEnds)}.` : `Planned for ${c.site} in one click.` },
+    sub: { text: sub },
     hero: { kicker: "Content Plan", scene: { name: "format", alt: "Zippie, the Arrowsterr mascot, smiling beside lines of a page snapping into order" } },
     blocks: [
       { t: "p", text: `A Content Plan lists the pages to write where AI skips ${c.brand}.` },
@@ -699,6 +826,7 @@ export function contentPlanEmail(c: { brand: string; site: string; trialEnds?: D
       },
     ],
     button: { label: "Make my Content Plan →", url: c.url },
+    flow: { event: "tips_content_plan", details: { brand: c.brand, site: c.site, sub } },
     after: [closing("It takes one click to start, and we'll email you when it's ready."), ...signOff()],
     footer,
   });
@@ -719,6 +847,18 @@ export function trialOverEmail(t: TrialOverData, footer: Footer): Email {
       { t: "compare", cols: t.cols, rows: t.rows, pick: t.pick },
     ],
     button: { label: `Get ${t.cols[t.pick]}, $${num(t.price)} a month →`, url: t.url },
+    flow: {
+      event: "trial_ended",
+      details: {
+        workspace: t.workspace,
+        plan: t.cols[t.pick],
+        price: `$${num(t.price)}`,
+        cols_trial: t.cols[0],
+        cols_starter: t.cols[1],
+        cols_pro: t.cols[2],
+        ...numbered(t.rows, 6, (r, i) => ({ [`row${i}_label`]: r.label, [`row${i}_trial`]: r.values[0], [`row${i}_starter`]: r.values[1], [`row${i}_pro`]: r.values[2] })),
+      },
+    },
     after: [closing("Questions about plans or pricing? Reply anytime and we'll help you choose."), ...signOff()],
     footer,
   });
@@ -748,6 +888,23 @@ export function upgradeEmail(u: UpgradeData, footer: Footer): Email {
       },
     ],
     button: { label: `Get ${u.plan.name}, $${num(u.plan.price)} a month →`, url: u.url },
+    flow: {
+      event: "tips_upgrade",
+      details: {
+        brand: u.brand,
+        seen,
+        all,
+        checked: list(u.engines),
+        missing: list(u.missing),
+        checked1: u.engines[0],
+        missing1: u.missing[0],
+        plan: u.plan.name,
+        price: `$${num(u.plan.price)}`,
+        plan_prompts: num(u.plan.prompts),
+        plan_competitors: num(u.plan.competitors),
+        free_prompts: num(u.promptLimit),
+      },
+    },
     after: [closing("Happy with Free for now? That's completely fine, and your weekly checks keep running."), ...signOff()],
     footer,
   });
@@ -769,6 +926,7 @@ export function helpEmail(h: { brand?: string | null; url: string; sign?: Sign |
       { t: "p", text: `Tell us ${h.brand ? `what ${h.brand} sells` : "your website"} and who buys it. We'll set up your prompts and competitors.` },
     ],
     button: { label: "Open Arrowsterr →", url: h.url },
+    flow: { event: "tips_help", details: { what: h.brand ? `what ${h.brand} sells` : null } },
     after: [closing("Prefer to explore on your own? You can ask Zippie in the app anytime."), ...signOff(h.sign)],
     footer,
   });
@@ -779,6 +937,7 @@ export type WinBackData = { brand: string; since: Date; before: number; now: num
 export function winBackEmail(w: WinBackData, footer: Footer): Email {
   const change = Math.round((w.now - w.before) * 10) / 10;
   const moved = Math.abs(change) >= 0.5;
+  const bars = w.top.length ? [...w.top.slice(0, 3).map((t) => ({ name: t.name, value: t.visibility, muted: true })), { name: w.brand, value: w.now, you: true }].sort((a, b) => b.value - a.value) : [];
   const blocks: Block[] = [
     { t: "p", text: "It's been a little while, and we've missed you! Here's a quick catch-up." },
     ...((moved
@@ -791,7 +950,7 @@ export function winBackEmail(w: WinBackData, footer: Footer): Email {
           { t: "p", text: "The app shows which prompts are close to naming you. It's a nice place to start." },
         ]) as Block[]),
   ];
-  if (w.top.length) blocks.push({ t: "label", text: "Who AI names most this week" }, { t: "bars", items: [...w.top.slice(0, 3).map((t) => ({ name: t.name, value: t.visibility, muted: true })), { name: w.brand, value: w.now, you: true }].sort((a, b) => b.value - a.value) });
+  if (w.top.length) blocks.push({ t: "label", text: "Who AI names most this week" }, { t: "bars", items: bars });
   return renderEmail({
     subject: moved ? `${w.brand}'s AI visibility ${change > 0 ? "rose" : "fell"} ${Math.abs(change)} points while you were away` : `${w.brand} is in ${pct(w.now)} of AI answers this week`,
     preview: `From ${pct(w.before)} the week of ${day(w.since)} to ${pct(w.now)} now.`,
@@ -803,6 +962,10 @@ export function winBackEmail(w: WinBackData, footer: Footer): Email {
     },
     blocks,
     button: { label: "See what changed →", url: w.url },
+    flow: {
+      event: moved ? "tips_win_back_moved" : "tips_win_back_steady",
+      details: { brand: w.brand, before: pct(w.before), now: pct(w.now), since: day(w.since), direction: change > 0 ? "rose" : "fell", points: Math.abs(change), change: ptsTag(change).text, ...barDetails(bars) },
+    },
     after: [closing("We kept everything running while you were away. Welcome back!"), ...signOff()],
     footer,
   });
@@ -970,6 +1133,7 @@ export function playbookEmail(d: PlaybookData, footer: Footer): Email {
     ],
     button: { label: "Ask Zippie →", url: d.url },
     after: [closing(c.tip), ...signOff(d.sign)],
+    flow: { event: `lesson_${d.lesson}`, details: { brand: d.brand, site: d.site || "your site", competitor: d.competitor || "a competitor", market: d.topic ? `the best ${d.topic}` : "a pick in your market", others: d.competitor ? `${d.competitor} alternatives` : "alternatives to the big names" } },
     footer,
   });
 }
@@ -990,6 +1154,7 @@ export function freeAlarmEmail(f: { spent: number; limit: number; tools: { name:
     ],
     button: { label: "Open Arrowsterr →", url: f.url },
     after: [closing("Nothing's broken, so there's no rush. The tools pick up again on their own at midnight UTC.")],
+    flow: { event: "free_tools_paused", details: { spent: money(f.spent), limit: `$${f.limit}`, ...numbered(f.tools, 8, (x, i) => ({ [`tool${i}`]: x.name, [`tool${i}_runs`]: plural(x.runs, "run"), [`tool${i}_cost`]: money(x.cost) })) } },
     footer: { text: "Sent to FREE_ALERT_EMAIL." },
   });
 }
@@ -1010,6 +1175,7 @@ export function newDeviceEmail(d: { device: string; ip: string; when: Date; rese
     ],
     button: { label: "Reset my password →", url: d.resetUrl },
     after: [closing("Thanks for helping us keep your account safe."), ...signOff()],
+    flow: { event: "new_device", details: { device: d.device, address: d.ip || "Unknown", time: when } },
     footer: { text: "Sent to keep your account safe." },
   });
 }
@@ -1039,6 +1205,7 @@ export function authEmail(kind: AuthKind, a: { url: string; email: string; code?
         ],
         button: { label: "Choose a new password →", url: a.url },
         after: [...code, { t: "small", text: "If you didn't ask for this, your password stays the same. Someone may have typed your email by mistake." }],
+        flow: { event: "sign_in_recovery", details: { email: a.email, code: a.code } },
         footer,
       });
     case "invite":
@@ -1054,6 +1221,7 @@ export function authEmail(kind: AuthKind, a: { url: string; email: string; code?
         ],
         button: { label: "Accept the invite →", url: a.url },
         after: [ignore("expect this invite"), ...signOff()],
+        flow: { event: "sign_in_invite", details: { email: a.email, inviter: a.inviter ? `${a.inviter} invited` : null, subject: a.inviter ? `${a.inviter} invited you to Arrowsterr` : null } },
         footer,
       });
     case "email_change_old":
@@ -1068,6 +1236,7 @@ export function authEmail(kind: AuthKind, a: { url: string; email: string; code?
         ],
         button: { label: "Confirm the change →", url: a.url },
         after: [...code, { t: "small", text: "If you didn't ask for this, don't click the button, and change your password in Settings." }],
+        flow: { event: "email_change", details: { email: a.email, code: a.code, new_email: a.newEmail ?? "a new address" } },
         footer,
       });
     case "email_change_new":
@@ -1079,6 +1248,7 @@ export function authEmail(kind: AuthKind, a: { url: string; email: string; code?
         blocks: [{ t: "p", text: `Almost done! Confirm ${a.newEmail ?? a.email} as the new email for your Arrowsterr account.` }],
         button: { label: "Confirm new email →", url: a.url },
         after: [...code, ignore("ask for this")],
+        flow: { event: "email_change_new", details: { code: a.code, email: a.email, new_email: a.newEmail ?? a.email } },
         footer,
       });
     case "reauth":
@@ -1089,6 +1259,7 @@ export function authEmail(kind: AuthKind, a: { url: string; email: string; code?
         title: "Your security code",
         blocks: [{ t: "p", text: "Here's your code. Enter it in Arrowsterr to finish the change you started, like a new password." }],
         after: [...(a.code ? [{ t: "code" as const, label: "Security code", code: a.code }] : []), ignore("start a change")],
+        flow: { event: "security_code", details: { code: a.code } },
         footer,
       });
     default: {
@@ -1111,6 +1282,7 @@ export function authEmail(kind: AuthKind, a: { url: string; email: string; code?
             ],
         button: { label: confirm ? "Confirm my email →" : "Sign in →", url: a.url },
         after: [...code, ignore(confirm ? "sign up" : "ask to sign in"), ...(confirm ? signOff() : [])],
+        flow: { event: confirm ? "sign_in_confirm" : "sign_in_link", details: { email: a.email, code: a.code, preview: a.code ? `Your code is ${a.code}. It works for 1 hour.` : null, subject: !confirm && a.code ? `${a.code} is your Arrowsterr sign-in code` : null } },
         footer,
       });
     }
@@ -1143,6 +1315,7 @@ export function securityNoticeEmail(kind: string, a: { email: string; detail?: s
     button: { label: "Reset my password →", url: a.resetUrl },
     link: { label: "Open security settings", url: a.settingsUrl },
     after: [closing("Thanks for helping us keep your account safe."), ...signOff()],
+    flow: { event: "account_changed", details: { title: n[0], line: n[1], email: a.email, settings_url: a.settingsUrl } },
     footer: { text: `Sent by Arrowsterr to ${a.email} to keep your account safe.` },
   });
 }
@@ -1174,6 +1347,7 @@ export function inboxEmail(d: InboxData, footer: Footer): Email {
     blocks: [{ t: "p", text: d.alerts.length === 1 ? "Your team has an update for you." : "Your team has a few updates for you, newest first." }, { t: "rows", items: shown.map((a) => ({ title: a.text, tag: INBOX_TAG[a.kind] })) }, ...(more > 0 ? [{ t: "label" as const, text: `And ${plural(more, "more update")}` }] : [])],
     button: { label: "Open the content plan →", url: d.url },
     after: [closing("Thanks for keeping things moving. Your team will be glad you checked in."), ...signOff()],
+    flow: { event: "content_inbox", details: { workspace: d.workspace, subject: d.alerts.length === 1 ? d.alerts[0]!.text : `${plural(d.alerts.length, "update")} on your content plan`, preview: shown.map((a) => a.text).join(" · "), first: d.alerts.length === 1 ? "Your team has an update for you." : null, more: more > 0 ? plural(more, "more update") : null, ...numbered(shown, INBOX_ROWS, (a, i) => ({ [`item${i}`]: a.text, [`item${i}_kind`]: INBOX_TAG[a.kind].text })) } },
     footer,
   });
 }
