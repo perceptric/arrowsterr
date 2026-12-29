@@ -74,7 +74,7 @@ Every place where a customer's money or bought tasks move, and what to check whe
 | 40 requests at once with room for 25 | Exactly 25 pass, credits never go below 0 | Checked by hand on Postgres 16 |
 | Article draft can't be saved | 200 tasks come back | Fixed (`writer.test.ts`) |
 | Automation's Ask step fails | Tasks come back | Fixed |
-| Website fixes can't be saved (`plays.ts`) | Tasks come back | Fixed, no test yet |
+| Website fixes can't be saved (`plays.ts`) | Tasks come back | Fixed |
 
 ### Prices and limits
 

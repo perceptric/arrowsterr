@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { register } from "node:module";
-import { fakeDb } from "./fakeDb.ts";
+import { fakeDb, flaky } from "./fakeDb.ts";
 
 process.env.SUPABASE_URL = "https://db.test";
 process.env.SUPABASE_PUBLISHABLE_KEY = "test";
@@ -42,6 +42,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const sub = subs[path.split("/")[1]];
     return sub ? Response.json(sub) : Response.json({ error: { code: "resource_missing", message: "No such subscription" } }, { status: 404 });
   }
+  // The customer's Ghost site: one page with no structured data.
+  if (url.host === "blog.test") return Response.json(url.pathname.endsWith("/posts/") ? { posts: [{ id: "p1", title: "Hello", url: "https://blog.test/hello/", html: "<p>Hi</p>", updated_at: "2026-12-01T00:00:00.000Z" }] } : { pages: [] });
   if (url.host !== "db.test") return Response.json({ id: "email" });
   if (url.pathname.includes("/auth/")) return Response.json({ id: "u1", email: "sam@example.com" });
   const table = url.pathname.split("/").pop()!;
@@ -66,6 +68,7 @@ const { charge, metered, meteredRoute } = await import("../src/lib/meter.ts");
 const portal = await import("../src/app/api/billing/portal/route.ts");
 const track = await import("../src/app/api/billing/track/route.ts");
 const { zippieTask } = await import("../src/lib/zippieTasksServer.ts");
+const { preparePlay } = await import("../src/lib/plays.ts");
 
 const DAY = 864e5;
 const soon = () => new Date(Date.now() + 5 * DAY).toISOString();
@@ -349,7 +352,6 @@ test("an automation whose Ask step can't start hands its tasks back", async () =
   start(PAID);
   answers = { take_tasks: 0 };
   process.env.ANTHROPIC_API_KEY = "test";
-  const { flaky } = await import("./fakeDb.ts");
   const mem = fakeDb({
     automation_runs: [{ id: "r1", task_id: "t1", workspace_id: "w1", status: "queued", step: 0, steps: [{ id: "a", type: "ask", prompt: "Hi", skill: null }], log: [], created_by: "u1", thread_id: null, event: null, payload: null }],
     zippie_tasks: [{ id: "t1", workspace_id: "w1", name: "Weekly", created_by: "u1", brand_id: null, timezone: "UTC" }],
@@ -358,4 +360,21 @@ test("an automation whose Ask step can't start hands its tasks back", async () =
   await zippieTask(flaky(mem, (table, op) => table === "ask_threads" && op === "insert") as never, { id: 1, payload: { runId: "r1" } } as never);
   assert.equal(mem.tables.automation_runs[0].status, "failed");
   assert.equal(refunds().length, 1);
+});
+
+test("website fixes hand their tasks back when they can't be saved, and keep them when they are", async () => {
+  const run = async (saves: boolean) => {
+    start(PAID);
+    answers = { take_tasks: 1 }; // the fix's 1 task came from a pack
+    const mem = fakeDb({
+      change_sets: [{ id: "s1", workspace_id: "w1", connection_id: "c1", play: "schema", options: {}, status: "working" }],
+      cms_connections: [{ id: "c1", workspace_id: "w1", kind: "ghost", name: "Blog", brand_id: null, config: { siteUrl: "https://blog.test", adminKey: "id:abcd" } }],
+      brands: [{ id: "b1", workspace_id: "w1", name: "Acme", domain: "blog.test", prompts: [] }],
+    });
+    await preparePlay(flaky(mem, (table, op) => !saves && table === "changes" && op === "insert") as never, "s1");
+    assert.equal(rpcs.filter((r) => r.name === "take_tasks").length, 1, String(mem.tables.change_sets[0].error));
+    return { status: mem.tables.change_sets[0].status, saved: (mem.tables.changes ?? []).length, back: refunds().map((r) => [r.args.p_plan_n, r.args.p_pack_n]) };
+  };
+  assert.deepEqual(await run(false), { status: "failed", saved: 0, back: [[0, 1]] });
+  assert.deepEqual(await run(true), { status: "ready", saved: 1, back: [] });
 });
