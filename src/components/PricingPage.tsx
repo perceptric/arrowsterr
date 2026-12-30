@@ -125,7 +125,7 @@ export function PricingPage() {
 
         <section className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-4 pt-10 pb-12 text-center sm:px-8">
           <h1 className="aw-display mb-0">Pricing</h1>
-          <p className="aw-lede max-w-2xl">Get more customers from Google and AI answers. Zippie plans, writes and publishes for you. Every plan starts with a 7-day free trial, no card.</p>
+          <p className="aw-lede max-w-2xl">AI agents that get customers from Google and AI answers. Zippie plans, writes and publishes for you. Every plan starts with a 7-day free trial, no card.</p>
           <IntervalSwitch value={cycle} onChange={setCycle} />
         </section>
       </div>

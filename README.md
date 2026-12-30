@@ -1,6 +1,6 @@
 # Arrowsterr
 
-AI visibility tool. The app runs at app.arrowsterr.com. The marketing site stays on WordPress at arrowsterr.com.
+AI agents that get customers from Google, ChatGPT, Claude, Gemini and Grok. The app runs at app.arrowsterr.com. The marketing site stays on WordPress at arrowsterr.com.
 
 ## Run on your computer
 
