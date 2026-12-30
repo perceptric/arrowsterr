@@ -26,7 +26,7 @@ const GPT: Record<string, [number, number, number]> = {
 type Refund = { giveBack: () => Promise<void>; ifFree: boolean };
 /** brand: whose tasks the work uses (brandTasks.ts), looked up the first time tasks are taken. Null: nobody's in particular. */
 type Brand = () => Promise<string | null>;
-type Meter = { cost: number; parts: Record<string, number>; refunds: Refund[]; brand: Brand };
+type Meter = { cost: number; parts: Record<string, number>; refunds: Refund[]; late: Promise<unknown>[]; brand: Brand };
 const store = new AsyncLocalStorage<Meter>();
 
 /** Add a cost to whatever request or job is running now. Does nothing outside a meter. */
@@ -35,6 +35,11 @@ export function charge(part: string, usd: number) {
   if (!m || !Number.isFinite(usd) || usd <= 0) return;
   m.cost += usd;
   m.parts[part] = (m.parts[part] ?? 0) + usd;
+}
+
+/** A paid call nobody waits for any more. The ledger waits for it, so its cost is still counted. */
+export function chargeLate(work: Promise<unknown>) {
+  store.getStore()?.late.push(work);
 }
 
 export function claudeCost(model: string, input: number, output: number, searches = 0) {
@@ -80,7 +85,7 @@ export const meterTotal = () => store.getStore()?.cost ?? 0;
  */
 export async function metered<T>(workspaceId: string | null | undefined, action: string, fn: () => Promise<T>, about?: Record<string, unknown>): Promise<T> {
   const outer = store.getStore()?.brand;
-  const m: Meter = { cost: 0, parts: {}, refunds: [], brand: about && workspaceId ? once(() => brandOfBody(workspaceId, about)) : (outer ?? (async () => null)) };
+  const m: Meter = { cost: 0, parts: {}, refunds: [], late: [], brand: about && workspaceId ? once(() => brandOfBody(workspaceId, about)) : (outer ?? (async () => null)) };
   try {
     return await store.run(m, fn);
   } finally {
@@ -89,6 +94,7 @@ export async function metered<T>(workspaceId: string | null | undefined, action:
 }
 
 async function save(workspaceId: string, action: string, m: Meter) {
+  await Promise.allSettled(m.late);
   const db = adminClient();
   if (!db) return;
   const { error } = await db.from("cost_ledger").insert({ workspace_id: workspaceId, action, cost: Math.round(m.cost * 1e6) / 1e6, parts: m.parts });
@@ -112,7 +118,7 @@ export function meteredRoute(action: string, handler: (request: Request) => Prom
   return async (request: Request) => {
     const body = (await request.clone().json().catch(() => ({}))) as Record<string, unknown>;
     const workspaceId = typeof body.workspaceId === "string" ? body.workspaceId : null;
-    const m: Meter = { cost: 0, parts: {}, refunds: [], brand: once(async () => (workspaceId ? brandOfBody(workspaceId, body ?? {}) : null)) };
+    const m: Meter = { cost: 0, parts: {}, refunds: [], late: [], brand: once(async () => (workspaceId ? brandOfBody(workspaceId, body ?? {}) : null)) };
     let res: Response | null = null;
     const settle = async (ok: boolean) => {
       for (const r of m.refunds) if (!ok || (r.ifFree && m.cost === 0)) await r.giveBack().catch(() => {});

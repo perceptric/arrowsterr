@@ -15,7 +15,7 @@ import { NavIcon } from "../NavIcon";
 import { BusyButton, Button, CalendarIcon, Card, ErrorNote, favicon, Seg, Thinking, toast } from "../ui";
 import { BulkKeywords } from "./Bulk";
 import { OwnRank } from "../analytics/OwnRank";
-import { BAR_BUTTON, BAR_FIELD, BAR_INPUT, AnalyzeSeo, downloadCsv, fmtCpc, post, postLines, Sparkline } from "./shared";
+import { BAR_BUTTON, BAR_FIELD, BAR_INPUT, AnalyzeSeo, downloadCsv, fmtCpc, post, postLines, Sparkline, stopped } from "./shared";
 import { errorText } from "@/lib/errors";
 
 export { ISO };
@@ -50,6 +50,8 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
   const [live, setLive] = useState<KeywordReport | null>(null);
   const [waiting, setWaiting] = useState<string[]>([]);
   const report = live ?? saved;
+  // The search running now. A new one takes over; the old one still finishes on the server and is saved.
+  const running = useRef<AbortController | null>(null);
   const [mode, setMode] = useStash<"single" | "bulk">(k("mode"), "single");
   const [all, setAll] = useStash<{ questions: boolean; match?: MatchType; list: KwList } | null>(k("all"), null);
   // Narrowing the full list: words it must have, words it must not have, and one word group.
@@ -79,7 +81,14 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
     const view = p.get("view");
     const match = isMatchType(p.get("match")) ? (p.get("match") as MatchType) : "phrase";
     const same = saved && saved.keyword === q.trim().toLowerCase().replace(/\s+/g, " ") && saved.country === c;
-    if (same) setQuery(q);
+    if (same) {
+      running.current?.abort();
+      running.current = null;
+      setLive(null);
+      setWaiting([]);
+      setBusy("");
+      setQuery(q);
+    }
     const r = same ? saved : await analyze(q, { country: c, history: "none" });
     if (r && view) {
       if (!all || all.questions !== (view === "questions") || (all.match ?? "phrase") !== match) viewAll(view === "questions", r, "none", match);
@@ -177,6 +186,10 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
       setUrl({ q: list[0], db: dbOf(c) }, Boolean(at.get("q") || at.get("mode")));
     }
     let done: KeywordReport | null = null;
+    running.current?.abort();
+    const mine = new AbortController();
+    running.current = mine;
+    setLive(null);
     setQuery(input);
     top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     setError("");
@@ -200,7 +213,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
         cost: 0,
         cached: true,
       };
-      let left = ["overview", "ideas", "serp"];
+      let left: string[] = ["overview", "ideas", "serp"];
       setWaiting(left);
       // Each piece shows the moment it lands, so the numbers come up before Google's results.
       await postLines(auth, "/api/research/report", { action: "report", keyword: list[0], country: c, stream: true }, (x) => {
@@ -211,19 +224,24 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
           setLive(null);
           return;
         }
-        const { part, ...rest } = x;
+        const { part, pending, ...rest } = x;
         cur = { ...cur, ...rest };
-        left = left.filter((p) => p !== part);
+        // Google's results come in steps: each one says what is still on its way.
+        if (part === "serp") left = left.filter((p) => ["overview", "ideas"].includes(p)).concat(pending as string[]);
+        else left = left.filter((p) => p !== part);
         setLive(cur);
         setWaiting(left);
         setBusy("");
-      });
+      }, mine.signal);
     } catch (e) {
-      setError(errorText(e));
+      if (!stopped(e)) setError(errorText(e));
     } finally {
-      setBusy("");
-      setLive(null);
-      setWaiting([]);
+      if (running.current === mine) {
+        running.current = null;
+        setBusy("");
+        setLive(null);
+        setWaiting([]);
+      }
     }
     return done;
   }
@@ -346,6 +364,8 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
 
   const o = report?.overview;
   const s = report?.serp;
+  // A second click on the search already running would only pay for it again.
+  const sameSearch = Boolean(live) && live?.country === country && live?.keyword === query.trim().toLowerCase().replace(/\s+/g, " ");
   const trendChange = o && o.trend.length > 1 && o.trend[0].volume ? Math.round(((o.trend[o.trend.length - 1].volume - o.trend[0].volume) / o.trend[0].volume) * 100) : null;
 
   /** The full list, like Semrush's Keyword Magic Tool: match types, questions, word filters and word groups. */
@@ -466,7 +486,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
           className={BAR_INPUT}
         />
         <Dropdown label="Country" value={country} onChange={setCountry} className={BAR_FIELD} options={Object.keys(MARKETS).map((c) => ({ id: c, label: `${flag(c)} ${c}` }))} />
-        <button type="submit" className={BAR_BUTTON} disabled={!canEdit || Boolean(busy) || waiting.length > 0 || !query.trim()}>
+        <button type="submit" className={BAR_BUTTON} disabled={!canEdit || Boolean(busy) || sameSearch || !query.trim()}>
           Analyze
         </button>
         <Button variant="secondary" size="lg" className="max-md:w-full" onClick={() => switchMode("bulk")}>
@@ -574,98 +594,106 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
             ) : !s ? (
               <p className="aw-small p-5">Could not load Google&apos;s results. Try again in a minute.</p>
             ) : (
-              <table className="aw-table">
-                <thead>
-                  <tr>
-                    <th className="w-12">#</th>
-                    <th>URL</th>
-                    <th className="w-32 text-right">Visits / mo</th>
-                    <th className="w-32 text-right">Keywords</th>
-                    <th className="w-12" aria-label="Open" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {s.aio.shown ? (
+              <>
+                {s.asOf ? (
+                  <p className="aw-small px-5 pt-4" role="status">
+                    Saved {new Date(s.asOf).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                    {waiting.includes("refresh") ? " · Getting the latest from Google..." : ""}
+                  </p>
+                ) : null}
+                <table className="aw-table">
+                  <thead>
                     <tr>
-                      <td className="text-muted">✦</td>
-                      <td colSpan={4}>
-                        <div className="flex flex-wrap items-center gap-2 text-ui">
-                          <span className="font-medium text-ink">
-                            AI Overview ({s.aio.cites.length} {s.aio.cites.length === 1 ? "link" : "links"})
-                          </span>
-                          {s.aio.cites.slice(0, 8).map((c) => (
-                            <a key={c.url} href={c.url} target="_blank" rel="noopener noreferrer nofollow" title={c.url} className="flex items-center gap-1 rounded-aw-sm border border-rule px-1.5 py-0.5 text-note">
-                              <BrandLogo src={favicon(c.domain)} name={c.domain} size={12} />
-                              {c.domain}
-                            </a>
-                          ))}
-                        </div>
-                      </td>
+                      <th className="w-12">#</th>
+                      <th>URL</th>
+                      <th className="w-32 text-right">Visits / mo</th>
+                      <th className="w-32 text-right">Keywords</th>
+                      <th className="w-12" aria-label="Open" />
                     </tr>
-                  ) : null}
-                  {s.rows.slice(0, 10).map((r) => (
-                    <tr key={r.url} className={r.domain === site.domain.replace(/^www\./, "") ? "is-you" : ""}>
-                      <td className="aw-num align-top text-muted">{r.rank}</td>
-                      <td className="max-w-0">
-                        <div className="flex min-w-0 flex-col gap-1">
-                          {toDomain ? (
-                            <a
-                              href={domainHref(r.url, "url", report.country)}
-                              className="aw-text-link block truncate text-left"
-                              title={`Domain Research for ${r.url}`}
-                              onClick={(e) => {
-                                if (!plainClick(e)) return;
-                                e.preventDefault();
-                                toDomain(r.url, "url");
-                              }}
-                            >
-                              {r.url}
-                            </a>
-                          ) : (
-                            <span className="block truncate" title={r.url}>
-                              {r.url}
+                  </thead>
+                  <tbody>
+                    {s.aio.shown ? (
+                      <tr>
+                        <td className="text-muted">✦</td>
+                        <td colSpan={4}>
+                          <div className="flex flex-wrap items-center gap-2 text-ui">
+                            <span className="font-medium text-ink">
+                              AI Overview ({s.aio.cites.length} {s.aio.cites.length === 1 ? "link" : "links"})
                             </span>
-                          )}
-                          <span className="flex flex-wrap items-center gap-2 text-ui">
-                            <BrandLogo src={favicon(r.domain)} name={r.domain} size={14} />
+                            {s.aio.cites.slice(0, 8).map((c) => (
+                              <a key={c.url} href={c.url} target="_blank" rel="noopener noreferrer nofollow" title={c.url} className="flex items-center gap-1 rounded-aw-sm border border-rule px-1.5 py-0.5 text-note">
+                                <BrandLogo src={favicon(c.domain)} name={c.domain} size={12} />
+                                {c.domain}
+                              </a>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    ) : null}
+                    {s.rows.slice(0, 10).map((r) => (
+                      <tr key={r.url} className={r.domain === site.domain.replace(/^www\./, "") ? "is-you" : ""}>
+                        <td className="aw-num align-top text-muted">{r.rank}</td>
+                        <td className="max-w-0">
+                          <div className="flex min-w-0 flex-col gap-1">
                             {toDomain ? (
                               <a
-                                href={domainHref(r.domain, "domain", report.country)}
-                                className="font-medium text-ink hover:text-brand hover:underline"
-                                title={`Domain Research for ${r.domain}`}
+                                href={domainHref(r.url, "url", report.country)}
+                                className="aw-text-link block truncate text-left"
+                                title={`Domain Research for ${r.url}`}
                                 onClick={(e) => {
                                   if (!plainClick(e)) return;
                                   e.preventDefault();
-                                  toDomain(r.domain, "domain");
+                                  toDomain(r.url, "url");
                                 }}
                               >
-                                {r.domain}
+                                {r.url}
                               </a>
                             ) : (
-                              <span className="font-medium text-ink">{r.domain}</span>
+                              <span className="block truncate" title={r.url}>
+                                {r.url}
+                              </span>
                             )}
-                            {r.sitelinks ? <span className="text-muted">Sitelinks</span> : null}
-                            {r.aiCited ? <span className="aw-tag aw-tag--brand">AI cited</span> : null}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="aw-num text-right" title="Est. traffic">
-                        {short(r.traffic)}
-                      </td>
-                      <td className="aw-num text-right" title="Ranking keywords">
-                        {short(r.keywords)}
-                      </td>
-                      <td>
-                        <a href={r.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Open ${r.url} in a new tab`} title="Open in a new tab" className="inline-flex p-1 text-muted hover:text-brand">
-                          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
-                          </svg>
-                        </a>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                            <span className="flex flex-wrap items-center gap-2 text-ui">
+                              <BrandLogo src={favicon(r.domain)} name={r.domain} size={14} />
+                              {toDomain ? (
+                                <a
+                                  href={domainHref(r.domain, "domain", report.country)}
+                                  className="font-medium text-ink hover:text-brand hover:underline"
+                                  title={`Domain Research for ${r.domain}`}
+                                  onClick={(e) => {
+                                    if (!plainClick(e)) return;
+                                    e.preventDefault();
+                                    toDomain(r.domain, "domain");
+                                  }}
+                                >
+                                  {r.domain}
+                                </a>
+                              ) : (
+                                <span className="font-medium text-ink">{r.domain}</span>
+                              )}
+                              {r.sitelinks ? <span className="text-muted">Sitelinks</span> : null}
+                              {r.aiCited ? <span className="aw-tag aw-tag--brand">AI cited</span> : null}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="aw-num text-right" title="Est. traffic">
+                          {waiting.includes("traffic") ? "…" : short(r.traffic)}
+                        </td>
+                        <td className="aw-num text-right" title="Ranking keywords">
+                          {waiting.includes("traffic") ? "…" : short(r.keywords)}
+                        </td>
+                        <td>
+                          <a href={r.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Open ${r.url} in a new tab`} title="Open in a new tab" className="inline-flex p-1 text-muted hover:text-brand">
+                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+                            </svg>
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
             )}
           </Card>
 

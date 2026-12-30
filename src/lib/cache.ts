@@ -9,14 +9,20 @@ const memory = new Map<string, { at: number; data: unknown }>();
 
 /** A saved result younger than `maxAge`, or undefined. */
 export async function readCache<T>(key: string, maxAge: number): Promise<T | undefined> {
+  return (await readDated<T>(key, maxAge))?.data;
+}
+
+/** The same, with when it was saved. */
+export async function readDated<T>(key: string, maxAge: number): Promise<{ data: T; at: number } | undefined> {
   const mem = memory.get(key);
-  if (mem && Date.now() - mem.at < maxAge) return mem.data as T;
+  if (mem && Date.now() - mem.at < maxAge) return mem as { data: T; at: number };
   const db = adminClient();
   if (!db) return undefined;
   const { data } = await db.from("keyword_cache").select("data, created_at").eq("key", key).maybeSingle();
   if (!data || Date.now() - Date.parse(data.created_at) >= maxAge) return undefined;
-  memory.set(key, { at: Date.parse(data.created_at), data: data.data });
-  return data.data as T;
+  const hit = { at: Date.parse(data.created_at), data: data.data as T };
+  memory.set(key, hit);
+  return hit;
 }
 
 export async function writeCache(key: string, data: unknown) {

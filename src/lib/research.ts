@@ -310,6 +310,7 @@ export type KwSerp = {
   ads: number;
   results: number | null;
   aio: { shown: boolean; cites: { domain: string; url: string; title: string }[] };
+  asOf?: string; // when these results were read, on saved ones past their refresh date
   local: { title: string; domain: string; rating: number | null }[];
   rows: SerpRow[];
 };

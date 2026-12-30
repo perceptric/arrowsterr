@@ -1,8 +1,10 @@
 import "server-only";
-import { cached, DAY, readCache, writeCache } from "./cache";
+import { cached, DAY, readCache, readDated, writeCache } from "./cache";
 import { fixSerp } from "./serpResolve";
 import { call } from "./dataforseo";
 import { broadWords, BULK_LIMIT, clustersOf, exactRegex, MARKETS, type KeywordReport, type KwList, type KwSerp, type KwSummary, type MatchType } from "./research";
+import { chargeLate } from "./meter";
+import { firstOfTwo, topTen, withVisits, type SerpPending, type Visits } from "./topTen";
 
 // One Semrush-style report for a keyword: numbers, volume by country, variations, questions,
 // clusters and Google's top 20 with traffic. Every piece is cached and shared across customers.
@@ -247,41 +249,42 @@ type SerpItem = {
   references?: { url?: string; domain?: string; title?: string }[];
 };
 
-async function serp(keyword: string, m: Market, device: string, cost: { total: number }): Promise<KwSerp> {
-  // serp2: results with Google redirect links (google.com/goto) now resolve to the real address.
-  const { data } = await cached<KwSerp>(`serp2:${m.location}:${m.language}:${device}:${keyword}`, 7 * DAY, async () => {
-    const r = await task(
-      "serp/google/organic/live/advanced",
-      { keyword, location_code: m.location, language_code: m.language, device, depth: 10, load_async_ai_overview: true },
-      cost,
-    );
-    const items: SerpItem[] = await fixSerp(r.items ?? []);
-    const aio = items.find((i) => i.type === "ai_overview");
-    const refs = [...(aio?.references ?? []), ...(aio?.items ?? []).flatMap((i) => i.references ?? [])].filter((x) => x.url);
-    const cites = [...new Map(refs.map((x) => [x.url!, { url: x.url!, domain: (x.domain ?? "").replace(/^www\./, ""), title: x.title ?? "" }])).values()];
-    const citedDomains = new Set(cites.map((c) => c.domain));
-    const local = items.filter((i) => i.type === "local_pack").map((i) => ({ title: i.title ?? "", domain: (i.domain ?? "").replace(/^www\./, ""), rating: i.rating?.value ?? null }));
-    return {
-      features: [...new Set(((r.item_types as string[]) ?? items.map((i) => i.type ?? "")).filter((t) => t && t !== "organic"))],
-      ads: items.filter((i) => i.type === "paid").length,
-      results: r.se_results_count ?? null,
-      aio: { shown: Boolean(aio), cites },
-      local,
-      rows: items
-        .filter((i) => i.type === "organic" && i.url)
-        .slice(0, 10)
-        .map((i) => {
-          const domain = (i.domain ?? "").replace(/^www\./, "");
-          return { rank: i.rank_group ?? 0, url: i.url!, domain, title: i.title ?? "", sitelinks: Boolean(i.links?.length), traffic: null, keywords: null, aiCited: citedDomains.has(domain) };
-        }),
-    };
-  });
-  return data;
+// serp2: results with Google redirect links (google.com/goto) now resolve to the real address.
+const serpKey = (keyword: string, m: Market, device: string) => `serp2:${m.location}:${m.language}:${device}:${keyword}`;
+const SERP_FRESH = 7 * DAY;
+
+const bare = (domain?: string) => (domain ?? "").replace(/^www\./, "");
+
+/** Everything on Google's first page, read live. */
+async function readSerp(keyword: string, m: Market, device: string, cost: { total: number }): Promise<KwSerp> {
+  const r = await task(
+    "serp/google/organic/live/advanced",
+    { keyword, location_code: m.location, language_code: m.language, device, depth: 10, load_async_ai_overview: true },
+    cost,
+  );
+  const items: SerpItem[] = await fixSerp(r.items ?? []);
+  const aio = items.find((i) => i.type === "ai_overview");
+  const refs = [...(aio?.references ?? []), ...(aio?.items ?? []).flatMap((i) => i.references ?? [])].filter((x) => x.url);
+  const cites = [...new Map(refs.map((x) => [x.url!, { url: x.url!, domain: bare(x.domain), title: x.title ?? "" }])).values()];
+  const citedDomains = new Set(cites.map((c) => c.domain));
+  const local = items.filter((i) => i.type === "local_pack").map((i) => ({ title: i.title ?? "", domain: bare(i.domain), rating: i.rating?.value ?? null }));
+  return {
+    features: [...new Set(((r.item_types as string[]) ?? items.map((i) => i.type ?? "")).filter((t) => t && t !== "organic"))],
+    ads: items.filter((i) => i.type === "paid").length,
+    results: r.se_results_count ?? null,
+    aio: { shown: Boolean(aio), cites },
+    local,
+    rows: items
+      .filter((i) => i.type === "organic" && i.url)
+      .slice(0, 10)
+      .map((i) => ({ rank: i.rank_group ?? 0, url: i.url!, domain: bare(i.domain), title: i.title ?? "", sitelinks: Boolean(i.links?.length), traffic: null, keywords: null, aiCited: citedDomains.has(bare(i.domain)) })),
+  };
 }
 
+const trafficKey = (urls: string[], m: Market) => `trf:${m.location}:${urls.join("|")}`;
 /** Estimated monthly search traffic and keyword count for each ranking page, one call for all of them. */
 async function traffic(urls: string[], m: Market, cost: { total: number }) {
-  const { data } = await cached<Record<string, { etv: number; count: number }>>(`trf:${m.location}:${urls.join("|")}`, 30 * DAY, async () => {
+  const { data } = await cached<Visits>(trafficKey(urls, m), 30 * DAY, async () => {
     const r = await task("dataforseo_labs/google/bulk_traffic_estimation/live", { targets: urls, location_code: m.location, language_code: m.language, item_types: ["organic"] }, cost);
     type T = { target?: string; metrics?: { organic?: { etv?: number; count?: number } } };
     return Object.fromEntries(((r.items ?? []) as T[]).map((t) => [t.target ?? "", { etv: Math.round(t.metrics?.organic?.etv ?? 0), count: t.metrics?.organic?.count ?? 0 }]));
@@ -289,16 +292,40 @@ async function traffic(urls: string[], m: Market, cost: { total: number }) {
   return data;
 }
 
+async function serpWhole(kw: string, m: Market, device: string, cost: { total: number }): Promise<KwSerp> {
+  const { data: g } = await cached(serpKey(kw, m, device), SERP_FRESH, () => readSerp(kw, m, device, cost));
+  return g.rows.length ? withVisits(g, await traffic(g.rows.map((r) => r.url), m, cost).catch(() => null)) : g;
+}
+
+const serpInParts = (kw: string, m: Market, device: string, cost: { total: number }, show: (g: KwSerp, pending: SerpPending[]) => void) =>
+  topTen(
+    {
+      saved: async () => {
+        const hit = await readDated<KwSerp>(serpKey(kw, m, device), 30 * DAY);
+        return hit ? { serp: hit.data, at: hit.at, fresh: Date.now() - hit.at < SERP_FRESH } : null;
+      },
+      read: (hurry) => {
+        const run = () => readSerp(kw, m, device, cost);
+        return hurry ? firstOfTwo(run, chargeLate) : run();
+      },
+      visits: (urls) => traffic(urls, m, cost),
+      savedVisits: (urls) => readCache<Visits>(trafficKey(urls, m), 30 * DAY),
+      save: (g) => writeCache(serpKey(kw, m, device), g),
+    },
+    show,
+  );
+
 /** A piece of a keyword report, sent as soon as it is ready so the page can fill in. */
 export type ReportPart =
   | { part: "overview"; overview: KwSummary | null }
   | { part: "ideas"; variations: KwList; questions: KwList; clusters: KeywordReport["clusters"] }
-  | { part: "serp"; serp: KwSerp | null }
+  | { part: "serp"; serp: KwSerp | null; pending: SerpPending[] } // comes more than once: the results, then their traffic
   | { part: "countries"; byCountry: KeywordReport["byCountry"] };
 
 /**
  * Every piece runs at once and each one finishes its own fallbacks without waiting on the others,
- * so the slowest piece (Google's live results) sets the total time. onPart gets each piece as it lands.
+ * so the slowest piece (Google's live results) sets the total time. onPart gets each piece as it lands,
+ * and Google's results in steps (topTen.ts).
  */
 export async function keywordReport(keyword: string, country: string, device: "desktop" | "mobile", withCountries = false, onPart?: (p: ReportPart) => void): Promise<KeywordReport> {
   const kw = keyword.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 80);
@@ -328,18 +355,13 @@ export async function keywordReport(keyword: string, country: string, device: "d
     ]).then(([variations, questions]) => ({ variations, questions, clusters: clustersOf([...variations.rows, ...questions.rows], kw) })),
     (x) => ({ part: "ideas", ...x }),
   );
+  // A page that draws each piece shows the results before their traffic. Everyone else waits for the whole thing.
   const google = send(
-    serp(kw, m, device, cost)
-      .then(async (g) => {
-        if (!g.rows.length) return g;
-        const t = await traffic(g.rows.map((r) => r.url), m, cost).catch(() => ({}) as Record<string, { etv: number; count: number }>);
-        return { ...g, rows: g.rows.map((r) => ({ ...r, traffic: t[r.url]?.etv ?? null, keywords: t[r.url]?.count ?? null })) };
-      })
-      .catch((e) => {
-        console.error("Keyword SERP failed:", e instanceof Error ? e.message : e);
-        return null;
-      }),
-    (g) => ({ part: "serp", serp: g }),
+    (onPart ? serpInParts(kw, m, device, cost, (g, pending) => onPart({ part: "serp", serp: g, pending })) : serpWhole(kw, m, device, cost)).catch((e) => {
+      console.error("Keyword SERP failed:", e instanceof Error ? e.message : e);
+      return null;
+    }),
+    (g) => ({ part: "serp", serp: g, pending: [] }),
   );
   // Volume in other countries costs a call each, so it only runs when asked for.
   const others = withCountries
