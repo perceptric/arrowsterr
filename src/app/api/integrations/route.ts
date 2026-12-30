@@ -1,4 +1,5 @@
 import { entitlement } from "@/lib/entitlements";
+import { isLifetime } from "@/lib/plans";
 import { makeKey } from "@/lib/apiKeys";
 import { discordSend, newKey, slackSend, teamsSend } from "@/lib/integrations";
 import { DEFAULT_ALERT_POINTS, DISCORD_HOOK, SLACK_HOOK, TEAMS_HOOK } from "@/lib/integrationTypes";
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
   if (!db) return err("Add SUPABASE_SECRET_KEY to the server's settings.", 500);
   const ws = String(body.workspaceId);
   const e = await entitlement(ws);
+  const lifetime = isLifetime(e.plan);
 
   if (typeof body.action === "string" && body.action.startsWith("brand")) {
     const { data: brand } = await auth.sb.from("brands").select("id, name").eq("id", String(body.brandId ?? "")).eq("workspace_id", ws).maybeSingle();
@@ -55,9 +57,9 @@ export async function POST(request: Request) {
         db.from("integrations").select("*").eq("workspace_id", ws).maybeSingle(),
         db.from("brand_settings").select("*").eq("brand_id", brand.id).maybeSingle(),
       ]);
-      if (own.error && /brand_settings/.test(own.error.message)) return Response.json({ allowed: e.limits.alerts, setup: NOT_READY });
+      if (own.error && /brand_settings/.test(own.error.message)) return Response.json({ allowed: e.limits.alerts, lifetime, setup: NOT_READY });
       return Response.json({
-        allowed: e.limits.alerts,
+        allowed: e.limits.alerts, lifetime,
         own: Object.fromEntries(Object.entries(CHAT).map(([k, c]) => [k, Boolean(own.data?.[c.column])])),
         workspace: Object.fromEntries(Object.keys(CHAT).map((k) => [k, Boolean(cfg.data?.[`${k}_webhook`])])),
         points: own.data?.alert_points ?? null,
@@ -88,9 +90,9 @@ export async function POST(request: Request) {
       db.from("api_keys").select("*").eq("workspace_id", ws).is("revoked_at", null).order("created_at"),
       db.from("webhooks").select("id, url, event, source, created_at").eq("workspace_id", ws).order("created_at"),
     ]);
-    if (cfg.error && /integrations/.test(cfg.error.message)) return Response.json({ allowed: e.limits.alerts, mcp: e.limits.mcp, setup: NOT_READY });
+    if (cfg.error && /integrations/.test(cfg.error.message)) return Response.json({ allowed: e.limits.alerts, lifetime, mcp: e.limits.mcp, setup: NOT_READY });
     return Response.json({
-      allowed: e.limits.alerts,
+      allowed: e.limits.alerts, lifetime,
       mcp: e.limits.mcp,
       slack: Boolean(cfg.data?.slack_webhook),
       teams: Boolean(cfg.data?.teams_webhook),

@@ -9,7 +9,7 @@ import { bestWeek, firstNamedWin, monthShares, passedCompetitor } from "./milest
 import { emailMembers, namesOf } from "./notify";
 import { untriedInTrial, RESEARCH_ACTIONS } from "./nurturePlan";
 import { isPartnerBrand } from "./partnerBrand";
-import type { PlanId } from "./plans";
+import { LIFETIME, type PlanId } from "./plans";
 import { dailyMetrics } from "./dailyMetrics";
 import { freshNews, WHATS_NEW } from "./whatsNew";
 
@@ -23,7 +23,7 @@ import { freshNews, WHATS_NEW } from "./whatsNew";
 // Claimed in email_log first, so two runs at once never send twice. Runs with the hourly nudges.
 
 const DAY = 864e5;
-const PAYING = new Set<PlanId>(["foundation", "scale", "agency", "enterprise", "thrive", "legacy"]);
+const PAYING = new Set<PlanId>(["foundation", "scale", "agency", "enterprise", "thrive", "legacy", ...LIFETIME]);
 const app = () => appUrl();
 
 type Ws = { id: string; name: string; plan: PlanId; timezone?: string | null };

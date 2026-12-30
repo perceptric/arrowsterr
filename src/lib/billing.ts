@@ -1,4 +1,5 @@
 import "server-only";
+import { syncLicense } from "./appsumo";
 import { forgetEntitlement } from "./entitlements";
 import { dailyAnswers, isAddonLookup, isPromptsLookup, isTasksLookup, limitsFor, planOfLookup, PROMPT_STEP, type Extras } from "./plans";
 import { adminClient } from "./serverAuth";
@@ -96,6 +97,8 @@ export async function syncSubscription(sub: Subscription) {
     .eq("id", ws);
   if (error) throw new Error(error.message);
   forgetEntitlement(ws);
+  // A lifetime license outlives a monthly plan that ends.
+  if (status === "canceled") await syncLicense(db, ws);
   return ws;
 }
 

@@ -20,7 +20,7 @@ type Key = { id: string; name: string; prefix: string; created_at: string; last_
 type Hook = { id: string; url: string; event: string; source: string; created_at: string };
 /** A yes or no to ask before something stops working. */
 type Asking = { title: string; text: string; action: string; about: About; run: () => void };
-type State = { allowed: boolean; mcp?: boolean; setup?: string; slack?: boolean; teams?: boolean; discord?: boolean; points?: number; keys?: Key[]; hooks?: Hook[]; partner?: boolean };
+type State = { allowed: boolean; lifetime?: boolean; mcp?: boolean; setup?: string; slack?: boolean; teams?: boolean; discord?: boolean; points?: number; keys?: Key[]; hooks?: Hook[]; partner?: boolean };
 
 /** Alerts in Microsoft Teams or Discord through a channel webhook. Same alerts as Slack, workspace-wide. */
 function ChatHookCard({ kind, on, canEdit, act, ask, onConnect }: { kind: "teams" | "discord"; on: boolean; canEdit: boolean; act: (name: string, body: Record<string, unknown>, done?: string) => Promise<void>; ask: (a: Asking) => void; onConnect: () => void }) {
@@ -358,7 +358,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
       <AppsCard auth={auth} isAdmin={isAdmin} />
 
       {off ? (
-        <LockedNote id="alerts" />
+        <LockedNote id="alerts" lifetime={s.lifetime} />
       ) : (
         <>
           {/* Slack */}
@@ -402,7 +402,7 @@ export function IntegrationsSettings({ auth, isAdmin }: { auth: RunAuth; isAdmin
         </>
       )}
 
-      {off ? <LockedNote id="api" /> : null}
+      {off ? <LockedNote id="api" lifetime={s.lifetime} /> : null}
       {/* API keys. Old keys stay listed on a lower plan, so they can still be revoked. */}
       {!off || s.keys?.length ? (
         <div className="aw-frame flex flex-col gap-3 p-5">

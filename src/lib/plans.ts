@@ -2,7 +2,8 @@
 // and the pricing page all read from here, so changing a plan is a change to this file only.
 // Shared by the server and the browser.
 
-export type PlanId = "free" | "trial" | "foundation" | "scale" | "thrive" | "agency" | "enterprise" | "legacy";
+export type LifetimeId = "lifetime1" | "lifetime2" | "lifetime3" | "lifetime4" | "lifetime5" | "lifetime6";
+export type PlanId = "free" | "trial" | "foundation" | "scale" | "thrive" | "agency" | "enterprise" | "legacy" | LifetimeId;
 export type Reports = "basic" | "templates" | "share" | "whitelabel";
 
 export type Plan = {
@@ -19,6 +20,7 @@ export type Plan = {
   checkEvery: number; // every AI is checked every N days: 7 is weekly, 1 is daily
   checkNowPerDay: number; // prompts a day that can be re-checked on demand
   engines: string[] | null; // the AIs this plan checks; null is every one
+  enginePicks: number; // how many AIs the workspace picks itself (Extras.engines); 0: the plan's own list
   briefsPerMonth: number;
   plansPerMonth: number; // 0: no Content Plan or content briefs
   planMaxKeywords: 30 | 60 | 120;
@@ -41,7 +43,7 @@ export type Plan = {
 export const UNLIMITED = 1000;
 /** A partner workspace's brand cap: one brand per customer, so in practice none. Fits the database's int. */
 export const PARTNER_BRANDS = 1_000_000;
-const base = { sso: false, engines: null, briefsPerMonth: 0, planMaxKeywords: 120, researchPerMonth: 0, aiPerMonth: 0, draftsPerBrand: 0, articlesPerMonth: 0, articlesOnce: false, articleTasks: 0, partner: false } as const;
+const base = { sso: false, engines: null, enginePicks: 0, briefsPerMonth: 0, planMaxKeywords: 120, researchPerMonth: 0, aiPerMonth: 0, draftsPerBrand: 0, articlesPerMonth: 0, articlesOnce: false, articleTasks: 0, partner: false } as const;
 /** Drafts a brand may start each month on plans with the Agentic Writer (docs/content-v2.md: 10 articles a month). */
 export const DRAFTS_PER_BRAND = 10;
 
@@ -49,6 +51,31 @@ export const DRAFTS_PER_BRAND = 10;
 export const ARTICLE_TASKS = 200;
 /** Add visuals on an article on its own (visuals/server.ts). A run that Write draft starts costs nothing extra. */
 const VISUALS_TASKS = 30;
+
+/**
+ * Lifetime plans, sold once on AppSumo (docs/appsumo.md). Hidden: they're on no pricing page or checkout. `price` is paid once.
+ * Tasks still reset every month. Prompts are checked weekly, on ChatGPT for tier 1 and on 3 picked AIs above it.
+ */
+const lifetime = (tier: 1 | 2 | 3 | 4 | 5 | 6, p: Pick<Plan, "price" | "brands" | "seats" | "prompts" | "tasksPerMonth" | "pageviewsPerMonth">): Plan => ({
+  ...base,
+  ...p,
+  id: `lifetime${tier}`,
+  name: `Lifetime Tier ${tier}`,
+  tagline: "",
+  annual: p.price,
+  competitors: 10,
+  historyDays: 365,
+  checkEvery: 7,
+  checkNowPerDay: 0,
+  engines: tier === 1 ? ["ChatGPT"] : ["ChatGPT", "Gemini", "AI Overview"],
+  enginePicks: tier === 1 ? 0 : 3,
+  plansPerMonth: 1,
+  writer: "full",
+  articleTasks: ARTICLE_TASKS,
+  mcp: true,
+  reports: "whitelabel",
+  alerts: false,
+});
 
 // Pricing v10 (docs/pricing-v10.md). Plans sold by usage: 1x, 3x and 5x, where 1x is 2,000 tasks (PLAN_USAGE).
 // Prices are US dollars a month.
@@ -63,6 +90,13 @@ export const PLANS: Record<PlanId, Plan> = {
   thrive: { ...base, id: "thrive", name: "Thrive", tagline: "", price: 149, annual: 127, prompts: 50, brands: UNLIMITED, seats: 5, competitors: 15, historyDays: 365, checkEvery: 1, checkNowPerDay: 10, plansPerMonth: 1, tasksPerMonth: 20_000, pageviewsPerMonth: 500_000, writer: "full", draftsPerBrand: DRAFTS_PER_BRAND, mcp: true, reports: "templates", alerts: true },
   // 7 days of Pro with fewer prompts. No card. Then the workspace goes read-only until it picks a plan, and keeps its data.
   trial: { ...base, id: "trial", name: "Trial", tagline: "", price: 0, annual: 0, prompts: 25, brands: 3, seats: 3, competitors: 10, historyDays: 180, checkEvery: 1, checkNowPerDay: 5, plansPerMonth: 1, tasksPerMonth: 500, pageviewsPerMonth: 25_000, writer: "full", draftsPerBrand: 3, mcp: true, reports: "templates", alerts: false },
+  // Sold on AppSumo only.
+  lifetime1: lifetime(1, { price: 59, brands: 1, seats: 1, prompts: 10, tasksPerMonth: 400, pageviewsPerMonth: 25_000 }),
+  lifetime2: lifetime(2, { price: 149, brands: 2, seats: 3, prompts: 25, tasksPerMonth: 1_000, pageviewsPerMonth: 50_000 }),
+  lifetime3: lifetime(3, { price: 299, brands: 5, seats: 6, prompts: 60, tasksPerMonth: 2_000, pageviewsPerMonth: 100_000 }),
+  lifetime4: lifetime(4, { price: 549, brands: 10, seats: 10, prompts: 120, tasksPerMonth: 4_000, pageviewsPerMonth: 250_000 }),
+  lifetime5: lifetime(5, { price: 859, brands: 15, seats: 20, prompts: 240, tasksPerMonth: 6_000, pageviewsPerMonth: 500_000 }),
+  lifetime6: lifetime(6, { price: 1349, brands: 25, seats: 30, prompts: 400, tasksPerMonth: 8_000, pageviewsPerMonth: 1_000_000 }),
   // Workspaces made before billing existed keep what they had until they pick a plan.
   legacy: { ...base, id: "legacy", name: "Early access", tagline: "", price: 0, annual: 0, prompts: 50, brands: UNLIMITED, seats: 15, competitors: 25, historyDays: 365, checkEvery: 1, checkNowPerDay: 50, plansPerMonth: 1, tasksPerMonth: 30_000, pageviewsPerMonth: 500_000, writer: "full", draftsPerBrand: DRAFTS_PER_BRAND, mcp: true, reports: "whitelabel", alerts: true },
 };
@@ -250,14 +284,27 @@ export function firstChargeAt(plan: PlanId, trialEndsAt: string | null, now = Da
   return end > now ? new Date(Math.max(end, now + MIN_FREE_MS)) : null;
 }
 
+/** A plan bought once on AppSumo. It has no monthly price, and only AppSumo moves it up or down. */
+export const LIFETIME: LifetimeId[] = ["lifetime1", "lifetime2", "lifetime3", "lifetime4", "lifetime5", "lifetime6"];
+export const isLifetime = (plan: PlanId): plan is LifetimeId => (LIFETIME as PlanId[]).includes(plan);
+
+/**
+ * Whether an AppSumo license may go on this workspace: a trial, Free, or one that's read-only. A workspace that already
+ * pays, or has a plan we set by hand, keeps it.
+ */
+export function canTakeLicense(w: { plan: PlanId; plan_status: string; trial_ends_at: string | null }): boolean {
+  const now = effectivePlan(w.plan, w.plan_status, w.trial_ends_at);
+  return now.plan === "trial" || now.plan === "free" || now.status === "read_only";
+}
+
 /** The plans on the pricing page, in order. */
 export const LADDER: PlanId[] = ["foundation", "scale", "agency", "enterprise"];
 
 /** Paid extras on top of a plan. Stored on the workspace as counts. */
 // partner: the workspace may use the partner API (supabase/098_partner.sql). We set it by hand; billing keeps it.
 // tasks: extra steps of 1,000 tasks a month (TASK_STEP), bought with the plan. prompts: extra prompts (PROMPT_STEP steps from v8 on,
-// or set by hand). track: the one toolset a v7 or v8 plan, or a v5 Starter, opens. limitsFrom: an older price's limits.
-export type Extras = { prompts?: number; brands?: number; seats?: number; tasks?: number; daily?: boolean; track?: Track; trackAt?: string; limitsFrom?: "v5" | "v7" | "v8" | "v9"; partner?: boolean };
+// or set by hand). engines: the AIs picked on a plan with enginePicks. track: the one toolset a v7 or v8 plan, or a v5 Starter, opens. limitsFrom: an older price's limits.
+export type Extras = { prompts?: number; brands?: number; seats?: number; tasks?: number; daily?: boolean; track?: Track; trackAt?: string; limitsFrom?: "v5" | "v7" | "v8" | "v9"; partner?: boolean; engines?: string[] };
 
 /** The prompt steps bought with a plan. Older prices (before v8) sold none: their extra prompts were set by hand. */
 export const promptStepsOf = (x: Extras): number => (x.limitsFrom === "v5" || x.limitsFrom === "v7" ? 0 : Math.max(0, Math.floor(Number(x.prompts ?? 0) / PROMPT_STEP.prompts)));
@@ -278,6 +325,7 @@ export function limitsFor(plan: PlanId, extras: Extras = {}): Plan {
     partner: extras.partner === true,
     seats: p.seats + (extras.seats ?? 0),
     checkEvery: extras.daily ? 1 : p.checkEvery,
+    engines: p.enginePicks && extras.engines?.length ? extras.engines.slice(0, p.enginePicks) : p.engines,
   };
 }
 

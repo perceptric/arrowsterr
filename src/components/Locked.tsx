@@ -29,8 +29,8 @@ export function PlanTag({ id }: { id: FeatureId }) {
   );
 }
 
-/** One locked piece, in the place it will sit once the plan has it. */
-export function LockedNote({ id }: { id: FeatureId }) {
+/** One locked piece, in the place it will sit once the plan has it. A lifetime plan can't add it, so it says that instead. */
+export function LockedNote({ id, lifetime = false }: { id: FeatureId; lifetime?: boolean }) {
   const f = feature(id);
   return (
     <section className="aw-locked aw-frame" aria-label={f.title}>
@@ -38,12 +38,14 @@ export function LockedNote({ id }: { id: FeatureId }) {
         <Figure name={f.figure} />
       </div>
       <div className="aw-locked__body">
-        <PlanTag id={id} />
+        {lifetime ? null : <PlanTag id={id} />}
         <h2 className="text-read font-medium text-ink">{f.title}</h2>
-        <p className="text-ui text-muted">{f.line}</p>
-        <Button variant="secondary" size="sm" className="mt-2" onClick={openPlans}>
-          See {PLANS[f.plan].name}
-        </Button>
+        <p className="text-ui text-muted">{lifetime ? "Lifetime plans don't include this." : f.line}</p>
+        {lifetime ? null : (
+          <Button variant="secondary" size="sm" className="mt-2" onClick={openPlans}>
+            See {PLANS[f.plan].name}
+          </Button>
+        )}
       </div>
     </section>
   );

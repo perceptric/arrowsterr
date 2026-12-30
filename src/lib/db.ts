@@ -7,7 +7,7 @@ import { cleanSources } from "./sources";
 import { cleanMentions } from "./brandNames";
 import { capFirst } from "./names";
 import type { AgentResult, PlanBrief } from "./research";
-import { access, cycleEnd, effectivePlan, firstChargeAt, limitsFor, METRICS, nextPlan, periodOf as periodFor, type Extras, type Metric, type PlanId, type Track, promptStepsOf } from "./plans";
+import { access, cycleEnd, effectivePlan, firstChargeAt, isLifetime, limitsFor, METRICS, nextPlan, periodOf as periodFor, type Extras, type Metric, type PlanId, type Track, promptStepsOf } from "./plans";
 import type { Brief, Serp } from "./briefTypes";
 import type { BrandGuideline } from "./writerTypes";
 
@@ -347,6 +347,8 @@ export async function getPlanUsage(sb: SupabaseClient, workspaceId: string) {
   const firstCharge = now.plan === "trial" ? firstChargeAt(now.plan, w.trial_ends_at) : w.trial_ends_at && now.status === "active" && Date.parse(w.trial_ends_at) > Date.now() ? new Date(w.trial_ends_at) : null;
   return {
     plan: now.plan,
+    // Bought once on AppSumo, and still on: no monthly price, renewal or plan cards.
+    lifetime: isLifetime(now.plan) && now.status !== "read_only",
     firstCharge: firstCharge?.toISOString() ?? null,
     credits: Number(w.task_credits ?? 0),
     track: (w.extras?.track ?? null) as Track | null,

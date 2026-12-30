@@ -11,6 +11,7 @@ import { IntervalSwitch, PlanGrid, type Choice } from "./PlanGrid";
 import { LockedShowcase, showPlans } from "./Locked";
 import { post } from "./research/shared";
 import { BrandUsage } from "./BrandUsage";
+import { EnginePicks } from "./EnginePicks";
 import { Button, buttonClass, ErrorNote, Meter } from "./ui";
 import { errorText } from "@/lib/errors";
 
@@ -173,14 +174,16 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="aw-h4 mb-0">{plan.name}</h2>
-            {plan.status === "read_only" ? (
+            {plan.lifetime ? (
+              <span className="aw-tag aw-tag--muted">Paid once</span>
+            ) : plan.status === "read_only" ? (
               <span className="aw-tag aw-tag--neg">Read-only</span>
             ) : plan.status === "past_due" ? (
               <span className="aw-tag aw-tag--warn">Payment failed</span>
             ) : plan.trialLeft !== null ? (
               <span className="aw-tag aw-tag--muted">{plan.trialLeft} days left</span>
             ) : null}
-            {plan.cancelAt ? <span className="aw-small">Ends {date(plan.cancelAt)}</span> : paying && plan.firstCharge ? <span className="aw-small">First payment {date(plan.firstCharge)}</span> : plan.periodEnd && paying ? <span className="aw-small">Renews {date(plan.periodEnd)}</span> : null}
+            {plan.cancelAt ? <span className="aw-small">Ends {date(plan.cancelAt)}</span> : paying && plan.firstCharge ? <span className="aw-small">First payment {date(plan.firstCharge)}</span> : plan.periodEnd && paying ? <span className="aw-small">Renews {date(plan.periodEnd)}</span> : plan.lifetime ? <span className="aw-small">Tasks reset {date(plan.resetsAt)}</span> : null}
           </div>
           {paying && plan.older ? (
             <p className="text-lead text-muted">
@@ -205,6 +208,10 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
               ))}
           </div>
         </section>
+      ) : null}
+
+      {plan?.lifetime && plan.limits.enginePicks ? (
+        <EnginePicks key={plan.limits.engines?.join()} picks={plan.limits.enginePicks} value={plan.limits.engines ?? []} canEdit={isAdmin && busy === null} saving={busy === "engines"} onSave={(engines) => act("engines", async () => (await post(auth, "/api/billing/engines", { engines }), "Saved. Your next weekly check uses these."))} />
       ) : null}
 
       <BrandUsage auth={auth} isAdmin={isAdmin} />
@@ -253,15 +260,25 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
 
       {plan ? <LockedShowcase plan={plan} /> : null}
 
-      <section id="plans" className="flex scroll-mt-16 flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="aw-h4 mb-0">Plans</h2>
-          <IntervalSwitch value={cycle} onChange={setCycle} />
-        </div>
-        {plan && start ? <p className="text-lead text-muted">You picked {PLANS[start.plan].name} before you signed up, so its card is ready for you.</p> : null}
-        {plan?.firstCharge && !plan.cancelAt ? <p className="text-lead text-muted">You won&apos;t be charged until {date(plan.firstCharge)}.</p> : null}
-        {plan ? <PlanGrid key={current ? `${current.plan}-${current.tasks}-${current.prompts}` : "new"} interval={cycle} current={current} start={start} action={button} /> : null}
-      </section>
+      {plan?.lifetime ? (
+        <section id="plans" className="flex scroll-mt-16 flex-col items-start gap-3">
+          <h2 className="aw-h4 mb-0">Lifetime tier</h2>
+          <p className="text-lead text-muted">You bought this plan on AppSumo, so that&apos;s where you change its tier or ask for a refund. A new tier shows up here within a few minutes, and your work stays as it is.</p>
+          <a href="https://appsumo.com/account/products/" target="_blank" rel="noreferrer" className={buttonClass("secondary")}>
+            Open AppSumo
+          </a>
+        </section>
+      ) : (
+        <section id="plans" className="flex scroll-mt-16 flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="aw-h4 mb-0">Plans</h2>
+            <IntervalSwitch value={cycle} onChange={setCycle} />
+          </div>
+          {plan && start ? <p className="text-lead text-muted">You picked {PLANS[start.plan].name} before you signed up, so its card is ready for you.</p> : null}
+          {plan?.firstCharge && !plan.cancelAt ? <p className="text-lead text-muted">You won&apos;t be charged until {date(plan.firstCharge)}.</p> : null}
+          {plan ? <PlanGrid key={current ? `${current.plan}-${current.tasks}-${current.prompts}` : "new"} interval={cycle} current={current} start={start} action={button} /> : null}
+        </section>
+      )}
     </div>
   );
 }

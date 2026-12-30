@@ -67,6 +67,7 @@ import { PDF_PAGES, type PdfPage } from "@/lib/pdf/pages";
 import { answersSince, competitorsSnapshot, promptsSnapshot } from "@/lib/shareSnapshot";
 import { ShareButton } from "./ShareDialog";
 import { ExportsSettings, JobsSettings } from "./JobsSettings";
+import { ActivateLicense, savedClaim } from "./AppSumo";
 import { BillingPage, choosePlan } from "./BillingPage";
 import { Onboarding, type Checking, type NewBrand, type Welcome } from "./Onboarding";
 import { PromptsPage } from "./PromptsPage";
@@ -309,6 +310,8 @@ export function App({ config, turnstileSiteKey = null, passkeys = false }: { con
   }, []);
 
   // People with 2-step sign-in on enter a code before the app opens. Checked once per person, so a token refresh keeps the app open.
+  // Someone who came from AppSumo activates their license before anything else opens (AppSumo.tsx).
+  const [claim, setClaim] = useState(savedClaim);
   const uid = session?.user.id;
   const [gate, setGate] = useState<{ user: string; need: boolean } | null>(null);
   useEffect(() => {
@@ -339,9 +342,10 @@ export function App({ config, turnstileSiteKey = null, passkeys = false }: { con
 
   if (session === undefined) return null;
   if (recovery && session) return <NewPassword sb={sb} onDone={() => setRecovery(false)} />;
-  if (!session) return <AuthScreen sb={sb} invited={Boolean(readLocal(INVITE_KEY))} turnstileSiteKey={turnstileSiteKey} passkeys={passkeys} notice={linkNote} />;
+  if (!session) return <AuthScreen sb={sb} invited={Boolean(readLocal(INVITE_KEY))} turnstileSiteKey={turnstileSiteKey} passkeys={passkeys} notice={linkNote} license={Boolean(claim)} />;
   if (gate?.user !== session.user.id) return null;
   if (gate.need) return <CodeCheck sb={sb} onDone={() => setGate({ user: session.user.id, need: false })} />;
+  if (claim) return <ActivateLicense sb={sb} session={session} claim={claim} newName={firstWorkspaceName(session.user.email ?? "")} onDone={() => setClaim(null)} />;
   return <Shell sb={sb} session={session} />;
 }
 
@@ -846,6 +850,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
   const view: View | null = active
     ? { brand: active, current, previous, filter, topics: topicList, engines: model === "All" ? modelList : [model], days }
     : null;
+  // A lifetime plan only moves on AppSumo, so it has no monthly plan to boost to.
+  const boost = plan?.lifetime ? null : (limitHit?.boost ?? null);
   // The Skills, Automations and Email reports pages are lists, so chats started there carry no page.
   const zippieWhere = { brand: active?.name ?? null, page: isTraining(page) && page !== "knowledge" ? "" : pageTitle(page).label };
 
@@ -863,6 +869,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
       running={running === active?.id}
       progress={progress}
       hasRuns={brandRuns.length > 0}
+      weekly={plan?.limits.checkEvery === 7}
     />
   );
   const shell: ShellProps = {
@@ -976,15 +983,15 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                     Buy tasks
                   </Button>
                 ) : null}
-                {limitHit?.boost && plan?.firstCharge && atLeast(ws.role, "admin") ? <span>You won&apos;t be charged until {new Date(plan.firstCharge).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.</span> : null}
-                {limitHit?.boost && atLeast(ws.role, "admin") ? (
+                {boost && plan?.firstCharge && atLeast(ws.role, "admin") ? <span>You won&apos;t be charged until {new Date(plan.firstCharge).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}.</span> : null}
+                {boost && atLeast(ws.role, "admin") ? (
                   <Button
                     variant="primary" size="sm"
                     disabled={boosting}
                     onClick={async () => {
                       setBoosting(true);
                       try {
-                        const done = await choosePlan(auth, limitHit.boost!, plan?.interval ?? "month");
+                        const done = await choosePlan(auth, boost, plan?.interval ?? "month");
                         if (done) {
                           setNotice(done);
                           setLimitHit(null);
@@ -997,7 +1004,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                       }
                     }}
                   >
-                    {boosting ? "Opening..." : `Boost to ${PLANS[limitHit.boost].name}`}
+                    {boosting ? "Opening..." : `Boost to ${PLANS[boost].name}`}
                   </Button>
                 ) : (
                   <Button
@@ -1830,6 +1837,7 @@ function Filters(p: {
   running: boolean;
   progress: { done: number; total: number };
   hasRuns: boolean;
+  weekly: boolean;
 }) {
   return (
     <div className="aw-filterbar print:hidden">
@@ -1848,8 +1856,8 @@ function Filters(p: {
             </span>
           </>
         ) : (
-          <span className="aw-live" title="The daily job checks every prompt on every model">
-            {p.hasRuns ? "Updates daily" : "First results after the next daily check"}
+          <span className="aw-live" title={p.weekly ? "Every prompt is checked once a week" : "The daily job checks every prompt on every model"}>
+            {p.hasRuns ? `Updates ${p.weekly ? "weekly" : "daily"}` : `First results after the next ${p.weekly ? "weekly" : "daily"} check`}
           </span>
         )}
       </div>

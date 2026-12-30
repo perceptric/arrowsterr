@@ -159,7 +159,7 @@ function BrandGoogle({ auth, brand }: { auth: RunAuth; brand: BrandRef }) {
 
 type Ga4 = { email: string; property: string | null; name: string | null };
 
-type AlertState = { allowed: boolean; setup?: string; own?: Record<Channel, boolean>; workspace?: Record<Channel, boolean>; points?: number | null; defaultPoints?: number };
+type AlertState = { allowed: boolean; lifetime?: boolean; setup?: string; own?: Record<Channel, boolean>; workspace?: Record<Channel, boolean>; points?: number | null; defaultPoints?: number };
 
 /** This brand's own Slack, Teams and Discord channels, and its alert size. Empty means the workspace's. */
 function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef; isAdmin: boolean }) {
@@ -197,7 +197,7 @@ function BrandAlerts({ auth, brand, isAdmin }: { auth: RunAuth; brand: BrandRef;
   }
 
   if (!s) return error ? <ErrorNote error={error} /> : <Thinking text="Getting the brand settings..." />;
-  if (!s.allowed) return <LockedNote id="alerts" />;
+  if (!s.allowed) return <LockedNote id="alerts" lifetime={s.lifetime} />;
   const can = isAdmin && !s.setup;
   return (
     <section className="flex flex-col gap-4">

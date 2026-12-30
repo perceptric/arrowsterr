@@ -167,8 +167,8 @@ const TITLES: Record<Mode, [string, string]> = {
 /** Where each mode lives, for the ones with their own address: "Start free trial" on the website opens /signup. */
 const MODE_PATH: Partial<Record<Mode, string>> = { signin: "/", signup: "/signup" };
 
-/** Sign in, create an account, or reset a password. `notice` is the line for an email link that came back here and couldn't sign in. */
-export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = false, notice = "" }: { sb: SupabaseClient; invited: boolean; turnstileSiteKey?: string | null; passkeys?: boolean; notice?: string }) {
+/** Sign in, create an account, or reset a password. `notice` is the line for an email link that came back here and couldn't sign in. `license`: they came from AppSumo to activate one. */
+export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = false, notice = "", license = false }: { sb: SupabaseClient; invited: boolean; turnstileSiteKey?: string | null; passkeys?: boolean; notice?: string; license?: boolean }) {
   // A confirm link opened in another browser lands on sign-in, whatever address it came back to.
   const [mode, setMode] = useState<Mode>(() => (!notice && (invited || wantsSignup(window.location.pathname, window.location.search)) ? "signup" : "signin"));
   const [note, setNote] = useState(notice);
@@ -312,6 +312,7 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
         <p className="text-read text-muted">{sub}</p>
       </div>
       {invited ? <p className="aw-callout text-lead">You were invited to a workspace. Use the email address the invite was sent to.</p> : null}
+      {license ? <p className="aw-callout text-lead">Your AppSumo license is ready. Create an account or sign in, and it goes on next.</p> : null}
       {note ? (
         <p className="aw-callout text-lead" role="status">
           {note}

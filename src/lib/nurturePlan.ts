@@ -21,7 +21,7 @@
 // time zone (the welcome goes out right away). Paying workspaces only get the setup emails. Plan: docs/email-flows-plan.md.
 
 import { CONTENT_SLUGS } from "./contentRoutes.ts";
-import type { PlanId } from "./plans.ts";
+import { LIFETIME, type PlanId } from "./plans.ts";
 
 export const NURTURE_STEPS = ["welcome", "nobrand", "firstlook", "zippie", "prompts", "plan", "research", "draft", "trialover", "upgrade", "help", "winback"] as const;
 export type NurtureStep = (typeof NURTURE_STEPS)[number];
@@ -58,7 +58,7 @@ export type NurtureState = {
 /** The `cost_ledger` actions that count as using Research. Lookups served from the cache aren't logged, so they don't count. */
 export const RESEARCH_ACTIONS = ["keyword research", "domain research", "backlink research", "keyword gap"];
 
-const PAYING = new Set<PlanId>(["foundation", "scale", "agency", "enterprise", "thrive", "legacy"]);
+const PAYING = new Set<PlanId>(["foundation", "scale", "agency", "enterprise", "thrive", "legacy", ...LIFETIME]);
 
 export function pickStep(s: NurtureState): NurtureStep | null {
   const days = s.ageHours / 24;

@@ -2,7 +2,7 @@
 // the list can't promise something a plan doesn't open. Shown on Billing, in the sidebar and where each one would sit
 // (src/components/Locked.tsx).
 
-import { LADDER, PLANS, reportLimits, type Plan, type PlanId, type Track } from "./plans.ts";
+import { isLifetime, LADDER, PLANS, reportLimits, type Plan, type PlanId, type Track } from "./plans.ts";
 import type { FigureName } from "./skillFigures.ts";
 
 type Feature = { figure: FigureName; title: string; line: string; /** Only useful with this toolset. */ track?: Track; open: (l: Plan) => boolean };
@@ -28,8 +28,9 @@ export function feature(id: FeatureId): Locked {
   return { id, figure, title, line, plan: firstPlan(FEATURES[id]) };
 }
 
-/** Everything this workspace could have on a higher plan, the nearest plan first. */
+/** Everything this workspace could have on a higher plan, the nearest plan first. A lifetime plan only moves on AppSumo, so nothing. */
 export function lockedFor(plan: { limits: Plan; open: Record<Track, boolean> }): Locked[] {
+  if (isLifetime(plan.limits.id)) return [];
   return (Object.keys(FEATURES) as FeatureId[])
     .filter((id) => {
       const f: Feature = FEATURES[id];

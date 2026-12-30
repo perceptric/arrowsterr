@@ -1,5 +1,5 @@
 import { closeCheckouts, findSubscription, syncSubscription, unsavedSubscription } from "@/lib/billing";
-import { firstChargeAt, isPromptsLookup, isTasksLookup, isAddonLookup, lookupKey, PROMPT_STEP, promptsLookupKey, promptStepsOf, SELF_SERVE, TASK_STEP, tasksLookupKey, type Extras, type Interval, type PlanId } from "@/lib/plans";
+import { firstChargeAt, isLifetime, isPromptsLookup, isTasksLookup, isAddonLookup, lookupKey, PROMPT_STEP, promptsLookupKey, promptStepsOf, SELF_SERVE, TASK_STEP, tasksLookupKey, type Extras, type Interval, type PlanId } from "@/lib/plans";
 import { adminClient, requireRole } from "@/lib/serverAuth";
 import { keyOf, originOf, priceFor, stripe, stripeReady, type Subscription } from "@/lib/stripe";
 import { errorResponse } from "@/lib/errorsServer";
@@ -25,6 +25,7 @@ export async function POST(request: Request) {
 
   const { data: ws, error } = await db.from("workspaces").select("id, name, plan, plan_status, trial_ends_at, stripe_customer_id, stripe_subscription_id, extras").eq("id", body.workspaceId).maybeSingle();
   if (error || !ws) return errorResponse(error ?? new Error("Workspace not found."), "api/billing/checkout");
+  if (isLifetime(ws.plan) && ws.plan_status !== "canceled") return Response.json({ error: "This workspace has a lifetime plan. Change its tier in your AppSumo account." }, { status: 409 });
   const extras = (ws.extras ?? {}) as Extras;
   const steps: number = body.tasks ?? Math.max(0, Math.floor(extras.tasks ?? 0));
   const promptSteps: number = body.prompts ?? promptStepsOf(extras);
