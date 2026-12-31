@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { NavIcon } from "./NavIcon";
+import { PageHead } from "./ui";
 
 export type SettingsTab = "profile" | "security" | "notifications" | "settings" | "members" | "access" | "ai" | "brandkit" | "retention" | "integrations" | "billing" | "exports" | "jobs" | BrandTab;
 
@@ -88,7 +89,7 @@ const WIDE = new Set<SettingsTab>(["billing", "jobs", "brandkit", "kit"]);
 export function SettingsPage({ tab, children }: { tab: SettingsTab; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="aw-h2">{SETTINGS_TABS.find((t) => t.id === tab)?.label ?? "Settings"}</h1>
+      <PageHead title={SETTINGS_TABS.find((t) => t.id === tab)?.label ?? "Settings"} />
       <div className={`flex flex-col gap-6 ${WIDE.has(tab) ? "" : "max-w-3xl"}`}>{children}</div>
     </div>
   );

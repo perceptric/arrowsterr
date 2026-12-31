@@ -37,7 +37,7 @@ import type { View } from "@/lib/view";
 import { errorText } from "@/lib/errors";
 import { BrandLogo } from "../BrandLogo";
 import { Dropdown, Pop, useAnchoredPop } from "../Pickers";
-import { Arrow, Button, Chevron, ErrorNote, SidePanel, SkeletonRows, Thinking } from "../ui";
+import { Arrow, Button, Chevron, ErrorNote, PageHead, SidePanel, SkeletonRows, Thinking } from "../ui";
 import { AI_LOGO, GSC_LOGO, type Call, type Status } from "./google";
 import {
   AddFilter,
@@ -234,7 +234,7 @@ type Row = {
   children?: Row[];
 };
 
-export function Ga4Report({ status, call, view, auth, sb, canEdit, title, onSetup }: { status: Status; call: Call; view: View; auth: RunAuth; sb: SupabaseClient; canEdit: boolean; title: React.ReactNode; onSetup: () => void }) {
+export function Ga4Report({ status, call, view, auth, sb, canEdit, reports, onSetup }: { status: Status; call: Call; view: View; auth: RunAuth; sb: SupabaseClient; canEdit: boolean; reports: React.ReactNode; onSetup: () => void }) {
   const [rangeId, setRangeId] = useState<RangeId>("28d");
   const [custom, setCustom] = useState<DateRange | null>(null);
   const [compare, setCompare] = useState<CompareMode>("prev");
@@ -351,9 +351,10 @@ export function Ga4Report({ status, call, view, auth, sb, canEdit, title, onSetu
   const vs = compare === "none" ? "" : compare === "year" ? "vs last year" : rangeId === "custom" ? "vs previous period" : rangeId === "today" ? "vs yesterday" : `vs previous ${RANGE_LABEL[rangeId]}`;
 
   const head = (
-    <div className="aw-rep-title">
-      {title}
-      {live ? (
+    <PageHead
+      title="Analytics"
+      beside={reports}
+      actions={live ? (
         <>
           <button type="button" className="aw-rep-now" aria-haspopup="dialog" aria-expanded={Boolean(livePop.anchor)} onClick={(e) => livePop.toggle(e.currentTarget)}>
             <i aria-hidden="true" />
@@ -385,7 +386,7 @@ export function Ga4Report({ status, call, view, auth, sb, canEdit, title, onSetu
           ) : null}
         </>
       ) : null}
-    </div>
+    />
   );
 
   if (!data)
@@ -740,7 +741,6 @@ export function Ga4Report({ status, call, view, auth, sb, canEdit, title, onSetu
             if (c) setCustom(c);
           }}
         />
-        <span className="aw-rep-bar__sep" aria-hidden="true" />
         <Dropdown label="Compare" value={compare} onChange={setCompare} options={COMPARE} />
         <AddFilter
           dims={GA4_DIMS}

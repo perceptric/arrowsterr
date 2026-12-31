@@ -4,7 +4,7 @@
 // PDFs he emails (Email reports), as four tabs over their pages. Each keeps its own address, so links to them still work.
 
 import { NavIcon } from "../NavIcon";
-import { Tabs } from "../ui";
+import { PageHead, Tabs } from "../ui";
 import { useZippie } from "./ZippieContext";
 
 export type TrainingTab = "knowledge" | "skills" | "automations" | "emails";
@@ -20,7 +20,7 @@ export function ZippieTraining({ tab, onTab }: { tab: TrainingTab; onTab: (t: Tr
   const { lib, brandId } = useZippie();
   const count: Partial<Record<TrainingTab, number>> = { knowledge: lib.knowledge.filter((d) => !d.brand_id || d.brand_id === brandId).length, skills: lib.skills.length };
   return (
-    <div className="zp-training print:hidden">
+    <PageHead title="Zippie Training">
       <Tabs
         label="Zippie Training"
         value={tab}
@@ -36,6 +36,6 @@ export function ZippieTraining({ tab, onTab }: { tab: TrainingTab; onTab: (t: Tr
           ),
         }))}
       />
-    </div>
+    </PageHead>
   );
 }

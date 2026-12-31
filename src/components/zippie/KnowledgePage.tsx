@@ -13,7 +13,7 @@ import { Button, ErrorNote, Input, SidePanel, Tabs, Thinking, toast } from "../u
 import { errorText } from "@/lib/errors";
 import { useAutoSave } from "../useAutoSave";
 
-export const TREE_W = 288;
+const TREE_W = 288;
 
 // Knowledge, laid out like Omniscient's: the pages on the left (the brand's on screen, those for all brands, then your Personal ones),
 // the open page on the right with Preview and Edit. Onboarding writes the first pages; "Fill in from a website" does it later. Zippie reads all of those; the writer reads the team pages that are on in Settings → Writing → Knowledge. Files and links become
@@ -265,7 +265,6 @@ export function KnowledgePage({ site }: { /** The website of the brand on screen
 
   return (
     <div className="zp-split">
-      <h1 className="sr-only">Knowledge</h1>
       <aside className="zp-tree" style={{ width: TREE_W }} aria-label="Knowledge pages">
         <div className="flex gap-1 px-1 pt-3">
           <Button variant="secondary" size="sm" className="flex-1" onClick={() => fileInput.current?.click()} disabled={!z.canEdit || Boolean(busy)}>

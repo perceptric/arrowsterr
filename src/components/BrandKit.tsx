@@ -528,15 +528,15 @@ function ColorField({ label, value, disabled, onChange }: { label: string; value
 /** A small number field with its unit. */
 function NumField({ label, value, min, max, step = 1, disabled, onChange }: { label: string; value: number; min: number; max: number; step?: number; disabled: boolean; onChange: (v: number) => void }) {
   return (
-    <input type="number" className="aw-input aw-num w-full" aria-label={label} title={label} value={value} min={min} max={max} step={step} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} />
+    <input type="number" className="aw-input aw-num w-full min-w-16 px-2" aria-label={label} title={label} value={value} min={min} max={max} step={step} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))} />
   );
 }
 
-/** A section of the editor: a mono label in brackets, then its fields. */
+/** A section of the editor: its name, then its fields. */
 function Part({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <fieldset className="aw-kit__part">
-      <legend className="aw-kit__legend">[ {title} ]</legend>
+      <legend className="aw-kit__legend">{title}</legend>
       {children}
     </fieldset>
   );

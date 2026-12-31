@@ -489,7 +489,7 @@ export function KeywordOverview({ sb, auth, site, canEdit }: { sb: SupabaseClien
         <button type="submit" className={BAR_BUTTON} disabled={!canEdit || Boolean(busy) || sameSearch || !query.trim()}>
           Analyze
         </button>
-        <Button variant="secondary" size="lg" className="max-md:w-full" onClick={() => switchMode("bulk")}>
+        <Button variant="secondary" className="max-md:w-full" onClick={() => switchMode("bulk")}>
           <NavIcon name="list" />
           Paste a list
         </Button>

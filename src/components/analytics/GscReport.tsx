@@ -28,7 +28,7 @@ import type { View } from "@/lib/view";
 import { BrandLogo } from "../BrandLogo";
 import { Wizard } from "../Wizard";
 import { BrowserPicture } from "../WizardPictures";
-import { Button, Chevron, ErrorNote, favicon, SkeletonRows, Thinking } from "../ui";
+import { Button, Chevron, ErrorNote, favicon, PageHead, SkeletonRows, Thinking } from "../ui";
 import { GA4_LOGO, propertyName, type Call, type Status } from "./google";
 import { AddFilter, ago, compact, FilterChips, GranPick, HeadTools, isoToday, LineChart, longKey, pathOf, shortKey, pinsAt, place, RangePicker, rate, ReportTable, Switch, TableTabs, Tiles, usePageActions, whole, type Col, type CsvRef, type Line, type Metric } from "./Report";
 import { ResearchPanel, type Researched } from "./ResearchPanel";
@@ -73,7 +73,7 @@ function addPoint(a: GscPoint, b: GscPoint): GscPoint {
   return { key: a.key, clicks: a.clicks + b.clicks, impressions: a.impressions + b.impressions, position: placed ? (w(a) + w(b)) / placed : null };
 }
 
-export function GscReport({ status, call, view, auth, sb, canEdit, title, onSetup }: { status: Status; call: Call; view: View; auth: RunAuth; sb: SupabaseClient; canEdit: boolean; title: React.ReactNode; onSetup: () => void }) {
+export function GscReport({ status, call, view, auth, sb, canEdit, reports, onSetup }: { status: Status; call: Call; view: View; auth: RunAuth; sb: SupabaseClient; canEdit: boolean; reports: React.ReactNode; onSetup: () => void }) {
   const [rangeId, setRangeId] = useState<RangeId>("3m");
   const [custom, setCustom] = useState<DateRange | null>(null);
   const [type, setType] = useState<GscType>("web");
@@ -149,10 +149,11 @@ export function GscReport({ status, call, view, auth, sb, canEdit, title, onSetu
   }
 
   const head = (
-    <div className="aw-rep-title">
-      {title}
-      {status.gscProperty ? (
-        <span className="aw-rep-title__end">
+    <PageHead
+      title="Analytics"
+      beside={reports}
+      actions={status.gscProperty ? (
+        <>
           <BrandLogo src={favicon(propertyName(status.gscProperty).split("/")[0])} name="" size={16} />
           {propertyName(status.gscProperty)}
           {canEdit ? (
@@ -160,9 +161,9 @@ export function GscReport({ status, call, view, auth, sb, canEdit, title, onSetu
               Change
             </button>
           ) : null}
-        </span>
+        </>
       ) : null}
-    </div>
+    />
   );
 
   if (!data)
@@ -232,8 +233,7 @@ export function GscReport({ status, call, view, auth, sb, canEdit, title, onSetu
             if (c) setCustom(c);
           }}
         />
-        <span className="aw-rep-bar__sep" aria-hidden="true" />
-        <button type="button" className="aw-ctl" aria-haspopup="dialog" onClick={() => setDialog(true)}>
+        <button type="button" className="aw-dropdown aw-dropdown--bar" aria-haspopup="dialog" onClick={() => setDialog(true)}>
           Search type: {typeLabel} <Chevron size={12} />
         </button>
         <AddFilter

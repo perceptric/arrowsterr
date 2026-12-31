@@ -132,7 +132,7 @@ export function CmsSettings({ auth, isAdmin, brand, brands }: { auth: RunAuth; i
       {list?.some((c) => c.kind === "wordpress") || kind === "wordpress" ? (
         <div className="aw-int-note">
           <CmsLogo kind="wordpress" size={36} />
-          <span className="flex-1 text-lead text-muted">
+          <span className="min-w-0 flex-1 text-lead text-muted max-md:basis-3/4">
             <span className="font-medium text-ink">Arrowsterr Connector for WordPress (1.1)</span> carries interactive modules, SEO titles and structured data. Works with Yoast SEO and Rank Math.
           </span>
           <a href="/downloads/arrowsterr-connector.zip" download className="aw-btn aw-btn--secondary aw-btn--sm">

@@ -180,7 +180,7 @@ function List({ brands, onOpen }: { brands: Brand[]; onOpen: (id: string) => voi
   };
 
   const add = (
-    <Button variant="primary" size="sm" onClick={() => void create()} disabled={Boolean(list?.setup) || busy === "new"}>
+    <Button variant="primary" onClick={() => void create()} disabled={Boolean(list?.setup) || busy === "new"}>
       <Icon d={I.plus} size={13} /> New automation
     </Button>
   );
@@ -282,16 +282,11 @@ function List({ brands, onOpen }: { brands: Brand[]; onOpen: (id: string) => voi
       <section className="zp-pane">
         <div className={`zp-pane__wide ${some ? "" : "is-mid"}`}>
           {some ? (
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h1 className="aw-h2">Automations</h1>
-                <p className="mt-1 text-lead text-muted">Pick what starts it, then the steps Zippie takes. Run one whenever you like, or let a schedule or an event run it.</p>
-              </div>
+            <div className="zp-lead">
+              <p>Pick what starts it, then the steps Zippie takes. Run one whenever you like, or let a schedule or an event run it.</p>
               {add}
             </div>
-          ) : (
-            <h1 className="sr-only">Automations</h1>
-          )}
+          ) : null}
           {automations}
         </div>
       </section>

@@ -34,6 +34,27 @@ export function Card({ title, action, children, className = "" }: { title?: Reac
   );
 }
 
+/**
+ * The top of a page, the same on every page: its title and buttons, then its tabs or filters (`children`), over a line
+ * from edge to edge. `beside` sits next to the title, `back` over it, and `sub` is one short line under it.
+ */
+export function PageHead({ title, beside, back, sub, actions, children }: { title: React.ReactNode; beside?: React.ReactNode; back?: React.ReactNode; sub?: React.ReactNode; actions?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <header className="aw-head">
+      {back}
+      <div className="aw-head__row">
+        <div className="aw-head__title">
+          <h1 className="aw-h2">{title}</h1>
+          {beside}
+          {sub ? <div className="aw-head__sub">{sub}</div> : null}
+        </div>
+        {actions ? <div className="aw-head__end print:hidden">{actions}</div> : null}
+      </div>
+      {children}
+    </header>
+  );
+}
+
 /** A brand's icon and name. Your brand gets a "You" badge. */
 export function BrandName({ name, domain, logo, isYou, size = 20 }: { name: string; domain?: string | null; logo?: string; isYou?: boolean; size?: number }) {
   return (

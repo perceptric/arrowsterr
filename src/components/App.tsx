@@ -83,7 +83,7 @@ import { AskZippie, ZippieDock, ZippieHome, ZippiePanel } from "./zippie/Chat";
 import { ChatsList, NewChat } from "./zippie/ChatsList";
 import { ChatsMenu } from "./zippie/ChatsMenu";
 import { TRAINING_TABS, ZippieTraining, type TrainingTab } from "./zippie/ZippieTraining";
-import { KnowledgePage, KnowledgePanel, TREE_W } from "./zippie/KnowledgePage";
+import { KnowledgePage, KnowledgePanel } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
 import { AutomationsPage } from "./zippie/AutomationsPage";
 import { useZippie, ZippieProvider } from "./zippie/ZippieContext";
@@ -94,7 +94,7 @@ import { ShoppingPage } from "./ShoppingPage";
 import { shopOn, type ShopMode } from "@/lib/shopDetect";
 import { CONTENT_ALIASES, CONTENT_SLUGS, forwardOldPlan, SITES_SLUG, type ContentPage } from "@/lib/contentRoutes";
 import { errorText, rawText, readable } from "@/lib/errors";
-import { Button, Chevron, ErrorBoundary, ErrorNote, IconButton, Opening, Tag } from "./ui";
+import { Button, Chevron, ErrorBoundary, ErrorNote, IconButton, Opening, PageHead, Tag } from "./ui";
 
 export type { Brand } from "@/lib/db";
 type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "backlinks" | "gap" | ContentPage | "publishing" | ZippiePageId | SettingsTab;
@@ -969,7 +969,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
         <main className={`aw-page-body ${isZippie(page) ? "aw-page-body--flush" : ""}`}>
           <ErrorBoundary key={page}>
           {limitHit || (plan && plan.status === "read_only" && page !== "billing") ? (
-            <div className="aw-callout aw-callout--warn mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="aw-callout aw-callout--warn aw-notice flex flex-wrap items-center justify-between gap-3">
               <span>{limitHit?.error ? errorText(limitHit.error) : (plan?.plan === "trial" ? "Your free trial has ended. Pick a plan to keep going. Your data is safe." : "This workspace is read-only. Pick a plan to keep going. Your data is safe.")}</span>
               <span className="flex items-center gap-3">
                 {limitHit?.packs ? (
@@ -1026,14 +1026,14 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
             </div>
           ) : null}
           {notice ? (
-            <div className="aw-callout mb-5 flex items-center justify-between gap-4">
+            <div className="aw-callout aw-notice flex items-center justify-between gap-4">
               {notice}
               <button type="button" className="aw-text-link" onClick={() => setNotice("")}>
                 Close
               </button>
             </div>
           ) : null}
-          <ErrorNote error={error} onClose={() => setError("")} className="mb-5" />
+          <ErrorNote error={error} onClose={() => setError("")} className="aw-notice" />
           {isTraining(page) ? <ZippieTraining tab={page} onTab={go} /> : null}
           {isZippie(page) ? (
             page === "skills" ? (
@@ -1159,15 +1159,15 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
             />
           ) : page === "publishing" ? (
             <div className="flex flex-col gap-6">
-              <header className="flex flex-col gap-2">
-                <div className="aw-page-title">
-                  <button type="button" className="aw-page-title__group flex items-center gap-1 hover:text-ink" onClick={() => go("plan")}>
+              <PageHead
+                title="Publishing sites"
+                back={
+                  <button type="button" className="flex items-center gap-1 self-start text-ui text-muted hover:text-ink" onClick={() => go("plan")}>
                     <PlanIcon name="back" />
                     Content plan
                   </button>
-                </div>
-                <h1 className="aw-h2 mb-0">Publishing sites</h1>
-              </header>
+                }
+              />
               <CmsSettings key={view.brand.id} auth={auth} isAdmin={atLeast(ws.role, "admin")} brand={{ id: view.brand.id, name: view.brand.name }} brands={(brands ?? []).map((b) => ({ id: b.id, name: b.name }))} />
             </div>
           ) : page === "plan" ? (
@@ -1221,7 +1221,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
         </main>
         {page !== "zippie" ? (
           <ErrorBoundary>
-            <ZippieDock offset={page === "knowledge" ? TREE_W : 0} />
+            <ZippieDock />
           </ErrorBoundary>
         ) : null}
         </div>
@@ -1727,7 +1727,7 @@ function TopBar(p: {
         </svg>
       </button>
       <div className="flex min-w-0 items-center gap-2">
-        {settings ? <span className="truncate text-lead font-semibold text-ink">{p.workspace}</span> : <BrandCrumb {...p} />}
+        {settings ? <span className="truncate text-lead font-medium text-ink">{p.workspace}</span> : <BrandCrumb {...p} />}
         <Slash />
         <PageTitle {...p.title} />
       </div>

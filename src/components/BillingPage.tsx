@@ -155,7 +155,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="-mt-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-lead text-muted">Your plan, tasks and invoices.</p>
         {plan?.customer && isAdmin ? (
           <Button

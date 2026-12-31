@@ -18,7 +18,7 @@ import { NavIcon } from "./NavIcon";
 import { BrandButton } from "./BrandButton";
 import { cleanAnswer } from "@/lib/answerText";
 import { TrendChart } from "./TrendChart";
-import { BrandName, Button, Chevron, pct, pos, Delta, favicon, IconButton, OTHER_COLORS, Seg, SkeletonRows, Tip, TIPS, usePanelFocus, YOU_COLOR } from "./ui";
+import { BrandName, Button, Chevron, pct, pos, Delta, favicon, IconButton, OTHER_COLORS, PageHead, Seg, SkeletonRows, Tip, TIPS, usePanelFocus, YOU_COLOR } from "./ui";
 
 type Props = {
   /** The period, topic and model pickers, under the title. */
@@ -61,18 +61,19 @@ export function PromptsPage(p: Props) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="aw-h2">Prompts</h1>
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
-          {!readOnly ? (
+      <PageHead
+        title="Prompts"
+        actions={
+          readOnly ? null : (
             <Button variant="primary" onClick={() => setNewTopic("")} disabled={all.length >= MAX_TOPICS}>
               <NavIcon name="plus" />
               Add topic
             </Button>
-          ) : null}
-        </div>
-      </div>
-      {p.filters}
+          )
+        }
+      >
+        {p.filters}
+      </PageHead>
       {newTopic !== null ? (
         <form
           className="aw-frame flex flex-wrap items-center gap-2 p-3"
@@ -236,7 +237,7 @@ function Scores({ view, loading }: { view: View; loading?: boolean }) {
           const r = rankOf(stats, m.id);
           const rb = hadBefore ? rankOf(before, m.id) : null;
           return (
-            <div key={m.id} className={`relative flex flex-col gap-3 px-5 py-5 ${i ? "border-t border-rule sm:border-t-0 sm:border-l" : "aw-lead"}`}>
+            <div key={m.id} className={`relative flex flex-col gap-3 px-5 py-5 ${i ? "border-t border-rule sm:border-t-0 sm:border-l" : ""}`}>
               <span className="aw-label">
                 {m.lab}
                 <Tip text={m.tip} />
@@ -244,7 +245,7 @@ function Scores({ view, loading }: { view: View; loading?: boolean }) {
               <span className="flex items-center gap-4">
                 <Gauge value={m.now} label={m.lab} />
                 <span className="flex items-baseline gap-2">
-                  <span className={`aw-num leading-none text-ink text-display`}>{m.id === "position" ? pos(me.position) : m.now === null ? "–" : Math.round(m.now)}</span>
+                  <span className={`aw-num text-title text-ink`}>{m.id === "position" ? pos(me.position) : m.now === null ? "–" : Math.round(m.now)}</span>
                   {m.id === "position" ? <Delta now={me.position} before={hadBefore ? (meBefore?.position ?? null) : null} lowerIsBetter /> : <Delta now={m.now} before={m.before} digits={0} />}
                 </span>
               </span>
@@ -361,7 +362,7 @@ function Results({
             </th>
             {engines.map((e) => (
               <th key={e} className="w-28">
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span className="inline-flex items-center gap-1.5 align-middle whitespace-nowrap">
                   <BrandLogo src={ENGINE_LOGOS[e] ?? ""} name={e} size={14} />
                   {ENGINE_SHORT[e] ?? e}
                   {loading?.has(e) ? <i className="aw-pending__dot" title={`${e} is still answering`} /> : null}

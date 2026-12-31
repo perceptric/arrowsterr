@@ -409,7 +409,7 @@ export function AddFilter<D extends string, O extends FilterOp | TableOp = Filte
   };
   return (
     <>
-      <button type="button" className="aw-ctl" aria-haspopup="dialog" onClick={(e) => (pop.anchor ? close() : pop.toggle(e.currentTarget))}>
+      <button type="button" className="aw-dropdown aw-dropdown--bar" aria-haspopup="dialog" onClick={(e) => (pop.anchor ? close() : pop.toggle(e.currentTarget))}>
         + {label}
       </button>
       {pop.anchor ? (

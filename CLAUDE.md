@@ -8,7 +8,7 @@
 - **A part never styles another part's tags.** One flat class per part. No `.card p` or `.page table` rules that reach into whatever sits inside.
 - **Fields opt out with `aw-bare`.** Inputs and text boxes get the field look by default; a bare one (inline editing, a chat box) adds `aw-bare`.
 - **One rule per selector.** No `#id` or `:root` added to a selector to beat another rule. `!important` is for print, reduced motion and beating an inline style.
-- **One part per job.** Before adding a class or component, look for the one that already does it. The shared parts are components in `src/components/ui.tsx`: `Button`, `IconButton`, `Tag`, `Chip`, `ChipsInput`, `Input`, `TextArea`, `Field`, `Prop`, `Seg`, `Tabs`, `Card`, `StatStrip`, `SidePanel`. Pictures use `Figure`, `EmptyScreen` and `EmptyNote` (`src/components/Figure.tsx`). Questions and set-up use `Wizard` (`src/components/Wizard.tsx`). Use them instead of writing their classes. Reuse or change a part; do not add a second version beside it.
+- **One part per job.** Before adding a class or component, look for the one that already does it. The shared parts are components in `src/components/ui.tsx`: `Button`, `IconButton`, `Tag`, `Chip`, `ChipsInput`, `Input`, `TextArea`, `Field`, `Prop`, `Seg`, `Tabs`, `Card`, `StatStrip`, `SidePanel`, `PageHead`. Pictures use `Figure`, `EmptyScreen` and `EmptyNote` (`src/components/Figure.tsx`). Questions and set-up use `Wizard` (`src/components/Wizard.tsx`). Use them instead of writing their classes. Reuse or change a part; do not add a second version beside it.
 - **One set of tokens.** Colors, shadows, corners, density and timing are the `:root` tokens in `globals.css` (`--signal`, `--ink`, `--line`, `--row`, `--r-md` ...). Do not add another naming scheme or alias.
 - **No new "look" files.** A redesign is a change to tokens and rules in `globals.css` plus `docs/brand.md`. It is never a new layer, a new version file or a wrapper around the old code.
 
@@ -20,10 +20,10 @@
 
 - The app is the window drawn on arrowsterr.com: one sidebar with New chat, Zippie Training, each section's pages in a menu beside its name, and the chats (it folds to a slim rail), a breadcrumb bar, thin lines on white paper.
 - **Ink acts, blue answers.** Buttons are dark (`primary`, one per screen). Signal Blue is for data, picks, links and Zippie.
-- Boxes have one thin line (`border-rule`). Shadows are for things that float or press: `shadow-aw-sm`, `shadow-aw-lg`. Colors are the token utilities (`text-muted`, `bg-surface-2`). Never a raw hex in a class.
+- Boxes have one thin line (`border-rule`). Fields, filters and buttons have one too, and no gray fill. Shadows are only for things that float: `shadow-aw-sm`, `shadow-aw-lg`. Colors are the token utilities (`text-muted`, `bg-surface-2`). Never a raw hex in a class.
 - Eight type styles: `text-tiny`, `text-note`, `text-ui`, `text-lead`, `text-read`, `text-head`, `text-title`, `text-display`. Never `text-[13px]` or Tailwind's `text-sm`.
 - Buttons, chips and segmented controls are pills. Corners: `rounded-aw-xs` 4, `rounded-aw-sm` 6 (tags), `rounded-aw` 8 (fields), `rounded-aw-lg` 10 (boxes), `rounded-aw-xl` 14 (windows), `rounded-full`. Never a raw size such as `rounded-md`.
-- A page starts with its title, then its tabs or filters, then the work.
+- A page starts with `PageHead`: its title, then its tabs or filters, over a line from edge to edge. Then the work.
 - Charts take `var(--data-1)` to `var(--data-6)` in order, and the person's own brand is always 1.
 - A new skill needs a line in `src/lib/skillFigures.ts`, so it gets a moving picture. New figures go in `src/lib/hairline/figures`.
 - Headings, tabs, labels and menu items are nouns. Buttons start with a verb. A setup page's title may be a question.

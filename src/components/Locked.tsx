@@ -107,14 +107,9 @@ export function MorePlans({ plan, onOpen, wide = false }: { plan: PlanUsage | nu
       </button>
     );
   return (
-    <button type="button" className="aw-more" onClick={onOpen}>
-      <span className="aw-fig-panel">
-        <Figure name={f.figure} />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-ui font-medium text-ink">{label}</span>
-        <span className="block text-note text-muted">See what it adds</span>
-      </span>
+    <button type="button" className="aw-nav-link" onClick={onOpen}>
+      <NavIcon name="lock" />
+      {label}
     </button>
   );
 }

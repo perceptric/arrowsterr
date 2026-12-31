@@ -8,7 +8,7 @@ import { siteForBrand, type Site } from "@/lib/db";
 import { answered, brandStats } from "@/lib/metrics";
 import type { View } from "@/lib/view";
 import type { RunAuth } from "@/lib/runner";
-import { ErrorNote, Tabs, Thinking } from "../ui";
+import { ErrorNote, PageHead, Tabs, Thinking } from "../ui";
 import { NavIcon } from "../NavIcon";
 import { DomainResearch, type SeoStart } from "./DomainResearch";
 import { BacklinkResearch } from "./BacklinkResearch";
@@ -79,8 +79,7 @@ export function ResearchPage({
       }
     >
     <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-4">
-        <h1 className="aw-h2 mb-0 flex min-h-[34px] items-center">Research</h1>
+      <PageHead title="Research">
         <Tabs
           label="Research"
           value={tool}
@@ -95,7 +94,7 @@ export function ResearchPage({
             ),
           }))}
         />
-      </header>
+      </PageHead>
       {error ? <ErrorNote error={error} /> : null}
       {site === undefined ? (
         <Thinking text={`Loading ${brand.domain}...`} />

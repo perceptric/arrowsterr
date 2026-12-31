@@ -137,7 +137,7 @@ export function SchedulesTab({
   );
   const addButton =
     canEdit && max > 0 ? (
-      <Button variant="primary" size="sm" className="self-start" onClick={() => setEditing("new")}>
+      <Button variant="primary" onClick={() => setEditing("new")}>
         New email report
       </Button>
     ) : null;
@@ -156,11 +156,8 @@ export function SchedulesTab({
         </EmptyScreen>
       ) : (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="aw-h2">Email reports</h1>
-              <p className="mt-1 text-lead text-muted">Your Prompts and Competitors pages as PDFs, emailed every week or month to anyone you pick.</p>
-            </div>
+          <div className="zp-lead">
+            <p>Your Prompts and Competitors pages as PDFs, emailed every week or month to anyone you pick.</p>
             {addButton}
           </div>
           {filter}

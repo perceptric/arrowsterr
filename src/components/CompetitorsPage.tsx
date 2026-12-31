@@ -13,7 +13,7 @@ import { EngineName } from "./Engines";
 import { NavIcon } from "./NavIcon";
 import { BrandButton } from "./BrandButton";
 import { TrendChart } from "./TrendChart";
-import { BrandName, Button, Card, Chevron, pct, Delta, favicon, guessDomain, pos, score, SidePanel, sortRows, SortTh, Tip, TIPS, useSort, YOU_COLOR } from "./ui";
+import { BrandName, Button, Card, Chevron, pct, Delta, favicon, guessDomain, PageHead, pos, score, SidePanel, sortRows, SortTh, Tip, TIPS, useSort, YOU_COLOR } from "./ui";
 
 const MAX_BRANDS = 50;
 const SHOWN = 10; // brands on the chart at first
@@ -173,8 +173,7 @@ type Props = {
 export function CompetitorsPage(props: Props) {
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="aw-h2 flex min-h-[34px] items-center">Competitors</h1>
-      {props.filters}
+      <PageHead title="Competitors">{props.filters}</PageHead>
       <AiCompetitors {...props} />
     </div>
   );

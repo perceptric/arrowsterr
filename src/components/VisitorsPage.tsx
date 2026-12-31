@@ -36,7 +36,7 @@ import { VisitorsOverview, type VisitPick } from "./VisitorsOverview";
 import { TagBox, VisitorsSetup, type Call, type Site } from "./VisitorsSetup";
 import { Wizard } from "./Wizard";
 import { BrowserPicture } from "./WizardPictures";
-import { Button, Card, Chevron, Chip, ErrorNote, favicon, IconButton, Input, Prop, SidePanel, StatStrip, Tabs, Tag, Thinking, type TagTone } from "./ui";
+import { Button, Card, Chevron, Chip, ErrorNote, favicon, IconButton, Input, PageHead, Prop, SidePanel, StatStrip, Tabs, Tag, Thinking, type TagTone } from "./ui";
 
 // Visibility › Visitor Identification (docs/visitors.md): which companies visit the brand's site and what they read, the way
 // Claritia's Visitors works. Before the tag is in, the page opens on its setup, one question a step
@@ -150,10 +150,7 @@ export function VisitorsPage({ view, auth, canEdit }: { view: View; auth: RunAut
           />
         ) : (
           <>
-            <header className="flex flex-col gap-1">
-              <h1 className="aw-h2">Visitor Identification</h1>
-              <p className="aw-small">The companies on your site, what they read and who filled in your forms.</p>
-            </header>
+            <PageHead title="Visitor Identification" sub="The companies on your site, what they read and who filled in your forms." />
             {error ? <ErrorNote error={error} /> : null}
             <Card>
               <EmptyScreen
@@ -449,11 +446,11 @@ function Visits({
   const ready = countStage("Ready to buy");
 
   const header = (
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <div className="flex max-w-[720px] flex-col gap-2">
-        <h1 className="aw-h2">Visitor Identification</h1>
-        {site ? (
-          <span className="flex flex-wrap items-center gap-2 text-note text-muted">
+    <PageHead
+      title="Visitor Identification"
+      sub={
+        site ? (
+          <span className="flex flex-wrap items-center gap-2">
             <span>
               Live on{" "}
               <a href={`https://${site.domain}`} target="_blank" rel="noreferrer" className="text-ink hover:underline">
@@ -463,9 +460,10 @@ function Visits({
             <span className="text-faint">·</span>
             <span>{visits.length >= VISIT_CAP ? `Newest ${num(VISIT_CAP)} visits` : "Last 30 days"}</span>
           </span>
-        ) : null}
-      </div>
-      <span className="flex items-center gap-1">
+        ) : null
+      }
+      actions={
+        <span className="flex items-center gap-1">
         <IconButton label={busy ? "Refreshing" : "Refresh"} disabled={busy} onClick={onRefresh}>
           <span className={busy ? "animate-spin motion-reduce:animate-none" : ""}>
             <Svg d={REFRESH} />
@@ -481,8 +479,9 @@ function Visits({
             </IconButton>
           </>
         ) : null}
-      </span>
-    </header>
+        </span>
+      }
+    />
   );
 
   if (!visits.length)
@@ -594,12 +593,12 @@ function Visits({
         label="Stage"
         value={stage}
         onChange={setStage}
-        className="aw-ctl"
+        className="aw-dropdown aw-dropdown--bar"
         options={(["all", "Ready to buy", "Engaged", "Aware"] as StageShow[]).map((s) => ({ id: s, label: s === "all" ? `All stages · ${accounts.length}` : `${s} · ${countStage(s)}` }))}
       />
     ) : viewKey === "visits" ? (
       <>
-      <Dropdown label="Show" value={show} onChange={setShow} className="aw-ctl" options={SHOWS.map(([id, label]) => ({ id, label: `${label} · ${visits.filter((v) => inShow(id, v) && inPick(picked, v)).length}` }))} />
+      <Dropdown label="Show" value={show} onChange={setShow} className="aw-dropdown--bar" options={SHOWS.map(([id, label]) => ({ id, label: `${label} · ${visits.filter((v) => inShow(id, v) && inPick(picked, v)).length}` }))} />
         {picked ? (
           <Chip on onClick={() => setPicked(null)} title="Clear">
             {picked.kind === "country" ? <Flag code={picked.id} width={18} /> : picked.id}

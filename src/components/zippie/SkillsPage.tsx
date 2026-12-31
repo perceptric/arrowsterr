@@ -154,11 +154,8 @@ function Explore({ list, onOpen, onUse, onNew }: { list: Skill[]; onOpen: (key: 
   const featured = group === "all" && !q.trim() ? FEATURED.map((k) => list.find((x) => x.key === k)).filter((x): x is Skill => !!x) : [];
   return (
     <div className="zp-pane__wide">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="aw-h2">Skills</h1>
-          <p className="mt-1 text-lead text-muted">Pick a skill and Zippie runs it on your site. You can also type / in the chat.</p>
-        </div>
+      <div className="zp-lead">
+        <p>Pick a skill and Zippie runs it on your site. You can also type / in the chat.</p>
         {onNew ? (
           <Button variant="primary" onClick={() => onNew(group === "workspace" ? "workspace" : "personal")}>
             <Icon d={I.plus} size={13} /> New skill
@@ -276,7 +273,7 @@ function Detail({ skill, file, onFile, editable, onUse, onCopy, onDeleted, onExp
       </div>
       <header className="zp-shead">
         <div className="zp-shead__words">
-          <h1 className="aw-h2 wrap-break-word">{parsed.title || skill.title}</h1>
+          <h2 className="aw-h2 wrap-break-word">{parsed.title || skill.title}</h2>
           <p className="text-lead text-muted wrap-break-word">{parsed.head.description || "No description yet"}</p>
           <div className="flex flex-wrap items-center gap-2">
             {chatSkill(skill) ? (

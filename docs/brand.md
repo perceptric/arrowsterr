@@ -11,7 +11,7 @@ Tokens and parts live in `src/app/globals.css`, and the components live in `src/
 
 Three habits follow from those rules:
 
-- **Lines draw the boxes.** A card is white with one thin gray line. Shadows are for things that float (menus, the chat bar) or press (buttons), so depth always means something.
+- **Lines draw the boxes.** A card is white with one thin gray line. A page's head and the chat bar draw theirs from edge to edge. Shadows are only for things that float, such as menus and panels, so depth always means something.
 - **Color means status or data.** Green, amber and red mark good, careful and bad. The six data colors belong to charts.
 - **Numbers lead.** A screen opens with its key numbers, then the detail, because that's what people came for.
 
@@ -74,18 +74,18 @@ Inter for every word, and Geist Mono for code. There are eight sizes, and each o
 | `text-lead` | 14/22 | A line under a title |
 | `text-read` | 15/24 | Longer reading, the chat |
 | `text-head` | 18/26 | Section titles |
-| `text-title` | 24/30 | Page titles |
+| `text-title` | 22/28 | Page titles |
 | `text-display` | 34/40 | One big number or a greeting |
 
 There are three weights, set once as tokens in `globals.css`:
 
 | Token | Tailwind | Weight | Use |
 |---|---|---|---|
-| `--w-text` | `font-normal` | 480 | Reading text, menus and table cells |
-| `--w-mid` | `font-medium` | 600 | Titles, labels, buttons and the picked thing |
-| `--w-strong` | `font-semibold` | 700 | Bold words and big numbers |
+| `--w-text` | `font-normal` | 400 | Reading text, menus and table cells |
+| `--w-mid` | `font-medium` | 500 | Titles, labels, buttons, big numbers and the picked thing |
+| `--w-strong` | `font-semibold` | 600 | Bold words |
 
-They sit a little above the usual 400, 500 and 600, because Inter looks thin at 13px on a Mac. Client reports and PDFs keep the usual weights, since they often use the client's own fonts. Longer reading, such as Zippie's answers, takes `text-body`, and `text-muted` is for captions and side notes.
+They're light on purpose, so size, space and lines set the order on a page. Longer reading, such as Zippie's answers, takes `text-body`, and `text-muted` is for captions and side notes.
 
 Titles have tight spacing, as on the website. Labels stay in sentence case. A size such as `text-[13px]` fails a test, since that's how the old app ended up with 26 sizes.
 
@@ -101,11 +101,11 @@ Corners grow with the thing: 4px marks (`rounded-aw-xs`), 6px tags (`rounded-aw-
 | Rail | 76px | The sidebar, folded: a section with several pages opens them as a menu, and so do the chats |
 | Bar | 53px | The brand, where you are, and the page's actions |
 | Side list | 240px | Settings' pages, in Settings only |
-| Page | The rest | One title, its filters under it, then the work |
+| Page | The rest | Its head, then the work |
 
 Settings has many pages, so they get a second list beside the sidebar and are always in view. Its text and forms share one reading width, and only wide tables and Brand Kits use the whole page. Everything else is in the one sidebar. Point at a section and its pages show beside its name; a press, or Enter on the keyboard, opens them and keeps them open. Zippie Training's pages, Knowledge, Skills, Automations and Email reports, are also tabs over each of them. An empty page there fills the room above the chat box, and its picture gets smaller before anything has to scroll. Your chats fill the rest of the sidebar, and the search at the end of New chat finds one. Each group's heading has an icon, and its chats hang from it on a thin line, as in a tree. A button in the bar (or ⌘B) folds it to the rail when you'd like more room. On a phone it becomes one bar with a menu, where a section's pages open under its name, and a side list becomes a row of pills that scrolls sideways. On a phone the calendar turns into a list of its days. Tables keep their columns on a phone and scroll inside their card, so a number never loses its name.
 
-A page's title comes first, then its tabs or filters. That order stays the same on every page, so people learn it once.
+A page's title comes first, then its tabs or filters. That order stays the same on every page, so people learn it once. All of it is one part, `PageHead`, over a line that runs from edge to edge, and tabs sit on that line. Zippie Training has one head for its four pages, so each page starts with a line on what it's for and its main button.
 
 ## Figures
 
@@ -129,17 +129,18 @@ Use the component, and change it in place when it falls short. A second version 
 
 | Component | Class | What it is |
 |---|---|---|
-| `Button` | `aw-btn` | A pill. `primary` is dark ink (one per screen), `secondary` is white with a ring, `ghost` is text, `danger` is red. Sizes `sm` 28px, `md` 34px, `lg` 40px. |
+| `Button` | `aw-btn` | A flat pill, with no shadow. `primary` is dark ink (one per screen), `secondary` is white inside a thin line, `ghost` is text, `danger` is red. Sizes `sm` 28px, `md` 34px, `lg` 40px. |
 | `IconButton` | `aw-iconbtn` | A 32px button with one icon and a name for screen readers. |
-| `Prop` | `aw-prop` | One property: an icon and its name, then the value. Inside `aw-piece-fields` a field reads as plain words, with a soft gray behind it when you point at it or type. |
+| `PageHead` | `aw-head` | The top of every page: the title and its buttons, then the tabs or filters, over a line from edge to edge. |
+| `Prop` | `aw-prop` | One property: an icon and its name, then the value. Inside `aw-piece-fields` a field reads as plain words, and its line shows when you point at it or type. |
 | `MoreMenu` | `aw-pop` | The three dots, always last in a row of buttons, after the main one: a page's less used actions, with anything that deletes last and in red. |
-| `Composer` | `zp-cbox` | The chat box. Floating over a page it's one line with icons, and its hint never wraps or gets cut off. It opens into the full box, with names on the buttons, when you type in it. |
+| `Composer` | `zp-cbox` | The chat box. At the foot of a page it's a bar one line high, under a line of its own, so it never covers the work. Its hint never wraps or gets cut off. It opens upward into the full box, with names on the buttons, when you type in it. |
 | Links to the app | `aw-applink` | A page of the app in Zippie's reply: its icon and its name. It opens beside the chat. |
 | `Tag` | `aw-tag` | A status, with a soft fill and deep text. |
-| `Chip` | `aw-chip` | A small soft gray tag. With `onClick` it turns on and off, and the picked one goes soft blue. Never a row of three or more to pick from: that is a `Dropdown`. |
-| `Input`, `TextArea`, `Field` | `aw-input`, `aw-label` | A soft gray fill (`--field`) with no line around it. It gets a little darker (`--field-on`) when you point at it or type. A search field has its icon inside. `Field` ties its label to the one control in it. |
+| `Chip` | `aw-chip` | A small soft gray tag. With `onClick` it's white inside a thin line and turns on and off, and the picked one goes soft blue. Never a row of three or more to pick from: that is a `Dropdown`. |
+| `Input`, `TextArea`, `Field` | `aw-input`, `aw-label` | White inside a thin line (`--line-strong`). The line gets darker (`--line-on`) when you point at it, and blue when you type. A search field has its icon inside. `Field` ties its label to the one control in it. |
 | `Switch` | `aw-switch` | On or off, saved as you flip it. |
-| Pickers | `aw-dropdown` | Any choice of three or more. Plain by default, `--field` in a form, `--bar` for the filters under a title. All are filled, none has a line around it. |
+| Pickers | `aw-dropdown` | Any choice of three or more. Plain by default, `--field` in a form, `--bar` for the filters under a title. Those two have the same line as a field, and every filter looks the same. |
 | `Seg` | `aw-seg` | A choice of two, side by side. The type takes exactly two; three or more go in a `Dropdown`, or in `Tabs` when they are pages. |
 | `Tabs` | `aw-tabs` | Pages inside a page, with an ink line under the open one. |
 | `Card` | `aw-frame` | A white box with one line. Inside a card, use `aw-well`, a soft gray area. |
@@ -207,7 +208,7 @@ Under his latest answer come three **follow-ups**, the things to ask next. The f
 ## Accessibility
 
 - Body text meets 4.5:1 and large text 3:1.
-- Every control shows focus: a darker fill on fields, a 2px blue outline elsewhere, for the keyboard only.
+- Every control shows focus: a blue line on fields, a 2px blue outline elsewhere, for the keyboard only.
 - Icon buttons have a name and a tooltip. A chart has a summary line or a table. Color always comes with a number, a name or a place.
 - "Reduce motion" stops every figure and transition.
 

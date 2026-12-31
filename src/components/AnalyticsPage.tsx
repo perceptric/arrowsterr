@@ -10,7 +10,7 @@ import { Dropdown } from "./Pickers";
 import { Ga4Report } from "./analytics/Ga4Report";
 import { ga4Properties, GA4_LOGO, GSC_LOGO, propertyName, type Call, type Status } from "./analytics/google";
 import { GscReport } from "./analytics/GscReport";
-import { Button, ErrorNote, favicon, Seg, Thinking } from "./ui";
+import { Button, ErrorNote, favicon, PageHead, Seg, Thinking } from "./ui";
 import { errorText, httpError } from "@/lib/errors";
 
 // Visibility › Analytics: Search Console and Google Analytics 4 inside Arrowsterr, each as its own report read live
@@ -95,10 +95,8 @@ export function AnalyticsPage({ view, auth, sb, canEdit }: { view: View; auth: R
   const picked = Boolean(status?.connected && (status.gscProperty || status.ga4Property));
   if (!status || !user) return error ? <ErrorNote error={error} onRetry={() => (setError(""), load())} /> : <Thinking text="Checking your Google connection..." />;
 
-  const title = (
-    <>
-      <h1 className="aw-h2 mb-0">Analytics</h1>
-      {picked && !setup ? (
+  const reports =
+      picked && !setup ? (
         <Seg
           label="Report"
           value={source}
@@ -124,10 +122,8 @@ export function AnalyticsPage({ view, auth, sb, canEdit }: { view: View; auth: R
             },
           ]}
         />
-      ) : null}
-    </>
-  );
-  const props = { status, call, view, auth, sb, canEdit, title, onSetup: () => setSetup(true) };
+      ) : null;
+  const props = { status, call, view, auth, sb, canEdit, reports, onSetup: () => setSetup(true) };
   // A report without its property shows the pick card.
   const missing = source === "gsc" ? !status.gscProperty : !status.ga4Property;
 
@@ -136,7 +132,7 @@ export function AnalyticsPage({ view, auth, sb, canEdit }: { view: View; auth: R
       {back?.get("ga4") === "error" ? <ErrorNote error={back.get("reason") ?? "Could not connect Google."} /> : null}
       {!picked || setup || missing ? (
         <>
-          {picked ? <div className="aw-rep-title">{title}</div> : null}
+          {picked ? <PageHead title="Analytics" beside={reports} /> : null}
           <Setup status={status} canEdit={canEdit} call={call} brandName={brand.name} onDone={() => load().then(() => setSetup(false))} onClose={picked && setup && !missing ? () => setSetup(false) : undefined} />
         </>
       ) : source === "gsc" ? (

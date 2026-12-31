@@ -9,7 +9,7 @@ import { EmptyScreen } from "./Figure";
 import { post } from "./research/shared";
 import { TrendChart, type Line } from "./TrendChart";
 import { Dropdown } from "./Pickers";
-import { Button, ErrorNote, favicon, toast, OTHER_COLORS, StatStrip, Thinking, YOU_COLOR } from "./ui";
+import { Button, ErrorNote, favicon, toast, OTHER_COLORS, PageHead, StatStrip, Tabs, Thinking, YOU_COLOR } from "./ui";
 import { errorText } from "@/lib/errors";
 
 // AI Shopping's tabs (docs/ai-shopping-plan.md, sections 6 to 8): Overview, Products, Prompts, Stores and Sources.
@@ -82,24 +82,26 @@ export function ShoppingReport({ auth, brand, canEdit, onCatalog }: { auth: RunA
   const reload = () => setTick((t) => t + 1);
 
   const head = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="aw-tabs flex max-w-full overflow-x-auto" role="tablist" aria-label="AI Shopping">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
-            {t.label}
-            {t.id === "products" && report ? <span className="ml-1.5 text-muted">{report.products.length}</span> : null}
-            {t.id === "prompts" && report ? <span className="ml-1.5 text-muted">{report.prompts.length}</span> : null}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Dropdown label="AI" className="aw-dropdown--bar" value={engine} onChange={setEngine} options={[{ id: "all", label: "Both AIs" }, { id: "gpt", label: "ChatGPT" }, { id: "aim", label: "AI Mode" }]} />
-        <Dropdown label="Range" className="aw-dropdown--bar" value={days} onChange={setDays} options={[{ id: "7", label: "Last 7 days" }, { id: "30", label: "Last 30 days" }, { id: "90", label: "Last 90 days" }]} />
-        <Button variant="primary" onClick={onCatalog}>
-          Catalog
-        </Button>
-      </div>
-    </div>
+    <PageHead
+      title="AI Shopping"
+      actions={
+        <>
+          <Dropdown label="AI" className="aw-dropdown--bar" value={engine} onChange={setEngine} options={[{ id: "all", label: "Both AIs" }, { id: "gpt", label: "ChatGPT" }, { id: "aim", label: "AI Mode" }]} />
+          <Dropdown label="Range" className="aw-dropdown--bar" value={days} onChange={setDays} options={[{ id: "7", label: "Last 7 days" }, { id: "30", label: "Last 30 days" }, { id: "90", label: "Last 90 days" }]} />
+          <Button onClick={onCatalog}>Catalog</Button>
+        </>
+      }
+    >
+      <Tabs
+        label="AI Shopping"
+        value={tab}
+        onChange={setTab}
+        options={TABS.map((t) => {
+          const n = t.id === "products" ? report?.products.length : t.id === "prompts" ? report?.prompts.length : undefined;
+          return { id: t.id, label: <>{t.label}{n === undefined ? null : <span className="aw-num font-normal text-faint">{n}</span>}</> };
+        })}
+      />
+    </PageHead>
   );
 
   if (!report) return error ? <ErrorNote error={error} /> : <Thinking text="Getting the shopping report..." />;

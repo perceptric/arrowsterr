@@ -18,7 +18,7 @@ import { currentSupabase } from "@/lib/supa";
 import type { View } from "@/lib/view";
 import { EmptyNote, EmptyScreen } from "../Figure";
 import { downloadCsv, type WriterAccess } from "../research/shared";
-import { Button, ErrorNote, Tabs, Thinking } from "../ui";
+import { Button, ErrorNote, PageHead, Tabs, Thinking } from "../ui";
 import { AddPanel } from "../writer/AddContent";
 import { useBrandSite } from "../writer/parts";
 import { goTo } from "../zippie/Cards";
@@ -285,12 +285,12 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer, onSites }: PlanP
 
   const planPage = behind ?? (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="aw-h2">Content plan</h1>
-        {empty ? (
+      <PageHead
+        title="Content plan"
+        actions={empty ? (
           <SitesButton onOpen={onSites} />
         ) : (
-          <div className="flex items-center gap-2 max-md:w-full">
+          <>
             <label className="aw-plan-search max-md:flex-1">
               <PlanIcon name="search" />
               <input type="search" className="aw-bare w-full" aria-label="Search pieces" placeholder="Search" value={filter.q} onChange={(e) => setFilter({ q: e.target.value })} />
@@ -303,9 +303,26 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer, onSites }: PlanP
               </Button>
             ) : null}
             <MoreMenu items={[{ label: "Export CSV", icon: "download", run: exportCsv, disabled: !shown.length }]} />
-          </div>
+          </>
         )}
-      </header>
+      >
+        {empty ? null : (
+          <Tabs
+            label="View"
+            value={screen}
+            onChange={pickScreen}
+            options={SCREENS.map((s) => ({
+              id: s.id,
+              label: (
+                <>
+                  <PlanIcon name={s.icon} />
+                  {s.label}
+                </>
+              ),
+            }))}
+          />
+        )}
+      </PageHead>
 
       {waiting ? <EmptyNote figure="slow">The new Content plan turns on in a few minutes.</EmptyNote> : null}
 
@@ -332,20 +349,6 @@ function Plan({ sb, auth, site, view, canEdit, refresh, writer, onSites }: PlanP
         </EmptyScreen>
       ) : (
         <>
-          <Tabs
-            label="View"
-            value={screen}
-            onChange={pickScreen}
-            options={SCREENS.map((s) => ({
-              id: s.id,
-              label: (
-                <>
-                  <PlanIcon name={s.icon} />
-                  {s.label}
-                </>
-              ),
-            }))}
-          />
           {adding ? addBox : null}
           {!shown.length && !filter.q.trim() ? (
             <EmptyNote figure="lockers">{screen === "drafts" ? "No drafts yet. Open a piece in the List and pick Write draft." : "No pieces yet."}</EmptyNote>

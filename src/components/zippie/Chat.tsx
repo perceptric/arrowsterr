@@ -175,11 +175,11 @@ function FollowUps({ items }: { items: string[] }) {
 }
 
 /** The chat box floating at the bottom of every page. offset moves it right of a page's own list (Skills, Knowledge). */
-export function ZippieDock({ offset = 0 }: { offset?: number }) {
+export function ZippieDock() {
   const z = useZippie();
   if (z.panel) return null;
   return (
-    <div className="zp-dock-wrap print:hidden" style={{ ["--zp-offset" as string]: `${offset}px` }}>
+    <div className="zp-dock-wrap print:hidden">
       <div className="zp-dock-in">
         <Composer
           skills={z.lib.skills}
