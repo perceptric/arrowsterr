@@ -11,6 +11,7 @@ import { TrendChart, type Line } from "./TrendChart";
 import { Dropdown } from "./Pickers";
 import { Button, ErrorNote, favicon, toast, OTHER_COLORS, PageHead, StatStrip, Tabs, Thinking, YOU_COLOR } from "./ui";
 import { errorText } from "@/lib/errors";
+import { TASK_COST } from "@/lib/plans";
 
 // AI Shopping's tabs (docs/ai-shopping-plan.md, sections 6 to 8): Overview, Products, Prompts, Stores and Sources.
 
@@ -110,6 +111,7 @@ export function ShoppingReport({ auth, brand, canEdit, onCatalog }: { auth: RunA
     <div className="flex flex-col gap-5">
       {head}
       {error ? <ErrorNote error={error} /> : null}
+      {report.paused ? <ErrorNote error="Daily checks are paused. There aren't enough tasks left for them." /> : null}
       {tab === "prompts" || noPrompts ? (
         <Prompts auth={auth} brand={brand} canEdit={canEdit} report={report} onChange={reload} empty={noPrompts} />
       ) : !report.totals.runs ? (
@@ -309,6 +311,7 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
           {busy === "suggest" ? "Thinking..." : "Suggest prompts"}
         </Button>
       </form>
+      <p className="text-note text-muted">Each active prompt uses 1 task a day. A deep check uses {TASK_COST.shopDeep}.</p>
       {ideas ? (
         <section className="aw-frame flex flex-col gap-2 p-4">
           {ideas.length ? (
@@ -325,7 +328,7 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
                   Cancel
                 </Button>
                 <Button variant="primary" size="sm" disabled={!picked.size || Boolean(busy)} onClick={() => add(ideas.filter((_, i) => picked.has(i)))}>
-                  Track {picked.size}
+                  Track {picked.size} ({picked.size} {picked.size === 1 ? "task" : "tasks"} a day)
                 </Button>
               </div>
             </>
@@ -354,7 +357,7 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
               ) : undefined
             }
           >
-            Questions shoppers ask, run twice a day on ChatGPT and AI Mode.
+            Questions shoppers ask, run twice a day on ChatGPT and AI Mode. Each one uses 1 task a day.
           </EmptyScreen>
         ) : null}
       </div>
@@ -393,11 +396,11 @@ function Prompts({ auth, brand, canEdit, report: r, onChange, empty }: { auth: R
                     {q.deep ? <span className="aw-num text-note">{q.deep.cardRuns ? `${q.deep.you} of ${q.deep.cardRuns}` : `0 of ${q.deep.runs}`}</span> : null}
                     {canEdit ? (
                       <>
-                        <Button variant="secondary" size="sm" disabled={busy === `deep-${q.id}`} aria-busy={busy === `deep-${q.id}` || undefined} onClick={() => run(`deep-${q.id}`, () => post(auth, "/api/shop", { action: "deep", brandId: brand.id, promptId: q.id, engine: "gpt" }), "Started 20 runs on ChatGPT.")} title="20 runs on ChatGPT">
+                        <Button variant="secondary" size="sm" disabled={busy === `deep-${q.id}`} aria-busy={busy === `deep-${q.id}` || undefined} onClick={() => run(`deep-${q.id}`, () => post(auth, "/api/shop", { action: "deep", brandId: brand.id, promptId: q.id, engine: "gpt" }), "Started 20 runs on ChatGPT.")} title={`20 runs on ChatGPT, ${TASK_COST.shopDeep} tasks`}>
                           {busy === `deep-${q.id}` ? <span className="aw-spin" aria-hidden="true" /> : null}
                           ChatGPT
                         </Button>
-                        <Button variant="secondary" size="sm" disabled={busy === `deep-${q.id}`} onClick={() => run(`deep-${q.id}`, () => post(auth, "/api/shop", { action: "deep", brandId: brand.id, promptId: q.id, engine: "aim" }), "Started 20 runs on Google AI Mode.")} title="20 runs on Google AI Mode">
+                        <Button variant="secondary" size="sm" disabled={busy === `deep-${q.id}`} onClick={() => run(`deep-${q.id}`, () => post(auth, "/api/shop", { action: "deep", brandId: brand.id, promptId: q.id, engine: "aim" }), "Started 20 runs on Google AI Mode.")} title={`20 runs on Google AI Mode, ${TASK_COST.shopDeep} tasks`}>
                           AI Mode
                         </Button>
                       </>

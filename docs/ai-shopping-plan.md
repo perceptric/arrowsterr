@@ -330,7 +330,7 @@ Phase 1 cost $0.32 once (80 live tasks at $0.004) and adds nothing a month. Phas
 | Servers: the jobs on the existing worker; raw responses about 40 MB per brand a month on the VPS disk | $0 | $0 | $0 |
 | **Monthly total** | **~$6.26** | **~$126** | **~$1,226** |
 
-Plan tasks cover it the way they cover Keyword Research: each run and deep check takes tasks, so heavy use pays for itself.
+Plan tasks cover it (`TASK_COST.shop` and `shopDeep` in `plans.ts`): an active prompt takes 1 task a day for its 4 runs ($0.0048), and a deep check takes 5 for its 20 ($0.024). 40 prompts come to about 1,200 tasks a month. When too few tasks are left, or the brand is at its own limit, that sample is skipped, the report says so, and the next sample tries again.
 
 ---
 

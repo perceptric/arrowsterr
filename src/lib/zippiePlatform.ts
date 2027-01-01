@@ -82,14 +82,14 @@ export const PLATFORM_TOOLS: ZippieTool[] = [
   {
     name: "add_shopping_prompts",
     label: "Adding shopping questions",
-    description: "Track new shopping questions in AI Shopping, like \"best running shoes for flat feet\". They're checked every day, so list them and get a yes first. Questions that mean the same as a tracked one are skipped.",
+    description: "Track new shopping questions in AI Shopping, like \"best running shoes for flat feet\". They're checked every day and each one uses 1 task a day, so list them, say that and get a yes first. Questions that mean the same as a tracked one are skipped.",
     input_schema: { type: "object", properties: { brand: { type: "string" }, prompts: { type: "array", maxItems: 40, items: { type: "object", properties: { prompt: { type: "string" }, category: { type: "string" } }, required: ["prompt"] } } }, required: ["prompts"] },
     async run(ctx, args) {
       if (!ctx.canEdit) throw new ToolError("Only editors and admins can add shopping questions.");
       const brand = await brandOf(ctx, args.brand);
       const r = await addShopPrompts(ctx.db, ctx.ws, brand.id, args.prompts);
       if ("error" in r) throw new ToolError(r.error);
-      return { brand: brand.name, added: r.added, note: r.added.length ? "They're checked in the next daily run." : "All of those are tracked already." };
+      return { brand: brand.name, added: r.added, note: r.added.length ? "They're checked in the next daily run. Each one uses 1 task a day." : "All of those are tracked already." };
     },
   },
   {

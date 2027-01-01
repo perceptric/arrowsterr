@@ -23,6 +23,7 @@ let subs: Record<string, Row> = {}; // Stripe's subscriptions, by id
 let live: Row[] = []; // what Stripe lists for the customer
 let sessions: Row[] = []; // the customer's open Checkout sessions
 let stripeDown = false;
+let broken: Record<string, true> = {}; // tables that refuse new rows
 let answers: Record<string, unknown> = {}; // what each database function returns
 
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -56,7 +57,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const hit = rows.filter((r) => [...url.searchParams].every(([k, v]) => !v.startsWith("eq.") || String(r[k]) === v.slice(3)));
   if (method === "GET") return Response.json(hit);
   if (method === "PATCH") hit.forEach((r) => Object.assign(r, body));
-  if (method === "POST") rows.push(body);
+  if (method === "POST" && table in broken) return Response.json({ message: "no room" }, { status: 400 });
+  if (method === "POST") rows.push(...[body].flat());
   return new Response(null, { status: 204 });
 }) as typeof fetch;
 
@@ -68,6 +70,9 @@ const { charge, metered, meteredRoute } = await import("../src/lib/meter.ts");
 const portal = await import("../src/app/api/billing/portal/route.ts");
 const track = await import("../src/app/api/billing/track/route.ts");
 const { zippieTask } = await import("../src/lib/zippieTasksServer.ts");
+const shop = await import("../src/app/api/shop/route.ts");
+const { shopRunsPostJob } = await import("../src/lib/shopRunsServer.ts");
+const { adminClient } = await import("../src/lib/serverAuth.ts");
 const { preparePlay } = await import("../src/lib/plays.ts");
 
 const DAY = 864e5;
@@ -80,6 +85,7 @@ const start = (ws: Row = {}) => {
   sessions = [];
   stripeDown = false;
   answers = {};
+  broken = {};
   forgetEntitlement("w1");
   db = fakeDb({
     workspaces: [{ id: "w1", name: "Acme", plan: "trial", plan_status: "trialing", trial_ends_at: soon(), extras: {}, stripe_customer_id: "cus_1", stripe_subscription_id: null, ...ws }],
@@ -377,4 +383,63 @@ test("website fixes hand their tasks back when they can't be saved, and keep the
   };
   assert.deepEqual(await run(false), { status: "failed", saved: 0, back: [[0, 1]] });
   assert.deepEqual(await run(true), { status: "ready", saved: 1, back: [] });
+});
+
+// ─────────────── AI Shopping ───────────────
+
+const taken = () => rpcs.filter((r) => r.name === "take_tasks").map((r) => r.args.p_n);
+const shopping = (prompts: number) => {
+  start(PAID);
+  answers = { take_tasks: 0 };
+  db.tables.brands = [{ id: "b1", workspace_id: "w1", name: "Acme" }];
+  db.tables.shop_prompts = Array.from({ length: prompts }, (_, i) => ({ id: `q${i}`, brand_id: "b1", prompt: `best shoes ${i}`, active: true }));
+  db.tables.shop_runs = [];
+};
+const sample = (n: number) => shopRunsPostJob(adminClient()!, { id: 1, payload: { brandId: "b1", day: "2027-01-02", sample: n } } as never);
+
+test("a shopping prompt takes 1 task a day over its two samples, once each however often the job runs", async () => {
+  shopping(3);
+  await sample(1);
+  await sample(1); // the job runs again
+  await sample(2);
+  assert.deepEqual(taken(), [2, 1]);
+  assert.equal(db.tables.shop_runs.length, 12); // 3 prompts, 2 AIs, 2 samples
+  assert.ok(rpcs.some((r) => r.name === "take_brand_tasks" && r.args.p_brand === "b1"));
+});
+
+test("a shopping sample without enough tasks doesn't run, and one that can't be saved hands its tasks back", async () => {
+  shopping(3);
+  answers.take_tasks = -1;
+  await sample(1);
+  assert.equal(db.tables.shop_runs.length, 0);
+
+  shopping(3);
+  broken.shop_runs = true;
+  await assert.rejects(sample(1), /no room/);
+  assert.equal(refunds().length, 1);
+});
+
+test("a shopping deep check takes 5 tasks, and doesn't start without them", async () => {
+  shopping(1);
+  const deep = () => post(shop, { action: "deep", brandId: "b1", promptId: "q0", engine: "gpt" });
+  assert.equal((await deep()).status, 200);
+  assert.deepEqual(taken(), [5]);
+  assert.equal(db.tables.shop_runs.length, 20);
+
+  shopping(1);
+  answers.take_tasks = -1;
+  assert.equal((await deep()).status, 429);
+  assert.equal(db.tables.shop_runs.length, 0);
+});
+
+test("the shopping report says when too few tasks are left for the next checks", async () => {
+  const paused = async () => ((await (await post(shop, { action: "report", brandId: "b1" })).json()) as { paused: boolean }).paused;
+  shopping(3);
+  assert.equal(await paused(), false);
+  const { periodOf } = await import("../src/lib/plans.ts");
+  db.tables.usage_counters = [{ workspace_id: "w1", metric: "tasks", period: periodOf("tasks"), used: 1_000_000 }];
+  assert.equal(await paused(), true);
+  db.tables.usage_counters = [];
+  db.tables.brand_settings = [{ brand_id: "b1", task_limit: 1 }];
+  assert.equal(await paused(), true);
 });

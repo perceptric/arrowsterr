@@ -99,6 +99,22 @@ export async function requireActive(workspaceId: string): Promise<Response | nul
   return e.readOnly ? readOnly(e) : null;
 }
 
+/** Whether n more tasks would be refused now, by the plan and its packs or by the brand's own limit. Takes nothing. */
+export async function tasksShort(workspaceId: string, brandId: string, n: number): Promise<boolean> {
+  const db = adminClient();
+  if (!db || n <= 0) return false;
+  const e = await entitlement(workspaceId);
+  const period = periodOf("tasks", new Date(), e.anchor);
+  const [all, brand, own] = await Promise.all([
+    db.from("usage_counters").select("used").eq("workspace_id", workspaceId).eq("metric", "tasks").eq("period", period).maybeSingle(),
+    db.from("brand_tasks").select("tasks").eq("brand_id", brandId).eq("period", period).maybeSingle(),
+    db.from("brand_settings").select("task_limit").eq("brand_id", brandId).maybeSingle(),
+  ]);
+  const room = Math.max(0, METRICS.tasks.limit(e.limits) - Number(all.data?.used ?? 0)) + e.credits;
+  const most = own.data?.task_limit as number | null | undefined;
+  return n > room || (typeof most === "number" && Number(brand.data?.tasks ?? 0) + n > most);
+}
+
 export type Taken = { ok: true; giveBack: () => Promise<void>; used: number; limit: number; period: string; fromPack?: number } | { ok: false; response: Response };
 
 /** Hand back once, however many times it's called: a route that does it itself and then fails is refunded by its meter too. */
