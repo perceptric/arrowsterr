@@ -6,9 +6,6 @@ import { evidenceText } from "./brandCss";
 import { IMAGE_STYLES } from "./imageStyleList";
 import { cleanKit, fontNames, KIT_SCHEMA, paletteOf, pickLogo, type BrandKit, type KitPart } from "./brandKit";
 
-/** Brand Kits are learned with Opus: it reads the most evidence and gets the small details right. */
-const KIT_MODEL = "claude-opus-5-5";
-
 type Said = Exclude<KitPart, { part: "done" } | { part: "error" }>;
 
 /**
@@ -69,7 +66,7 @@ ${IMAGE_STYLES.map((s) => `  - ${s.id}: ${s.line}`).join("\n")}
 - voice.tone is up to 3 single words for how the brand sounds. voice.sample is one short line in that voice, taken from or close to the page.
 - why is one short sentence on what you learned about the brand.`,
     KIT_SCHEMA,
-    { model: KIT_MODEL, maxTokens: 4000 },
+    { maxTokens: 4000 },
   );
   // The picture in the link to the homepage is the logo; the agent's pick is used only when there is none.
   const kit = cleanKit({ ...out, logo: b.homeLogo ?? pickLogo(out.logo, b.logos) });

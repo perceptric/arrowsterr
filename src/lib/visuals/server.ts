@@ -20,7 +20,7 @@ import { workspaceSkill } from "../skills/load";
 import { drive, type Outcome, type Queue } from "../writerBrief";
 import { imageTasks, planRenders } from "../writerImages";
 import { vetDeps } from "../writerImagesServer";
-import { writerModel } from "../writerModel";
+import { claudeModel } from "../claude";
 import { autopilotAfterDraft } from "../writerServer";
 import { pageFacts } from "../zippieCrawl";
 import { articleMap, docParts, INTRO_LEVEL, refOf } from "./parts";
@@ -33,12 +33,10 @@ import type { VisualNote } from "./types";
 const KIND = "visuals";
 const SKILL = "visual-planning";
 const RUN_ATTEMPTS = 6; // errors outside the model (the database, a save that met a person's edit) before the run fails
-// Thinking counts against max_tokens, and Sonnet 5.5, Opus 5.5 and Fable think on their own: a reply needs room for
+// Thinking counts against max_tokens, and Haiku 5.5, Sonnet 5.5, Opus 5.5 and Fable think on their own: a reply needs room for
 // that and its tool calls. MAX_COST_USD caps what a run spends. The effort is set because its default differs by model.
 const MAX_TOKENS = 16_000;
 const EFFORT = "medium";
-const CACHE_READ_WEIGHT = 0.1; // cache reads cost a tenth of input, as in ask.ts
-const CACHE_WRITE_WEIGHT = 1.25;
 const CACHE = { type: "ephemeral" } as const;
 const PAGE_TIMEOUT_MS = 15_000;
 const PAGE_MAX_BYTES = 2_000_000;
@@ -103,11 +101,10 @@ export const visualRequest = (model: string, system: string, tools: Tool<VisualC
 
 /** One Claude call of the run, charged to the job. An error is logged here: the runtime only counts it. */
 async function askModel(system: string, tools: Tool<VisualCtx>[], messages: Message[]): Promise<ModelReply> {
-  const model = writerModel();
+  const model = claudeModel();
   try {
     const msg = await new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }).messages.create(visualRequest(model, system, tools, messages));
-    const u = msg.usage;
-    const cost = claudeCost(model, u.input_tokens + (u.cache_read_input_tokens ?? 0) * CACHE_READ_WEIGHT + (u.cache_creation_input_tokens ?? 0) * CACHE_WRITE_WEIGHT, u.output_tokens);
+    const cost = claudeCost(model, msg.usage);
     charge("claude", cost);
     // A reply cut off at max_tokens may hold a half-written tool call; asking again is safer than running it.
     if (msg.stop_reason === "max_tokens") throw new Error(CUT_OFF);

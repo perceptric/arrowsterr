@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { startArticleResearch } from "./articleResearchServer";
 import { loadBrandContext } from "./brandContext";
 import { knowledgeFor } from "./knowledgeServer";
-import { askJson } from "./claude";
+import { askJson, claudeModel } from "./claude";
 import { enqueue, finish, retry, type Job } from "./jobs";
 import { isLanding } from "./landingPages";
 import { NOTES_SCHEMA } from "./articleNotes";
@@ -22,7 +22,7 @@ import { REWORD_SCHEMA } from "./writerSamples";
 import { samplesFor, starterSamples } from "./styleSamplesServer";
 import { draftImages } from "./writerImagesServer";
 import { visualAgentOn } from "./aiSettings";
-import { proseModel, writeJson, writerModel, writeText } from "./writerModel";
+import { proseModel, writeJson, writeText } from "./writerModel";
 import { cleanSettings, knowledgeBlock, type WriterSettings } from "./writerSettings";
 
 // The database and paid calls behind the Agentic Writer (writerBrief.ts, writerDraft.ts) and its two jobs:
@@ -221,7 +221,7 @@ const briefDeps = (db: SupabaseClient): BriefDeps => ({
   },
   write: (prefix, prompt, schema) => writeJson(prompt, schema, { prefix, maxTokens: 20000 }),
   // Draft and Write, Phase 1: the fact notes the writer reads, each quoting its page word for word.
-  notes: (prefix, prompt) => askJson(prompt, NOTES_SCHEMA, { prefix, model: writerModel(), maxTokens: 8000 }),
+  notes: (prefix, prompt) => askJson(prompt, NOTES_SCHEMA, { prefix, maxTokens: 8000 }),
   readPage: readExample,
   // The same question list as Research › Keywords › Questions, cached 30 days. The research is United States only.
   searches: async (keyword) => (await allSuggestions(keyword, "United States", true, { total: 0 })).rows.slice(0, 150).map((r) => ({ keyword: r.keyword, volume: r.volume })),
@@ -252,11 +252,11 @@ const draftDeps = (db: SupabaseClient): DraftDeps => ({
   reword: (prefix, prompt) => writeJson(prompt, REWORD_SCHEMA, { prefix, maxTokens: 4000 }),
   // The judge's call. Opus 5.5 always thinks, so it gets room for it.
   check: (prefix, prompt) => askJson(prompt, CHECK_SCHEMA, { prefix, ...judge(), maxTokens: 16000 }),
-  buildModule: (prefix, prompt) => askJson(prompt, MODULE_SCHEMA, { prefix, model: writerModel(), maxTokens: 12000 }),
+  buildModule: (prefix, prompt) => askJson(prompt, MODULE_SCHEMA, { prefix, maxTokens: 12000 }),
   // The picker and the calculator: a small spec, built into the block by code (interactiveTemplates.ts).
-  spec: (prefix, prompt, schema) => askJson(prompt, schema, { prefix, model: writerModel(), maxTokens: 3000 }),
+  spec: (prefix, prompt, schema) => askJson(prompt, schema, { prefix, maxTokens: 3000 }),
   // Screenshots and branded images, made by the worker (writerImagesServer.ts, 057_writer_images.sql).
-  images: draftImages(db, writerModel()),
+  images: draftImages(db, claudeModel()),
   visuals: draftVisuals(db),
   model: proseModel(),
 });

@@ -76,7 +76,7 @@ async function altFor(item: Item, srcs: string[]): Promise<{ src: string; alt: s
       ...batch.map((s) => ({ type: "image" as const, source: { type: "url" as const, url: abs(s, item.url) } })),
     ];
     const msg = await client.messages.create({ model, max_tokens: 1200, messages: [{ role: "user", content }] });
-    charge("claude", claudeCost(model, msg.usage.input_tokens ?? 0, msg.usage.output_tokens ?? 0));
+    charge("claude", claudeCost(model, msg.usage));
     const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
     const out = (parseJson(text).alts ?? []) as { index: number; alt: string }[];
     return out.filter((a) => batch[a.index] && a.alt?.trim()).map((a) => ({ src: batch[a.index], alt: clip(a.alt, 125) }));
