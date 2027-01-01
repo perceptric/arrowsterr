@@ -10,8 +10,9 @@ export { parseJson };
 /** How each model takes "thinking off", learned from the API's own error the first time (claudeRequest.ts). */
 const thinkingOff = new Map<string, ThinkingOff>();
 
+/** The everyday model. Article prose and the fact check have their own (writerModel.ts, writerServer.ts). */
 export function claudeModel() {
-  return process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
+  return process.env.CLAUDE_MODEL || "claude-haiku-5-5";
 }
 
 /**
@@ -45,7 +46,7 @@ export async function askClaude(prompt: string, opts: AskOpts = {}): Promise<{ t
       msg = await client.messages.create({ ...body, messages } as Anthropic.MessageCreateParamsNonStreaming, { signal: opts.signal });
     }
     const u = msg.usage;
-    charge("claude", claudeCost(model, (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) * 0.1 + (u.cache_creation_input_tokens ?? 0) * 1.25, u.output_tokens ?? 0, u.server_tool_use?.web_search_requests ?? 0));
+    charge("claude", claudeCost(model, u));
     text += replyText(msg);
     cut = msg.stop_reason === "max_tokens";
     for (const block of msg.content) {

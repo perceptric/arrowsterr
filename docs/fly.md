@@ -65,7 +65,7 @@ These are all the settings the app reads. Copy the ones you have on Render.
 | Partner API | `PARTNER_RETURN_HOSTS` (hosts a partner's connect `return_url` may use, comma-separated, like `chat.morningtelos.com`), `COMPOSIO_API_KEY` (also Apps for Zippie) |
 | Website tracking | `UMAMI_URL`, `UMAMI_API_KEY`, `UMAMI_USERNAME`, `UMAMI_PASSWORD` |
 | Errors | `SENTRY_DSN` |
-| Models | `WRITER_MODEL` (who writes articles: ChatGPT `gpt-6.2-sol` when `OPENAI_API_KEY` is set, otherwise Claude), `JUDGE_MODEL`, `CLAUDE_MODEL`, `CLAUDE_ENGINE_MODEL`, `EXTRACT_MODEL`, `PROMPTS_MODEL`, `OPENAI_MODEL`, `GEMINI_MODEL`, `PERPLEXITY_MODEL` |
+| Models | `WRITER_MODEL` (who writes articles: ChatGPT `gpt-6.2-sol` when `OPENAI_API_KEY` is set, otherwise Claude Sonnet 5.5), `JUDGE_MODEL`, `CLAUDE_MODEL` (everything else Claude does: Haiku 5.5 unless set), `ASK_MODEL` (Zippie only, when it should differ), `CLAUDE_ENGINE_MODEL`, `EXTRACT_MODEL`, `PROMPTS_MODEL`, `OPENAI_MODEL`, `GEMINI_MODEL`, `PERPLEXITY_MODEL` |
 | Limits and prices | `WORKER_CONCURRENCY`, `SNAPSHOT_DAILY_CAP`, `RATE_ANTHROPIC`, `RATE_OPENAI`, `RATE_GEMINI`, `RATE_PERPLEXITY`, `RATE_DATAFORSEO`, `PRICE_OPENAI`, `PRICE_GEMINI`, `PRICE_PERPLEXITY` |
 
 `GOOGLE_TOKEN_KEY` and `SUPABASE_SECRET_KEY` must be exactly the same as on Render. Saved Google sign-ins and the keys of customers' publishing sites are locked with them, so changing one means everyone connects again.

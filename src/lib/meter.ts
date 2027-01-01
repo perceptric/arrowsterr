@@ -16,6 +16,8 @@ const CLAUDE: Record<string, [number, number]> = {
   "claude-haiku-4-5": [1, 5],
 };
 export const CLAUDE_SEARCH = 0.01;
+/** Haiku 5.5 costs 5 times as much, input and output, when the whole prompt (cached tokens too) is longer than this. */
+const HAIKU_LONG = 100_000;
 // The same for the ChatGPT models that write (writerModel.ts): input, cached input, output.
 const GPT: Record<string, [number, number, number]> = {
   "gpt-6.2-sol": [2, 0.1, 10],
@@ -42,9 +44,21 @@ export function chargeLate(work: Promise<unknown>) {
   store.getStore()?.late.push(work);
 }
 
-export function claudeCost(model: string, input: number, output: number, searches = 0) {
+type ClaudeUsage = {
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_input_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
+  server_tool_use?: { web_search_requests: number } | null;
+};
+
+/** What one reply cost, from its `usage`. Cache reads cost a tenth of input, and cache writes a quarter more. */
+export function claudeCost(model: string, u: ClaudeUsage) {
   const [i, o] = CLAUDE[model] ?? CLAUDE["claude-sonnet-5-5"];
-  return (input * i + output * o) / 1e6 + searches * CLAUDE_SEARCH;
+  const read = u.cache_read_input_tokens ?? 0;
+  const write = u.cache_creation_input_tokens ?? 0;
+  const times = model === "claude-haiku-5-5" && u.input_tokens + read + write > HAIKU_LONG ? 5 : 1;
+  return (((u.input_tokens + read * 0.1 + write * 1.25) * i + u.output_tokens * o) * times) / 1e6 + (u.server_tool_use?.web_search_requests ?? 0) * CLAUDE_SEARCH;
 }
 
 /** `input` counts the cached tokens too, the way OpenAI reports it. A model not listed is priced as the dearest. */

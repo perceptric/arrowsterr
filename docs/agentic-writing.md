@@ -113,13 +113,13 @@ Templates live in `src/lib/imageTemplates.ts` (pure HTML from a spec, so tests r
 
 | Step | What happens | Model |
 |---|---|---|
-| 1. Article | One call reads every sample and writes the whole article in Markdown (`articlePrompt`). `articleSections` turns it into sections matched to the outline | Sonnet 5.5 |
-| 2. Copy check | A line that repeats 12 words in a row from a sample gets new words, or is cut | Sonnet 5.5, only when one is found |
+| 1. Article | One call reads every sample and writes the whole article in Markdown (`articlePrompt`). `articleSections` turns it into sections matched to the outline | ChatGPT, or Sonnet 5.5 |
+| 2. Copy check | A line that repeats 12 words in a row from a sample gets new words, or is cut | ChatGPT, or Sonnet 5.5, only when one is found |
 | 3. Fact check | The judge reads the source pages at length. A line they don't support is repaired from the pages when it can be, and cut when it can't. Links that aren't sources or the brand's pages become plain words | Opus 5.5 (the judge) |
-| 4. Mend | Lines the cuts left hanging get new words: a line leading into a list, an answer without its first sentence, a count that no longer matches, a quote left open (`looseLines`) | Sonnet 5.5, only when one is found |
+| 4. Mend | Lines the cuts left hanging get new words: a line leading into a list, an answer without its first sentence, a count that no longer matches, a quote left open (`looseLines`) | ChatGPT, or Sonnet 5.5, only when one is found |
 | 5. Layout | Code (`layOut` in `writerFormat.ts`): no line leads into nothing, a list of one is a paragraph, no empty headings, each page linked once, no FAQ question the article already has as a heading, and the closing line stands before the FAQ | none |
-| 6. Images | With `visualAgent` off: screenshots, then the image specs (one call) and renders, spread through each section and never between a line and its list. With it on this step is skipped and the visual agent starts after step 9 (section 5) | Sonnet 5.5 for specs, or the agent |
-| 7. Modules | Each built, checked and retried once. One that shows a table is skipped when its section has a table | Sonnet 5.5 |
+| 6. Images | With `visualAgent` off: screenshots, then the image specs (one call) and renders, spread through each section and never between a line and its list. With it on this step is skipped and the visual agent starts after step 9 (section 5) | Haiku 5.5 for specs, or the agent |
+| 7. Modules | Each built, checked and retried once. One that shows a table is skipped when its section has a table | Haiku 5.5 |
 | 8. Proof | Code: leftover markers, a doubled word, a repeated paragraph, a wrong weekday, a count that doesn't match. It says Ship or Hold. The title's number matches the count of items | none |
 | 9. Save | Into the doc, Status Ready, with the FAQ as FAQPage structured data in the doc's meta | none |
 
@@ -199,7 +199,7 @@ That adds about $147 at Beta and about $1,482 at Growth over today's article cos
 
 **What the writer knows.** The cached prefix carries the brand's profile as brand facts (`knowledgeText` in `writerAgent.ts`), the team's Knowledge pages, approved proof and what AI answers said in the last 30 days about the tracked prompts closest to the keyword. The AI answers show what's missing and are never cited.
 
-**The writer.** ChatGPT (`gpt-6.2-sol`) writes the outline, the article, reworded lines, single sections and page refreshes (`writerModel.ts`). `WRITER_MODEL` picks another model, such as `gpt-6.2-astra` or a Claude one. With no OpenAI key, or when OpenAI fails, Claude writes instead and the server log says why. Fact notes, modules, image specs and the visual agent stay on Claude.
+**The writer.** ChatGPT (`gpt-6.2-sol`) writes the outline, the article, reworded lines, single sections and page refreshes (`writerModel.ts`). `WRITER_MODEL` picks another model, such as `gpt-6.2-astra` or a Claude one. With no OpenAI key, or when OpenAI fails, Claude Sonnet 5.5 writes instead and the server log says why. Fact notes, modules, image specs and the visual agent use Claude's everyday model, Haiku 5.5 (`CLAUDE_MODEL`).
 
 **The judge.** The fact check runs on Claude, on a stronger model than its everyday one: `JUDGE_MODEL`, Opus 5.5 by default, at effort "high". It gets no samples, and reads each source page up to 12,000 characters.
 

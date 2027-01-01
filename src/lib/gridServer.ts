@@ -6,7 +6,7 @@ import { kindOf } from "./moduleCatalog";
 import { contextPrefix, type BriefRow, type PlannedModule, type WriterContext } from "./writerBrief";
 import { cellPlan, imageNotes, MODULE_TRIES, sectionNodes, sectionPlain, sourcesFor } from "./writerDraft";
 import { MODULE_SCHEMA, modulePrompt, moduleStyle, validateModule, wrapModule } from "./writerModules";
-import { writerModel, writeText } from "./writerModel";
+import { writeText } from "./writerModel";
 import { loadResearch, loadWriterContext } from "./writerServer";
 import { markdownBlocks, sectionAgainPrompt } from "./writerSamples";
 import { layOut } from "./writerFormat";
@@ -47,7 +47,7 @@ export async function generateSection(db: SupabaseClient, b: BriefRow, ask: Sect
   const m: PlannedModule = planned ?? { type: kind.id, title: kind.label, purpose: kind.when, placement: plan.h2 || "the intro", inputs: [], outputs: [], data: "From the section and the sources.", why: kind.when };
   let lastError: string | null = null;
   for (let t = 0; t < MODULE_TRIES; t++) {
-    const out = (await askJson(modulePrompt(m, { keyword: b.keyword, brand: ctx.brand.name, section: sectionPlain(section), style: moduleStyle(ctx.kit, ctx.guidelines) }, lastError), MODULE_SCHEMA, { prefix, model: writerModel(), maxTokens: 12000 })) as { html?: unknown };
+    const out = (await askJson(modulePrompt(m, { keyword: b.keyword, brand: ctx.brand.name, section: sectionPlain(section), style: moduleStyle(ctx.kit, ctx.guidelines) }, lastError), MODULE_SCHEMA, { prefix, maxTokens: 12000 })) as { html?: unknown };
     const html = typeof out?.html === "string" ? out.html.trim() : "";
     const v = validateModule(html);
     if (v.ok) return { nodes: [...nodes, { type: "embed", attrs: { html: wrapModule(html, m, ctx.kit) } }], moduleError: null };

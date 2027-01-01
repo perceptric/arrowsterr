@@ -577,8 +577,10 @@ export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) =
   const ask = async (lastRound: boolean) => {
     const stream = client.messages.stream({
       model,
-      // Room to think and still answer: Sonnet 5.5 can think on its own, and at 4000 it could spend the turn thinking.
+      // Room to think and still answer: the model can think on its own, and at 4000 it could spend the turn thinking.
       max_tokens: MAX_TOKENS,
+      // Haiku thinks at "medium" unless told. Zippie picks from many tools and has rules to keep, so it gets more.
+      output_config: { effort: "high" },
       system: systemBlocks,
       tools: tools.map((t, i) => (i === tools.length - 1 ? { ...t, cache_control: { type: "ephemeral" as const } } : t)),
       // The last round can't call tools, so Zippie always ends with an answer.
@@ -615,8 +617,7 @@ export async function answer(ctx: AskCtx, message: string, emit: (e: AskEvent) =
       messages.splice(0, messages.length, { role: "user", content });
       msg = await ask(lastRound);
     }
-    const u = msg.usage;
-    charge("claude", claudeCost(model, (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) * 0.1 + (u.cache_creation_input_tokens ?? 0) * 1.25, u.output_tokens ?? 0));
+    charge("claude", claudeCost(model, msg.usage));
     const next = lastRound && msg.stop_reason === "tool_use" ? "done" : afterTurn(msg.stop_reason, wrote, nudged, continued);
     const kept = next === "continue" ? cutReply(msg.content) : msg.content;
     if (kept.length) {
