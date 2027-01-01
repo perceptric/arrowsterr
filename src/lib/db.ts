@@ -112,6 +112,12 @@ export async function createWorkspace(sb: SupabaseClient, name: string): Promise
   return check(await sb.rpc("create_workspace", { p_name: name })) as string;
 }
 
+/** Count someone new for the creator whose link they used (docs/creators.md). A failure never gets in the way of signing up. */
+export async function claimReferral(sb: SupabaseClient, ws: string, via: string | null) {
+  const { error } = await sb.rpc("claim_referral", { p_ws: ws, p_via: via });
+  if (error) console.error("Referral wasn't saved:", error.message);
+}
+
 /** Set the workspace picture. Null goes back to the first brand's logo. */
 export async function setWorkspaceAvatar(sb: SupabaseClient, id: string, avatar: string | null) {
   check(await sb.from("workspaces").update({ avatar }).eq("id", id));

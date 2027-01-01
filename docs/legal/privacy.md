@@ -251,11 +251,13 @@ We obtain Personal Data (a) directly from the individual; (b) automatically, thr
 | Report unlock cookie, valid for 30 days | Password-protected Shared Reports | Remembering that the correct password was entered | Strictly necessary |
 | Report view date marker in local storage | Shared Reports | Counting at most one view per browser per day | Functional |
 | Google Analytics cookies (named "_ga" and similar) | arrowsterr.com | Measuring website use | Analytics, set only with consent |
+| Creator referral cookie ("aw_via"), valid for 30 days | arrowsterr.com | Attributing a visit to the creator whose link was followed, for the payment of commission | Referral, set only with consent |
+| Creator referral cookie ("aw_via_signup"), valid for 7 days | Application | Retaining the code in a creator's link until an account is created | Functional |
 | Consent choice in local storage | arrowsterr.com | Remembering the choice made in the cookie banner | Strictly necessary |
 | Cloudflare Turnstile | Free tools | Distinguishing humans from automated traffic | Security |
 | Stripe cookies | Stripe checkout and billing pages | Payment processing and fraud prevention, controlled by Stripe | Strictly necessary |
 
-**15.2 Consent on arrowsterr.com.** Google Analytics cookies are set only after a visitor selects "Accept" in the cookie banner. If the visitor selects "Reject" or makes no selection, no analytics cookies are set, although Google may receive a limited signal, without cookies, that a page was viewed. The choice may be changed at any time by means of "Cookie settings" at the foot of each page. Selecting "Reject" after "Accept" removes the Google Analytics cookies previously set.
+**15.2 Consent on arrowsterr.com.** Google Analytics cookies and the "aw_via" cookie are set only after a visitor selects "Accept" in the cookie banner. If the visitor selects "Reject" or makes no selection, no analytics cookies are set, although Google may receive a limited signal, without cookies, that a page was viewed. The choice may be changed at any time by means of "Cookie settings" at the foot of each page. Selecting "Reject" after "Accept" removes the cookies previously set. Without consent, the code in a creator's link is passed only in the links the visitor follows on the website.
 
 **15.3 Web fonts.** Pages of arrowsterr.com load fonts from Google, which receives the visitor's IP address and browser information for that purpose.
 

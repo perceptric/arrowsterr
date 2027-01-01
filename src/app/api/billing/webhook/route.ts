@@ -1,5 +1,6 @@
 import { getSubscription, syncSubscription, workspaceOf } from "@/lib/billing";
 import { billingEmails, type Before } from "@/lib/billingEmails";
+import { creditCreator } from "@/lib/creators";
 import { forgetEntitlement } from "@/lib/entitlements";
 import { adminClient } from "@/lib/serverAuth";
 import { readEvent, type Subscription } from "@/lib/stripe";
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
       const ws = await workspaceOf(sub);
       const { data: was } = ws ? await db.from("workspaces").select("plan, plan_status, trial_ends_at").eq("id", ws).maybeSingle() : { data: null };
       await syncSubscription(sub);
+      if (ws && event.type === "invoice.paid") await creditCreator(db, ws, o as Parameters<typeof creditCreator>[2]);
       await billingEmails(db, event.type, o as Record<string, unknown>, sub, ws, was as Before);
     }
     return await handled();

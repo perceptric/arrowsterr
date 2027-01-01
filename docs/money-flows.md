@@ -16,6 +16,7 @@ Every place where a customer's money or bought tasks move, and what to check whe
 | Billing emails | `src/lib/billingEmails.ts`, `src/lib/nudges.ts` | Card failed, plan ending, welcome back, trial ending |
 | What a plan opens | `src/lib/entitlements.ts`, `src/lib/locked.ts` | Read-only, toolsets, taking tasks and handing them back |
 | Task counting | `src/lib/brandTasks.ts`, `supabase/015_billing.sql`, `022_tasks.sql`, `121_brand_separation.sql` | The month's tasks, pack credits, each brand's own limit |
+| Creator program | `src/lib/creators.ts`, `src/lib/referral.ts`, `supabase/125_creators.sql` ([creators.md](creators.md)) | What we owe the creators who send customers |
 | Our own costs | `src/lib/meter.ts`, `cost_ledger` | What each action cost us, and automatic refunds of tasks |
 | Articles | `src/lib/writerDraft.ts`, `src/lib/writerServer.ts`, `supabase/088_writer_workspace_quota.sql` | 200 tasks an article, or a count on older plans |
 | Paid work outside routes | `src/lib/plays.ts`, `src/lib/shopRunsServer.ts`, `src/lib/zippieTasksServer.ts`, `src/lib/zippieResearch.ts`, `src/lib/zippieStore.ts`, `src/lib/zippieWriter.ts`, `src/lib/pageRefreshServer.ts`, `src/lib/visuals/add.ts`, `src/lib/mcp/` | Takes tasks in jobs, chats and MCP |
@@ -64,6 +65,20 @@ Every place where a customer's money or bought tasks move, and what to check whe
 | Same payment reported 20 times at once | Credited once | Checked by hand on Postgres 16 |
 | Read-only workspace | Not sold a pack | Fixed |
 | Pack refunded or disputed in Stripe | See "Decisions" | Open |
+
+### Creator program
+
+Tests are in `tests/creators.test.ts`. The database rules were checked by hand on Postgres 16.
+
+| Case | Expected | Status |
+|---|---|---|
+| Same invoice reported twice | One row | Covered |
+| Add-ons, tax and discounts on the invoice | The share is of the plan's own price after discounts | Covered |
+| A smaller plan mid-month | A minus row for the credit | Covered |
+| A payment after the first year | Nothing added | Covered |
+| Refunded in part, in full, or disputed within 30 days | The share shrinks, or is void | Covered |
+| Stripe is down when the 30 days are up | Stays on hold, tried again an hour later | Covered |
+| Refund or dispute after the 30 days | The creator keeps it | By design |
 
 ### Taking and handing back tasks
 

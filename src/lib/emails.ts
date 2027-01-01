@@ -1159,6 +1159,31 @@ export function freeAlarmEmail(f: { spent: number; limit: number; tools: { name:
   });
 }
 
+// ─────────────── creator payouts (to the team) ───────────────
+
+/** Once a month: who to pay in the creator program (docs/creators.md). */
+export function creatorPayoutsEmail(f: { month: string; rows: { code: string; name: string; payout_to: string | null; customers: number; held: number; owed: number; due: number }[] }): Email {
+  const money = (n: number) => `$${n.toFixed(2)}`;
+  const sum = (k: "held" | "due") => f.rows.reduce((n, r) => n + r[k], 0);
+  const month = new Date(`${f.month}-01T00:00:00Z`).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const due = f.rows.filter((r) => r.due > 0);
+  const waiting = f.rows.filter((r) => !r.due);
+  return renderEmail({
+    subject: `Creator payouts for ${month}: ${money(sum("due"))}`,
+    preview: due.length ? `${plural(due.length, "creator")} to pay.` : "Nobody to pay this month.",
+    hero: { kicker: "Internal", scene: { name: "cabinet", alt: "Zippie, the Arrowsterr mascot, thinking beside a rack of server blades sliding out" } },
+    title: `Creator payouts for ${month}`,
+    blocks: [
+      { t: "stats", items: [{ label: "To pay now", value: money(sum("due")) }, { label: "Still on hold", value: money(sum("held")) }] },
+      ...(due.length ? [{ t: "label" as const, text: "Pay these" }, { t: "rows" as const, items: due.map((r) => ({ title: `${r.name} (${r.code})`, meta: `${plural(r.customers, "customer")}, pay to ${r.payout_to || "ask them"}`, right: money(r.due) })) }] : []),
+      ...(waiting.length ? [{ t: "label" as const, text: "Not yet" }, { t: "rows" as const, items: waiting.map((r) => ({ title: `${r.name} (${r.code})`, meta: `${money(r.held)} on hold for 30 days`, right: money(r.owed) })) }] : []),
+      { t: "small", text: "Creators are paid once they're owed $50. Smaller amounts carry over." },
+      { t: "small", text: "After you send the money, mark it as paid. The steps are in docs/creators.md." },
+    ],
+    footer: { text: "Sent to CREATOR_PAYOUTS_EMAIL, or FREE_ALERT_EMAIL without it." },
+  });
+}
+
 /** Sent when an account signs in from a device it hasn't used before. */
 export function newDeviceEmail(d: { device: string; ip: string; when: Date; resetUrl: string }): Email {
   const when = d.when.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC";

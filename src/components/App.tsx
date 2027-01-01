@@ -17,6 +17,7 @@ import {
   getUsage,
   getPlanUsage,
   atLeast,
+  claimReferral,
   createWorkspace,
   renameWorkspace,
   deleteBrand,
@@ -46,6 +47,7 @@ import { getSupabase, type SupaConfig } from "@/lib/supa";
 import { clearStash, primeStash } from "@/lib/stash";
 import { AuthScreen, CodeCheck, NewPassword } from "./AuthScreen";
 import { hasLinkParams, linkNotice, withoutLinkParams } from "@/lib/authLink";
+import { keepVia, readVia, savedVia, withoutVia } from "@/lib/referral";
 import { readPlanPick, savePlanPick, withoutPlanPick } from "@/lib/planPick";
 import { WorkspaceAvatar } from "./WorkspaceAvatar";
 import { useShowBrand } from "@/lib/shownBrand";
@@ -281,6 +283,12 @@ export function App({ config, turnstileSiteKey = null, passkeys = false }: { con
       savePlanPick(pick);
       window.history.replaceState(null, "", window.location.pathname + withoutPlanPick(window.location.search));
     }
+    // A creator's link carries their code (src/lib/referral.ts).
+    const via = readVia(window.location.search);
+    if (via) {
+      keepVia(via);
+      window.history.replaceState(null, "", window.location.pathname + withoutVia(window.location.search));
+    }
     sb.auth.getSession().then(({ data }) => {
       // Supabase has read the link by now. What it left (?code= it couldn't use, ?from=, an error) comes off the address.
       const { pathname, search, hash } = window.location;
@@ -485,7 +493,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
         }
       }
       if (!list.length) {
-        await createWorkspace(sb, firstWorkspaceName(email));
+        const id = await createWorkspace(sb, firstWorkspaceName(email));
+        await claimReferral(sb, id, savedVia());
         list = await listWorkspaces(sb, userId);
       }
       setWorkspaces(list);

@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FROM_SIGNUP, passkeyError, wantsSignup } from "@/lib/authLink";
+import { savedVia } from "@/lib/referral";
 import { passwordProblem, strength } from "@/lib/passwordCheck";
 import { Figure } from "./Figure";
 import { Logo } from "./Logo";
@@ -251,8 +252,9 @@ export function AuthScreen({ sb, invited, turnstileSiteKey = null, passkeys = fa
       } else if (mode === "signup") {
         const problem = await passwordProblem(password);
         if (problem) throw new Error(problem);
+        const via = savedVia(); // on the account too, in case the confirm link opens in another browser
         // ?from=signup lets a confirm link opened in another browser say the email is confirmed (src/lib/authLink.ts).
-        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: `${redirect}/?from=${FROM_SIGNUP}`, captchaToken } });
+        const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: `${redirect}/?from=${FROM_SIGNUP}`, captchaToken, data: via ? { via } : undefined } });
         if (error) throw error;
         if (!data.session) setSent(`We sent a link to ${email}. Click it to finish creating your account.`);
       } else if (mode === "link") {

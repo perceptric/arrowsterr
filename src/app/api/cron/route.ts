@@ -5,6 +5,7 @@ import { getTask, postTasks, type DfsEngine } from "@/lib/dataforseo";
 import { answerRows, saveAnswers } from "@/lib/db";
 import { availableEngines, viaDfs, WEEKLY_ENGINES, type Engine } from "@/lib/engines";
 import { allowed } from "@/lib/cronAuth";
+import { runCreators } from "@/lib/creators";
 import { entitlement } from "@/lib/entitlements";
 import { sendNudges } from "@/lib/nudges";
 import { sendWeekly } from "@/lib/notify";
@@ -76,10 +77,11 @@ export async function POST(request: Request) {
   if (!allowed(request)) return Response.json({ error: "Wrong or missing CRON_SECRET." }, { status: 401 });
   const sb = adminClient();
   if (!sb) return Response.json({ error: "Add SUPABASE_SECRET_KEY to the server's settings." }, { status: 500 });
-  // About once an hour: emails for tasks running low and trials ending.
+  // About once an hour: emails for tasks running low and trials ending, and what creators have earned.
   if (Math.floor(Date.now() / 600_000) % 6 === 0) {
     await sendNudges(sb).catch((e) => console.error("Nudges failed:", e instanceof Error ? e.message : e));
     await sendWeekly(sb).catch((e) => console.error("Weekly emails failed:", e instanceof Error ? e.message : e));
+    await runCreators(sb).catch((e) => console.error("Creator payouts failed:", e instanceof Error ? e.message : e));
   }
   if (await queueReady()) return Response.json({ done: true, message: "The job queue runs daily checks now." });
   const engines = availableEngines();

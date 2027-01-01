@@ -27,6 +27,7 @@ What each email says lives in `src/lib/emails.ts` (pure builders) and `src/lib/r
 | Playbook lessons (8 emails, below). Off for now | `playbook.ts`, run from `nudges.ts` | Every member who kept playbook lessons on |
 | Scheduled report | `scheduleServer.ts` | The schedule's list |
 | Free tools paused | `freeTools.ts` | `FREE_ALERT_EMAIL` |
+| Creator payouts, once a month | `creators.ts` | `CREATOR_PAYOUTS_EMAIL`, or `FREE_ALERT_EMAIL` |
 | After the trial, the paying run, growing (below) | `nurture.ts` `pickJourney` | The person who made the workspace, if they kept tips on |
 | Milestones, monthly recap, what's new, teammates | `emailJourney.ts`, run from `nudges.ts` | Members who kept that category on |
 | Card failed, before you go, welcome back | `billingEmails.ts`, from the Stripe webhook | Admins |
