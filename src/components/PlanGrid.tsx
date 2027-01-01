@@ -57,6 +57,7 @@ export const TASK_USES: { text: string; tasks: number }[] = [
   { text: "A keyword lookup", tasks: TASK_COST.keyword },
   { text: "A message to Zippie, your AI agent", tasks: TASK_COST.ai },
   { text: "A step from your own AI", tasks: TASK_COST.mcp },
+  { text: "A tracked shopping prompt, each day", tasks: 1 },
 ];
 
 /** What the 60+ skills cover, for their (i) list. */

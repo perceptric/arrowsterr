@@ -18,7 +18,7 @@ Every place where a customer's money or bought tasks move, and what to check whe
 | Task counting | `src/lib/brandTasks.ts`, `supabase/015_billing.sql`, `022_tasks.sql`, `121_brand_separation.sql` | The month's tasks, pack credits, each brand's own limit |
 | Our own costs | `src/lib/meter.ts`, `cost_ledger` | What each action cost us, and automatic refunds of tasks |
 | Articles | `src/lib/writerDraft.ts`, `src/lib/writerServer.ts`, `supabase/088_writer_workspace_quota.sql` | 200 tasks an article, or a count on older plans |
-| Paid work outside routes | `src/lib/plays.ts`, `src/lib/zippieTasksServer.ts`, `src/lib/zippieResearch.ts`, `src/lib/zippieStore.ts`, `src/lib/zippieWriter.ts`, `src/lib/pageRefreshServer.ts`, `src/lib/visuals/add.ts`, `src/lib/mcp/` | Takes tasks in jobs, chats and MCP |
+| Paid work outside routes | `src/lib/plays.ts`, `src/lib/shopRunsServer.ts`, `src/lib/zippieTasksServer.ts`, `src/lib/zippieResearch.ts`, `src/lib/zippieStore.ts`, `src/lib/zippieWriter.ts`, `src/lib/pageRefreshServer.ts`, `src/lib/visuals/add.ts`, `src/lib/mcp/` | Takes tasks in jobs, chats and MCP |
 | Free tools | `src/lib/freeLimits.ts`, `src/lib/freeResearch.ts` | Caps on what visitors can make us spend |
 | Screens | `BillingPage.tsx`, `PlanGrid.tsx`, `PricingPage.tsx`, `src/lib/planPick.ts` | Prices shown, plan picked before signing up |
 | Database locks | `supabase/002_daily_runs_and_limits.sql`, `018_one_trial.sql`, `030_trial_7_days.sql` | Members can't edit plan columns, one trial a person |
@@ -75,6 +75,8 @@ Every place where a customer's money or bought tasks move, and what to check whe
 | Article draft can't be saved | 200 tasks come back | Fixed (`writer.test.ts`) |
 | Automation's Ask step fails | Tasks come back | Fixed |
 | Website fixes can't be saved (`plays.ts`) | Tasks come back | Fixed |
+| AI Shopping's daily sample runs again after a failure | Its tasks are taken once | Covered |
+| Too few tasks for a shopping sample or deep check | Nothing runs and nothing is taken | Covered |
 
 ### Prices and limits
 

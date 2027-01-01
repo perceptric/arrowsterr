@@ -26,7 +26,8 @@ const median = (xs: number[]) => {
 };
 const top = <T,>(m: Map<T, number>) => [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
-export type ShopReport = Awaited<ReturnType<typeof shopReport>>;
+/** What the screen gets. paused: too few tasks are left for the next daily checks. */
+export type ShopReport = Awaited<ReturnType<typeof shopReport>> & { paused: boolean };
 
 export async function shopReport(db: SupabaseClient, brand: { id: string; name: string }, days: number, engine: "all" | "gpt" | "aim" = "all") {
   const now = dayAgo(-1);

@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { gzipSync } from "node:zlib";
 import { askJson } from "./claude";
 import { getRaw, postRaw, type DfsEngine } from "./dataforseo";
-import { entitlement } from "./entitlements";
+import { entitlement, take } from "./entitlements";
+import { TASK_COST } from "./plans";
 import { alertTargetFor, dispatch, teamChatSend } from "./integrations";
 import { enqueue, enqueueMany, finish, rateOk, type Job } from "./jobs";
 import { answerSources, readCards, type ShopEngine } from "./shopParse";
@@ -51,7 +52,11 @@ export async function queueShopRuns(db: SupabaseClient) {
 
 // ─────────────── shop_runs_post ───────────────
 
-/** Post the brand's runs: today's sample for every active prompt and engine, plus any run not yet posted. */
+/**
+ * Post the brand's runs: today's sample for every active prompt and engine, plus any run not yet posted. A sample takes
+ * its tasks once, before its runs are saved, so a job that runs again never takes them twice. Without enough tasks the
+ * sample is skipped, and the next one tries again.
+ */
 export async function shopRunsPostJob(db: SupabaseClient, job: Job) {
   const p = job.payload as { brandId: string; day?: string; sample?: number };
   const { data: brand } = await db.from("brands").select("id, workspace_id").eq("id", p.brandId).maybeSingle();
@@ -61,9 +66,16 @@ export async function shopRunsPostJob(db: SupabaseClient, job: Job) {
   if (p.day && p.sample) {
     const { data: prompts } = await db.from("shop_prompts").select("id").eq("brand_id", p.brandId).eq("active", true).order("created_at").limit(MAX_PROMPTS);
     const rows = (prompts ?? []).flatMap((q) => ENGINES.map((engine) => ({ workspace_id: brand.workspace_id, brand_id: p.brandId, prompt_id: q.id, engine, day: p.day, kind: "daily", sample: p.sample })));
-    if (rows.length) {
+    const { data: saved, error: unread } = await db.from("shop_runs").select("id").eq("brand_id", p.brandId).eq("day", p.day).eq("kind", "daily").eq("sample", p.sample).limit(1);
+    if (unread) throw new Error(unread.message);
+    const tasks = TASK_COST.shop(prompts?.length ?? 0, p.sample);
+    const took = rows.length && !saved?.length && tasks ? await take(brand.workspace_id as string, "tasks", tasks, { refundIfFree: false, brandId: p.brandId }) : null;
+    if (rows.length && !saved?.length && took?.ok !== false) {
       const { error } = await db.from("shop_runs").upsert(rows, { onConflict: "prompt_id,engine,day,kind,sample", ignoreDuplicates: true });
-      if (error) throw new Error(error.message);
+      if (error) {
+        await took?.giveBack();
+        throw new Error(error.message);
+      }
     }
   }
   await postNew(db, p.brandId);

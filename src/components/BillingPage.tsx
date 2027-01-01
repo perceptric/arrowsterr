@@ -219,7 +219,7 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h2 className="aw-h4 mb-0">Task packs</h2>
-          <p className="text-lead text-muted">Ran out of tasks? Top up any time. Pack tasks never expire. Tracking your prompts never uses tasks.</p>
+          <p className="text-lead text-muted">Ran out of tasks? Top up any time. Pack tasks never expire. Tracking your AI Visibility prompts never uses tasks.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           {TASK_PACKS.map((p) => (
@@ -247,14 +247,16 @@ export function BillingPage({ sb, ws, auth, onPlan }: { sb: SupabaseClient; ws: 
               ["Stats with sources", TASK_COST.stats],
               ["Interactive element", TASK_COST.widget],
               ["Small AI job", TASK_COST.ai],
+              ["Shopping prompt, each day", 1],
+              ["Shopping deep check", TASK_COST.shopDeep],
             ].map(([k, v]) => (
               <li key={k as string} className="flex justify-between gap-3 border-b border-rule-faint py-1">
                 <span>{k}</span>
-                <span className="aw-num text-ink">{v} tasks</span>
+                <span className="aw-num text-ink">{v} {v === 1 ? "task" : "tasks"}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-ui text-muted">Tracking prompts and publishing use no tasks.</p>
+          <p className="mt-3 text-ui text-muted">Tracking AI Visibility prompts and publishing use no tasks.</p>
         </details>
       </section>
 

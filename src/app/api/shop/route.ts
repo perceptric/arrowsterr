@@ -8,6 +8,8 @@ import { decide, rematch, reviewList } from "@/lib/shopMatchServer";
 import { shopReport } from "@/lib/shopReportServer";
 import { addShopPrompts, deepCheck, postNew, suggestPrompts } from "@/lib/shopRunsServer";
 import { openConfig } from "@/lib/cmsSecrets";
+import { take, tasksShort } from "@/lib/entitlements";
+import { TASK_COST } from "@/lib/plans";
 import { wooList } from "@/lib/storeWoo";
 import { NOT_READY } from "@/lib/errors";
 import { errorResponse } from "@/lib/errorsServer";
@@ -20,7 +22,7 @@ import { errorResponse } from "@/lib/errorsServer";
 //   "decide" (Is this yours? yes with a product, or not ours) and "aliases" (other names the brand goes by).
 //   "review" (viewers): the cards in doubt. "report" (viewers): the numbers and tables for a range.
 //   "health" (viewers): Merchant Center feed health from the last sync.
-//   Editors: "suggest", "prompts_add", "prompt_update", "prompt_remove", "deep" (20 runs of one prompt) and
+//   Editors: "suggest", "prompts_add", "prompt_update", "prompt_remove", "deep" (20 runs of one prompt, TASK_COST.shopDeep tasks) and
 //   "settings" (retailer list and price floor).
 const MAX_CSV = 5_000_000;
 const SOURCE_COLS = "id, kind, name, account, email, status, error, products, variants, synced_at, cms_connection_id";
@@ -152,7 +154,10 @@ export async function POST(request: Request) {
       case "report": {
         const days = [7, 30, 90].includes(Number(body.days)) ? Number(body.days) : 30;
         const engine = body.engine === "gpt" || body.engine === "aim" ? body.engine : "all";
-        return Response.json(await shopReport(db, { id: brand.id, name: brand.name as string }, days, engine));
+        const report = await shopReport(db, { id: brand.id, name: brand.name as string }, days, engine);
+        // The next daily sample would be skipped for want of tasks (shopRunsPostJob).
+        const paused = await tasksShort(ws, brand.id, TASK_COST.shop(report.prompts.filter((q) => q.active).length, 1));
+        return Response.json({ ...report, paused });
       }
       case "suggest":
         return Response.json({ prompts: await suggestPrompts(db, brand.id) });
@@ -174,7 +179,14 @@ export async function POST(request: Request) {
         const engine = body.engine === "aim" ? "aim" : "gpt";
         const { data: q } = await db.from("shop_prompts").select("id").eq("id", String(body.promptId ?? "")).eq("brand_id", brand.id).maybeSingle();
         if (!q) return fail("Prompt not found.", 404);
-        await deepCheck(db, brand.id, ws, q.id as string, engine);
+        const took = await take(ws, "tasks", TASK_COST.shopDeep, { refundIfFree: false, brandId: brand.id });
+        if (!took.ok) return took.response;
+        try {
+          await deepCheck(db, brand.id, ws, q.id as string, engine);
+        } catch (e) {
+          await took.giveBack();
+          throw e;
+        }
         await postNew(db, brand.id).catch(() => undefined);
         return Response.json({ ok: true });
       }

@@ -166,7 +166,7 @@ export function reportLimits(plan: PlanId): ReportLimits {
   }
 }
 
-/** What each action costs in tasks. About half a cent of our cost per task. Tracking prompts is never counted. */
+/** What each action costs in tasks. About half a cent of our cost per task. Tracking AI Visibility prompts is never counted; shopping prompts are. */
 export const TASK_COST = {
   keyword: 10, // one keyword overview, or one list of ideas
   bulk: (n: number) => Math.max(5, Math.ceil(n / 10)), // enriching many keywords at once
@@ -186,6 +186,8 @@ export const TASK_COST = {
   refresh: 100, // a refresh of a live page from its Search Console searches (Analytics, pageRefreshServer.ts)
   product: 5, // one product or collection fix, ready to approve
   visuals: VISUALS_TASKS, // Add visuals on an article
+  shop: (prompts: number, sample: number) => (sample === 1 ? Math.ceil(prompts / 2) : Math.floor(prompts / 2)), // one of AI Shopping's two daily samples: a prompt's 4 runs a day come to 1 task
+  shopDeep: 5, // a deep check: 20 runs of one shopping prompt
 } as const;
 
 /**
