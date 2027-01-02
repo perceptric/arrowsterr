@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addCalendarItems, type Site } from "@/lib/db";
 import { TASK_COST } from "@/lib/plans";
-import { BULK_LIMIT, bulkList, MARKETS, stageFromIntent, type DomainBulkRow, type KwSummary } from "@/lib/research";
+import { BULK_LIMIT, bulkList, DOMAIN_COUNTRIES, domainCountry, MARKETS, stageFromIntent, type DomainBulkRow, type KwSummary } from "@/lib/research";
 import type { RunAuth } from "@/lib/runner";
 import { domainHref, keywordHref, plainClick, setUrl, urlParams } from "@/lib/researchUrl";
 import { useStash } from "@/lib/stash";
@@ -80,9 +80,9 @@ function BulkInput({ value, onChange, noun, placeholder, disabled }: { value: st
   );
 }
 
-function CountrySelect({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+function CountrySelect({ value, onChange, options = Object.keys(MARKETS) }: { value: string; onChange: (c: string) => void; options?: string[] }) {
   return (
-    <Dropdown label="Country" value={value} onChange={onChange} className={BAR_FIELD} options={Object.keys(MARKETS).map((c) => ({ id: c, label: `${flag(c)} ${c}` }))} />
+    <Dropdown label="Country" value={value} onChange={onChange} className={BAR_FIELD} options={options.map((c) => ({ id: c, label: `${flag(c)} ${c}` }))} />
   );
 }
 
@@ -409,7 +409,8 @@ const KIND: Record<DomainBulkRow["kind"], { label: string; scope: "domain" | "su
 export function BulkDomains({ sb, auth, site, canEdit, onOpen }: { sb: SupabaseClient; auth: RunAuth; site: Site; canEdit: boolean; onOpen: (target: string, scope: "domain" | "subdomain" | "url") => void }) {
   const k = (name: string) => `domb:${site.id}:${name}`;
   const [text, setText] = useStash(k("text"), "");
-  const [country, setCountry] = useStash(k("country"), site.profile.country && MARKETS[site.profile.country] ? site.profile.country : "United States");
+  const [stashed, setCountry] = useStash(k("country"), domainCountry(site.profile.country));
+  const country = domainCountry(stashed);
   const [result, setResult] = useStash<DomResult | null>(k("result"), null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -452,7 +453,7 @@ export function BulkDomains({ sb, auth, site, canEdit, onOpen }: { sb: SupabaseC
       >
         <BulkInput value={text} onChange={setText} noun="sites" placeholder={"hubspot.com\nblog.hubspot.com\nsalesforce.com/products/crm"} disabled={Boolean(busy)} />
         <div className="flex flex-wrap items-center gap-3">
-          <CountrySelect value={country} onChange={setCountry} />
+          <CountrySelect value={country} onChange={setCountry} options={DOMAIN_COUNTRIES} />
           <button type="submit" className={BAR_BUTTON} disabled={!canEdit || Boolean(busy) || !list.length || list.length > BULK_LIMIT}>
             Analyze {list.length > 1 ? `${list.length.toLocaleString("en-US")} sites` : ""}
           </button>

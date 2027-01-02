@@ -266,15 +266,15 @@ type BulkMetrics = { etv?: number; count?: number; estimated_paid_traffic_cost?:
 
 /**
  * Size on Google for many sites and pages in one call: keywords, visits and what those visits would
- * cost in ads. Domains and subdomains go in bare, pages as full links. Cached 30 days per target.
+ * cost in ads. Domains and subdomains go in bare, pages as full links. Saved per target, for 30 days unless days says otherwise.
  */
-export async function bulkDomains(targets: { target: string; kind: DomainBulkRow["kind"] }[], m: Market, spend: Spend): Promise<DomainBulkRow[]> {
+export async function bulkDomains(targets: { target: string; kind: DomainBulkRow["kind"] }[], m: Market, spend: Spend, days = 30): Promise<DomainBulkRow[]> {
   const key = (t: string) => `bte:${m.location}:${m.language}:${t}`;
   const found = new Map<string, DomainBulkRow>();
   const missing: typeof targets = [];
   await Promise.all(
     targets.map(async (t) => {
-      const hit = await readCache<DomainBulkRow>(key(t.target), 30 * DAY);
+      const hit = await readCache<DomainBulkRow>(key(t.target), days * DAY);
       if (hit) found.set(t.target, hit);
       else missing.push(t);
     }),

@@ -13,7 +13,7 @@ import { keywordReport } from "./kwReport";
 import { planError, ToolError } from "./mcp/protocol";
 import { metered, meterTotal } from "./meter";
 import { TASK_COST } from "./plans";
-import { MARKETS, marketOf, type Keyword, type KwSummary } from "./research";
+import { DOMAIN_DAYS, domainCountry, MARKETS, marketOf, type Keyword, type KwSummary } from "./research";
 import { normalizeSite } from "./site";
 import { brandOf } from "./zippieBrand";
 import type { ToolCtx, ZippieTool } from "./zippieTools";
@@ -83,7 +83,7 @@ export const RESEARCH_TOOLS: ZippieTool[] = [
   {
     name: "domain_research",
     label: "Researching the domain",
-    description: `Domain research on any website, whoever owns it: a competitor, a prospect or the brand. Estimated visits a month from Google, how many keywords it ranks for and where, the last 12 months, its best keywords, its top pages and its closest competitors. Use it whenever someone asks for the traffic, SEO performance, rankings, keywords or top pages of a site, such as "check mio.xyz". It needs no Search Console or GA4. The numbers are estimates, so say so. Uses ${TASK_COST.domain} tasks, or none when the same site was looked up in the last 30 days.`,
+    description: `Domain research on any website, whoever owns it: a competitor, a prospect or the brand. Estimated visits a month from Google, how many keywords it ranks for and where, the last 12 months, its best keywords, its top pages and its closest competitors. Use it whenever someone asks for the traffic, SEO performance, rankings, keywords or top pages of a site, such as "check mio.xyz". It needs no Search Console or GA4. The numbers are estimates, so say so. Uses ${TASK_COST.domain} tasks, or none when the same site was looked up in the last ${DOMAIN_DAYS} days.`,
     input_schema: {
       type: "object",
       properties: {
@@ -98,7 +98,7 @@ export const RESEARCH_TOOLS: ZippieTool[] = [
       const scope: Scope = (["domain", "subdomain", "subfolder", "url"] as const).find((s) => s === args.scope) ?? "domain";
       const target = parseTarget(str(args.domain), scope);
       if (!target) throw new ToolError(scope === "domain" || scope === "subdomain" ? "Give a website, like acme.com." : "Give an address with a path, like acme.com/blog.");
-      const country = await countryOf(ctx, args);
+      const country = domainCountry(await countryOf(ctx, args));
       const limit = rowsOf(args.limit);
       const { data: r, tasks_used } = await lookup(ctx, "domain research", TASK_COST.domain, () => domainReport(target, country, false, new Spend()));
       if (!r.overview?.keywords && !r.keywords.length) return { domain: r.domain, country, tasks_used, note: `Google shows no rankings for ${r.domain} in ${country} yet. Check the spelling, or try another country.` };
@@ -124,7 +124,7 @@ export const RESEARCH_TOOLS: ZippieTool[] = [
   {
     name: "compare_domains",
     label: "Comparing domains",
-    description: `Up to ${COMPARE_MAX} websites side by side: each one's estimated visits a month from Google, ranking keywords and what that traffic would cost in ads, most visits first. Use it for "who gets more traffic" or a list of sites. For one site in depth, use domain_research. Uses ${TASK_COST.bulk(COMPARE_MAX)} tasks, or none when every site is saved from the last 30 days.`,
+    description: `Up to ${COMPARE_MAX} websites side by side: each one's estimated visits a month from Google, ranking keywords and what that traffic would cost in ads, most visits first. Use it for "who gets more traffic" or a list of sites. For one site in depth, use domain_research. Uses ${TASK_COST.bulk(COMPARE_MAX)} tasks, or none when every site is saved from the last ${DOMAIN_DAYS} days.`,
     input_schema: { type: "object", properties: { domains: { type: "array", items: { type: "string" } }, country: countryArg }, required: ["domains"] },
     async run(ctx, args) {
       if (!ctx.canEdit) throw new ToolError("Only editors and admins can compare domains.");
@@ -132,8 +132,8 @@ export const RESEARCH_TOOLS: ZippieTool[] = [
       const hosts = [...new Set(given.map((d) => parseTarget(str(d), "domain")?.host).filter((h): h is string => Boolean(h)))];
       if (!hosts.length) throw new ToolError("Give the websites, like acme.com.");
       if (hosts.length > COMPARE_MAX) throw new ToolError(`Up to ${COMPARE_MAX} sites at a time. This list has ${hosts.length}. Longer lists run on the Domain research page.`);
-      const country = await countryOf(ctx, args);
-      const { data, tasks_used } = await lookup(ctx, "compare domains", TASK_COST.bulk(hosts.length), () => bulkDomains(hosts.map((target) => ({ target, kind: "domain" as const })), marketOf(country), new Spend()));
+      const country = domainCountry(await countryOf(ctx, args));
+      const { data, tasks_used } = await lookup(ctx, "compare domains", TASK_COST.bulk(hosts.length), () => bulkDomains(hosts.map((target) => ({ target, kind: "domain" as const })), marketOf(country), new Spend(), DOMAIN_DAYS));
       const sites = data.map((r) => ({ domain: r.target, visits_a_month: r.traffic, ranking_keywords: r.keywords, worth_in_ads_usd: r.value }));
       return { country, estimates: true, sites: sites.sort((a, b) => (b.visits_a_month ?? -1) - (a.visits_a_month ?? -1)), tasks_used };
     },

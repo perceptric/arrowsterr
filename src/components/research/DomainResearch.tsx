@@ -4,7 +4,7 @@ import { Dropdown } from "../Pickers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState } from "react";
 import { addCalendarItems, type Site } from "@/lib/db";
-import { MARKETS, monthRanges, pageKeywords, PAGES_MAX, shareOf, siteVisits, stageFromIntent, type DomainMonth, type DomainPage, type DomainReport, type Keyword } from "@/lib/research";
+import { DOMAIN_COUNTRIES, domainCountry, monthRanges, pageKeywords, PAGES_MAX, shareOf, siteVisits, stageFromIntent, type DomainMonth, type DomainPage, type DomainReport, type Keyword } from "@/lib/research";
 import type { RunAuth } from "@/lib/runner";
 import { countryOf, dbOf, setUrl, urlParams } from "@/lib/researchUrl";
 import { scopeOf } from "@/lib/scope";
@@ -32,11 +32,9 @@ const KEYWORDS_FIRST = 100; // keywords a report loads before "Load up to 500"
 const PAGE_COL = 240; // px, the narrowest the Page column gets
 /** Countries a sentence names with "the": "in the United States". */
 const WITH_THE = new Set(["United States", "United Kingdom", "Netherlands", "Philippines", "United Arab Emirates"]);
-/** Where a domain's pages rank: "on Google in the United States". Global reads the United States results, so it names no place. */
-const onGoogle = (country: string) => {
-  if (country === "Global") return "on Google";
-  return `on Google in ${WITH_THE.has(country) ? "the " : ""}${country}`;
-};
+/** Where a domain's pages rank: "on Google in the United States". */
+const onGoogle = (country: string) => `on Google in ${WITH_THE.has(country) ? "the " : ""}${country}`;
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
 /** A link's path, or the link itself when it can't be read. */
 const path = (u: string) => {
@@ -57,7 +55,8 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
   const k = (name: string) => `dom:${site.id}:${name}`;
   const [domain, setDomain] = useStash(k("q"), site.domain);
   const [scope, setScope] = useStash<Scope>(k("scope"), "domain");
-  const [country, setCountry] = useStash(k("country"), site.profile.country && MARKETS[site.profile.country] ? site.profile.country : "United States");
+  const [stashed, setCountry] = useStash(k("country"), domainCountry(site.profile.country));
+  const country = domainCountry(stashed); // Global was a choice here once
   const [report, setReport] = useStash<DomainReport | null>(k("report"), null);
   const [tab, setTab] = useStash<Tab>(k("tab"), "keywords");
   const [mode, setMode] = useStash<"single" | "bulk">(k("mode"), "single");
@@ -140,7 +139,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
       return;
     }
     const as = (["domain", "subdomain", "subfolder", "url"].includes(p.get("scope") ?? "") ? p.get("scope") : (scopeOf(q) ?? "domain")) as Scope;
-    const c = countryOf(p.get("db")) ?? country;
+    const c = domainCountry(countryOf(p.get("db")) ?? country);
     const bare = (x: string) => x.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
     setMode("single");
     if (report && bare(report.domain) === bare(q) && (report.scope ?? "domain") === as && report.country === c) {
@@ -249,7 +248,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
             if (s) setScope(s);
           }}
           placeholder={SCOPES.find((x) => x.id === scope)!.hint} aria-label="Address" className={BAR_INPUT} />
-        <Dropdown label="Country" value={country} onChange={setCountry} className={BAR_FIELD} options={Object.keys(MARKETS).map((c) => ({ id: c, label: `${flag(c)} ${c}` }))} />
+        <Dropdown label="Country" value={country} onChange={setCountry} className={BAR_FIELD} options={DOMAIN_COUNTRIES.map((c) => ({ id: c, label: `${flag(c)} ${c}` }))} />
         <button type="submit" className={BAR_BUTTON} disabled={!canEdit || Boolean(busy) || !domain.trim()}>
           Analyze
         </button>
@@ -270,7 +269,8 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
                   {report.scope && report.scope !== "domain" ? <span className="aw-tag ml-2 align-middle">{SCOPES.find((x) => x.id === report.scope)?.label}</span> : null}
                 </h2>
                 <span className="text-ui text-muted">
-                  {flag(report.country)} {report.country}
+                  {flag(domainCountry(report.country))} {domainCountry(report.country)}
+                  {report.updated ? ` · Updated ${day(report.updated)}` : ""}
                 </span>
               </div>
             </div>
@@ -299,7 +299,7 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
               ))}
             </div>
           ) : (
-            <div className="aw-callout">Google has little data for {report.domain} in {report.country}. Try another country, or a bigger site.</div>
+            <div className="aw-callout">Google has little data for {report.domain} in {domainCountry(report.country)}. Try another country, or a bigger site.</div>
           )}
 
           {o && report.history && report.history.length > 1 ? <History months={report.history} overview={o} /> : null}
@@ -523,7 +523,7 @@ function PagesTab({
         {all ? (
           <>
             <b className="font-semibold text-ink">{report.pages.length >= PAGES_MAX ? `The top ${count} pages` : `All ${count} pages`}</b> that rank{" "}
-            {onGoogle(report.country)}, with all their keywords. Visits are monthly estimates.
+            {onGoogle(domainCountry(report.country))}, with all their keywords. Visits are monthly estimates.
           </>
         ) : (
           <>

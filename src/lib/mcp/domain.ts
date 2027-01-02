@@ -4,7 +4,7 @@ import { dfsReady } from "../dataforseo";
 import { requireTrack, take } from "../entitlements";
 import { domainHistory, domainOverview, parseTarget, rankedFor, Spend, type Market } from "../keywords";
 import { TASK_COST } from "../plans";
-import { marketOf, type DomainMonth, type DomainReport, type Keyword } from "../research";
+import { DOMAIN_DAYS, domainCountry, marketOf, type DomainMonth, type DomainReport, type Keyword } from "../research";
 import { PlanError, ToolError } from "./protocol";
 
 // The domain_overview MCP tool: any website's size on Google and the keywords that bring it the most visits.
@@ -44,7 +44,7 @@ export const liveDeps: DomainDeps = {
     const b = await bodyOf(t.response);
     return { ok: false, error: b.error, readOnly: Boolean(b.readOnly) };
   },
-  read: (key) => readCache(key, 30 * DAY),
+  read: (key) => readCache(key, DOMAIN_DAYS * DAY),
   write: writeCache,
   overview: domainOverview,
   ranked: (host, m, spend) => rankedFor({ scope: "domain", host, path: "" }, m, spend, MAX_KEYWORDS, "traffic"),
@@ -61,7 +61,7 @@ export function cleanDomain(input: unknown): string | null {
 export const keywordLimit = (v: unknown) => Math.min(MAX_KEYWORDS, Math.max(1, Math.round(Number(v) || DEFAULT_KEYWORDS)));
 
 /**
- * Saved results, 30 days and shared by every workspace. The size and the months use the same keys as
+ * Saved results, 7 days and shared by every workspace. The size and the months use the same keys as
  * Domain Research in the app, so a site looked up there is free here. The keywords are the 100 with the most visits.
  */
 export const domainKeys = (m: Market, host: string) => ({
@@ -86,6 +86,7 @@ export const positionBands = (s: Size) => ({ "1-3": s.top3, "4-10": s.top10 - s.
  * and hands them back if the fetch fails. A saved result costs nothing.
  */
 export async function lookupDomain(ws: string, host: string, country: string, limit: number, deps: DomainDeps = liveDeps) {
+  country = domainCountry(country);
   const locked = await deps.locked(ws);
   if (locked) throw new PlanError(locked, "locked");
   const m = marketOf(country);

@@ -32,11 +32,11 @@ export async function writeCache(key: string, data: unknown) {
   if (db) await db.from("keyword_cache").upsert({ key, data, created_at: new Date().toISOString() });
 }
 
-/** Read `key` if it is younger than `maxAge`, or run `load` and save the result. */
-export async function cached<T>(key: string, maxAge: number, load: () => Promise<T>): Promise<{ data: T; hit: boolean }> {
-  const hit = await readCache<T>(key, maxAge);
-  if (hit !== undefined) return { data: hit, hit: true };
+/** Read `key` if it is younger than `maxAge`, or run `load` and save the result. at is when it was saved. */
+export async function cached<T>(key: string, maxAge: number, load: () => Promise<T>): Promise<{ data: T; hit: boolean; at: number }> {
+  const hit = await readDated<T>(key, maxAge);
+  if (hit && hit.data !== undefined) return { data: hit.data, hit: true, at: hit.at };
   const fresh = await load();
   await writeCache(key, fresh);
-  return { data: fresh, hit: false };
+  return { data: fresh, hit: false, at: Date.now() };
 }

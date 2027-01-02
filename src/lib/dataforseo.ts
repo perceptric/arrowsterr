@@ -58,6 +58,8 @@ export async function savedOnly<T>(fn: () => Promise<T>): Promise<{ data: T | nu
     throw e;
   }
 }
+/** Whether this runs inside savedOnly, where a paid call would fail. */
+export const readingSaved = () => Boolean(offline.getStore());
 export const NOT_SAVED = "Nobody has run this search in the last 30 days. Ask an editor to run it.";
 
 export async function call(path: string, body?: unknown) {

@@ -191,6 +191,12 @@ export const MARKETS: Record<string, { location: number; language: string }> = {
   ...Object.fromEntries(COUNTRIES.map((c) => [c.name, { location: c.location, language: c.language }])),
   Global: { location: 2840, language: "en" },
 };
+/** Countries Domain Research offers. DataForSEO has no worldwide numbers for a site, so Global isn't one of them. */
+export const DOMAIN_COUNTRIES = COUNTRIES.map((c) => c.name);
+/** The country Domain Research reads: the one given, or the United States for Global and anything unknown. */
+export const domainCountry = (country?: string | null) => (country && country !== "Global" && Object.hasOwn(MARKETS, country) ? country : "United States");
+/** Days a site's numbers stay saved before a new lookup reads them again. DataForSEO updates them every week. */
+export const DOMAIN_DAYS = 7;
 /** Two-letter code for each country, for flags. */
 export const ISO: Record<string, string> = Object.fromEntries(COUNTRIES.map((c) => [c.name, c.iso]));
 export const marketOf = (country?: string) => MARKETS[country ?? ""] ?? MARKETS["United States"];
@@ -461,6 +467,8 @@ export type DomainReport = {
   history?: DomainMonth[];
   cost: number;
   cached: boolean;
+  /** When the oldest part of these numbers was read (ISO). */
+  updated?: string;
 };
 
 /**

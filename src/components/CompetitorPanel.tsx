@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ownMention, type Chat } from "@/lib/chats";
 import { battle, ownsDomain, rankOf, siteOf, type BrandStat } from "@/lib/metrics";
-import { MARKETS, type DomainReport } from "@/lib/research";
+import { domainCountry, type DomainReport } from "@/lib/research";
 import type { RunAuth } from "@/lib/runner";
 import type { View } from "@/lib/view";
 import { BrandLogo } from "./BrandLogo";
@@ -125,7 +125,7 @@ export function CompetitorPanel({
   const cited = sourcesOf(chats, s.name);
   const siteNames = useSiteNames(cited.sites.slice(0, 10).map((x) => x.site), chats, auth);
   const domain = s.domain?.toLowerCase().replace(/^www\./, "") ?? null;
-  const country = brand.profile?.country && MARKETS[brand.profile.country] ? brand.profile.country : "United States";
+  const country = domainCountry(brand.profile?.country);
 
   const themLogo = favicon(s.domain || guessDomain(s.name));
   const youLogo = brand.logo || favicon(brand.domain || guessDomain(brand.name));

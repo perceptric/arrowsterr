@@ -3,7 +3,7 @@ import { dfsReady, NOT_SAVED, savedOnly } from "@/lib/dataforseo";
 import { saveBulkRun } from "@/lib/bulkRuns";
 import { domainReport } from "@/lib/domainReport";
 import { bulkDomains, parseTarget, Spend, type Scope } from "@/lib/keywords";
-import { BULK_LIMIT, bulkList, MARKETS, type DomainBulkRow, type DomainReport } from "@/lib/research";
+import { BULK_LIMIT, bulkList, DOMAIN_DAYS, domainCountry, MARKETS, type DomainBulkRow, type DomainReport } from "@/lib/research";
 import { scopeOf } from "@/lib/scope";
 import { isEditor, requireRole } from "@/lib/serverAuth";
 import { meteredRoute } from "@/lib/meter";
@@ -12,7 +12,7 @@ import { TASK_COST } from "@/lib/plans";
 import { errorResponse } from "@/lib/errorsServer";
 
 // Domain research: how big a domain, subdomain, folder or page is on Google, its top keywords and pages, and its competitors.
-// Shared and cached for 30 days, so the same domain again is free.
+// Shared and saved for 7 days, so the same domain again is free. Viewers still see results up to 30 days old.
 // Editors run lookups, which can cost money. Viewers opening a shared link see saved results only.
 //   { domain, scope, country, more? }  one site in depth
 //   { action: "bulk", targets: string[], country, siteId }  up to 500 sites or pages side by side (editors only; saved with its own link)
@@ -37,7 +37,7 @@ async function handle(request: Request) {
     const hint = { domain: "a domain, like acme.com", subdomain: "a subdomain, like blog.acme.com", subfolder: "a folder, like acme.com/blog", url: "a page, like acme.com/pricing" }[scope];
     return Response.json({ error: `Enter ${hint}.` }, { status: 400 });
   }
-  const country = MARKETS[body.country] ? String(body.country) : "United States";
+  const country = domainCountry(String(body.country ?? ""));
   const more = Boolean(body.more);
 
   try {
@@ -77,10 +77,10 @@ async function bulk(sb: SupabaseClient, body: { workspaceId: string; targets?: u
   const took = await take(body.workspaceId, "tasks", TASK_COST.bulk(targets.length));
   if (!took.ok) return took.response;
   if (!dfsReady()) return Response.json({ error: "DataForSEO is not set up. Add DFS_LOGIN and DFS_PASSWORD to the server's settings." }, { status: 500 });
-  const country = body.country && MARKETS[body.country] ? body.country : "United States";
+  const country = domainCountry(body.country);
   try {
     const spend = new Spend();
-    const rows = await bulkDomains(targets, MARKETS[country], spend);
+    const rows = await bulkDomains(targets, MARKETS[country], spend, DOMAIN_DAYS);
     const result = { rows, country, skipped, cost: Math.round(spend.total * 10000) / 10000 };
     const id = await saveBulkRun(sb, { workspaceId: body.workspaceId, siteId: body.siteId, kind: "domains", country, items: lines, result });
     return Response.json({ ...result, id });

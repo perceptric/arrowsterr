@@ -456,7 +456,7 @@ export const TOOLS: Tool[] = [
   {
     name: "domain_overview",
     title: "Domain overview",
-    description: `SEO numbers for any website, like a competitor, a prospect or the brand itself: estimated organic traffic from Google a month, how many keywords it ranks for, how many rank 1-3, 4-10, 11-20 and 21-100, its traffic for each of the last 12 months, and its best keywords (position, search volume, difficulty, estimated visits and the URL that ranks), most visits first. Use it for "what is the traffic of katalon.com", "what keywords does X rank for", "SEO of competitor X" or "X's top pages and keywords". Google data from DataForSEO, for the brand's country (United States when no brand is given). Uses ${TASK_COST.domain} tasks from the plan, unless the same site was looked up in the last 30 days.`,
+    description: `SEO numbers for any website, like a competitor, a prospect or the brand itself: estimated organic traffic from Google a month, how many keywords it ranks for, how many rank 1-3, 4-10, 11-20 and 21-100, its traffic for each of the last 12 months, and its best keywords (position, search volume, difficulty, estimated visits and the URL that ranks), most visits first. Use it for "what is the traffic of katalon.com", "what keywords does X rank for", "SEO of competitor X" or "X's top pages and keywords". Google data from DataForSEO, for the brand's country (United States when no brand is given). Uses ${TASK_COST.domain} tasks from the plan, unless the same site was looked up in the last 7 days.`,
     inputSchema: {
       type: "object",
       properties: {
