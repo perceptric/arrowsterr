@@ -78,6 +78,7 @@ import { DownloadsTab } from "./reports/DownloadsTab";
 import { LinksTab } from "./reports/LinksTab";
 import { SchedulesTab } from "./reports/SchedulesTab";
 import { ENGINE_LOGOS } from "./Engines";
+import { SourcesPage } from "./SourcesPage";
 import { VisitorsPage } from "./VisitorsPage";
 import { AskZippie, ZippieDock, ZippieHome, ZippiePanel } from "./zippie/Chat";
 import { ChatsList, NewChat } from "./zippie/ChatsList";
@@ -98,7 +99,7 @@ import { errorText, rawText, readable } from "@/lib/errors";
 import { Button, Chevron, ErrorBoundary, ErrorNote, IconButton, Opening, PageHead, Tag } from "./ui";
 
 export type { Brand } from "@/lib/db";
-type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "backlinks" | "gap" | ContentPage | "publishing" | ZippiePageId | SettingsTab;
+type Page = "prompts" | "competitors" | "sources" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "backlinks" | "gap" | ContentPage | "publishing" | ZippiePageId | SettingsTab;
 type ZippiePageId = "zippie" | TrainingTab;
 /** Zippie's own pages: Home is the chat; the rest are the tabs of Chat (docs/zippie-skills-plan.md). */
 const isTraining = (p: Page): p is TrainingTab => TRAINING_TABS.some((t) => t.id === p);
@@ -107,7 +108,7 @@ const RESEARCH: Page[] = ["keywords", "domain", "backlinks", "gap"];
 /** Pages with their own PDF (docs/reports.md, section 32.3). */
 /** Pages where a PDF of the screen means nothing. */
 const NO_PDF: Page[] = ["plan", "publishing"];
-const PDF_OF: Partial<Record<Page, PdfPage>> = { prompts: "prompts", competitors: "competitors", keywords: "keywords", domain: "domain", gap: "gap" };
+const PDF_OF: Partial<Record<Page, PdfPage>> = { prompts: "prompts", competitors: "competitors", sources: "sources", keywords: "keywords", domain: "domain", gap: "gap" };
 /** Pages with Share, a frozen link anyone can open (docs/reports.md, section 32.7). */
 const SHARE_OF: Partial<Record<Page, "prompts" | "competitors">> = { prompts: "prompts", competitors: "competitors" };
 
@@ -115,6 +116,7 @@ const SHARE_OF: Partial<Record<Page, "prompts" | "competitors">> = { prompts: "p
 const SLUGS: Record<Page, string> = {
   prompts: "/prompts",
   competitors: "/competitors",
+  sources: "/sources",
   shopping: "/ai-shopping",
   traffic: "/analytics",
   visitors: "/visitors",
@@ -163,10 +165,9 @@ const ALIASES: Record<string, Page> = {
   "/traffic": "traffic",
   "/agent": "zippie",
   "/overview": "prompts",
-  "/domains": "prompts",
-  "/urls": "prompts",
-  "/sources": "prompts",
-  "/sources/urls": "prompts",
+  "/domains": "sources",
+  "/urls": "sources",
+  "/sources/urls": "sources",
   "/keyword-research": "keywords",
   "/keywords": "keywords",
   "/research": "keywords",
@@ -1194,6 +1195,16 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
                 go("prompts");
               }}
             />
+          ) : page === "sources" ? (
+            <SourcesPage
+              key={view.brand.id}
+              filters={filters}
+              view={view}
+              onSeo={(target, scope) => {
+                setSeoStart({ target, scope });
+                go("domain");
+              }}
+            />
           ) : page === "visitors" ? (
             <VisitorsPage key={view.brand.id} view={view} auth={auth} canEdit={canEdit} />
           ) : page === "shopping" ? (
@@ -1250,7 +1261,7 @@ const ROLE_LABEL = { owner: "Owner", admin: "Admin", editor: "Editor", viewer: "
 
 /** The toolset a page belongs to. Starter opens one of them. */
 const trackOf = (page: Page): Track | null =>
-  ["traffic", "visitors", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "backlinks", "gap", "plan"].includes(page) ? "seo" : null;
+  ["traffic", "visitors", "prompts", "competitors", "sources", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "backlinks", "gap", "plan"].includes(page) ? "seo" : null;
 
 /** The big modules of the app. Each opens to its own pages. */
 const NAV: { group: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
@@ -1261,6 +1272,7 @@ const NAV: { group: string; icon: string; items: { id: Page; label: string; icon
       { id: "prompts", label: "Prompts", icon: "prompts" },
       { id: "traffic", label: "Analytics", icon: "trend" },
       { id: "competitors", label: "Competitors", icon: "competitors" },
+      { id: "sources", label: "Sources", icon: "sources" },
       { id: "shopping", label: "AI Shopping", icon: "bag" },
       { id: "visitors", label: "Visitor Identification", icon: "eye" },
     ],

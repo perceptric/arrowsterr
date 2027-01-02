@@ -405,6 +405,9 @@
 .aw-seg button:hover:not(:disabled) { color: var(--ink); }
 .aw-seg button:disabled { opacity: 0.5; cursor: not-allowed; }
 .aw-seg button:is([aria-checked="true"], [aria-pressed="true"], [aria-selected="true"], .is-on) { background: var(--panel); color: var(--ink); box-shadow: var(--sh-plain); }
+.aw-kindrow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 8px; border-radius: var(--r-md); font-size: 13px; color: var(--body); transition: background-color var(--t-fast) var(--ease-ui); }
+.aw-kindrow:hover { background: var(--soft); }
+.aw-kindrow[aria-pressed="true"] { background: var(--signal-soft); color: var(--signal-strong); }
 .aw-seg--sm { min-height: 28px; padding: 2px; }
 .aw-seg--sm button { height: 24px; padding: 0 10px; font-size: 12px; }
 

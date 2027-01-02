@@ -15,6 +15,7 @@ export const APP_PAGES: AppPage[] = [
   { path: "/prompts", name: "Prompts", icon: "prompts", holds: "The questions tracked in each AI, with every answer" },
   { path: "/analytics", name: "Analytics", icon: "trend", holds: "Search Console and Google Analytics numbers, with what to fix first" },
   { path: "/competitors", name: "Competitors", icon: "competitors", holds: "Who AI names beside the brand, and how often" },
+  { path: "/sources", name: "Sources", icon: "sources", holds: "The sites and pages AI cites, and whether the brand is named beside them" },
   { path: "/ai-shopping", name: "AI Shopping", icon: "bag", holds: "The products AI suggests to shoppers" },
   { path: "/visitors", name: "Visitor Identification", icon: "eye", holds: "The companies that visit the brand's site and what they read" },
   { path: "/research/keywords", name: "Keyword research", icon: "search", holds: "Searches a month, difficulty and related searches" },
