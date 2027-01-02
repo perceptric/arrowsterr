@@ -17,7 +17,7 @@ import { Confirm } from "../Dialogs";
 import { openFile, post, type ReportBrand } from "./reportApi";
 import { errorText } from "@/lib/errors";
 
-// Zippie Training › Email reports (docs/reports.md, section 32.4): a brand's pages emailed weekly or monthly as PDFs, one email
+// Chat › Email reports (docs/reports.md, section 32.4): a brand's pages emailed weekly or monthly as PDFs, one email
 // per send. Editors add, change, pause and delete; everyone sees the history. Research pages are download-only.
 
 type Schedule = {
@@ -46,7 +46,7 @@ const DAYS = [7, 30, 60, 90];
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 const at = (t: string, tz: string) => new Date(t).toLocaleString("en-US", { timeZone: tz, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** Email reports as a tab of Zippie Training. `mid`: with nothing to list, what's here sits in the middle. */
+/** Email reports as a tab of Chat. `mid`: with nothing to list, what's here sits in the middle. */
 const Page = ({ mid, children }: { mid: boolean; children: React.ReactNode }) => (
   <div className="zp-split">
     <section className="zp-pane">

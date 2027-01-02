@@ -1348,7 +1348,7 @@ Zippie has no PDF.
 - `tests/researchPdf.test.ts` checks the numbers.
 
 ### 32.4 Downloads and schedules
-Reports is no longer a page of its own. Downloads and shared links are tabs of Settings › Imports and exports (`/settings/imports-exports?show=files` and `?show=links`), and schedules are the Email reports tab of Zippie Training (`/email-reports`). `/reports` opens Imports and exports. Download PDF links to past downloads, and Share links to all shared links.
+Reports is no longer a page of its own. Downloads and shared links are tabs of Settings › Imports and exports (`/settings/imports-exports?show=files` and `?show=links`), and schedules are the Email reports tab of Chat (`/email-reports`). `/reports` opens Imports and exports. Download PDF links to past downloads, and Share links to all shared links.
 - **PDF downloads tab (`DownloadsTab.tsx`):** every file, with its report, brand, dates, design and when it was made. Download again or delete (editors). Files are kept for a year.
 - **Email reports tab (phase 4, built):**
   - Brand, pages, dates, design, weekly or monthly, the day, the hour and time zone, the email addresses (up to 25) and an optional subject (`SchedulesTab.tsx`).

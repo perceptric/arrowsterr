@@ -18,7 +18,7 @@
 
 `docs/brand.md` is the source of truth. The short version:
 
-- The app is the window drawn on arrowsterr.com: one sidebar with New chat, Zippie Training, each section's pages in a menu beside its name, and the chats (it folds to a slim rail), a breadcrumb bar, thin lines on white paper.
+- The app is the window drawn on arrowsterr.com: one sidebar with New chat, Chat (with Zippie as its icon), each section's pages in a menu beside its name, and the chats (it folds to a slim rail), a breadcrumb bar, thin lines on white paper.
 - **Ink acts, blue answers.** Buttons are dark (`primary`, one per screen). Signal Blue is for data, picks, links and Zippie.
 - Boxes have one thin line (`border-rule`). Fields, filters and buttons have one too, and no gray fill. Shadows are only for things that float: `shadow-aw-sm`, `shadow-aw-lg`. Colors are the token utilities (`text-muted`, `bg-surface-2`). Never a raw hex in a class.
 - Eight type styles: `text-tiny`, `text-note`, `text-ui`, `text-lead`, `text-read`, `text-head`, `text-title`, `text-display`. Never `text-[13px]` or Tailwind's `text-sm`.

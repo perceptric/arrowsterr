@@ -97,15 +97,15 @@ Corners grow with the thing: 4px marks (`rounded-aw-xs`), 6px tags (`rounded-aw-
 
 | Part | Size | Holds |
 |---|---|---|
-| Sidebar | 240px | Your workspace, New chat, Zippie Training and the sections, then your chats, with Settings and your tasks at the end |
+| Sidebar | 240px | Your workspace, New chat, Chat and the sections, then your chats, with Settings and your tasks at the end |
 | Rail | 76px | The sidebar, folded: a section with several pages opens them as a menu, and so do the chats |
 | Bar | 53px | The brand, where you are, and the page's actions |
 | Side list | 240px | Settings' pages, in Settings only |
 | Page | The rest | Its head, then the work |
 
-Settings has many pages, so they get a second list beside the sidebar and are always in view. Its text and forms share one reading width, and only wide tables and Brand Kits use the whole page. Everything else is in the one sidebar. Point at a section and its pages show beside its name; a press, or Enter on the keyboard, opens them and keeps them open. Zippie Training's pages, Knowledge, Skills, Automations and Email reports, are also tabs over each of them. An empty page there fills the room above the chat box, and its picture gets smaller before anything has to scroll. Your chats fill the rest of the sidebar, and the search at the end of New chat finds one. Each group's heading has an icon, and its chats hang from it on a thin line, as in a tree. A button in the bar (or ⌘B) folds it to the rail when you'd like more room. On a phone it becomes one bar with a menu, where a section's pages open under its name, and a side list becomes a row of pills that scrolls sideways. On a phone the calendar turns into a list of its days. Tables keep their columns on a phone and scroll inside their card, so a number never loses its name.
+Settings has many pages, so they get a second list beside the sidebar and are always in view. Its text and forms share one reading width, and only wide tables and Brand Kits use the whole page. Everything else is in the one sidebar. Point at a section and its pages show beside its name, and any other open menu closes; a press, or Enter on the keyboard, opens them and keeps them open. Chat's pages, Knowledge, Skills, Automations and Email reports, are also tabs over each of them. An empty page there fills the room above the chat box, and its picture gets smaller before anything has to scroll. Your chats fill the rest of the sidebar, and the search at the end of New chat finds one. Each group's heading has an icon, and its chats hang from it on a thin line, as in a tree. A button in the bar (or ⌘B) folds it to the rail when you'd like more room. On a phone it becomes one bar with a menu, where a section's pages open under its name, and a side list becomes a row of pills that scrolls sideways. On a phone the calendar turns into a list of its days. Tables keep their columns on a phone and scroll inside their card, so a number never loses its name.
 
-A page's title comes first, then its tabs or filters. That order stays the same on every page, so people learn it once. All of it is one part, `PageHead`, over a line that runs from edge to edge, and tabs sit on that line. Zippie Training has one head for its four pages, so each page starts with a line on what it's for and its main button.
+A page's title comes first, then its tabs or filters. That order stays the same on every page, so people learn it once. All of it is one part, `PageHead`, over a line that runs from edge to edge, and tabs sit on that line. Chat has one head for its four pages, so each page starts with a line on what it's for and its main button.
 
 ## Figures
 

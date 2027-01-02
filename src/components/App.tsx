@@ -82,6 +82,7 @@ import { VisitorsPage } from "./VisitorsPage";
 import { AskZippie, ZippieDock, ZippieHome, ZippiePanel } from "./zippie/Chat";
 import { ChatsList, NewChat } from "./zippie/ChatsList";
 import { ChatsMenu } from "./zippie/ChatsMenu";
+import { Zippie } from "./Zippie";
 import { TRAINING_TABS, ZippieTraining, type TrainingTab } from "./zippie/ZippieTraining";
 import { KnowledgePage, KnowledgePanel } from "./zippie/KnowledgePage";
 import { SkillsPage } from "./zippie/SkillsPage";
@@ -99,7 +100,7 @@ import { Button, Chevron, ErrorBoundary, ErrorNote, IconButton, Opening, PageHea
 export type { Brand } from "@/lib/db";
 type Page = "prompts" | "competitors" | "shopping" | "traffic" | "visitors" | "keywords" | "domain" | "backlinks" | "gap" | ContentPage | "publishing" | ZippiePageId | SettingsTab;
 type ZippiePageId = "zippie" | TrainingTab;
-/** Zippie's own pages: Home is the chat; the rest are the tabs of Zippie Training (docs/zippie-skills-plan.md). */
+/** Zippie's own pages: Home is the chat; the rest are the tabs of Chat (docs/zippie-skills-plan.md). */
 const isTraining = (p: Page): p is TrainingTab => TRAINING_TABS.some((t) => t.id === p);
 const isZippie = (p: Page): p is ZippiePageId => p === "zippie" || isTraining(p);
 const RESEARCH: Page[] = ["keywords", "domain", "backlinks", "gap"];
@@ -1252,7 +1253,7 @@ const trackOf = (page: Page): Track | null =>
   ["traffic", "visitors", "prompts", "competitors", "shopping"].includes(page) ? "visibility" : ["keywords", "domain", "backlinks", "gap", "plan"].includes(page) ? "seo" : null;
 
 /** The big modules of the app. Each opens to its own pages. */
-const NAV: { group: string; /** Its name on the rail, when the full one is too long. */ short?: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
+const NAV: { group: string; icon: string; items: { id: Page; label: string; icon: string; also?: Page[] }[] }[] = [
   {
     group: "Visibility",
     icon: "radar",
@@ -1276,7 +1277,7 @@ const NAV: { group: string; /** Its name on the rail, when the full one is too l
 type Section = (typeof NAV)[number];
 const inSection = (g: Section, page: Page) => g.items.some((i) => i.id === page || Boolean(i.also?.includes(page)));
 
-const TRAINING: Section = { group: "Zippie Training", short: "Training", icon: "cap", items: TRAINING_TABS };
+const TRAINING: Section = { group: "Chat", icon: "zippie", items: TRAINING_TABS };
 const SETTINGS_ITEM: Section["items"][number] = { id: "settings", label: "Settings", icon: "gear", also: SETTINGS_TABS.map((t) => t.id) };
 
 /** What the sidebar, the rail and the phone bar all read. */
@@ -1415,6 +1416,16 @@ function WorkspaceMenu({ sb, email, workspaces, ws, brandLogo, onWorkspace, onNe
   );
 }
 
+/** A section's icon. Chat has Zippie himself; the section's name says the rest. */
+function SectionIcon({ name }: { name: string }) {
+  if (name !== "zippie") return <NavIcon name={name} />;
+  return (
+    <span className="contents" aria-hidden="true">
+      <Zippie size={16} className="aw-nav__icon" />
+    </span>
+  );
+}
+
 /** How long the pointer rests on a section before its pages show, and how long they wait once it has left. */
 const HOVER_IN_MS = 90;
 const HOVER_OUT_MS = 220;
@@ -1451,8 +1462,13 @@ function SectionMenu({ section, page, pro = false, rail = false, onPage }: { sec
         className={rail ? `aw-rail__item ${on ? "is-on" : ""}` : `aw-nav-link ${on ? "is-on" : ""} ${menu ? "is-open" : ""}`}
         onPointerEnter={(e) => {
           if (e.pointerType !== "mouse") return;
+          if (menu) return clearTimeout(timer.current);
           const el = e.currentTarget;
-          soon(() => setMenu((m) => m ?? { anchor: el.getBoundingClientRect(), held: false }), HOVER_IN_MS);
+          // Another section's pages may still be open, held by a press or on their way out.
+          soon(() => {
+            closeAllPops();
+            setMenu({ anchor: el.getBoundingClientRect(), held: false });
+          }, HOVER_IN_MS);
         }}
         onPointerLeave={leave}
         onPointerDown={() => {
@@ -1468,13 +1484,13 @@ function SectionMenu({ section, page, pro = false, rail = false, onPage }: { sec
         {rail ? (
           <>
             <span className="aw-rail__tile">
-              <NavIcon name={section.icon} />
+              <SectionIcon name={section.icon} />
             </span>
-            {section.short ?? section.group}
+            {section.group}
           </>
         ) : (
           <>
-            <NavIcon name={section.icon} />
+            <SectionIcon name={section.icon} />
             <span className="min-w-0 flex-1 truncate">{section.group}</span>
             {pro ? <Tag tone="brand">Pro</Tag> : null}
             <span className="aw-nav__caret">
@@ -1523,7 +1539,7 @@ function RailItem({ icon, label, on, onOpen }: { icon: string; label: string; on
   );
 }
 
-/** The sidebar, folded: the mark, New chat, Zippie Training, the app's sections and the chats, then the inbox, settings, tasks and workspace. */
+/** The sidebar, folded: the mark, New chat, Chat, the app's sections and the chats, then the inbox, settings, tasks and workspace. */
 function Rail(p: ShellProps) {
   const z = useZippie();
   const home = () => p.onPage("zippie");
@@ -1545,7 +1561,7 @@ function Rail(p: ShellProps) {
   );
 }
 
-/** The sidebar: the workspace, New chat, Zippie Training, each section with its pages beside it, then the chats. Settings' pages have their own list beside it (SettingsPages). */
+/** The sidebar: the workspace, New chat, Chat, each section with its pages beside it, then the chats. Settings' pages have their own list beside it (SettingsPages). */
 function Sidebar(p: ShellProps) {
   const [q, setQ] = useState("");
   const onChat = p.page === "zippie";
@@ -1581,7 +1597,7 @@ function SectionTree({ section, page, onPage }: { section: Section; page: Page; 
     <div className="aw-side__group">
       {/* A closed section stays lit while one of its pages is on screen. */}
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={`aw-nav-link ${on && !open ? "is-on" : ""}`}>
-        <NavIcon name={section.icon} />
+        <SectionIcon name={section.icon} />
         <span className="min-w-0 flex-1 truncate">{section.group}</span>
         <span className={`aw-nav__caret ${open ? "is-open" : ""}`}>
           <Chevron size={12} />

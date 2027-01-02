@@ -17,7 +17,7 @@ import { useOpenInApp, useZippieMaybe } from "./ZippieContext";
 // The box people type to Zippie in, on every page and in the panel. Typing / or the Skills button opens the skills
 // menu: the team's own skills first, then the system groups, with the highlighted skill's description beside the list.
 // A skill picked shows as a chip and goes with the message. The Knowledge button opens the Knowledge panel. Both
-// have their own pages in Zippie Training (ZippieTraining.tsx). The page chip says what's on screen; ✕ asks without
+// have their own pages in Chat (ZippieTraining.tsx). The page chip says what's on screen; ✕ asks without
 // it. The menu ends with the app's pages, so /drafts is also a quick way there.
 
 /** A page of the app in the / menu. */

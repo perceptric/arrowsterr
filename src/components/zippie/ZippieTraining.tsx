@@ -1,6 +1,6 @@
 "use client";
 
-// Zippie Training: what Zippie knows (Knowledge), what he can do (Skills), what he does on his own (Automations) and the
+// Chat in the sidebar: what Zippie knows (Knowledge), what he can do (Skills), what he does on his own (Automations) and the
 // PDFs he emails (Email reports), as four tabs over their pages. Each keeps its own address, so links to them still work.
 
 import { NavIcon } from "../NavIcon";
@@ -20,9 +20,9 @@ export function ZippieTraining({ tab, onTab }: { tab: TrainingTab; onTab: (t: Tr
   const { lib, brandId } = useZippie();
   const count: Partial<Record<TrainingTab, number>> = { knowledge: lib.knowledge.filter((d) => !d.brand_id || d.brand_id === brandId).length, skills: lib.skills.length };
   return (
-    <PageHead title="Zippie Training">
+    <PageHead title="Chat">
       <Tabs
-        label="Zippie Training"
+        label="Chat"
         value={tab}
         onChange={onTab}
         options={TRAINING_TABS.map((t) => ({

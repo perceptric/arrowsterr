@@ -205,7 +205,7 @@
   }
   .aw-nav { position: sticky; top: 0; z-index: 30; display: flex; flex: none; flex-direction: column; width: var(--side); height: 100dvh; padding: 0 10px 10px; border-right: 1px solid var(--line); background: var(--canvas); }
 }
-/* The sidebar: the workspace, New chat, Zippie Training and the sections on top, the chats in the middle, settings and tasks at the end. It folds to the rail. */
+/* The sidebar: the workspace, New chat, Chat and the sections on top, the chats in the middle, settings and tasks at the end. It folds to the rail. */
 .aw-nav__head { display: flex; flex: none; align-items: center; gap: 4px; height: var(--bar); margin: 0 -10px; padding: 0 10px; border-bottom: 1px solid var(--line); }
 .aw-nav__top { display: flex; flex: none; flex-direction: column; gap: 2px; margin: 0 -10px; padding: 10px; border-bottom: 1px solid var(--line); }
 .aw-nav__foot { display: flex; flex: none; flex-direction: column; gap: 2px; margin: 0 -10px; padding: 10px 10px 0; border-top: 1px solid var(--line); }
@@ -1040,7 +1040,7 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .is-mid > .aw-empty { padding: 0 0 20px; }
 .is-mid > .aw-empty > .aw-fig { width: min(300px, 26dvh); }
 .zp-fill { display: flex; gap: 8px; width: 100%; max-width: 420px; margin: 0 auto; }
-/* What a Zippie Training page is for, with its main button at the end. */
+/* What a Chat page (Knowledge, Skills and the rest) is for, with its main button at the end. */
 .zp-lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; font-size: 14px; line-height: 22px; color: var(--muted); }
 @media (min-width: 768px) {
   .aw-page-body--flush:has(> .aw-head) { --zp-tabs: 111px; }
