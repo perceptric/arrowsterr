@@ -19,7 +19,7 @@ async function allPages(target: Target, key: string, m: Market, spend: Spend) {
 }
 
 /**
- * One site, subdomain, folder or page on Google: its size, its last 12 months, top keywords and pages, and its competitors.
+ * One site, subdomain, folder or page on Google: its size, every month on record, top keywords and pages, and its competitors.
  * Every piece is cached for 30 days and shared, so Domain Research and its PDF read the same saved results.
  * more asks for 500 keywords instead of 100, cached separately.
  * A domain or subdomain lists every page that ranks with all its keywords; a folder or a page lists the pages its loaded keywords rank on.
@@ -35,7 +35,7 @@ export async function domainReport(target: Target, country: string, more: boolea
     whole ? cached(key("ov"), SAVED_FOR, () => domainOverview(target.host, m, spend)).then((r) => r.data).catch(() => null) : null,
     cached(`dom:comp:${m.location}:${m.language}:${target.host}`, SAVED_FOR, () => competitors(target.host, m, spend, 10)).then((r) => r.data).catch(() => []),
     // A missing history shouldn't sink the whole report.
-    whole ? cached(key("hist"), SAVED_FOR, () => domainHistory(target.host, m, spend)).then((r) => r.data).catch(() => []) : [],
+    whole ? cached(key("months"), SAVED_FOR, () => domainHistory(target.host, m, spend)).then((r) => r.data).catch(() => []) : [],
     allPages(target, key("pages"), m, spend),
   ]);
   const keywords = ranked.keywords;

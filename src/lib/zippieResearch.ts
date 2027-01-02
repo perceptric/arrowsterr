@@ -113,7 +113,7 @@ export const RESEARCH_TOOLS: ZippieTool[] = [
         positions: o ? { top_3: o.top3, top_10: o.top10, top_20: o.top20, top_100: o.top100 } : null,
         new_keywords: o?.newKw ?? null,
         lost_keywords: o?.lostKw ?? null,
-        history: (r.history ?? []).map((h) => ({ month: h.month, visits: h.traffic, keywords: h.keywords })),
+        history: (r.history ?? []).slice(-12).map((h) => ({ month: h.month, visits: h.traffic, keywords: h.keywords })),
         top_keywords: [...r.keywords].sort((a, b) => (b.etv ?? 0) - (a.etv ?? 0)).slice(0, limit).map(keywordRow),
         top_pages: r.pages.slice(0, limit).map((p) => ({ url: p.url, visits: p.traffic, keywords: p.keywords, top_keyword: p.top || null })),
         competitors: r.competitors.map((c) => ({ domain: c.domain, shared_keywords: c.shared, keywords: c.keywords, visits: c.traffic })),

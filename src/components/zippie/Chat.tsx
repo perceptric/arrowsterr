@@ -10,7 +10,8 @@ import { Composer } from "./Composer";
 import { ChatsMenu } from "./ChatsMenu";
 import { ConnectNudge } from "./Connections";
 import { WorkingOn } from "./WritingChats";
-import { hereLabel, useZippie } from "./ZippieContext";
+import { ZippieGrid } from "./ZippieGrid";
+import { hereLabel, read, useZippie, write } from "./ZippieContext";
 import { Button, ErrorNote, IconButton, Tag } from "../ui";
 
 // Zippie on every page, the way Lightfield and Omniscient do it: a chat box floating at the bottom of the page names
@@ -174,13 +175,40 @@ function FollowUps({ items }: { items: string[] }) {
   );
 }
 
+/** Set on this device once a person has closed Zippie's hint on the chat bar. */
+const CALL_KEY = "arrowsterr.zippie.call";
+
 /** The chat box floating at the bottom of every page. offset moves it right of a page's own list (Skills, Knowledge). */
 export function ZippieDock() {
   const z = useZippie();
+  const bar = useRef<HTMLDivElement>(null);
+  const [quiet, setQuiet] = useState(() => read(CALL_KEY) === "off");
   if (z.panel) return null;
+  const calling = z.fresh && !quiet;
   return (
     <div className="zp-dock-wrap print:hidden">
-      <div className="zp-dock-in">
+      <div ref={bar} className={`zp-dock-in ${calling ? "is-calling" : ""}`}>
+        {calling ? (
+          <div className="zp-call">
+            <button type="button" className="zp-call__ask" onClick={() => bar.current?.querySelector("textarea")?.focus()}>
+              <span className="zp-call__say">Ask me anything about your SEO</span>
+              <span className="zp-call__me" aria-hidden="true">
+                <Zippie size={52} />
+              </span>
+            </button>
+            <IconButton
+              size="sm"
+              label="Hide Zippie's hint"
+              className="zp-call__x"
+              onClick={() => {
+                write(CALL_KEY, "off");
+                setQuiet(true);
+              }}
+            >
+              <Icon d={I.x} size={12} />
+            </IconButton>
+          </div>
+        ) : null}
         <Composer
           skills={z.lib.skills}
           busy={z.busy}
@@ -345,7 +373,9 @@ export function ZippieHome({
   if (!z.messages.length)
     return (
       <div className="zp-home">
-        <Figure name="zippie" play className="w-72" label="Zippie" />
+        <ZippieGrid>
+          <Figure name="zippie" play className="w-72" label="Zippie" />
+        </ZippieGrid>
         <h1 className="zp-hello">{hello}</h1>
         <p className="max-w-md text-center text-lead text-muted">{intro}</p>
         <div className="w-full max-w-2xl">

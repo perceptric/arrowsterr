@@ -153,7 +153,7 @@ const SLUGS: Record<Page, string> = {
 };
 /** Older addresses still open the right page. */
 const ALIASES: Record<string, Page> = {
-  "/": "zippie",
+  "/": "prompts",
   "/zippie": "zippie",
   "/zippie/skills": "skills",
   "/zippie/knowledge": "knowledge",
@@ -820,8 +820,8 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
         onDone={onboard}
         onExit={() => {
           setAdding(false);
-          // A plan with SEO Research only lands on the Content plan; everyone else on Analytics.
-          go(plan && !plan.open.visibility ? "plan" : "traffic");
+          // A plan with SEO Research only lands on the Content plan; everyone else on Prompts.
+          go(plan && !plan.open.visibility ? "plan" : "prompts");
         }}
         engines={engines ?? []}
         checkEvery={plan?.limits.checkEvery ?? 1}
@@ -887,7 +887,7 @@ function Shell({ sb, session }: { sb: SupabaseClient; session: Session }) {
       setWsId(id);
       setBrands(null);
       setTopic("All");
-      go("traffic");
+      go("prompts");
     },
     onNewWorkspace: async (name) => {
       const id = await createWorkspace(sb, name);

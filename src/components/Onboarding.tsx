@@ -9,6 +9,7 @@ import { KitLearn } from "./BrandKit";
 import { ENGINE_LOGOS } from "./Engines";
 import { Dropdown } from "./Pickers";
 import { Logo } from "./Logo";
+import { ZippieGame } from "./ZippieGame";
 import { NavIcon } from "./NavIcon";
 import { Button, Chevron, ErrorNote, Field, Input, Thinking } from "./ui";
 import { WizardFrame, type WizardFrameProps } from "./Wizard";
@@ -130,6 +131,8 @@ export function Onboarding({
   });
   // The step to open once the research is done. The loader shows a button to it.
   const [ready, setReady] = useState<Step | null>(null);
+  // Zippie's game runs while the brand is researched, and on until the person opens what's ready.
+  const [playing, setPlaying] = useState(false);
   // The welcome steps that apply, in order: profile, workspace, then about the company. Then the brand's site.
   // Kept from the first render: saving a step changes the account, which would otherwise drop it from the list.
   const [welcomeSteps] = useState(() => ([welcome?.you ? "you" : null, welcome?.workspace != null ? "workspace" : null, welcome?.about ? "about" : null] as (Step | null)[]).filter((x): x is Step => Boolean(x)));
@@ -235,12 +238,17 @@ export function Onboarding({
 
   const advance = (to: Step) => {
     setReady(null);
+    setPlaying(false);
     go(to);
   };
   const readSite = () => {
+    setPlaying(true);
     if (kit) setKitOpen(true);
     run("Researching your brand and finding its best topics...", async () => {
-      const d = await call("/api/onboard", auth, { website });
+      const d = await call("/api/onboard", auth, { website }).catch((e) => {
+        setPlaying(false); // nothing left to wait for
+        throw e;
+      });
       setName(d.name);
       setDomain(d.domain);
       setUrl(d.url);
@@ -338,8 +346,9 @@ export function Onboarding({
                   {ready === "done" ? "Your brand is ready" : ready === "writer" ? "Meet your writer" : "Your topics are ready"} →
                 </Button>
               ) : (
-                <p className="aw-small">{busy.startsWith("Researching") ? "This takes about a minute." : "This takes a few seconds."}</p>
+                <p className="aw-small">{playing ? "This takes about a minute. Play while you wait." : "This takes a few seconds."}</p>
               )}
+              {playing ? <ZippieGame /> : null}
             </Thinking>
           </div>
         </div>

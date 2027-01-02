@@ -95,9 +95,9 @@ test("a fresh lookup takes TASK_COST.domain tasks, fetches the three pieces once
   assert.deepEqual(calls.markets, [US]);
   const keys = domainKeys(US, "katalon.com");
   assert.deepEqual(calls.written.sort(), [keys.history, keys.overview, keys.ranked].sort());
-  // The size and the 12 months share Domain Research's saved results.
+  // The size and the months share Domain Research's saved results.
   assert.equal(keys.overview, "dom:domain:ov:2840:en:katalon.com");
-  assert.equal(keys.history, "dom:domain:hist:2840:en:katalon.com");
+  assert.equal(keys.history, "dom:domain:months:2840:en:katalon.com");
   assert.deepEqual(out, {
     domain: "katalon.com",
     country: "United States",

@@ -36,6 +36,8 @@ type Ctx = {
   brands: Named[];
   /** The chats to list: the brand's on screen and those about no single one, or every brand's. */
   threads: Thread[];
+  /** No chat about this brand yet, once the chats are read: Zippie calls from the chat bar. */
+  fresh: boolean;
   everyBrand: boolean;
   setEveryBrand: (on: boolean) => void;
   writing: Writing;
@@ -86,14 +88,14 @@ const ZippieCtx = createContext<Ctx | null>(null);
 /** The address part that opens one chat: /home?chat=<id>. */
 export const CHAT_PARAM = "chat";
 const PANEL_KEY = "arrowsterr.zippieOpen";
-const read = (k: string) => {
+export const read = (k: string) => {
   try {
     return localStorage.getItem(k);
   } catch {
     return null;
   }
 };
-const write = (k: string, v: string | null) => {
+export const write = (k: string, v: string | null) => {
   try {
     if (v === null) localStorage.removeItem(k);
     else localStorage.setItem(k, v);
@@ -105,6 +107,7 @@ const write = (k: string, v: string | null) => {
 export function ZippieProvider({ auth, canEdit, where, brandId, brands, onBrand, onZippiePage, children }: { auth: RunAuth; canEdit: boolean; where: Pick<ZippieWhere, "brand" | "page">; brandId: string | null; brands: Named[]; /** Put another brand on screen: a chat about it was opened. */ onBrand: (id: string) => void; onZippiePage: boolean; children: React.ReactNode }) {
   const api = useApi(auth);
   const [threads, setThreads] = useState<Thread[]>([]);
+  const [threadsRead, setThreadsRead] = useState(false);
   const [writing, setWriting] = useState<Writing>({ projectId: null, pieces: {} });
   const [everyBrand, setEveryBrand] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
@@ -159,6 +162,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, brands, onBrand,
     api<{ threads: Thread[]; writing?: Writing; setup?: string }>("/api/ask", { action: "threads" })
       .then((r) => {
         setThreads(r.threads);
+        setThreadsRead(true);
         setWriting(r.writing ?? { projectId: null, pieces: {} });
       })
       .catch(() => {});
@@ -389,6 +393,7 @@ export function ZippieProvider({ auth, canEdit, where, brandId, brands, onBrand,
     canEdit,
     api,
     brands,
+    fresh: threadsRead && !threads.some((t) => !t.brand_id || t.brand_id === brandId),
     threads: everyBrand || brands.length < 2 ? threads : threads.filter((t) => !t.brand_id || t.brand_id === brandId),
     everyBrand,
     setEveryBrand,

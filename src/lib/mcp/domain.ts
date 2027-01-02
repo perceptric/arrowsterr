@@ -61,12 +61,12 @@ export function cleanDomain(input: unknown): string | null {
 export const keywordLimit = (v: unknown) => Math.min(MAX_KEYWORDS, Math.max(1, Math.round(Number(v) || DEFAULT_KEYWORDS)));
 
 /**
- * Saved results, 30 days and shared by every workspace. The size and the 12 months use the same keys as
+ * Saved results, 30 days and shared by every workspace. The size and the months use the same keys as
  * Domain Research in the app, so a site looked up there is free here. The keywords are the 100 with the most visits.
  */
 export const domainKeys = (m: Market, host: string) => ({
   overview: `dom:domain:ov:${m.location}:${m.language}:${host}`,
-  history: `dom:domain:hist:${m.location}:${m.language}:${host}`,
+  history: `dom:domain:months:${m.location}:${m.language}:${host}`,
   ranked: `dom:domain:kwetv:${m.location}:${m.language}:${host}`,
 });
 
@@ -126,7 +126,7 @@ export async function lookupDomain(ws: string, host: string, country: string, li
     positions: positionBands(size),
     newKeywords: size.newKw,
     lostKeywords: size.lostKw,
-    history: (history ?? []).map((h) => ({ month: h.month, traffic: h.traffic, keywords: h.keywords })),
+    history: (history ?? []).slice(-12).map((h) => ({ month: h.month, traffic: h.traffic, keywords: h.keywords })),
     topKeywords: topKeywords(ranked!.keywords, limit),
     tasksUsed: fresh ? TASK_COST.domain : 0,
   };

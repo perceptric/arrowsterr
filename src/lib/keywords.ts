@@ -225,9 +225,12 @@ export async function domainOverview(domain: string, m: Market, spend: Spend) {
   };
 }
 
-/** A domain's Google visits, keywords and positions for each of the last 12 months, oldest first. */
+/** DataForSEO's first month of history. Without a start date it sends only the last 6 months. */
+const HISTORY_START = "2020-10-01";
+
+/** A domain's Google visits, keywords and positions for every month on record, oldest first. */
 export async function domainHistory(domain: string, m: Market, spend: Spend): Promise<DomainMonth[]> {
-  const tasks = await call("dataforseo_labs/google/historical_rank_overview/live", [{ target: domain, location_code: m.location, language_code: m.language }]);
+  const tasks = await call("dataforseo_labs/google/historical_rank_overview/live", [{ target: domain, location_code: m.location, language_code: m.language, date_from: HISTORY_START }]);
   spend.add(tasks);
   const t = tasks[0];
   if (t?.status_code !== 20000) throw new Error(`DataForSEO: ${t?.status_message ?? "no result"}`);
@@ -238,8 +241,7 @@ export async function domainHistory(domain: string, m: Market, spend: Spend): Pr
       const o = sizeOf(x.metrics?.organic);
       return { month: `${x.year}-${String(x.month).padStart(2, "0")}`, traffic: o?.traffic ?? 0, keywords: o?.keywords ?? 0, top3: o?.top3 ?? 0, top10: o?.top10 ?? 0, top20: o?.top20 ?? 0, top100: o?.top100 ?? 0 };
     })
-    .sort((a, b) => a.month.localeCompare(b.month))
-    .slice(-12);
+    .sort((a, b) => a.month.localeCompare(b.month));
 }
 
 /** Every page of a domain that ranks on Google, with its estimated visits and how many keywords it ranks for. */

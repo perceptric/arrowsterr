@@ -199,7 +199,11 @@ The **Climb and Spark**: an outer chevron in Signal Blue, an inner chevron in Sk
 
 ## Zippie
 
-Zippie is the AI assistant and the mascot. In a chat and on buttons, Zippie is the small blue character. On Home, empty screens and full-page messages such as the 404, he's the same character in 3D (`Zippie3d.tsx`): he turns to the pointer, blinks, and hops when pressed. He is never a line drawing, and he never stands in for a loading picture. `Figure name="zippie"` shows him, a small WebGL program draws him (`src/lib/zippie3d`), and `shape.ts` there holds his measures, so change both when the flat Zippie changes. Zippie stays out of charts.
+Zippie is the AI assistant and the mascot. In a chat and on buttons, Zippie is the small blue character. On Home, empty screens and full-page messages such as the 404, he's the same character in 3D (`Zippie3d.tsx`): he turns to the pointer, blinks, and hops when pressed. On Home he stands over a faint grid that runs to the horizon (`ZippieGrid.tsx`). The grid is all there is behind him: nothing else moves round him. He is never a line drawing, and he never stands in for a loading picture. `Figure name="zippie"` shows him, a small WebGL program draws him (`src/lib/zippie3d`), and `shape.ts` there holds his measures, so change both when the flat Zippie changes. Zippie stays out of charts.
+
+Until the first chat about a brand he stands on the chat bar and calls "Ask me anything about your SEO". It goes with the first chat, or when the person closes it.
+
+His runner game (`ZippieGame.tsx`) fills the one long wait, while a new brand is researched. Short waits keep the plain loader.
 
 Emails have their own scenes with Zippie, described in `docs/emails.md`.
 

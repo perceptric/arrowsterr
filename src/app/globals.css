@@ -985,6 +985,18 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .aw-stack:has(> .zp-dock-wrap) { --zp-dock: calc(53px + env(safe-area-inset-bottom, 0px)); }
 .zp-dock-wrap { position: sticky; bottom: 0; z-index: 15; height: var(--zp-dock); }
 .zp-dock-in { position: absolute; right: 0; bottom: 0; left: 0; padding: 0 var(--page-x) env(safe-area-inset-bottom, 0px); border-top: 1px solid var(--line); background: var(--panel); }
+/* Until the first chat about a brand, Zippie stands on the bar and calls: a light runs along its line and rings spread from him. */
+.zp-dock-in.is-calling::before { content: ""; position: absolute; top: -1px; right: 0; left: 0; height: 2px; background: linear-gradient(90deg, transparent 30%, var(--signal-mid) 50%, transparent 70%) 0 0 / 200% 100%; animation: aw-sweep 3.6s linear infinite; }
+.zp-dock-in:not(:has(.zp-cbox--slim)) .zp-call { display: none; }
+.zp-call { position: absolute; right: var(--page-x); bottom: 100%; display: flex; align-items: flex-start; animation: zippie-arrive 700ms var(--ease-out) 900ms both; }
+.zp-call__ask { display: flex; align-items: flex-end; gap: 14px; }
+.zp-call__say { position: relative; margin-bottom: 26px; padding: 9px 14px; border-radius: var(--r-xl); background: var(--signal); box-shadow: var(--sh-lift); font-size: 14px; line-height: 20px; font-weight: var(--w-mid); color: var(--on-signal); transition: background-color var(--t-fast) var(--ease-ui); }
+.zp-call__say::after { content: ""; position: absolute; right: -4px; bottom: 10px; width: 11px; height: 11px; border-radius: 2px; background: inherit; rotate: 45deg; }
+.zp-call__ask:hover .zp-call__say { background: var(--signal-strong); }
+.zp-call__me { position: relative; display: flex; animation: zippie-call 4.2s var(--ease-out) 2s infinite; transform-origin: 50% 100%; }
+.zp-call__me::before, .zp-call__me::after { content: ""; position: absolute; inset: 0; z-index: -1; border: 1.5px solid var(--signal-mid); border-radius: var(--r-pill); opacity: 0; animation: zippie-ring 2.8s ease-out infinite; }
+.zp-call__me::after { animation-delay: 1.4s; }
+.zp-call__x { margin: -6px 0 0 -4px; }
 /* In use, the full box opens upward from the bar. */
 .zp-dock-in:not(:has(.zp-cbox--slim)) { padding-top: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 
@@ -999,7 +1011,9 @@ a.aw-frame:hover, button.aw-frame:hover, a.aw-module:hover, button.aw-module:hov
 .zp-panel__foot { position: relative; padding: 6px 12px max(12px, env(safe-area-inset-bottom, 0px)); }
 .zp-jump { position: absolute; bottom: calc(100% + 8px); left: 50%; z-index: 2; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; border-radius: var(--r-pill); background: var(--panel); box-shadow: var(--sh-plain); font-size: 12px; font-weight: var(--w-mid); color: var(--ink); white-space: nowrap; translate: -50% 0; }
 .zp-jump:hover { box-shadow: var(--sh-plain-hover); }
-.zp-home { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: calc(100dvh - var(--bar)); padding: 32px 16px 56px; }
+.zp-home { position: relative; isolation: isolate; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: calc(100dvh - var(--bar)); padding: 32px 16px 56px; }
+/* The 3D grid behind Zippie (ZippieGrid.tsx). It thins out toward the edges and under the words. */
+.zp-grid-bg { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; mask-image: linear-gradient(#000 52%, transparent 88%); }
 .zp-full { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: calc(100dvh - var(--bar)); }
 .zp-full__scroll { flex: 1; }
 .zp-full__foot { position: sticky; bottom: 0; padding: 8px 16px max(16px, env(safe-area-inset-bottom, 0px)); background: var(--panel); }
@@ -1688,6 +1702,10 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 .aw-onb { background: var(--panel); }
 .aw-onb > header { border-bottom: 1px solid var(--line); background: var(--panel); }
 .aw-onb__wait { display: flex; flex-direction: column; align-items: center; gap: 24px; width: 100%; max-width: 1024px; margin: 0 auto; padding: 40px 16px 56px; }
+/* Zippie's runner game (ZippieGame.tsx). */
+.aw-game { position: relative; width: 100%; max-width: 900px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-lg); }
+.aw-game__canvas { display: block; width: 100%; height: auto; aspect-ratio: 10 / 3; cursor: pointer; touch-action: manipulation; }
+.aw-game__best { position: absolute; top: 10px; left: 14px; font-size: 13px; color: var(--muted); }
 .aw-onb__title { margin: 6px 0 4px; font-size: 34px; line-height: 40px; font-weight: var(--w-mid); letter-spacing: -0.035em; color: var(--ink); }
 /* A table cell you type in: plain words until you point at it. */
 .aw-onb__cell, .aw-onb__cell:disabled { width: 100%; min-height: 0; margin: -4px -8px; padding: 4px 7px; border-color: transparent; background: transparent; }
@@ -1722,6 +1740,9 @@ button.aw-cal-day__n:focus-visible::after { outline: 2px solid var(--signal); ou
 @keyframes aw-lift { 0%, 56%, 100% { transform: none; } 24% { transform: translateY(-11.5px); } }
 @keyframes aw-lit { 0%, 56%, 100% { stroke: var(--fig-mid); } 24% { fill: var(--signal-pale); stroke: var(--signal); } }
 @keyframes zippie-hop { 40% { transform: translateY(-9%); } }
+@keyframes zippie-arrive { from { opacity: 0; transform: translateY(28px) scale(0.9); } }
+@keyframes zippie-call { 0%, 26%, 100% { transform: none; } 5% { transform: scale(1.06, 0.9); } 12% { transform: translateY(-14px) scale(0.97, 1.05) rotate(-5deg); } 20% { transform: scale(1.04, 0.94); } }
+@keyframes zippie-ring { from { opacity: 0.7; transform: scale(0.6); } to { opacity: 0; transform: scale(1.9); } }
 @keyframes zippie-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
 @keyframes zippie-twinkle { 50% { transform: scale(0.8) rotate(20deg); opacity: 0.85; } }
 

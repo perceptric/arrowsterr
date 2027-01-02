@@ -4,12 +4,13 @@ import { Dropdown } from "../Pickers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState } from "react";
 import { addCalendarItems, type Site } from "@/lib/db";
-import { MARKETS, pageKeywords, PAGES_MAX, shareOf, siteVisits, stageFromIntent, type DomainMonth, type DomainPage, type DomainReport, type Keyword } from "@/lib/research";
+import { MARKETS, monthRanges, pageKeywords, PAGES_MAX, shareOf, siteVisits, stageFromIntent, type DomainMonth, type DomainPage, type DomainReport, type Keyword } from "@/lib/research";
 import type { RunAuth } from "@/lib/runner";
 import { countryOf, dbOf, setUrl, urlParams } from "@/lib/researchUrl";
 import { scopeOf } from "@/lib/scope";
 import { peek, useStash } from "@/lib/stash";
 import { BrandLogo } from "../BrandLogo";
+import { NavIcon } from "../NavIcon";
 import { TrendChart } from "../TrendChart";
 import { Sheet, type Col } from "../Sheet";
 import { EmptyScreen } from "../Figure";
@@ -217,8 +218,8 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
         value={mode}
         onChange={switchMode}
         options={[
-          { id: "single", label: "Domain overview" },
-          { id: "bulk", label: "Bulk analysis" },
+          { id: "single", label: <><NavIcon name="globe" />Domain overview</> },
+          { id: "bulk", label: <><NavIcon name="layers" />Bulk analysis</> },
         ]}
       />
     </div>
@@ -314,9 +315,9 @@ export function DomainResearch({ sb, auth, site, canEdit, start, onStarted }: { 
                   clearPicks();
                 }}
                 options={[
-                  { id: "keywords", label: `Keywords ${report.keywords.length}` },
-                  { id: "pages", label: `Pages ${report.pages.length}` },
-                  { id: "competitors", label: `Competitors ${report.competitors.length}` },
+                  { id: "keywords", label: `Keywords ${report.keywords.length}`, icon: <NavIcon name="key" /> },
+                  { id: "pages", label: `Pages ${report.pages.length}`, icon: <NavIcon name="doc" /> },
+                  { id: "competitors", label: `Competitors ${report.competitors.length}`, icon: <NavIcon name="competitors" /> },
                 ]}
               />
             }
@@ -574,11 +575,15 @@ function exportCsv(r: DomainReport, tab: Tab) {
 
 const MONTH = new Intl.DateTimeFormat("en-US", { month: "short", year: "2-digit", timeZone: "UTC" });
 
-/** Visits or keywords over the last 12 months, next to where the keywords rank now. */
+/** Visits or keywords by month over the picked timeframe, next to where the keywords rank now. */
 function History({ months, overview }: { months: DomainMonth[]; overview: NonNullable<DomainReport["overview"]> }) {
   const [metric, setMetric] = useState<"traffic" | "keywords">("traffic");
   const name = metric === "traffic" ? "Visits" : "Keywords";
-  const points = months.map((m) => ({ label: MONTH.format(new Date(`${m.month}-01T00:00:00Z`)), at: m.month, values: { [name]: m[metric] } }));
+  const ranges = monthRanges(months.length);
+  const [picked, setPicked] = useState(12);
+  // A young site has no longer timeframe to show, so it gets its longest.
+  const range = ranges.some((r) => r.id === picked) ? picked : ranges[ranges.length - 1].id;
+  const points = months.slice(-range).map((m) => ({ label: MONTH.format(new Date(`${m.month}-01T00:00:00Z`)), at: m.month, values: { [name]: m[metric] } }));
   const o = overview;
   const bands = [
     { lab: "1–3", n: o.top3 },
@@ -591,7 +596,20 @@ function History({ months, overview }: { months: DomainMonth[]; overview: NonNul
     <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <Card
         title="Organic traffic"
-        action={<Seg label="Chart" value={metric} onChange={setMetric} options={[{ id: "traffic", label: "Visits" }, { id: "keywords", label: "Keywords" }]} />}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Seg
+              label="Chart"
+              value={metric}
+              onChange={setMetric}
+              options={[
+                { id: "traffic", label: <><NavIcon name="trend" />Visits</> },
+                { id: "keywords", label: <><NavIcon name="key" />Keywords</> },
+              ]}
+            />
+            {ranges.length > 1 ? <Dropdown label="Timeframe" className="aw-dropdown--bar" value={range} onChange={setPicked} options={ranges} before={<NavIcon name="calendar" />} /> : null}
+          </div>
+        }
       >
         <div className="p-4">
           <TrendChart points={points} lines={[{ name, color: "var(--data-1)", isYou: true }]} metric="count" mode="line" />

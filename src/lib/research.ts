@@ -436,6 +436,16 @@ export type DomainBulkRow = {
 /** One month of a domain on Google: visits, keywords and how many rank in the top 3, 10, 20 and 100. */
 export type DomainMonth = { month: string; traffic: number; keywords: number; top3: number; top10: number; top20: number; top100: number };
 
+/** The timeframes a domain's monthly chart can show. Zero months means all of them. */
+const MONTH_RANGES = [
+  { id: 6, label: "Last 6 months" },
+  { id: 12, label: "Last 12 months" },
+  { id: 24, label: "Last 2 years" },
+  { id: 0, label: "All time" },
+];
+/** The timeframes that show something more than the one before, for a site with this many months on record. */
+export const monthRanges = (months: number) => MONTH_RANGES.filter((_, i) => i === 0 || months > MONTH_RANGES[i - 1].id);
+
 export type DomainReport = {
   domain: string;
   scope?: "domain" | "subdomain" | "subfolder" | "url";
