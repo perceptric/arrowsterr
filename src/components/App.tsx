@@ -44,6 +44,7 @@ import type { View } from "@/lib/view";
 import { runAll, type RunAuth } from "@/lib/runner";
 import { getSupabase, type SupaConfig } from "@/lib/supa";
 import { clearStash, primeStash } from "@/lib/stash";
+import { openSupportChat, resumeSupportChat } from "@/lib/supportChat";
 import { AuthScreen, CodeCheck, NewPassword } from "./AuthScreen";
 import { hasLinkParams, linkNotice, withoutLinkParams } from "@/lib/authLink";
 import { readPlanPick, savePlanPick, withoutPlanPick } from "@/lib/planPick";
@@ -1355,6 +1356,7 @@ function MarkTile({ onHome }: { onHome: () => void }) {
 /** Every workspace, a new one, and signing out, behind the workspace's picture, or its name in the sidebar (`wide`). */
 function WorkspaceMenu({ sb, email, workspaces, ws, brandLogo, onWorkspace, onNewWorkspace, wide = false }: ShellProps & { wide?: boolean }) {
   const menu = useAnchoredPop();
+  useEffect(() => resumeSupportChat({ email }), [email]);
   return (
     <>
       <button
@@ -1410,6 +1412,17 @@ function WorkspaceMenu({ sb, email, workspaces, ws, brandLogo, onWorkspace, onNe
           >
             <NavIcon name="plus" />
             New workspace
+          </button>
+          <button
+            type="button"
+            className="aw-pop__item"
+            onClick={() => {
+              menu.close();
+              void openSupportChat({ email });
+            }}
+          >
+            <NavIcon name="chat" />
+            Chat with us
           </button>
           <button
             type="button"
